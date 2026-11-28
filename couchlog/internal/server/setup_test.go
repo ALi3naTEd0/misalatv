@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -128,7 +129,7 @@ func TestSetupPlexTokenGoesToEnvFile(t *testing.T) {
 		t.Fatal("the token must not be in the settings file")
 	}
 	env := filepath.Join(dir, ".env")
-	if fi, err := os.Stat(env); err != nil || fi.Mode().Perm() != 0o600 {
+	if fi, err := os.Stat(env); err != nil || (runtime.GOOS != "windows" && fi.Mode().Perm() != 0o600) {
 		t.Fatalf(".env: %v %v", fi, err)
 	}
 	c, _ := config.Load(s.ConfigPath)
