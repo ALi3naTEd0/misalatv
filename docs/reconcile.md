@@ -1,6 +1,17 @@
 # Full-history reconciliation (`tvsync_reconcile.py`)
 
-The dashboard only handles **recent** viewings. This CLI compares the **whole** Trakt and Simkl histories, with Plex's own play log as a witness, and produces batches to make them uniform. It reuses the dashboard's credentials and helpers and never refreshes the Trakt token.
+The dashboard only handles **recent** viewings. This CLI compares the **whole** Trakt and Simkl histories, with Plex's own play log as a witness, and produces batches to make them uniform. It is the one Python piece left (stdlib only, Python ≥ 3.11), with its helpers in `tvsync_common.py`, and never refreshes the Trakt token.
+
+It reads the old tvpresence settings, `[history]` in `~/.config/tvpresence/config.toml` (all optional):
+
+```toml
+[history]
+tmdb_language = "es-MX"
+plex_db = ""                                # "" = the OS default
+env_files = ["~/.config/tvpresence/.env"]   # TMDB_API_KEY, PLEX_TOKEN
+simkl_dir = "~/.config/simkl"               # .env with SIMKL_CLIENT_ID + token.json
+trakt_python = ""                           # trakt-scrobbler's venv python; "" = found via pipx
+```
 
 ```bash
 ./tvsync_reconcile.py fetch [--refresh]      # download + cache Trakt, Simkl, Plex views (~/.cache/tvsync-reconcile, 6 h)

@@ -9,8 +9,8 @@
   tvsync_reconcile.py delete simkl-episode|simkl-movie ... [--yes]
 
 Read-only except `apply`/`delete` with --yes. Everything is written by external ID
-(imdb/tmdb/tvdb), never by title. Reuses credentials and helpers from
-tvhistory_dashboard.py; never renews the Trakt token (trakt-scrobbler does).
+(imdb/tmdb/tvdb), never by title. Credentials and helpers come from
+tvsync_common.py; never renews the Trakt token (trakt-scrobbler does).
 """
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import tvhistory_dashboard as d  # noqa: E402
+import tvsync_common as d  # noqa: E402
 
 CACHE = Path.home() / ".cache/tvsync-reconcile"
 OUT = Path(__file__).resolve().parent / "reconcile"

@@ -1,6 +1,6 @@
 # Couchlog in Go: design
 
-> **Status (2026-11-27):** the Go version is the live system on the author's machine: it sends to Trakt and Simkl and shows the Discord status; the Python `tvpresence` and `tvhistory` services are retired. The parallel run ended with `couchlog compare` at 22 matching sessions and 2 that differed only by corrections made by hand in Python.
+> **Status (2026-11-27):** the Go version is the live system on the author's machine: it sends to Trakt and Simkl and shows the Discord status; the Python `tvpresence` and `tvhistory` services are retired, and their code left the repo on 2026-11-28 (it stays at the `python-final` tag). The parallel run ended with `couchlog compare` at 22 matching sessions and 2 that differed only by corrections made by hand in Python.
 
 Status: written at stage 2 (Design); see the note above for where it stands.
 
@@ -130,7 +130,7 @@ Each has a live test that runs only with the device's address and key.
 ## Engine
 
 The engine keeps one open session per device and applies today's rules
-(from `docs/architecture.md`, unchanged):
+(the Python recorder's, unchanged; see the `python-final` tag):
 
 - opens when a recorded app reports `playing`; excluded apps never record
 - counts only time spent `playing`; gaps over 30 s are not counted
