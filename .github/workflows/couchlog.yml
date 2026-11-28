@@ -2,7 +2,7 @@ name: couchlog
 
 on:
   push:
-    branches: [go-rewrite]
+    branches: [main, go-rewrite]
     paths: ["couchlog/**", ".github/workflows/couchlog.yml"]
   pull_request:
     paths: ["couchlog/**"]
