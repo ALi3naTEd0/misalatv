@@ -6,6 +6,7 @@
 //	couchlog connect netflix                        sign in to Netflix in Couchlog's own window
 //	couchlog check [-days 7]                        what Trakt and Simkl already have (read-only)
 //	couchlog import [-db path] [history.db]         bring in a tvpresence history
+//	couchlog probe samsung [-ip addr]               what a Samsung TV says about itself (a report to send)
 package main
 
 import (
@@ -31,7 +32,7 @@ func main() {
 
 func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	if len(args) == 0 {
-		return errors.New("usage: couchlog init | server | compare | connect netflix | check | import | version")
+		return errors.New("usage: couchlog init | server | compare | connect netflix | check | probe samsung | import | version")
 	}
 	switch args[0] {
 	case "version":
@@ -49,6 +50,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 		return connectCmd(ctx, args[1:], stdout, stderr)
 	case "check":
 		return checkCmd(ctx, args[1:], stdout, stderr)
+	case "probe":
+		return probeCmd(ctx, args[1:], os.Stdin, stdout, stderr)
 	}
 	return fmt.Errorf("unknown command %q", args[0])
 }
