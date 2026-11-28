@@ -61,11 +61,34 @@ export interface Status {
   devices: DeviceInfo[]
   identify: boolean
   discord: 'on' | 'dry-run' | 'off'
+  setup_needed?: boolean
 }
 
 export interface DeviceState { state: 'playing' | 'paused' | 'idle' | 'off' | 'waiting'; since?: string; app?: string }
 export interface DeviceInfo { id: number; kind: string; name: string; state?: DeviceState }
 export interface FoundDevice { kind: 'webos' | 'androidtv'; name: string; host: string; model?: string; adb: boolean; added_as?: string }
+export interface SinkSetup { on: boolean; available: boolean; via?: string; note?: string }
+export interface SetupState {
+  needed: boolean
+  language: string
+  region: string
+  country: string
+  tmdb: { set: boolean; built_in: boolean }
+  plex: { on: boolean; url: string; found: boolean; error?: string }
+  netflix: boolean
+  trakt: SinkSetup
+  simkl: SinkSetup
+}
+export interface SetupChange {
+  language?: string
+  region?: string
+  tmdb_key?: string
+  plex?: { url?: string; token?: string; detect?: boolean; off?: boolean }
+  netflix?: boolean
+  trakt?: boolean
+  simkl?: boolean
+  done?: boolean
+}
 export interface NetflixStatus { enabled: boolean; saved: boolean; saved_at?: string; profile?: string; connecting: boolean; message?: string; error?: string }
 
 export interface ServiceInfo { key: string; name: string; free?: 'library' | 'free' | 'ads' }
@@ -135,6 +158,8 @@ export const api = {
   addService: (name: string) => call<Services>('POST', '/api/v1/services', { name }),
   removeService: (key: string) => call<Services>('DELETE', `/api/v1/services/${encodeURIComponent(key)}`),
   setCurrency: (value: string) => call<void>('PUT', '/api/v1/settings/currency', { value }),
+  setup: () => get<SetupState>('/api/v1/setup'),
+  applySetup: (ch: SetupChange) => call<SetupState>('PUT', '/api/v1/setup', ch),
   scan: () => get<FoundDevice[]>('/api/v1/setup/scan'),
   addDevice: (kind: string, host: string, name: string) => call<{ id: number }>('POST', '/api/v1/setup/devices', { kind, host, name }),
   netflix: () => get<NetflixStatus>('/api/v1/netflix'),

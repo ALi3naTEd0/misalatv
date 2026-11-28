@@ -32,6 +32,7 @@ type API struct {
 	// nil when Netflix is not connected.
 	NetflixProfile func(ctx context.Context) (string, error)
 	Devices        DeviceHooks
+	Setup          SetupHooks
 	Log            *slog.Logger
 	Now            func() time.Time // tests set it
 }
@@ -62,6 +63,8 @@ func (a *API) Handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/services", a.addService)
 	mux.HandleFunc("DELETE /api/v1/services/{key}", a.removeService)
 	mux.HandleFunc("PUT /api/v1/settings/{key}", a.putSetting)
+	mux.HandleFunc("GET /api/v1/setup", a.setupState)
+	mux.HandleFunc("PUT /api/v1/setup", a.applySetup)
 	mux.HandleFunc("GET /api/v1/setup/scan", a.scan)
 	mux.HandleFunc("POST /api/v1/setup/devices", a.addDevice)
 	mux.HandleFunc("GET /api/v1/netflix", a.netflixStatus)
@@ -82,6 +85,8 @@ type Status struct {
 	// Discord is the Discord status: "on" (shown), "dry-run" (worked out,
 	// not shown, while the old dashboard owns it) or "off".
 	Discord string `json:"discord"`
+	// SetupNeeded: a first run; the dashboard opens the setup assistant.
+	SetupNeeded bool `json:"setup_needed,omitempty"`
 }
 
 // Device is a TV, box or server.
@@ -105,6 +110,9 @@ func (a *API) status(w http.ResponseWriter, r *http.Request) {
 	}
 	if st.Sinks == nil {
 		st.Sinks = []string{}
+	}
+	if a.Setup.Needed != nil {
+		st.SetupNeeded = a.Setup.Needed(r.Context())
 	}
 	var states map[int64]DeviceState
 	if a.Devices.States != nil {

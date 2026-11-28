@@ -56,6 +56,11 @@ type Server struct {
 	// from the dashboard; "" = devices added there last until a restart.
 	ConfigPath string
 	connect    connectState // Connect Netflix from the dashboard
+	// Restart makes Run return so the command starts again with the saved
+	// settings (the setup assistant); nil = changes wait for a restart.
+	Restart func()
+	// Listen overrides the settings' dashboard address (-listen), unsaved.
+	Listen string
 
 	// newSource builds a device's source; tests replace it.
 	newSource func(d config.Device, id int64) source.Source
@@ -159,7 +164,11 @@ func (s *Server) Run(ctx context.Context) error {
 			}()
 		}
 	}
-	if addr := s.Config.Listen; addr != "off" {
+	addr := s.Config.Listen
+	if s.Listen != "" {
+		addr = s.Listen
+	}
+	if addr != "off" {
 		if addr == "" {
 			addr = config.DefaultListen
 		}
@@ -578,6 +587,7 @@ func (s *Server) serveHTTP(ctx context.Context, wg *sync.WaitGroup, addr string)
 		Presence: s.Config.Presence, Log: s.Log.With("part", "api")}
 	a.Devices = api.DeviceHooks{States: s.DeviceStates, Scan: s.Scan, Add: s.AddDevice,
 		ConnectNetflix: s.ConnectNetflix, NetflixStatus: s.NetflixStatus}
+	a.Setup = api.SetupHooks{Needed: s.SetupNeeded, State: s.SetupState, Apply: s.ApplySetup}
 	if nf := s.nf; nf != nil {
 		a.NetflixProfile = func(ctx context.Context) (string, error) {
 			p, err := nf.Profile(ctx)

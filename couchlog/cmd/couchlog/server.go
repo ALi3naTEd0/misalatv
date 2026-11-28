@@ -8,8 +8,11 @@ import (
 	"io"
 	"log/slog"
 	"os"
+	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"runtime"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -78,11 +81,8 @@ func serverCmd(ctx context.Context, args []string, stderr io.Writer) error {
 	fs.SetOutput(stderr)
 	cfgPath := fs.String("config", defaultConfig(), "settings file")
 	debug := fs.Bool("debug", false, "verbose logs")
+	listen := fs.String("listen", "", "dashboard address, overriding the settings (like 127.0.0.1:7791)")
 	if err := fs.Parse(args); err != nil {
-		return err
-	}
-	cfg, err := config.Load(*cfgPath)
-	if err != nil {
 		return err
 	}
 	level := slog.LevelInfo
@@ -90,23 +90,63 @@ func serverCmd(ctx context.Context, args []string, stderr io.Writer) error {
 		level = slog.LevelDebug
 	}
 	log := slog.New(slog.NewTextHandler(stderr, &slog.HandlerOptions{Level: level}))
-	dbPath := cfg.DB
-	if dbPath == "" {
-		dbPath = defaultDB()
-	}
-	st, err := store.Open(ctx, dbPath)
-	if err != nil {
-		return err
-	}
-	defer st.Close()
 	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	log.Info("couchlog server", "version", version, "db", dbPath, "devices", len(cfg.Devices), "sinks", cfg.Sinks)
-	srv := server.New(cfg, st, log)
-	srv.DataDir = filepath.Dir(dbPath)
-	srv.Version = version
-	srv.ConfigPath = *cfgPath
-	return srv.Run(ctx)
+	var st *store.Store
+	var dbPath string
+	defer func() {
+		if st != nil {
+			st.Close()
+		}
+	}()
+	// The setup assistant saves the settings and asks for a restart: run
+	// again with them, keeping the database open.
+	for first := true; ; first = false {
+		cfg, found, err := config.LoadOrDefault(*cfgPath)
+		if err != nil {
+			return err
+		}
+		if st == nil {
+			dbPath = cfg.DB
+			if dbPath == "" { // next to the settings (the default settings: the default database)
+				dbPath = filepath.Join(filepath.Dir(*cfgPath), "couchlog.db")
+			}
+			if st, err = store.Open(ctx, dbPath); err != nil {
+				return err
+			}
+			log.Info("couchlog server", "version", version, "db", dbPath)
+		}
+		log.Info("settings", "file", *cfgPath, "found", found, "devices", len(cfg.Devices), "sinks", cfg.Sinks)
+		runCtx, cancel := context.WithCancel(ctx)
+		var restarted atomic.Bool
+		srv := server.New(cfg, st, log)
+		srv.DataDir = filepath.Dir(dbPath)
+		srv.Version = version
+		srv.ConfigPath = *cfgPath
+		srv.Listen = *listen
+		srv.Restart = func() { restarted.Store(true); cancel() }
+		if first && srv.SetupNeeded(ctx) {
+			addr := listenAddr(cfg)
+			if *listen != "" {
+				addr = *listen
+			}
+			url := "http://" + addr
+			log.Info("first run: open the dashboard to set up Couchlog", "url", url)
+			openBrowser(url)
+		}
+		err = srv.Run(runCtx)
+		cancel()
+		if !restarted.Load() || ctx.Err() != nil {
+			return err
+		}
+	}
+}
+
+func listenAddr(cfg *config.Config) string {
+	if cfg.Listen == "" || cfg.Listen == "off" {
+		return config.DefaultListen
+	}
+	return cfg.Listen
 }
 
 func compareCmd(ctx context.Context, args []string, stdout, stderr io.Writer) error {
@@ -232,4 +272,23 @@ func checkCmd(ctx context.Context, args []string, stdout, stderr io.Writer) erro
 		fmt.Fprintln(stdout, line)
 	}
 	return nil
+}
+
+// openBrowser opens the dashboard on a first run, when there is a screen.
+func openBrowser(url string) {
+	var cmd *exec.Cmd
+	switch runtime.GOOS {
+	case "windows":
+		cmd = exec.Command("rundll32", "url.dll,FileProtocolHandler", url)
+	case "darwin":
+		cmd = exec.Command("open", url)
+	default:
+		if os.Getenv("DISPLAY") == "" && os.Getenv("WAYLAND_DISPLAY") == "" {
+			return
+		}
+		cmd = exec.Command("xdg-open", url)
+	}
+	if cmd.Start() == nil {
+		go cmd.Wait()
+	}
 }

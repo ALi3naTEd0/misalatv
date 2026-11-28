@@ -317,3 +317,11 @@ func (c *TMDB) Providers(ctx context.Context, k Kind, id int) (map[string][]int,
 	}
 	return out, nil
 }
+
+// Check asks TMDB whether the key works (ErrBadKey when it is refused).
+func (c *TMDB) Check(ctx context.Context) error {
+	var out struct {
+		Images json.RawMessage `json:"images"`
+	}
+	return c.get(ctx, "/configuration", nil, &out)
+}

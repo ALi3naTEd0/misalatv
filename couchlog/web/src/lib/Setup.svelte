@@ -1,7 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { api, type FoundDevice, type NetflixStatus } from './api'
-  import { sinkName } from './format'
+  import { api, type FoundDevice, type NetflixStatus, type SetupChange, type SetupState } from './api'
   import Logo from './Logo.svelte'
   import { app, go, loadStatus, toast } from './store.svelte'
 
@@ -52,7 +51,56 @@
     try { netflix = await api.connectNetflix(); loadNetflix() } catch (e) { toast((e as Error).message) }
   }
 
+  // ---- the assistant's own settings (language, keys, Plex, Netflix, Trakt/Simkl)
+  const LANGS: [string, string][] = [['es-MX', 'Español (México)'], ['es-ES', 'Español (España)'], ['en-US', 'English (US)'],
+    ['en-GB', 'English (UK)'], ['pt-BR', 'Português (Brasil)'], ['fr-FR', 'Français'], ['de-DE', 'Deutsch'], ['it-IT', 'Italiano']]
+  let setup = $state<SetupState>()
+  let saving = $state<string>()
+  let lang = $state('')
+  let country = $state('')
+  let tmdbKey = $state('')
+  let plexUrl = $state('')
+  let plexToken = $state('')
+  let plexAsk = $state(false) // detection could not read the token: ask for it
+
+  function browserLang() {
+    const n = navigator.language || 'en-US'
+    return LANGS.find(([k]) => k === n)?.[0] ?? LANGS.find(([k]) => k.startsWith(n.slice(0, 2) + '-'))?.[0] ?? 'en-US'
+  }
+  async function loadSetup() {
+    try {
+      setup = await api.setup()
+      lang ||= setup.language || browserLang()
+      country ||= setup.country
+      plexUrl ||= setup.plex.url
+    } catch { /* offline banner */ }
+  }
+  // Saving restarts Couchlog to use the change; wait until it answers again.
+  async function save(step: string, ch: SetupChange, done?: string) {
+    saving = step
+    try {
+      setup = await api.applySetup(ch)
+      await new Promise(r => setTimeout(r, 900))
+      for (let i = 0; i < 30; i++) {
+        try { setup = await api.setup(); break } catch { await new Promise(r => setTimeout(r, 500)) }
+      }
+      await loadStatus()
+      if (done) toast(done)
+      return true
+    } catch (e) { toast((e as Error).message); return false }
+    finally { saving = undefined }
+  }
+  const langSaved = $derived(!!setup?.language)
+  async function saveLang() { await save('lang', { language: lang, region: country.trim().toUpperCase() }, 'Saved') }
+  async function saveKey() { if (await save('tmdb', { tmdb_key: tmdbKey.trim() }, 'TMDB key works')) tmdbKey = '' }
+  async function connectPlex(detect: boolean) {
+    const ok = await save('plex', { plex: { url: plexUrl.trim(), token: plexToken.trim(), detect } }, 'Plex connected')
+    if (ok) { plexToken = ''; plexAsk = false } else if (detect) plexAsk = true
+  }
+  async function finish() { if (await save('done', { done: true })) go('home') }
+
   onMount(() => {
+    loadSetup()
     loadNetflix()
     const t = setInterval(loadStatus, 3000) // see a new TV connect as soon as you accept it
     return () => { clearInterval(t); clearTimeout(nfTimer) }
@@ -61,12 +109,53 @@
 
 <div class="page">
   <header>
-    <h1>Set up Couchlog</h1>
-    <p>Three steps, each optional. Couchlog starts recording as soon as one TV is connected.</p>
+    {#if setup?.needed}
+      <h1>Welcome to Couchlog</h1>
+      <p>A few steps, each optional and each saved as you go. Couchlog starts recording as soon as one TV is connected.</p>
+    {:else}
+      <h1>Set up Couchlog</h1>
+      <p>Change anything here at any time. Couchlog restarts by itself to use it.</p>
+    {/if}
   </header>
 
+  {#if setup}
   <section class="step">
-    <div class="num">1</div>
+    <div class="num"></div>
+    <div class="body">
+      <h2>Language and country {#if langSaved}<span class="check">✓</span>{/if}</h2>
+      <p class="tip">Titles, episode names and posters come in this language. The country decides which catalog each app has, so Couchlog can recognize a title from the app it plays on.</p>
+      <form class="manual" onsubmit={(e) => { e.preventDefault(); saveLang() }}>
+        <select bind:value={lang} aria-label="Language">
+          {#each LANGS as [k, name] (k)}<option value={k}>{name}</option>{/each}
+        </select>
+        <input class="short" bind:value={country} maxlength="2" placeholder="MX" aria-label="Country (two letters)" />
+        <button class="primary" type="submit" disabled={saving === 'lang'}>{saving === 'lang' ? 'Saving…' : 'Save'}</button>
+      </form>
+    </div>
+  </section>
+
+  {#if !setup.tmdb.built_in || setup.tmdb.set}
+  <section class="step">
+    <div class="num"></div>
+    <div class="body">
+      <h2>TMDB key {#if setup.tmdb.set}<span class="check">✓</span>{/if}</h2>
+      {#if setup.tmdb.set}
+        <p class="ok">✓ Couchlog can look titles up.</p>
+      {:else}
+        <p class="tip">Couchlog looks titles up on <a href="https://www.themoviedb.org" target="_blank" rel="noreferrer">TMDB</a>. Without a key it still records, but cannot recognize anything. A key is free:
+          sign in at TMDB, open <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noreferrer">Settings → API</a>, and copy the <b>API Key</b>.</p>
+        <form class="manual" onsubmit={(e) => { e.preventDefault(); saveKey() }}>
+          <input bind:value={tmdbKey} placeholder="Paste your TMDB API key" aria-label="TMDB API key" autocomplete="off" required />
+          <button class="primary" type="submit" disabled={!tmdbKey.trim() || saving === 'tmdb'}>{saving === 'tmdb' ? 'Checking…' : 'Check and save'}</button>
+        </form>
+      {/if}
+    </div>
+  </section>
+  {/if}
+  {/if}
+
+  <section class="step">
+    <div class="num"></div>
     <div class="body">
       <h2>Your TVs and boxes</h2>
       <p class="tip">Couchlog listens to LG webOS TVs and Android TV / Google TV boxes on your network. Nothing to install on them.</p>
@@ -152,12 +241,40 @@
     </div>
   </section>
 
+  {#if setup}
   <section class="step">
-    <div class="num">2</div>
+    <div class="num"></div>
     <div class="body">
-      <h2><Logo slug="netflix" size={26} /> Netflix</h2>
+      <h2><Logo slug="plex" size={26} /> Plex {#if setup.plex.on}<span class="check">✓</span>{/if}</h2>
+      {#if setup.plex.on}
+        <p class="ok">✓ Importing what you watch on Plex, on any device.</p>
+        <div class="row"><button class="ghost" disabled={saving === 'plex'} onclick={() => save('plex', { plex: { off: true } }, 'Plex disconnected')}>Disconnect</button></div>
+      {:else}
+        <p class="tip">{setup.plex.found ? 'Couchlog found a Plex server on this computer.' : 'If you have a Plex server, Couchlog imports what you watch on it, on any device, with the exact title.'}</p>
+        <div class="row">
+          {#if setup.plex.found}<button class="primary" disabled={saving === 'plex'} onclick={() => connectPlex(true)}>{saving === 'plex' ? 'Connecting…' : 'Connect Plex'}</button>{/if}
+          {#if !plexAsk}<button class="ghost" onclick={() => (plexAsk = true)}>{setup.plex.found ? 'Use a token instead' : 'Connect a Plex server'}</button>{/if}
+        </div>
+        {#if plexAsk}
+          <form class="manual" onsubmit={(e) => { e.preventDefault(); connectPlex(false) }}>
+            <input bind:value={plexUrl} placeholder="http://127.0.0.1:32400" aria-label="Plex address" />
+            <input bind:value={plexToken} placeholder="Plex token" aria-label="Plex token" autocomplete="off" required />
+            <button class="primary" type="submit" disabled={!plexToken.trim() || saving === 'plex'}>{saving === 'plex' ? 'Checking…' : 'Connect'}</button>
+          </form>
+          <p class="tip small">Your token: open Plex Web, pick any movie, ⋯ → Get Info → View XML. It is the <code>X-Plex-Token</code> at the end of the address that opens.</p>
+        {/if}
+      {/if}
+    </div>
+  </section>
+
+  <section class="step">
+    <div class="num"></div>
+    <div class="body">
+      <h2><Logo slug="netflix" size={26} /> Netflix {#if netflix?.profile}<span class="check">✓</span>{/if}</h2>
       <p class="tip">Netflix on a TV does not say what is playing. Couchlog reads your account's viewing activity instead, with a window it opens to sign in. Your password never reaches Couchlog.</p>
-      {#if netflix}
+      {#if !setup.netflix}
+        <div class="row"><button class="primary" disabled={saving === 'netflix'} onclick={async () => { if (await save('netflix', { netflix: true })) loadNetflix() }}>{saving === 'netflix' ? 'Turning on…' : 'Use Netflix'}</button></div>
+      {:else if netflix}
         {#if netflix.profile && !netflix.connecting}
           <p class="ok">✓ Connected as <b>{netflix.profile}</b></p>
         {:else if netflix.connecting}
@@ -165,18 +282,37 @@
         {:else if netflix.error}
           <p class="warn">{netflix.error}</p>
         {/if}
-        {#if !netflix.enabled}
-          <p class="tip">Netflix is off in this copy's settings (<code>netflix = true</code> turns it on).</p>
-        {/if}
         <div class="row">
           <button class="primary" onclick={connect} disabled={netflix.connecting}>{netflix.profile ? 'Connect again' : 'Connect Netflix'}</button>
+          <button class="ghost" disabled={saving === 'netflix'} onclick={() => save('netflix', { netflix: false }, 'Netflix turned off')}>Turn off</button>
         </div>
       {/if}
     </div>
   </section>
 
   <section class="step">
-    <div class="num">3</div>
+    <div class="num"></div>
+    <div class="body">
+      <h2>Where it sends</h2>
+      <p class="tip">Identified titles go to Trakt and Simkl by ID, once you watched most of them. Couchlog keeps your own history either way.</p>
+      {#each [['trakt', 'Trakt', setup.trakt], ['simkl', 'Simkl', setup.simkl]] as const as [key, name, sk] (key)}
+        <div class="sink">
+          <Logo slug={key} size={30} />
+          <div class="dn"><b>{name}</b>
+            <span>{sk.on ? `On${sk.via ? ` · signed in through ${sk.via}` : ''}` : sk.available ? `Ready · signed in through ${sk.via}` : (sk.note || 'Sign-in from Couchlog is coming')}</span>
+          </div>
+          {#if sk.on}
+            <button class="ghost" disabled={saving === key} onclick={() => save(key, { [key]: false }, `${name} turned off`)}>Turn off</button>
+          {:else if sk.available}
+            <button class="primary" disabled={saving === key} onclick={() => save(key, { [key]: true }, `Sending to ${name}`)}>{saving === key ? 'Turning on…' : 'Send here'}</button>
+          {/if}
+        </div>
+      {/each}
+    </div>
+  </section>
+
+  <section class="step">
+    <div class="num"></div>
     <div class="body">
       <h2>What you pay</h2>
       <p class="tip">Add each subscription's price to see what every hour you watch really costs. Services show up by themselves as Couchlog sees them.</p>
@@ -184,26 +320,30 @@
     </div>
   </section>
 
-  <section class="step">
-    <div class="num">4</div>
-    <div class="body">
-      <h2>Where it sends</h2>
-      {#if app.status?.sinks.length}
-        <p class="tip">Identified titles go to {app.status.sinks.map(sinkName).join(' and ')} by ID{app.status.read_only ? ' (checking only for now)' : ''}.</p>
-      {:else}
-        <p class="tip">Couchlog keeps your history by itself. Sign-in to Trakt and Simkl from here is coming; for now they are set in the settings file.</p>
-      {/if}
+  {#if setup.needed}
+    <div class="finish">
+      <p>You can come back to any of this from <b>Set up</b> in the menu.</p>
+      <button class="primary" disabled={saving === 'done'} onclick={finish}>Done, show my history</button>
     </div>
-  </section>
+  {/if}
+  {/if}
 </div>
 
 <style>
-  .page { padding: 32px 40px 56px; max-width: 900px; width: 100%; margin: 0 auto; box-sizing: border-box; display: flex; flex-direction: column; gap: 18px; }
+  .page { counter-reset: step; padding: 32px 40px 56px; max-width: 900px; width: 100%; margin: 0 auto; box-sizing: border-box; display: flex; flex-direction: column; gap: 18px; }
   h1 { margin: 0; font-size: 34px; }
   header p { margin: 6px 0 0; color: var(--muted); font-size: 14px; }
   .step { display: flex; gap: 18px; padding: 22px 24px; border-radius: 18px; background: #16181d; border: 1px solid #23262e; }
   .num { flex: 0 0 34px; height: 34px; border-radius: 17px; background: var(--accent-soft); color: var(--accent);
     font-family: var(--display); font-weight: 700; display: flex; align-items: center; justify-content: center; }
+  .num::before { counter-increment: step; content: counter(step); }
+  .check { color: var(--ok); font-size: 18px; }
+  .small { font-size: 13px; }
+  .tip a { color: var(--text); }
+  .short { width: 70px; flex: 0 0 70px !important; text-transform: uppercase; }
+  .sink { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; background: #0e0f12; border: 1px solid #23262e; }
+  .finish { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 24px; border-radius: 18px; background: var(--accent-soft); }
+  .finish p { margin: 0; font-size: 14px; color: var(--text-2); }
   .body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
   h2 { margin: 4px 0 0; font-size: 20px; display: flex; align-items: center; gap: 10px; }
   .tip { margin: 0; color: var(--text-2); font-size: 14px; line-height: 1.5; }

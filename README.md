@@ -28,19 +28,17 @@ You need [Go](https://go.dev/dl/) 1.26 or newer. The dashboard is already built 
 git clone https://github.com/ALi3naTEd0/tv-discord-presence.git
 cd tv-discord-presence/couchlog
 go build -o ~/.local/bin/couchlog ./cmd/couchlog
-mkdir -p ~/.config/couchlog
-cp config.example.toml ~/.config/couchlog/config.toml   # then edit it
 couchlog server
 ```
 
-Open <http://127.0.0.1:7791>. To keep it running on Linux:
+The first run opens <http://127.0.0.1:7791> on a setup assistant: language and country, a TMDB key, your TVs (it finds them on the network), Plex, Netflix, and Trakt / Simkl. Each step saves as you go and Couchlog restarts by itself to use it. The settings land in `~/.config/couchlog/config.toml` (secrets in the `.env` next to it); [`config.example.toml`](couchlog/config.example.toml) documents every key. To keep it running on Linux:
 
 ```bash
 cp ../systemd/couchlog.service ~/.config/systemd/user/
 systemctl --user enable --now couchlog
 ```
 
-Packages (GoReleaser, Docker, AUR) and a first-run assistant that writes the settings for you are planned.
+Packages (GoReleaser, Docker, AUR) are planned.
 
 ### Keys
 
@@ -64,7 +62,7 @@ The **Setup** screen in the dashboard scans your network for both (SSDP, DIAL an
 ## Commands
 
 ```
-couchlog server                   listen to the TVs, import Plex, serve the dashboard
+couchlog server [-listen addr]    listen to the TVs, import Plex, serve the dashboard
 couchlog connect netflix          sign in to Netflix in Couchlog's own window
 couchlog check [-days 7]          what Trakt and Simkl already have (read-only)
 couchlog init --from-tvpresence   settings from the old Python version's config

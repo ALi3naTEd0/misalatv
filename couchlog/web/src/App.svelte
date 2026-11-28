@@ -8,12 +8,17 @@
   import Services from './lib/Services.svelte'
   import About from './lib/About.svelte'
   import Setup from './lib/Setup.svelte'
-  import { app, loadHistory, loadNow, loadStatus } from './lib/store.svelte'
+  import { app, go, loadHistory, loadNow, loadStatus } from './lib/store.svelte'
 
   onMount(() => {
     loadStatus(); loadNow(); loadHistory()
     const timers = [setInterval(loadNow, 5000), setInterval(loadHistory, 30000), setInterval(loadStatus, 60000)]
     return () => timers.forEach(clearInterval)
+  })
+  // a first run opens the setup assistant once
+  let sentToSetup = false
+  $effect(() => {
+    if (!sentToSetup && app.status) { sentToSetup = true; if (app.status.setup_needed && app.route === 'home') go('setup') }
   })
   const titles = { home: 'Couchlog', history: 'History · Couchlog', insights: 'Insights · Couchlog', services: 'Your services · Couchlog', about: 'About · Couchlog', setup: 'Set up · Couchlog' }
   $effect(() => { document.title = titles[app.route] })

@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"github.com/BurntSushi/toml"
@@ -283,4 +284,62 @@ func zoneCountry() string {
 		}
 	}
 	return ""
+}
+
+// Default is the settings of a first run, before the setup assistant:
+// nothing to listen to yet, the dashboard on this computer, Discord on.
+func Default() *Config {
+	return &Config{Presence: "on"}
+}
+
+// LoadOrDefault reads path, or returns Default when it does not exist yet
+// (found is false then: a first run).
+func LoadOrDefault(path string) (c *Config, found bool, err error) {
+	if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
+		return Default(), false, nil
+	}
+	c, err = Load(path)
+	return c, err == nil, err
+}
+
+// SetEnv writes KEY=value into an env file (mode 600), replacing the key's
+// line when it is there and keeping every other line.
+func SetEnv(path, key, value string) error {
+	if strings.ContainsAny(value, "\n\r") || !reEnvKey.MatchString(key) {
+		return errors.New("invalid value")
+	}
+	var lines []string
+	if b, err := os.ReadFile(path); err == nil {
+		lines = strings.Split(strings.TrimRight(string(b), "\n"), "\n")
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	line, done := key+"="+value, false
+	for i, l := range lines {
+		if k, _, ok := strings.Cut(strings.TrimSpace(l), "="); ok && strings.TrimSpace(strings.TrimPrefix(k, "export ")) == key {
+			lines[i], done = line, true
+		}
+	}
+	if !done {
+		lines = append(lines, line)
+	}
+	if len(lines) > 0 && lines[0] == "" {
+		lines = lines[1:]
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return err
+	}
+	return os.WriteFile(path, []byte(strings.Join(lines, "\n")+"\n"), 0o600)
+}
+
+var reEnvKey = regexp.MustCompile(`^[A-Z][A-Z0-9_]*$`)
+
+// UseEnvFile adds path to the env files read for secrets, once.
+func (c *Config) UseEnvFile(path string) {
+	for _, f := range c.EnvFiles {
+		if Expand(f) == path {
+			return
+		}
+	}
+	c.EnvFiles = append(c.EnvFiles, path)
 }
