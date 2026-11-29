@@ -186,3 +186,26 @@ func TestHBOLogoIsTheAppIcon(t *testing.T) {
 		t.Errorf("others keep the favicon: %q", got)
 	}
 }
+
+// The start wobbles as the position arrives in steps; the status goes out
+// again only for a real change or a seek.
+func TestRunnerIgnoresStartWobble(t *testing.T) {
+	var buf strings.Builder
+	r := &Runner{DryRun: true, Log: slog.New(slog.NewTextHandler(&buf, nil))}
+	now := time.Unix(1_800_000_000, 0)
+	n := func(pos time.Duration) *Now {
+		return &Now{App: model.App{ID: "plex", Name: "Plex"}, State: model.StatePlaying, Position: &pos,
+			Item: &model.Item{Identity: model.Identity{Kind: model.KindMovie, Title: "Dune", Year: 2021}}}
+	}
+	for i := 0; i < 12; i++ { // a minute of 5 s ticks, the position stepping every 10 s
+		at := now.Add(time.Duration(i*5) * time.Second)
+		r.Show(n(time.Duration(i/2*10)*time.Second), at)
+	}
+	if got := strings.Count(buf.String(), "presence"); got != 1 {
+		t.Fatalf("sent %d times for one steady play:\n%s", got, buf.String())
+	}
+	r.Show(n(20*time.Minute), now.Add(65*time.Second)) // a seek
+	if got := strings.Count(buf.String(), "presence"); got != 2 {
+		t.Fatalf("a seek is sent: %d", got)
+	}
+}

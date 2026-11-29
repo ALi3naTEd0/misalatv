@@ -1,7 +1,6 @@
 package presence
 
 import (
-	"fmt"
 	"log/slog"
 	"time"
 )
@@ -21,7 +20,8 @@ type Runner struct {
 
 	conn    *Conn
 	retryAt time.Time
-	lastKey string
+	lastKey   string
+	lastStart int64 // the shown activity's start, Unix seconds (0 = none)
 }
 
 func key(a *Activity) string {
@@ -33,20 +33,32 @@ func key(a *Activity) string {
 		k += "|" + a.Assets.LargeImage
 	}
 	if a.Timestamps != nil {
-		k += fmt.Sprintf("|%d", a.Timestamps.Start/20) // a seek moves the start
+		k += "|timed"
 	}
 	return k
+}
+
+// seekTolerance is how far the start may drift before the status is sent
+// again: sources update the position in steps (Plex every ~10 s), so the
+// start computed from it wobbles by seconds; a seek moves it by more.
+const seekTolerance = 30
+
+func startOf(a *Activity) int64 {
+	if a == nil || a.Timestamps == nil {
+		return 0
+	}
+	return a.Timestamps.Start
 }
 
 // Show updates the status for what plays now (nil clears it).
 func (r *Runner) Show(n *Now, now time.Time) {
 	a := Build(n, now)
-	k := key(a)
-	if k == r.lastKey {
+	k, start := key(a), startOf(a)
+	if k == r.lastKey && abs(start-r.lastStart) <= seekTolerance {
 		return
 	}
 	if r.DryRun {
-		r.lastKey = k
+		r.lastKey, r.lastStart = k, start
 		r.Log.Info("presence (dry run)", "status", a.Line())
 		return
 	}
@@ -69,7 +81,7 @@ func (r *Runner) Show(n *Now, now time.Time) {
 		r.conn, r.lastKey = nil, ""
 		return
 	}
-	r.lastKey = k
+	r.lastKey, r.lastStart = k, start
 	r.Log.Info("presence", "status", a.Line())
 }
 
@@ -79,4 +91,11 @@ func (r *Runner) Close() {
 		r.conn.Close()
 		r.conn = nil
 	}
+}
+
+func abs(n int64) int64 {
+	if n < 0 {
+		return -n
+	}
+	return n
 }
