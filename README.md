@@ -68,7 +68,18 @@ couchlog check [-days 7]          what Trakt and Simkl already have (read-only)
 couchlog init --from-tvpresence   settings from the old Python version's config
 couchlog import [history.db]      bring in the old Python version's history
 couchlog compare                  compare against the old Python version, session by session
+couchlog replay [-accept] [-v]    the matcher over your real history: what it would now get wrong
 ```
+
+### Changing the matcher
+
+Automatic identification sends to Trakt without asking, so a rule tried only on made-up titles is not enough. `couchlog replay` runs it over every session you watched and compares with what each one really was (what you confirmed, or what Plex knew):
+
+- **WRONG**: it would name something else. Always a failure, never accepted.
+- **NEW**: it names a session nobody identified (a YouTube video, a hidden one).
+- **LOST**: it used to name it right and now asks.
+
+NEW and LOST fail until you look and accept them (`-accept`). TMDB's answers are saved, so a change in the result is the code's, not TMDB's (`-refresh` asks TMDB again). The cases and accepted results stay in `~/.config/couchlog/replay/`: they are your watch history and never go in the repository. On your own machine, `couchlog/install.sh` runs the tests and the replay and installs only if both pass.
 
 ## Full-history reconciliation
 
