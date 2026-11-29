@@ -64,8 +64,21 @@ var logoDomains = map[string]string{
 	"plex": "www.plex.tv", "com.plexapp.android": "www.plex.tv",
 }
 
+// hboLogo is the HBO Max app's own icon (Play Store): hbomax.com's favicon
+// is a plain black ring, not the logo.
+const hboLogo = "https://play-lh.googleusercontent.com/wKJ5hN5CmSBWXPBVYYuRENzcEVb7FB6NyibjKqPT4SB0eoZ7Fww2jq-OhUDCxEPGALrSekQaazrHLSBwVb6T4A=s256"
+
+// logoURLs are logos given directly, for apps whose site's favicon is not
+// their logo. They win over logoDomains.
+var logoURLs = map[string]string{
+	"com.wbd.stream": hboLogo, "com.hbo.hbomax": hboLogo, "com.hbo.hbonow": hboLogo,
+}
+
 // Logo is an app's logo URL, or "" for apps without a known site.
 func Logo(appID string) string {
+	if u := logoURLs[appID]; u != "" {
+		return u
+	}
 	d := logoDomains[appID]
 	if d == "" {
 		return ""

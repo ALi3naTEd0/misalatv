@@ -175,3 +175,14 @@ func TestNoDiscord(t *testing.T) {
 	_ = fs.ModePerm
 	_ = os.Getpid
 }
+
+func TestHBOLogoIsTheAppIcon(t *testing.T) {
+	for _, id := range []string{"com.wbd.stream", "com.hbo.hbomax"} {
+		if got := Logo(id); !strings.HasPrefix(got, "https://play-lh.googleusercontent.com/") {
+			t.Errorf("%s: %q (hbomax.com's favicon is not the logo)", id, got)
+		}
+	}
+	if got := Logo("netflix"); !strings.Contains(got, "url=https://www.netflix.com") {
+		t.Errorf("others keep the favicon: %q", got)
+	}
+}
