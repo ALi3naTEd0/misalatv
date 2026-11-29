@@ -199,6 +199,11 @@ func (id *Identifier) Auto(ctx context.Context, userID int64, s *model.Session) 
 		if show != nil {
 			return id.episodeOf(ctx, userID, show.TMDB, 0, 0, title, title, ByMatch)
 		}
+		// Two shows with that name ("Stalked", 2018 and 2026): the one
+		// that has an episode by that name, when only one has.
+		if it, err := id.episodeOfNamesake(ctx, sub, title); err != nil || it != nil {
+			return it, ByMatch, err
+		}
 	}
 
 	// 5. The one title with those words on the app's own service in your
@@ -229,6 +234,38 @@ func (id *Identifier) Auto(ctx context.Context, userID int64, s *model.Session) 
 		return id.guessNext(ctx, userID, t.TMDB)
 	}
 	return nil, "", nil
+}
+
+// episodeOfNamesake is, among the shows called name, the episode called
+// epName of the only one that has it; nil when none or several do.
+func (id *Identifier) episodeOfNamesake(ctx context.Context, name, epName string) (*model.Item, error) {
+	found, err := id.Catalog.Search(ctx, name)
+	if err != nil {
+		return nil, err
+	}
+	want := store.NormalizeTitle(name)
+	var hit *model.Item
+	for _, t := range found {
+		if t.Kind != Show || (store.NormalizeTitle(t.Title) != want && store.NormalizeTitle(t.OriginalTitle) != want) {
+			continue
+		}
+		s, e, ok, _, err := id.byName(ctx, t.TMDB, epName)
+		if err != nil {
+			return nil, err
+		}
+		if !ok {
+			continue
+		}
+		if hit != nil {
+			return nil, nil // both have it: ask
+		}
+		it, err := id.Item(ctx, Show, t.TMDB, s, e)
+		if err != nil {
+			return nil, err
+		}
+		hit = &it
+	}
+	return hit, nil
 }
 
 // unknownShow reports that a subtitle names no show at all (so a title that

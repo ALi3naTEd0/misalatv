@@ -202,13 +202,28 @@ func TestAutoPlaceholderEpisodeIsNotAFilm(t *testing.T) {
 	stalkedFilm := Title{Kind: Movie, TMDB: 291625, Title: "Stalked", Year: 1994}
 	a := Title{Kind: Show, TMDB: 321615, Title: "Stalked", Year: 2026}
 	b := Title{Kind: Show, TMDB: 154808, Title: "Stalked", Year: 2018}
-	cat := &fakeCatalog{titles: map[string]Title{"movie:497784": film}, searches: map[string][]Title{
-		"Episode 1": {film}, "Stalked": {a, stalkedFilm, b},
-	}}
+	a.Seasons, b.Seasons = []Season{{1, 3}}, []Season{{1, 2}}
+	cat := &fakeCatalog{titles: map[string]Title{"movie:497784": film, "tv:321615": a, "tv:154808": b},
+		seasons: map[string][]Episode{
+			"321615:1": {{Number: 1, Name: "Episode 1"}, {Number: 2, Name: "Episode 2"}, {Number: 3, Name: "Episode 3"}},
+			"154808:1": {{Number: 1, Name: "Let's Go Camping!"}, {Number: 2, Name: "The Call"}},
+		}, searches: map[string][]Title{
+			"Episode 1": {film}, "Stalked": {a, stalkedFilm, b},
+		}}
 	id := &Identifier{Catalog: cat}
 	ctx := context.Background()
-	if it, _, err := id.Auto(ctx, store.LocalUserID, hbo("Episode 1", "Stalked")); err != nil || it != nil {
-		t.Fatalf("placeholder taken for a film: %+v %v", it, err)
+	// Of the two "Stalked", only the 2026 one has an episode called that.
+	if it, how, err := id.Auto(ctx, store.LocalUserID, hbo("Episode 1", "Stalked")); err != nil || it == nil ||
+		it.TMDB != 321615 || it.Season != 1 || it.Episode != 1 || how != ByMatch {
+		t.Fatalf("want Stalked (2026) S1E1, got %+v %q %v", it, how, err)
+	}
+	// An episode name both have, or neither: ask.
+	cat.seasons["154808:1"] = append(cat.seasons["154808:1"], Episode{Number: 3, Name: "Episode 2"})
+	if it, _, _ := id.Auto(ctx, store.LocalUserID, hbo("Episode 2", "Stalked")); it != nil {
+		t.Fatalf("both shows have it, still picked %+v", it)
+	}
+	if it, _, _ := id.Auto(ctx, store.LocalUserID, hbo("Nowhere", "Stalked")); it != nil {
+		t.Fatalf("neither has it, still picked %+v", it)
 	}
 	// Not a placeholder, but the subtitle names two shows: still not the film.
 	cat.searches["Pilot Night"] = []Title{{Kind: Movie, TMDB: 497784, Title: "Pilot Night"}}
