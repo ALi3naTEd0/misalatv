@@ -48,9 +48,11 @@ func newSimkl(t *testing.T, writes *[]string) *Simkl {
 				w.WriteHeader(400)
 				w.Write([]byte(`{"error":"RATE_LIMIT"}`))
 			case r.URL.Path == "/sync/history/remove":
-				w.Write([]byte(`{"deleted":{"movies":1}}`))
+				w.Write([]byte(`{"deleted":{"movies":1,"statuses":[]}}`))
 			default:
-				w.Write([]byte(`{"added":{"movies":1,"shows":0,"episodes":0},"not_found":{"movies":[],"shows":[]}}`))
+				// as Simkl answers today: "statuses" next to the counts
+				w.Write([]byte(`{"added":{"movies":1,"shows":0,"episodes":0,"statuses":[{"request":{"type":"movie","ids":{"tmdb":1}},` +
+					`"response":{"status":"completed","simkl_type":"movie","anime_type":null}}]},"not_found":{"movies":[],"shows":[],"episodes":[]}}`))
 			}
 		default:
 			w.WriteHeader(404)

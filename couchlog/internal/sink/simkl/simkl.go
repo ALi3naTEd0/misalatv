@@ -250,9 +250,18 @@ func body(e sink.Entry, withTime bool) map[string]any {
 	return map[string]any{"shows": []any{entry}}
 }
 
+// counts are the numbers in Simkl's "added" / "deleted". Only these: the
+// object also carries "statuses", a list of objects, so decoding it as a map
+// of numbers failed every send, after Simkl had already saved it.
+type counts struct {
+	Movies   int `json:"movies"`
+	Shows    int `json:"shows"`
+	Episodes int `json:"episodes"`
+}
+
 type syncResult struct {
-	Added    map[string]int `json:"added"`
-	Deleted  map[string]int `json:"deleted"`
+	Added    counts         `json:"added"`
+	Deleted  counts         `json:"deleted"`
 	NotFound map[string]any `json:"not_found"`
 }
 
@@ -265,7 +274,7 @@ func (r syncResult) notFound() bool {
 	return false
 }
 
-func sum(m map[string]int) int { return m["movies"] + m["shows"] + m["episodes"] }
+func sum(c counts) int { return c.Movies + c.Shows + c.Episodes }
 
 func failed(err error) sink.Result {
 	msg := "Simkl: " + err.Error()

@@ -135,3 +135,49 @@ func TestTMDBBadKey(t *testing.T) {
 		t.Errorf("err %v, want ErrBadKey", err)
 	}
 }
+
+// With Spanish set, a search also asks in English: each title carries its
+// English name, and a title only the English search found is added.
+func TestTMDBSearchAddsEnglishNames(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		lang := r.URL.Query().Get("language")
+		switch r.URL.Path {
+		case "/search/multi":
+			if lang == "en-US" {
+				w.Write([]byte(`{"results":[{"id":93405,"media_type":"tv","name":"Squid Game","original_name":"오징어 게임"},
+					{"id":7,"media_type":"movie","title":"Only In English"}]}`))
+				return
+			}
+			w.Write([]byte(`{"results":[{"id":93405,"media_type":"tv","name":"El juego del calamar","original_name":"오징어 게임"}]}`))
+		case "/tv/93405/season/1":
+			if lang == "en-US" {
+				w.Write([]byte(`{"episodes":[{"episode_number":1,"name":"Red Light, Green Light"}]}`))
+				return
+			}
+			w.Write([]byte(`{"episodes":[{"episode_number":1,"name":"Luz roja, luz verde","runtime":60}]}`))
+		default:
+			w.WriteHeader(404)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	ctx := context.Background()
+	c := &TMDB{Key: "k", BaseURL: srv.URL, Language: "es-MX"}
+	got, err := c.Search(ctx, "squid game")
+	if err != nil || len(got) != 2 || got[0].Title != "El juego del calamar" || got[0].EnglishTitle != "Squid Game" ||
+		got[1].TMDB != 7 || got[1].EnglishTitle != "Only In English" {
+		t.Fatalf("%+v %v", got, err)
+	}
+	if !got[0].Named("squid game") || !got[0].Named("el juego del calamar") {
+		t.Fatal("named by any of its names")
+	}
+	eps, err := c.Season(ctx, 93405, 1)
+	if err != nil || len(eps) != 1 || eps[0].Name != "Luz roja, luz verde" || eps[0].English != "Red Light, Green Light" || eps[0].Runtime != 60 {
+		t.Fatalf("%+v %v", eps, err)
+	}
+	// English set: one search, no second call.
+	en := &TMDB{Key: "k", BaseURL: srv.URL, Language: "en-US"}
+	got, _ = en.Search(ctx, "squid game")
+	if len(got) != 2 || got[0].EnglishTitle != "" {
+		t.Fatalf("english: %+v", got)
+	}
+}

@@ -156,7 +156,7 @@ func sharesAnyWord(t Title, words []string) bool {
 // (TMDB's search is loose).
 func sharesTerm(t Title, q string) bool {
 	nq := store.NormalizeTitle(q)
-	for _, n := range []string{t.Title, t.OriginalTitle} {
+	for _, n := range t.names() {
 		if nq != "" && strings.Contains(" "+store.NormalizeTitle(n)+" ", " "+nq+" ") {
 			return true
 		}
@@ -182,4 +182,11 @@ var commonWord = map[string]bool{
 	"extremo": true, "extreme": true, "historia": true, "history": true, "special": true, "especial": true,
 	"película": true, "pelicula": true, "original": true, "version": true, "versión": true, "trailer": true,
 	"misterio": true, "mystery": true, "secretos": true, "secrets": true, "nacional": true, "national": true,
+	// Portuguese, French, German, Italian
+	"episódio": true, "épisode": true, "capitolo": true, "chapitre": true, "stagione": true, "staffel": true,
+	"documentário": true, "documentaire": true, "documentario": true, "dokumentation": true,
+	"história": true, "histoire": true, "geschichte": true, "storia": true, "spécial": true, "speciale": true,
+	"mistério": true, "mystère": true, "segredos": true, "geheimnisse": true, "segreti": true,
+	"assassinato": true, "assassinat": true, "omicidio": true, "versão": true, "versione": true,
+	"originale": true, "nazionale": true, "nationale": true,
 }

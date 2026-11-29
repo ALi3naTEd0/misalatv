@@ -24,6 +24,11 @@ func TestParseEpisodeRef(t *testing.T) {
 		"Temporada 3 Episodio 10": {3, 10, ""},
 		"1x02 - Pilot":            {1, 2, "Pilot"},
 		"Season 2, Ep. 4 · Heist": {2, 4, "Heist"},
+		"Temporada 2 Episódio 3":  {2, 3, ""}, // Portuguese
+		"Saison 1 Épisode 4":      {1, 4, ""}, // French
+		"S1 É5 - Le départ":       {1, 5, "Le départ"},
+		"Staffel 3 Folge 7":       {3, 7, ""}, // German
+		"Stagione 2 Episodio 1":   {2, 1, ""}, // Italian
 	} {
 		s, e, rest, ok := parseEpisodeRef(in)
 		if !ok || s != want.s || e != want.e || rest != want.rest {
@@ -233,5 +238,49 @@ func TestAutoPlaceholderEpisodeIsNotAFilm(t *testing.T) {
 	// With no show by that name, the film is still found.
 	if it, how, _ := id.Auto(ctx, store.LocalUserID, hbo("Episode 1", "")); it == nil || it.TMDB != 497784 || how != ByMatch {
 		t.Fatalf("a film alone by its name: %+v %q", it, how)
+	}
+}
+
+func TestPlaceholderNamesInOtherLanguages(t *testing.T) {
+	for _, n := range []string{"Episode 1", "Episodio 2", "Episódio 3", "Épisode 4", "Folge 5", "Capitolo 6", "Chapitre 7"} {
+		if !rePlaceholder.MatchString(n) {
+			t.Errorf("%q is a placeholder", n)
+		}
+	}
+	for _, n := range []string{"Folgen", "The Episode", "Chapitre premier"} {
+		if rePlaceholder.MatchString(n) {
+			t.Errorf("%q is a real name", n)
+		}
+	}
+}
+
+// Your language is Spanish, the app publishes English (HBO Max in Mexico)
+// and the show is Korean: TMDB names it in Spanish and Korean, and its
+// English name is what matches. Its episode names too.
+func TestAutoEnglishNamesWhenYourLanguageIsAnother(t *testing.T) {
+	show := Title{Kind: Show, TMDB: 93405, Title: "El juego del calamar", OriginalTitle: "오징어 게임", EnglishTitle: "Squid Game",
+		Seasons: []Season{{1, 2}}}
+	cat := &fakeCatalog{
+		titles:   map[string]Title{"tv:93405": show},
+		searches: map[string][]Title{"Squid Game": {show}, "Red Light, Green Light": nil},
+		seasons: map[string][]Episode{"93405:1": {
+			{Number: 1, Name: "Luz roja, luz verde", English: "Red Light, Green Light"},
+			{Number: 2, Name: "Infierno", English: "Hell"}}},
+	}
+	id := &Identifier{Catalog: cat}
+	it, how, err := id.Auto(context.Background(), store.LocalUserID, hbo("Red Light, Green Light", "Squid Game"))
+	if err != nil || it == nil || it.TMDB != 93405 || it.Season != 1 || it.Episode != 1 || how != ByMatch {
+		t.Fatalf("want Squid Game S1E1 by its English names, got %+v %q %v", it, how, err)
+	}
+	// The Spanish names still match.
+	cat.searches["El juego del calamar"] = []Title{show}
+	it, _, _ = id.Auto(context.Background(), store.LocalUserID, hbo("Infierno", "El juego del calamar"))
+	if it == nil || it.Episode != 2 {
+		t.Fatalf("Spanish names: %+v", it)
+	}
+	// An episode name close to one in either language, but only one episode.
+	it, _, _ = id.Auto(context.Background(), store.LocalUserID, hbo("Red Light Green Light!", "Squid Game"))
+	if it == nil || it.Episode != 1 {
+		t.Fatalf("close English name: %+v", it)
 	}
 }

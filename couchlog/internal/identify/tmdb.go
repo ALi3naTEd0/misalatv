@@ -12,6 +12,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/ALi3naTEd0/couchlog/internal/store"
 )
 
 // DefaultKey is Couchlog's own TMDB key, put into release builds at compile
@@ -51,11 +53,27 @@ type cached struct {
 }
 
 func (c *TMDB) get(ctx context.Context, path string, params url.Values, out any) error {
+	return c.getIn(ctx, c.Language, path, params, out)
+}
+
+// english reports whether the configured language is English already (no
+// second lookup needed).
+func (c *TMDB) english() bool {
+	return c.Language == "" || strings.HasPrefix(strings.ToLower(c.Language), "en")
+}
+
+func (c *TMDB) getIn(ctx context.Context, lang, path string, params url.Values, out any) error {
 	if params == nil {
 		params = url.Values{}
+	} else {
+		cp := url.Values{}
+		for k, v := range params {
+			cp[k] = v
+		}
+		params = cp
 	}
-	if c.Language != "" {
-		params.Set("language", c.Language)
+	if lang != "" {
+		params.Set("language", lang)
 	}
 	bearer := strings.HasPrefix(c.Key, "eyJ") // a JWT: the v4 read token
 	if !bearer && c.Key != "" {
@@ -130,13 +148,17 @@ type Title struct {
 	TMDB          int
 	Title         string
 	OriginalTitle string
-	Year          int
-	Poster        string
-	Overview      string
-	IMDb          string // filled by Movie/Show, not by searches
-	TVDB          int
-	Runtime       int      // movie minutes, or the show's usual episode length
-	Seasons       []Season // shows only
+	// EnglishTitle is TMDB's English name when Language is another one:
+	// apps publish in the TV's language, in English (HBO Max in Mexico) or
+	// in the original, so a match by name counts any of the three.
+	EnglishTitle string
+	Year         int
+	Poster       string
+	Overview     string
+	IMDb         string // filled by Movie/Show, not by searches
+	TVDB         int
+	Runtime      int      // movie minutes, or the show's usual episode length
+	Seasons      []Season // shows only
 }
 
 // Season is a show's season as the show lists it.
@@ -149,7 +171,8 @@ type Season struct {
 type Episode struct {
 	Number  int
 	Name    string
-	Runtime int // minutes, 0 if TMDB has none yet
+	English string // the English name when Language is another one (see EnglishTitle)
+	Runtime int    // minutes, 0 if TMDB has none yet
 	AirDate string
 }
 
@@ -203,6 +226,45 @@ func (l listing) title(k Kind) Title {
 	return t
 }
 
+// names are every name the title goes by: yours, the original, English.
+func (t Title) names() []string {
+	out := []string{t.Title}
+	for _, n := range []string{t.OriginalTitle, t.EnglishTitle} {
+		if n != "" && n != t.Title {
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
+// Named reports whether one of the title's names, normalized, is want
+// (already normalized with store.NormalizeTitle).
+func (t Title) Named(want string) bool {
+	for _, n := range t.names() {
+		if store.NormalizeTitle(n) == want {
+			return true
+		}
+	}
+	return false
+}
+
+func (e Episode) names() []string {
+	if e.English != "" && e.English != e.Name {
+		return []string{e.Name, e.English}
+	}
+	return []string{e.Name}
+}
+
+// Named: the episode's name, in your language or English, is want.
+func (e Episode) Named(want string) bool {
+	for _, n := range e.names() {
+		if want != "" && store.NormalizeTitle(n) == want {
+			return true
+		}
+	}
+	return false
+}
+
 func yearOf(date string) int {
 	if len(date) >= 4 {
 		if y, err := strconv.Atoi(date[:4]); err == nil {
@@ -214,16 +276,42 @@ func yearOf(date string) int {
 
 // Search finds movies and shows by title (people and the rest are left out),
 // in TMDB's order, at most 10.
+// With a language other than English each title also carries its English
+// name, and titles found only by the English search come after.
 func (c *TMDB) Search(ctx context.Context, q string) ([]Title, error) {
-	var r struct{ Results []listing }
-	if err := c.get(ctx, "/search/multi", url.Values{"query": {q}, "include_adult": {"false"}}, &r); err != nil {
-		return nil, err
-	}
-	var out []Title
-	for _, l := range r.Results {
-		if (l.MediaType == "movie" || l.MediaType == "tv") && len(out) < 10 {
-			out = append(out, l.title(Kind(l.MediaType)))
+	params := url.Values{"query": {q}, "include_adult": {"false"}}
+	search := func(lang string) ([]Title, error) {
+		var r struct{ Results []listing }
+		if err := c.getIn(ctx, lang, "/search/multi", params, &r); err != nil {
+			return nil, err
 		}
+		var out []Title
+		for _, l := range r.Results {
+			if (l.MediaType == "movie" || l.MediaType == "tv") && len(out) < 10 {
+				out = append(out, l.title(Kind(l.MediaType)))
+			}
+		}
+		return out, nil
+	}
+	out, err := search(c.Language)
+	if err != nil || c.english() {
+		return out, err
+	}
+	en, err := search("en-US")
+	if err != nil {
+		return out, nil // the English names are a help, not a need
+	}
+	byID := map[string]int{}
+	for i, t := range out {
+		byID[fmt.Sprintf("%s:%d", t.Kind, t.TMDB)] = i
+	}
+	for _, t := range en {
+		if i, ok := byID[fmt.Sprintf("%s:%d", t.Kind, t.TMDB)]; ok {
+			out[i].EnglishTitle = t.Title
+			continue
+		}
+		t.EnglishTitle = t.Title
+		out = append(out, t)
 	}
 	return out, nil
 }
@@ -247,12 +335,30 @@ func (c *TMDB) Season(ctx context.Context, show, season int) ([]Episode, error) 
 			AirDate string `json:"air_date"`
 		}
 	}
-	if err := c.get(ctx, fmt.Sprintf("/tv/%d/season/%d", show, season), nil, &r); err != nil {
+	path := fmt.Sprintf("/tv/%d/season/%d", show, season)
+	if err := c.get(ctx, path, nil, &r); err != nil {
 		return nil, err
 	}
 	out := make([]Episode, len(r.Episodes))
 	for i, e := range r.Episodes {
 		out[i] = Episode{Number: e.Number, Name: e.Name, Runtime: e.Runtime, AirDate: e.AirDate}
+	}
+	if !c.english() {
+		var en struct {
+			Episodes []struct {
+				Number int    `json:"episode_number"`
+				Name   string `json:"name"`
+			}
+		}
+		if c.getIn(ctx, "en-US", path, nil, &en) == nil {
+			names := map[int]string{}
+			for _, e := range en.Episodes {
+				names[e.Number] = e.Name
+			}
+			for i := range out {
+				out[i].English = names[out[i].Number]
+			}
+		}
 	}
 	return out, nil
 }

@@ -33,10 +33,15 @@ var YouTubeMovieChannels = map[string]bool{
 
 var (
 	// "S02:E21 - Lauren", "S1 E2", "S01E02", "T1:E2", "Season 1: Episode 2",
-	// "Temporada 1 Episodio 2", "1x02"
-	reEpisodeRef = regexp.MustCompile(`(?i)(?:\b[st](\d{1,2})\s*[:.\-]?\s*e(?:p|pisode|pisodio)?\.?\s*(\d{1,3})\b|` +
-		`\b(?:season|temporada)\s*(\d{1,2})\s*[:,.\-]?\s*(?:episode|episodio|capítulo|cap\.?|ep\.?)\s*(\d{1,3})\b|\b(\d{1,2})x(\d{2,3})\b)`)
-	rePlaceholder = regexp.MustCompile(`(?i)^\s*(?:episode|episodio|capítulo|chapter|ep\.?)\s*\d+\s*$|^\s*(?:tba|tbd)?\s*$`)
+	// "Temporada 1 Episodio 2", "1x02"; also Portuguese (Temporada 1
+	// Episódio 2), French (Saison 1 Épisode 2, S1 É2), German (Staffel 1
+	// Folge 2, St. 1 F. 2 is too loose and left out) and Italian (Stagione 1
+	// Episodio 2).
+	reEpisodeRef = regexp.MustCompile(`(?i)(?:\b[st](\d{1,2})\s*[:.\-]?\s*[eé](?:p|pisode|pisodio|pisódio)?\.?\s*(\d{1,3})\b|` +
+		`\b(?:season|temporada|saison|staffel|stagione)\s*(\d{1,2})\s*[:,.\-]?\s*` +
+		`(?:episode|episodio|episódio|épisode|capítulo|cap\.?|ep\.?|folge|puntata)\s*(\d{1,3})\b|\b(\d{1,2})x(\d{2,3})\b)`)
+	// "Episode 1" and its kin: a name TMDB gives before the real one is known.
+	rePlaceholder = regexp.MustCompile(`(?i)^\s*(?:episode|episodio|episódio|épisode|capítulo|capitolo|chapitre|chapter|folge|puntata|ep\.?)\s*\d+\s*$|^\s*(?:tba|tbd)?\s*$`)
 )
 
 // parseEpisodeRef finds a season/episode reference and returns the text
@@ -246,7 +251,7 @@ func (id *Identifier) episodeOfNamesake(ctx context.Context, name, epName string
 	want := store.NormalizeTitle(name)
 	var hit *model.Item
 	for _, t := range found {
-		if t.Kind != Show || (store.NormalizeTitle(t.Title) != want && store.NormalizeTitle(t.OriginalTitle) != want) {
+		if t.Kind != Show || !t.Named(want) {
 			continue
 		}
 		s, e, ok, _, err := id.byName(ctx, t.TMDB, epName)
@@ -278,7 +283,7 @@ func (id *Identifier) unknownShow(ctx context.Context, sub string) bool {
 	}
 	want := store.NormalizeTitle(sub)
 	for _, t := range found {
-		if t.Kind == Show && (store.NormalizeTitle(t.Title) == want || store.NormalizeTitle(t.OriginalTitle) == want) {
+		if t.Kind == Show && t.Named(want) {
 			return false
 		}
 	}
@@ -296,7 +301,7 @@ func (id *Identifier) Unique(ctx context.Context, n string, k Kind, year int) (*
 	want := store.NormalizeTitle(n)
 	var hits []*Title
 	for i, t := range found {
-		if t.Kind == k && (store.NormalizeTitle(t.Title) == want || store.NormalizeTitle(t.OriginalTitle) == want) {
+		if t.Kind == k && t.Named(want) {
 			hits = append(hits, &found[i])
 		}
 	}
@@ -394,7 +399,7 @@ func (id *Identifier) numberOrName(ctx context.Context, show, season, episode in
 	}
 	var hits []int
 	for _, e := range eps {
-		if store.NormalizeTitle(e.Name) == want {
+		if e.Named(want) {
 			hits = append(hits, e.Number)
 		}
 	}
@@ -439,21 +444,30 @@ func (id *Identifier) byName(ctx context.Context, show int, name string) (season
 			return 0, 0, false, false, err
 		}
 		for _, e := range eps {
-			if !rePlaceholder.MatchString(e.Name) {
-				placeholders = false
-				all = append(all, cand{ref{se.Number, e.Number}, store.NormalizeTitle(e.Name)})
+			for _, n := range e.names() {
+				if !rePlaceholder.MatchString(n) {
+					placeholders = false
+					all = append(all, cand{ref{se.Number, e.Number}, store.NormalizeTitle(n)})
+				}
 			}
-			if want != "" && store.NormalizeTitle(e.Name) == want {
+			if want != "" && e.Named(want) {
 				named = append(named, ref{se.Number, e.Number})
 			}
 		}
 	}
 	if len(named) == 0 && want != "" && !placeholders {
-		best, second, at := 0.0, 0.0, ref{}
+		// best per episode first: its two names (yours, English) are one
+		// candidate, not two competing ones
+		score := map[ref]float64{}
 		for _, c := range all {
-			r := titleSimilarity(want, c.name)
+			if r := titleSimilarity(want, c.name); r > score[c.ref] {
+				score[c.ref] = r
+			}
+		}
+		best, second, at := 0.0, 0.0, ref{}
+		for rf, r := range score {
 			if r > best {
-				best, second, at = r, best, c.ref
+				best, second, at = r, best, rf
 			} else if r > second {
 				second = r
 			}
