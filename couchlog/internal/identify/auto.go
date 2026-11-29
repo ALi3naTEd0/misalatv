@@ -180,7 +180,9 @@ func (id *Identifier) Auto(ctx context.Context, userID int64, s *model.Session) 
 	if err != nil {
 		return nil, "", err
 	}
-	if mv != nil && (sub == "" || id.unknownShow(ctx, sub)) {
+	// "Episode 1" over a show's name is a new series' unnamed episode, never
+	// the film that happens to be called that.
+	if mv != nil && (sub == "" || (!rePlaceholder.MatchString(title) && id.unknownShow(ctx, sub))) {
 		it, err := id.Item(ctx, Movie, mv.TMDB, 0, 0)
 		if err != nil {
 			return nil, "", err
@@ -229,11 +231,21 @@ func (id *Identifier) Auto(ctx context.Context, userID int64, s *model.Session) 
 	return nil, "", nil
 }
 
-// unknownShow reports that a subtitle does not name a show (so a title that
-// is also a film's name is that film, not an episode called like it).
+// unknownShow reports that a subtitle names no show at all (so a title that
+// is also a film's name is that film, not an episode called like it). Two
+// shows with that name still name a show: it is not unknown, only ambiguous.
 func (id *Identifier) unknownShow(ctx context.Context, sub string) bool {
-	show, err := id.Unique(ctx, sub, Show, 0)
-	return err == nil && show == nil
+	found, err := id.Catalog.Search(ctx, sub)
+	if err != nil {
+		return false
+	}
+	want := store.NormalizeTitle(sub)
+	for _, t := range found {
+		if t.Kind == Show && (store.NormalizeTitle(t.Title) == want || store.NormalizeTitle(t.OriginalTitle) == want) {
+			return false
+		}
+	}
+	return true
 }
 
 // Unique is the only TMDB title of that kind whose name (or original name)

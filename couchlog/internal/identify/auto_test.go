@@ -193,3 +193,30 @@ func TestAutoAliasForAShowNameGuessesTheEpisode(t *testing.T) {
 		t.Errorf("%+v %q %v", it, how, err)
 	}
 }
+
+// HBO publishes a new series' unnamed episode as "Episode 1 / Stalked". A
+// film called "Episode 1" is not it, and neither is one when two shows are
+// called "Stalked" (ambiguous is not unknown).
+func TestAutoPlaceholderEpisodeIsNotAFilm(t *testing.T) {
+	film := Title{Kind: Movie, TMDB: 497784, Title: "Episode 1", Year: 2003}
+	stalkedFilm := Title{Kind: Movie, TMDB: 291625, Title: "Stalked", Year: 1994}
+	a := Title{Kind: Show, TMDB: 321615, Title: "Stalked", Year: 2026}
+	b := Title{Kind: Show, TMDB: 154808, Title: "Stalked", Year: 2018}
+	cat := &fakeCatalog{titles: map[string]Title{"movie:497784": film}, searches: map[string][]Title{
+		"Episode 1": {film}, "Stalked": {a, stalkedFilm, b},
+	}}
+	id := &Identifier{Catalog: cat}
+	ctx := context.Background()
+	if it, _, err := id.Auto(ctx, store.LocalUserID, hbo("Episode 1", "Stalked")); err != nil || it != nil {
+		t.Fatalf("placeholder taken for a film: %+v %v", it, err)
+	}
+	// Not a placeholder, but the subtitle names two shows: still not the film.
+	cat.searches["Pilot Night"] = []Title{{Kind: Movie, TMDB: 497784, Title: "Pilot Night"}}
+	if it, _, _ := id.Auto(ctx, store.LocalUserID, hbo("Pilot Night", "Stalked")); it != nil {
+		t.Fatalf("ambiguous show treated as no show: %+v", it)
+	}
+	// With no show by that name, the film is still found.
+	if it, how, _ := id.Auto(ctx, store.LocalUserID, hbo("Episode 1", "")); it == nil || it.TMDB != 497784 || how != ByMatch {
+		t.Fatalf("a film alone by its name: %+v %q", it, how)
+	}
+}
