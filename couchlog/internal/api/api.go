@@ -35,6 +35,9 @@ type API struct {
 	Setup          SetupHooks
 	Log            *slog.Logger
 	Now            func() time.Time // tests set it
+	// LiveExtra adds what plays without a recorded session (Plex) to
+	// /api/v1/now; nil = none.
+	LiveExtra func(ctx context.Context) []Session
 }
 
 func (a *API) now() time.Time {
@@ -135,7 +138,15 @@ func (a *API) nowPlaying(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, err)
 		return
 	}
-	a.writeSessions(w, r.Context(), sessions, true)
+	out, err := a.sessionsView(r.Context(), sessions, true)
+	if err != nil {
+		a.fail(w, err)
+		return
+	}
+	if a.LiveExtra != nil { // what plays without a recorded session (Plex)
+		out.Sessions = append(out.Sessions, a.LiveExtra(r.Context())...)
+	}
+	writeJSON(w, out)
 }
 
 func (a *API) history(w http.ResponseWriter, r *http.Request) {
@@ -192,24 +203,31 @@ type Sessions struct {
 }
 
 func (a *API) writeSessions(w http.ResponseWriter, ctx context.Context, list []*model.Session, onlyShown bool) {
-	devs, err := a.Store.Devices(ctx, store.LocalUserID)
+	out, err := a.sessionsView(ctx, list, onlyShown)
 	if err != nil {
 		a.fail(w, err)
 		return
 	}
+	writeJSON(w, out)
+}
+
+func (a *API) sessionsView(ctx context.Context, list []*model.Session, onlyShown bool) (Sessions, error) {
 	out := Sessions{ServerTime: a.now(), Sessions: []Session{}}
+	devs, err := a.Store.Devices(ctx, store.LocalUserID)
+	if err != nil {
+		return out, err
+	}
 	for _, s := range list {
 		if onlyShown && s.Hidden != model.Shown {
 			continue
 		}
 		v, err := a.view(ctx, s, devs)
 		if err != nil {
-			a.fail(w, err)
-			return
+			return out, err
 		}
 		out.Sessions = append(out.Sessions, v)
 	}
-	writeJSON(w, out)
+	return out, nil
 }
 
 func (a *API) fail(w http.ResponseWriter, err error) {

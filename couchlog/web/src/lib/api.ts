@@ -49,6 +49,9 @@ export interface Session {
   progress?: number
   ends_at?: string
   auto_next_from?: number
+  /** Not recorded but read live from a source ("plex", id 0): cannot be identified or hidden. */
+  live?: string
+  paused?: boolean
 }
 
 export interface Sessions { server_time: string; sessions: Session[] }

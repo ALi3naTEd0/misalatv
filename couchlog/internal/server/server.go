@@ -47,6 +47,8 @@ type Server struct {
 	Version string
 
 	mu        sync.Mutex
+	plex      *plex.Client // set by Run when Plex is configured
+	plexNow   plexNow
 	splitDone map[string]bool // Netflix splits already made (session/entry)
 	nf        *netflix.Client // the Netflix connection, when Netflix is on
 	trackers  []deviceTracker // one per TV or box, guarded by mu
@@ -157,6 +159,9 @@ func (s *Server) Run(ctx context.Context) error {
 			}
 			c := &plex.Client{URL: p.URL, Token: token, AccountID: p.Account, User: p.User, DeviceID: id, DBPath: db}
 			plexClient = c
+			s.mu.Lock()
+			s.plex = c
+			s.mu.Unlock()
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
@@ -259,8 +264,8 @@ func (s *Server) nowPlaying(ctx context.Context, order []deviceTracker, px *plex
 	if px == nil {
 		return nil
 	}
-	now, err := px.NowPlaying(ctx)
-	if err != nil || len(now) == 0 {
+	now := s.plexPlaying(ctx)
+	if len(now) == 0 {
 		return nil
 	}
 	p := now[0]
@@ -588,6 +593,7 @@ func (s *Server) serveHTTP(ctx context.Context, wg *sync.WaitGroup, addr string)
 	a.Devices = api.DeviceHooks{States: s.DeviceStates, Scan: s.Scan, Add: s.AddDevice,
 		ConnectNetflix: s.ConnectNetflix, NetflixStatus: s.NetflixStatus}
 	a.Setup = api.SetupHooks{Needed: s.SetupNeeded, State: s.SetupState, Apply: s.ApplySetup}
+	a.LiveExtra = s.PlexSessions
 	if nf := s.nf; nf != nil {
 		a.NetflixProfile = func(ctx context.Context) (string, error) {
 			p, err := nf.Profile(ctx)

@@ -23,7 +23,7 @@
   <div class="inner">
   <header>
     <div class="when">
-      {#if session}<span class="live"><span class="dot"></span>NOW PLAYING</span>{/if}
+      {#if session}<span class="live"><span class="dot"></span>{session.paused ? 'PAUSED' : 'NOW PLAYING'}</span>{/if}
       {moment(clock.now)}
     </div>
   </header>
@@ -65,10 +65,12 @@
             </div>
           </div>
         {/if}
-        {#if it && sinksLine}<div class="dest">Goes to {sinksLine} when it ends</div>{/if}
+        {#if it && sinksLine}<div class="dest">{session.live === 'plex' ? `Plex adds it to your history when it ends; then it goes to ${sinksLine}` : `Goes to ${sinksLine} when it ends`}</div>{/if}
 
         <div class="acts">
-          <button class="primary" onclick={() => session && identify(session)}>{it ? 'Not this? Change' : 'Identify'}</button>
+          {#if !session.live}
+            <button class="primary" onclick={() => session && identify(session)}>{it ? 'Not this? Change' : 'Identify'}</button>
+          {/if}
           {#if it}<SiteLinks links={it.links} size={32} />{/if}
         </div>
       </div>

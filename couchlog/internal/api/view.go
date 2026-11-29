@@ -33,6 +33,10 @@ type Session struct {
 	// plus what is left. Only for an open session with a known runtime.
 	EndsAt       *time.Time `json:"ends_at,omitempty"`
 	AutoNextFrom *int64     `json:"auto_next_from,omitempty"`
+	// Live says the session is not recorded (ID 0) but read live from a
+	// source: "plex". It cannot be identified or hidden; the source knows it.
+	Live   string `json:"live,omitempty"`
+	Paused bool   `json:"paused,omitempty"`
 }
 
 // App is the app that played it.

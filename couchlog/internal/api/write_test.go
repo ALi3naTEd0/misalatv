@@ -227,3 +227,22 @@ func TestAddServiceByHand(t *testing.T) {
 		t.Errorf("custom: %+v", s.Services)
 	}
 }
+
+// What Plex plays has no recorded session; /now still shows it, after the
+// TV's, marked live so it is not identified or hidden.
+func TestNowIncludesLivePlex(t *testing.T) {
+	a, _, _ := rig(t)
+	rec := do(a, "GET", "/api/v1/now", "")
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"sessions":[]`) {
+		t.Fatalf("nothing open, nothing live: %d %s", rec.Code, rec.Body)
+	}
+	a.LiveExtra = func(context.Context) []Session {
+		return []Session{{App: App{ID: "plex", Name: "Plex"}, Device: Device{Name: "TV Box"}, Live: "plex", Open: true,
+			Items: []Item{{Kind: "episode", Title: "Crime Scene Raw", Season: 1, Episode: 14}}}}
+	}
+	rec = do(a, "GET", "/api/v1/now", "")
+	body := rec.Body.String()
+	if rec.Code != 200 || !strings.Contains(body, `"live":"plex"`) || !strings.Contains(body, `"title":"Crime Scene Raw"`) {
+		t.Fatalf("%d %s", rec.Code, body)
+	}
+}
