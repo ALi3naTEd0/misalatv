@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strings"
 	"sync"
 
 	"github.com/ALi3naTEd0/couchlog/internal/identify"
@@ -92,8 +93,12 @@ func through[T any](c *Cache, ctx context.Context, k string, fetch func() (T, er
 	return v, nil
 }
 
+// langs keys an answer by the hint's languages too: the same season gives
+// more names when Auto matches Korean text.
+func langs(ctx context.Context) string { return strings.Join(identify.HintLanguages(ctx), ",") }
+
 func (c *Cache) Search(ctx context.Context, q string) ([]identify.Title, error) {
-	return through(c, ctx, "search:"+q, func() ([]identify.Title, error) { return c.Inner.Search(ctx, q) })
+	return through(c, ctx, "search:"+langs(ctx)+":"+q, func() ([]identify.Title, error) { return c.Inner.Search(ctx, q) })
 }
 
 func (c *Cache) Get(ctx context.Context, k identify.Kind, id int) (identify.Title, error) {
@@ -101,7 +106,7 @@ func (c *Cache) Get(ctx context.Context, k identify.Kind, id int) (identify.Titl
 }
 
 func (c *Cache) Season(ctx context.Context, show, season int) ([]identify.Episode, error) {
-	return through(c, ctx, fmt.Sprintf("season:%d:%d", show, season), func() ([]identify.Episode, error) {
+	return through(c, ctx, fmt.Sprintf("season:%s:%d:%d", langs(ctx), show, season), func() ([]identify.Episode, error) {
 		return c.Inner.Season(ctx, show, season)
 	})
 }
@@ -117,4 +122,13 @@ func (c *Cache) Providers(ctx context.Context, k identify.Kind, id int) (map[str
 		return nil, identify.ErrNotFound
 	}
 	return through(c, ctx, fmt.Sprintf("providers:%s:%d", k, id), func() (map[string][]int, error) { return pc.Providers(ctx, k, id) })
+}
+
+// AltTitles passes through when the catalog has them (TMDB does).
+func (c *Cache) AltTitles(ctx context.Context, k identify.Kind, id int) ([]string, error) {
+	ac, ok := c.Inner.(identify.AltTitleCatalog)
+	if !ok {
+		return nil, identify.ErrNotFound
+	}
+	return through(c, ctx, fmt.Sprintf("alt:%s:%d", k, id), func() ([]string, error) { return ac.AltTitles(ctx, k, id) })
 }

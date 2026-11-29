@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -148,17 +149,19 @@ type Title struct {
 	TMDB          int
 	Title         string
 	OriginalTitle string
-	// EnglishTitle is TMDB's English name when Language is another one:
-	// apps publish in the TV's language, in English (HBO Max in Mexico) or
-	// in the original, so a match by name counts any of the three.
-	EnglishTitle string
-	Year         int
-	Poster       string
-	Overview     string
-	IMDb         string // filled by Movie/Show, not by searches
-	TVDB         int
-	Runtime      int      // movie minutes, or the show's usual episode length
-	Seasons      []Season // shows only
+	// AltNames are its names in other languages than Language: English, and
+	// the language of the text searched for when it is in another alphabet
+	// (Japanese for "ブレイキング・バッド"). Apps publish in the TV's language, in
+	// English (HBO Max in Mexico) or in the original, so a match by name
+	// counts any of them.
+	AltNames []string
+	Year     int
+	Poster   string
+	Overview string
+	IMDb     string // filled by Movie/Show, not by searches
+	TVDB     int
+	Runtime  int      // movie minutes, or the show's usual episode length
+	Seasons  []Season // shows only
 }
 
 // Season is a show's season as the show lists it.
@@ -169,11 +172,11 @@ type Season struct {
 
 // Episode is one episode of a season.
 type Episode struct {
-	Number  int
-	Name    string
-	English string // the English name when Language is another one (see EnglishTitle)
-	Runtime int    // minutes, 0 if TMDB has none yet
-	AirDate string
+	Number   int
+	Name     string
+	AltNames []string // its names in other languages (see Title.AltNames)
+	Runtime  int      // minutes, 0 if TMDB has none yet
+	AirDate  string
 }
 
 type listing struct {
@@ -226,15 +229,19 @@ func (l listing) title(k Kind) Title {
 	return t
 }
 
-// names are every name the title goes by: yours, the original, English.
+// names are every name the title goes by: yours, the original, the others.
 func (t Title) names() []string {
-	out := []string{t.Title}
-	for _, n := range []string{t.OriginalTitle, t.EnglishTitle} {
-		if n != "" && n != t.Title {
-			out = append(out, n)
+	return addNames([]string{t.Title}, append([]string{t.OriginalTitle}, t.AltNames...)...)
+}
+
+// addNames appends the names not there yet.
+func addNames(have []string, more ...string) []string {
+	for _, n := range more {
+		if n != "" && !slices.Contains(have, n) {
+			have = append(have, n)
 		}
 	}
-	return out
+	return have
 }
 
 // Named reports whether one of the title's names, normalized, is want
@@ -248,14 +255,9 @@ func (t Title) Named(want string) bool {
 	return false
 }
 
-func (e Episode) names() []string {
-	if e.English != "" && e.English != e.Name {
-		return []string{e.Name, e.English}
-	}
-	return []string{e.Name}
-}
+func (e Episode) names() []string { return addNames([]string{e.Name}, e.AltNames...) }
 
-// Named: the episode's name, in your language or English, is want.
+// Named: one of the episode's names, in any language asked, is want.
 func (e Episode) Named(want string) bool {
 	for _, n := range e.names() {
 		if want != "" && store.NormalizeTitle(n) == want {
@@ -276,8 +278,8 @@ func yearOf(date string) int {
 
 // Search finds movies and shows by title (people and the rest are left out),
 // in TMDB's order, at most 10.
-// With a language other than English each title also carries its English
-// name, and titles found only by the English search come after.
+// Each title also carries its names in the other languages asked (see
+// extraLanguages), and titles only those searches found come after.
 func (c *TMDB) Search(ctx context.Context, q string) ([]Title, error) {
 	params := url.Values{"query": {q}, "include_adult": {"false"}}
 	search := func(lang string) ([]Title, error) {
@@ -294,26 +296,51 @@ func (c *TMDB) Search(ctx context.Context, q string) ([]Title, error) {
 		return out, nil
 	}
 	out, err := search(c.Language)
-	if err != nil || c.english() {
-		return out, err
-	}
-	en, err := search("en-US")
 	if err != nil {
-		return out, nil // the English names are a help, not a need
+		return nil, err
 	}
 	byID := map[string]int{}
 	for i, t := range out {
 		byID[fmt.Sprintf("%s:%d", t.Kind, t.TMDB)] = i
 	}
-	for _, t := range en {
-		if i, ok := byID[fmt.Sprintf("%s:%d", t.Kind, t.TMDB)]; ok {
-			out[i].EnglishTitle = t.Title
-			continue
+	for _, lang := range c.extraLanguages(ctx, q) {
+		more, err := search(lang)
+		if err != nil {
+			continue // other names are a help, not a need
 		}
-		t.EnglishTitle = t.Title
-		out = append(out, t)
+		for _, t := range more {
+			k := fmt.Sprintf("%s:%d", t.Kind, t.TMDB)
+			if i, ok := byID[k]; ok {
+				out[i].AltNames = addNames(out[i].AltNames, t.Title)
+				continue
+			}
+			byID[k] = len(out)
+			out = append(out, t)
+		}
 	}
 	return out, nil
+}
+
+// extraLanguages are the languages to ask TMDB in besides yours: English
+// (unless it is yours), and the languages of the text's alphabet, from the
+// text searched for and the hint Auto is matching (see WithHint).
+func (c *TMDB) extraLanguages(ctx context.Context, text string) []string {
+	var out []string
+	add := func(l string) {
+		if l != "" && !strings.EqualFold(l, c.Language) && !slices.Contains(out, l) {
+			out = append(out, l)
+		}
+	}
+	if !c.english() {
+		add("en-US")
+	}
+	for _, l := range TextLanguages(text) {
+		add(l)
+	}
+	for _, l := range HintLanguages(ctx) {
+		add(l)
+	}
+	return out
 }
 
 // Get returns one movie or show with its external IDs (and seasons, for a show).
@@ -343,21 +370,57 @@ func (c *TMDB) Season(ctx context.Context, show, season int) ([]Episode, error) 
 	for i, e := range r.Episodes {
 		out[i] = Episode{Number: e.Number, Name: e.Name, Runtime: e.Runtime, AirDate: e.AirDate}
 	}
-	if !c.english() {
-		var en struct {
+	for _, lang := range c.extraLanguages(ctx, "") {
+		var more struct {
 			Episodes []struct {
 				Number int    `json:"episode_number"`
 				Name   string `json:"name"`
 			}
 		}
-		if c.getIn(ctx, "en-US", path, nil, &en) == nil {
-			names := map[int]string{}
-			for _, e := range en.Episodes {
-				names[e.Number] = e.Name
-			}
-			for i := range out {
-				out[i].English = names[out[i].Number]
-			}
+		if c.getIn(ctx, lang, path, nil, &more) != nil {
+			continue
+		}
+		names := map[int]string{}
+		for _, e := range more.Episodes {
+			names[e.Number] = e.Name
+		}
+		for i := range out {
+			out[i].AltNames = addNames(out[i].AltNames, names[out[i].Number])
+		}
+	}
+	return out, nil
+}
+
+// AltTitleCatalog also knows every other name a title goes by. *TMDB is one.
+type AltTitleCatalog interface {
+	AltTitles(ctx context.Context, k Kind, id int) ([]string, error)
+}
+
+// AltTitles are a title's alternative titles (by country) and its names in
+// every translation TMDB has.
+func (c *TMDB) AltTitles(ctx context.Context, k Kind, id int) ([]string, error) {
+	var alt struct {
+		Titles  []struct{ Title string } `json:"titles"`  // movies
+		Results []struct{ Title string } `json:"results"` // shows
+	}
+	if err := c.getIn(ctx, "", fmt.Sprintf("/%s/%d/alternative_titles", k, id), nil, &alt); err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, t := range append(alt.Titles, alt.Results...) {
+		out = addNames(out, t.Title)
+	}
+	var tr struct {
+		Translations []struct {
+			Data struct {
+				Title string `json:"title"` // movies
+				Name  string `json:"name"`  // shows
+			} `json:"data"`
+		} `json:"translations"`
+	}
+	if c.getIn(ctx, "", fmt.Sprintf("/%s/%d/translations", k, id), nil, &tr) == nil {
+		for _, t := range tr.Translations {
+			out = addNames(out, t.Data.Title, t.Data.Name)
 		}
 	}
 	return out, nil

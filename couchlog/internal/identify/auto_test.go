@@ -258,14 +258,14 @@ func TestPlaceholderNamesInOtherLanguages(t *testing.T) {
 // and the show is Korean: TMDB names it in Spanish and Korean, and its
 // English name is what matches. Its episode names too.
 func TestAutoEnglishNamesWhenYourLanguageIsAnother(t *testing.T) {
-	show := Title{Kind: Show, TMDB: 93405, Title: "El juego del calamar", OriginalTitle: "오징어 게임", EnglishTitle: "Squid Game",
+	show := Title{Kind: Show, TMDB: 93405, Title: "El juego del calamar", OriginalTitle: "오징어 게임", AltNames: []string{"Squid Game"},
 		Seasons: []Season{{1, 2}}}
 	cat := &fakeCatalog{
 		titles:   map[string]Title{"tv:93405": show},
 		searches: map[string][]Title{"Squid Game": {show}, "Red Light, Green Light": nil},
 		seasons: map[string][]Episode{"93405:1": {
-			{Number: 1, Name: "Luz roja, luz verde", English: "Red Light, Green Light"},
-			{Number: 2, Name: "Infierno", English: "Hell"}}},
+			{Number: 1, Name: "Luz roja, luz verde", AltNames: []string{"Red Light, Green Light"}},
+			{Number: 2, Name: "Infierno", AltNames: []string{"Hell"}}}},
 	}
 	id := &Identifier{Catalog: cat}
 	it, how, err := id.Auto(context.Background(), store.LocalUserID, hbo("Red Light, Green Light", "Squid Game"))

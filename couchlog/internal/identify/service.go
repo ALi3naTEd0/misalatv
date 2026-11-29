@@ -116,6 +116,7 @@ func searchTerms(title string) []string {
 		}
 		out = append(out, s)
 	}
+	title = foldText(title) // "：" is ":"
 	add(title)
 	for _, sep := range []string{":", " - ", " – ", " | "} {
 		if strings.Contains(title, sep) {
@@ -131,15 +132,34 @@ func searchTerms(title string) []string {
 }
 
 // distinctiveWords are a title's long words that are not everyday ones:
-// names, mostly, which translations keep.
+// names, mostly, which translations keep. A word's marks (Thai and
+// Devanagari vowels, accents) are part of it. Chinese, Japanese, Korean and
+// Thai pack more into a letter: three make a word long, elsewhere seven.
 func distinctiveWords(title string) []string {
 	var out []string
-	for _, w := range strings.FieldsFunc(title, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }) {
-		if len([]rune(w)) >= 7 && !commonWord[strings.ToLower(w)] {
+	inWord := func(r rune) bool {
+		return unicode.IsLetter(r) || unicode.IsDigit(r) || unicode.In(r, unicode.Mn, unicode.Mc)
+	}
+	for _, w := range strings.FieldsFunc(foldText(title), func(r rune) bool { return !inWord(r) }) {
+		letters, dense := 0, false
+		for _, r := range w {
+			if unicode.IsLetter(r) {
+				letters++
+			}
+			dense = dense || denseScript(r)
+		}
+		long := letters >= 7 || (dense && letters >= 3)
+		if long && !commonWord[strings.ToLower(w)] {
 			out = append(out, w)
 		}
 	}
 	return out
+}
+
+// denseScript: a letter of an alphabet where a word is a few letters, often
+// written without spaces (Chinese, Japanese, Korean, Thai).
+func denseScript(r rune) bool {
+	return unicode.In(r, unicode.Han, unicode.Hiragana, unicode.Katakana, unicode.Hangul, unicode.Thai)
 }
 
 // sharesAnyWord: the candidate's name has one of these words whole.
@@ -154,10 +174,17 @@ func sharesAnyWord(t Title, words []string) bool {
 
 // sharesTerm: the candidate's name really contains the searched words
 // (TMDB's search is loose).
+// Written without spaces (Chinese, Japanese, Thai), a word is found inside
+// the name; elsewhere it must be a whole word.
 func sharesTerm(t Title, q string) bool {
 	nq := store.NormalizeTitle(q)
+	if nq == "" {
+		return false
+	}
+	nospace := strings.IndexFunc(nq, denseScript) >= 0
 	for _, n := range t.names() {
-		if nq != "" && strings.Contains(" "+store.NormalizeTitle(n)+" ", " "+nq+" ") {
+		nn := store.NormalizeTitle(n)
+		if nospace && strings.Contains(nn, nq) || strings.Contains(" "+nn+" ", " "+nq+" ") {
 			return true
 		}
 	}
@@ -189,4 +216,9 @@ var commonWord = map[string]bool{
 	"mistério": true, "mystère": true, "segredos": true, "geheimnisse": true, "segreti": true,
 	"assassinato": true, "assassinat": true, "omicidio": true, "versão": true, "versione": true,
 	"originale": true, "nazionale": true, "nationale": true,
+	// other alphabets: documentary, series, film, season, episode, special
+	"ドキュメンタリー": true, "シリーズ": true, "スペシャル": true, "纪录片": true, "紀錄片": true, "電視劇": true, "电视剧": true,
+	"다큐멘터리": true, "스페셜": true, "документальный": true, "документальная": true, "сериал": true, "специальный": true,
+	"الوثائقي": true, "وثائقي": true, "المسلسل": true, "الموسم": true, "الحلقة": true, "ντοκιμαντέρ": true, "επεισόδιο": true,
+	"สารคดี": true, "ซีซั่น": true, "डॉक्यूमेंट्री": true,
 }

@@ -192,26 +192,59 @@ func currentItems(ctx context.Context, tx *sql.Tx, sessionID int64) ([]model.Ite
 	return out, rows.Err()
 }
 
-// NormalizeTitle is how aliases compare titles: case, accents, punctuation
-// and spacing do not matter ("Les Enfants vont bien!" = "les enfants vont bien").
+// NormalizeTitle is how titles are compared: case, accents, punctuation
+// and spacing do not matter ("Les Enfants vont bien!" = "les enfants vont
+// bien"), in any alphabet:
+//
+//   - full-width letters and digits (Japanese and Chinese TVs) are the plain
+//     ones: "Ｓ０１" = "s01"; so are other digits: "٢" = "2";
+//   - accents go only on Latin and Greek letters. Elsewhere the marks are
+//     part of the letter: ガ is not カ, й is not и (ё is е, as Russian
+//     usually writes it), and Thai or Devanagari vowels stay.
 func NormalizeTitle(t string) string {
 	var b strings.Builder
 	space := false
+	stripMarks := false // the letter before was one whose accents do not count
 	// "&" and "and" are the same title ("Laurie & Jessie" / "Laurie and Jessie").
-	for _, r := range norm.NFD.String(strings.ReplaceAll(t, "&", " and ")) {
+	t = strings.NewReplacer("&", " and ", "ё", "е", "Ё", "Е").Replace(t)
+	for _, r := range norm.NFD.String(norm.NFKC.String(t)) {
 		switch {
-		case unicode.Is(unicode.Mn, r): // combining accent
-		case unicode.IsLetter(r) || unicode.IsDigit(r):
+		case unicode.Is(unicode.Mn, r) || unicode.Is(unicode.Mc, r):
+			if !stripMarks {
+				b.WriteRune(r)
+			}
+		case unicode.IsDigit(r):
+			if space && b.Len() > 0 {
+				b.WriteByte(' ')
+			}
+			space, stripMarks = false, false
+			b.WriteRune(asciiDigit(r))
+		case unicode.IsLetter(r):
 			if space && b.Len() > 0 {
 				b.WriteByte(' ')
 			}
 			space = false
+			stripMarks = unicode.In(r, unicode.Latin, unicode.Greek)
 			b.WriteRune(unicode.ToLower(r))
 		default:
-			space = true
+			space, stripMarks = true, false
 		}
 	}
-	return b.String()
+	return norm.NFC.String(b.String())
+}
+
+// asciiDigit is a decimal digit of any script as 0-9 ("٣", "३" → "3").
+func asciiDigit(r rune) rune {
+	if r >= '0' && r <= '9' {
+		return r
+	}
+	// Unicode keeps each script's digits in runs of ten from its zero.
+	for z := r; z >= r-9; z-- {
+		if !unicode.IsDigit(z) {
+			return '0' + (r - z - 1)
+		}
+	}
+	return r
 }
 
 // SaveAlias remembers that what appID (or any app, "") calls a.MatchTitle

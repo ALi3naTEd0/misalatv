@@ -7,6 +7,9 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
+
+	"golang.org/x/text/unicode/norm"
 
 	"github.com/ALi3naTEd0/couchlog/internal/model"
 	"github.com/ALi3naTEd0/couchlog/internal/store"
@@ -31,40 +34,104 @@ var YouTubeMovieChannels = map[string]bool{
 	"filmes e séries do youtube":    true,
 }
 
-var (
-	// "S02:E21 - Lauren", "S1 E2", "S01E02", "T1:E2", "Season 1: Episode 2",
-	// "Temporada 1 Episodio 2", "1x02"; also Portuguese (Temporada 1
-	// Episódio 2), French (Saison 1 Épisode 2, S1 É2), German (Staffel 1
-	// Folge 2, St. 1 F. 2 is too loose and left out) and Italian (Stagione 1
-	// Episodio 2).
-	reEpisodeRef = regexp.MustCompile(`(?i)(?:\b[st](\d{1,2})\s*[:.\-]?\s*[eé](?:p|pisode|pisodio|pisódio)?\.?\s*(\d{1,3})\b|` +
-		`\b(?:season|temporada|saison|staffel|stagione)\s*(\d{1,2})\s*[:,.\-]?\s*` +
-		`(?:episode|episodio|episódio|épisode|capítulo|cap\.?|ep\.?|folge|puntata)\s*(\d{1,3})\b|\b(\d{1,2})x(\d{2,3})\b)`)
-	// "Episode 1" and its kin: a name TMDB gives before the real one is known.
-	rePlaceholder = regexp.MustCompile(`(?i)^\s*(?:episode|episodio|episódio|épisode|capítulo|capitolo|chapitre|chapter|folge|puntata|ep\.?)\s*\d+\s*$|^\s*(?:tba|tbd)?\s*$`)
+// Season and episode words, by language. A word may start with a letter
+// RE2's \b does not see (é, ö), so a reference starts after the beginning or
+// any character that is not a letter or digit.
+const (
+	seasonWords  = `season|temporada|saison|staffel|stagione|sezon|seizoen|säsong|sæson|sesong|kausi|évad|sezóna|сезон|σεζόν|σαιζόν`
+	episodeWords = `episode|episodio|episódio|épisode|capítulo|cap\.?|ep\.?|folge|puntata|bölüm|aflevering|avsnitt|afsnit|jakso|` +
+		`odcinek|epizod|epizód|rész|díl|серия|эпизод|серія|епізод|επεισόδιο`
+	nb = `(?:^|[^\pL\pN])` // not inside a word
 )
+
+var (
+	// Everywhere a season and an episode are written down: "S02:E21 - Lauren",
+	// "S1 E2", "S01E02", "T1:E2", "S1 É5", "1x02", "Season 1: Episode 2" and
+	// its kin in Spanish, Portuguese, French, German, Italian, Turkish, Dutch,
+	// Nordic, Polish, Hungarian, Czech, Russian, Ukrainian and Greek ("1 сезон
+	// 2 серия" too), Chinese and Japanese ("第2季 第5集", "シーズン1 第3話"),
+	// Korean ("시즌 2 4화"), Arabic ("الموسم 2 الحلقة 3"), Hebrew ("עונה 1 פרק 2"),
+	// Thai ("ซีซั่น 1 ตอนที่ 2") and Hindi ("सीज़न 1 एपिसोड 2"). The text is
+	// folded first (foldText): full-width and other digits are 0-9.
+	reEpisodeRef = regexp.MustCompile(`(?i)(?:` + strings.Join([]string{
+		nb + `[st](\d{1,2})\s*[:.\-]?\s*[eé](?:p|pisode|pisodio|pisódio)?\.?\s*(\d{1,3})\b`,
+		nb + `(?:` + seasonWords + `)\s*(\d{1,2})\s*[:,.\-]?\s*(?:` + episodeWords + `)\s*(\d{1,3})\b`,
+		nb + `(\d{1,2})\s*(?:` + seasonWords + `)\s*[:,.\-]?\s*(\d{1,3})\s*(?:` + episodeWords + `)`,
+		`\b(\d{1,2})x(\d{2,3})\b`,
+		`第\s*(\d{1,2})\s*[季期部]\s*[:,.\-]?\s*第?\s*(\d{1,3})\s*[集話话回]`,
+		`シーズン\s*(\d{1,2})\s*[:,.\-]?\s*(?:第\s*(\d{1,3})\s*[話回]|エピソード\s*(\d{1,3}))`,
+		`시즌\s*(\d{1,2})\s*[:,.\-]?\s*(?:에피소드\s*(\d{1,3})|(\d{1,3})\s*[화회])`,
+		`الموسم\s*(\d{1,2})\s*[:,.\-،]?\s*الحلقة\s*(\d{1,3})`,
+		`עונה\s*(\d{1,2})\s*[:,.\-]?\s*פרק\s*(\d{1,3})`,
+		`ซีซั่น\s*(\d{1,2})\s*[:,.\-]?\s*ตอนที่\s*(\d{1,3})`,
+		`(?:सीज\x{093C}?न|सीजन)\s*(\d{1,2})\s*[:,.\-]?\s*(?:एपिसोड|भाग)\s*(\d{1,3})`,
+	}, "|") + `)`)
+	// "Episode 1" and its kin: a name TMDB (or the app) gives before the real
+	// one is known. In the languages above, plus "第3話" / "第3集", "3화" and
+	// Hungarian / Czech "3. rész" / "3. díl".
+	rePlaceholder = regexp.MustCompile(`(?i)^\s*(?:` + strings.Join([]string{
+		`(?:` + episodeWords + `|capitolo|chapitre|chapter|الحلقة|פרק|ตอนที่|एपिसोड|에피소드|エピソード)\s*\d+`,
+		`第\s*\d+\s*[集話话回]`,
+		`\d+\s*[화회]`,
+		`\d+\.\s*(?:rész|díl|bölüm|epizód)`,
+		`(?:tba|tbd)?`,
+	}, "|") + `)\s*$`)
+)
+
+// foldText makes what apps publish readable to the patterns: full-width
+// letters and digits (Japanese and Chinese TVs) become plain ones, and any
+// script's digits become 0-9 ("الحلقة ٣" → "الحلقة 3").
+func foldText(s string) string {
+	s = norm.NFKC.String(s)
+	return strings.Map(func(r rune) rune {
+		if r > '9' && unicode.IsDigit(r) {
+			// Unicode keeps each script's digits in runs of ten from its zero.
+			for z := r; z >= r-9; z-- {
+				if !unicode.IsDigit(z) {
+					return '0' + (r - z - 1)
+				}
+			}
+		}
+		return r
+	}, s)
+}
+
+// isPlaceholder: the name is "Episode 3" or its kin, not a real name.
+func isPlaceholder(name string) bool { return rePlaceholder.MatchString(foldText(name)) }
 
 // parseEpisodeRef finds a season/episode reference and returns the text
 // around it (the episode's name, or the show's) with separators trimmed.
 func parseEpisodeRef(s string) (season, episode int, rest string, ok bool) {
-	m := reEpisodeRef.FindStringSubmatchIndex(s)
-	if m == nil {
+	season, episode, before, after, ok := splitEpisodeRef(s)
+	if !ok {
 		return 0, 0, s, false
 	}
-	g := func(i int) int {
-		if m[2*i] < 0 {
-			return -1
-		}
-		n, _ := strconv.Atoi(s[m[2*i]:m[2*i+1]])
-		return n
+	return season, episode, strings.TrimSpace(before + " " + after), true
+}
+
+// splitEpisodeRef is parseEpisodeRef keeping apart the text before the
+// reference (the show's name: "Ozark S01E02") and after it (the episode's:
+// "S02:E21 - Lauren").
+func splitEpisodeRef(s string) (season, episode int, before, after string, ok bool) {
+	s = foldText(s)
+	m := reEpisodeRef.FindStringSubmatchIndex(s)
+	if m == nil {
+		return 0, 0, "", "", false
 	}
-	for _, p := range [][2]int{{1, 2}, {3, 4}, {5, 6}} {
-		if g(p[0]) >= 0 {
-			season, episode = g(p[0]), g(p[1])
+	// Each way of writing it has its own groups; the two that matched are
+	// the season and the episode, in that order.
+	var nums []int
+	for i := 1; i < len(m)/2 && len(nums) < 2; i++ {
+		if m[2*i] >= 0 {
+			n, _ := strconv.Atoi(s[m[2*i]:m[2*i+1]])
+			nums = append(nums, n)
 		}
 	}
-	rest = strings.Trim(s[:m[0]]+" "+s[m[1]:], " -–—:|·,.")
-	return season, episode, strings.Join(strings.Fields(rest), " "), true
+	if len(nums) != 2 {
+		return 0, 0, "", "", false
+	}
+	trim := func(x string) string { return strings.Join(strings.Fields(strings.Trim(x, " -–—:|·,.、")), " ") }
+	return nums[0], nums[1], trim(s[:m[0]]), trim(s[m[1]:]), true
 }
 
 // Auto identifies a session from what its device published, when that is
@@ -89,12 +156,16 @@ func (id *Identifier) Auto(ctx context.Context, userID int64, s *model.Session) 
 	if title == "" {
 		return nil, "", nil
 	}
+	// Names are also asked in the language of the text's alphabet.
+	ctx = WithHint(ctx, title+" "+sub)
 	season, episode := h.Season, h.Episode
 	hasEp := season > 0 || episode > 0
 	name, epName := title, ""
 	if !hasEp {
-		if se, ep, rest, ok := parseEpisodeRef(title); ok {
-			season, episode, hasEp, epName, name = se, ep, true, rest, ""
+		if se, ep, before, after, ok := splitEpisodeRef(title); ok {
+			// "Show S01E02 - Name": the show before, the episode's name after;
+			// "S02:E21 - Lauren" (Tubi): only the episode's name.
+			season, episode, hasEp, epName, name = se, ep, true, after, before
 		} else if se, ep, rest, ok := parseEpisodeRef(sub); ok {
 			season, episode, hasEp, epName, sub = se, ep, true, title, rest
 			name = ""
@@ -187,7 +258,7 @@ func (id *Identifier) Auto(ctx context.Context, userID int64, s *model.Session) 
 	}
 	// "Episode 1" over a show's name is a new series' unnamed episode, never
 	// the film that happens to be called that.
-	if mv != nil && (sub == "" || (!rePlaceholder.MatchString(title) && id.unknownShow(ctx, sub))) {
+	if mv != nil && (sub == "" || (!isPlaceholder(title) && id.unknownShow(ctx, sub))) {
 		it, err := id.Item(ctx, Movie, mv.TMDB, 0, 0)
 		if err != nil {
 			return nil, "", err
@@ -244,16 +315,12 @@ func (id *Identifier) Auto(ctx context.Context, userID int64, s *model.Session) 
 // episodeOfNamesake is, among the shows called name, the episode called
 // epName of the only one that has it; nil when none or several do.
 func (id *Identifier) episodeOfNamesake(ctx context.Context, name, epName string) (*model.Item, error) {
-	found, err := id.Catalog.Search(ctx, name)
+	shows, err := id.named(ctx, name, Show)
 	if err != nil {
 		return nil, err
 	}
-	want := store.NormalizeTitle(name)
 	var hit *model.Item
-	for _, t := range found {
-		if t.Kind != Show || !t.Named(want) {
-			continue
-		}
+	for _, t := range shows {
 		s, e, ok, _, err := id.byName(ctx, t.TMDB, epName)
 		if err != nil {
 			return nil, err
@@ -277,23 +344,16 @@ func (id *Identifier) episodeOfNamesake(ctx context.Context, name, epName string
 // is also a film's name is that film, not an episode called like it). Two
 // shows with that name still name a show: it is not unknown, only ambiguous.
 func (id *Identifier) unknownShow(ctx context.Context, sub string) bool {
-	found, err := id.Catalog.Search(ctx, sub)
-	if err != nil {
-		return false
-	}
-	want := store.NormalizeTitle(sub)
-	for _, t := range found {
-		if t.Kind == Show && t.Named(want) {
-			return false
-		}
-	}
-	return true
+	hits, err := id.named(ctx, sub, Show)
+	return err == nil && len(hits) == 0
 }
 
-// Unique is the only TMDB title of that kind whose name (or original name)
-// is n (and, when several share it, whose year is year); nil when there is
-// none or still more than one.
-func (id *Identifier) Unique(ctx context.Context, n string, k Kind, year int) (*Title, error) {
+// named are the TMDB titles of that kind called n, by any of their names.
+// When the search finds titles but none by those names (TMDB has no
+// translation in that language: Breaking Bad in Arabic is "Breaking Bad"),
+// the first few are checked by their alternative titles and translations,
+// where "بريكنغ باد" is.
+func (id *Identifier) named(ctx context.Context, n string, k Kind) ([]*Title, error) {
 	found, err := id.Catalog.Search(ctx, n)
 	if err != nil {
 		return nil, err
@@ -304,6 +364,36 @@ func (id *Identifier) Unique(ctx context.Context, n string, k Kind, year int) (*
 		if t.Kind == k && t.Named(want) {
 			hits = append(hits, &found[i])
 		}
+	}
+	ac, ok := id.Catalog.(AltTitleCatalog)
+	if len(hits) > 0 || !ok {
+		return hits, nil
+	}
+	checked := 0
+	for i, t := range found {
+		if t.Kind != k || checked == 3 {
+			continue
+		}
+		checked++
+		alt, err := ac.AltTitles(ctx, k, t.TMDB)
+		if err != nil {
+			continue
+		}
+		found[i].AltNames = addNames(found[i].AltNames, alt...)
+		if found[i].Named(want) {
+			hits = append(hits, &found[i])
+		}
+	}
+	return hits, nil
+}
+
+// Unique is the only TMDB title of that kind called n (by any of its names;
+// see named), and, when several share it, whose year is year; nil when
+// there is none or still more than one.
+func (id *Identifier) Unique(ctx context.Context, n string, k Kind, year int) (*Title, error) {
+	hits, err := id.named(ctx, n, k)
+	if err != nil {
+		return nil, err
 	}
 	if len(hits) > 1 && year != 0 {
 		var same []*Title
@@ -445,7 +535,7 @@ func (id *Identifier) byName(ctx context.Context, show int, name string) (season
 		}
 		for _, e := range eps {
 			for _, n := range e.names() {
-				if !rePlaceholder.MatchString(n) {
+				if !isPlaceholder(n) {
 					placeholders = false
 					all = append(all, cand{ref{se.Number, e.Number}, store.NormalizeTitle(n)})
 				}
