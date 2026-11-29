@@ -4,6 +4,8 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -109,5 +111,18 @@ func TestBadToken(t *testing.T) {
 	_, err := (&Client{URL: srv.URL, Token: "nope", AccountID: 1}).NowPlaying(context.Background())
 	if err == nil || !strings.Contains(err.Error(), "401") {
 		t.Errorf("err %v", err)
+	}
+}
+
+// A database that will not open (here not a database at all; live, Plex's
+// write-ahead log it does not let us touch) costs nothing: HTTP answers.
+func TestPlaysFallBackToHTTPOnAnyDBError(t *testing.T) {
+	srv := plexServer(t)
+	bad := filepath.Join(t.TempDir(), "library.db")
+	os.WriteFile(bad, []byte("not a database"), 0o644)
+	c := &Client{URL: srv.URL, Token: "tok", AccountID: 1, DeviceID: 5, DBPath: bad}
+	plays, err := c.Plays(context.Background(), time.Unix(1763000000, 0))
+	if err != nil || len(plays) != 3 {
+		t.Fatalf("%d plays, %v", len(plays), err)
 	}
 }

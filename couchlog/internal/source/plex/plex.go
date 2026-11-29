@@ -202,13 +202,24 @@ func (c *Client) identity(ctx context.Context, e *metadata, cache map[string]*me
 // Plays implements source.Importer: this account's viewings that Plex
 // recorded after since, oldest first. From Plex's database when it is
 // readable (deleted items keep their IDs), else from the HTTP history.
+//
+// Any database error falls back to HTTP: besides a missing or unreadable
+// file, SQLite refuses a read-only open now and then ("attempt to write a
+// readonly database") while Plex holds its write-ahead log, which belongs
+// to the plex user; that cost a whole import round after each restart.
 func (c *Client) Plays(ctx context.Context, since time.Time) ([]source.Play, error) {
-	if plays, err := c.playsFromDB(ctx, since); err == nil {
+	plays, err := c.playsFromDB(ctx, since)
+	if err == nil {
 		return plays, nil
-	} else if !errors.Is(err, os.ErrNotExist) && !errors.Is(err, os.ErrPermission) {
-		return nil, err
 	}
-	return c.playsFromHTTP(ctx, since)
+	plays, herr := c.playsFromHTTP(ctx, since)
+	if herr != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil, herr
+		}
+		return nil, fmt.Errorf("%w; and by HTTP: %v", err, herr)
+	}
+	return plays, nil
 }
 
 func (c *Client) playsFromHTTP(ctx context.Context, since time.Time) ([]source.Play, error) {
