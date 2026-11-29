@@ -44,7 +44,7 @@ Packages (GoReleaser, Docker, AUR) are planned.
 
 - **TMDB** (required for identification): a free API key, as `COUCHLOG_TMDB_KEY` in the environment or in one of the `env_files`.
 - **Plex:** `COUCHLOG_PLEX_TOKEN`.
-- **Trakt:** for now Couchlog borrows the token of [trakt-scrobbler](https://github.com/iamkroot/trakt-scrobbler) (run `trakts auth` once). When that token expires Couchlog runs `trakts auth` itself, so trakt-scrobbler stays the only app that renews it.
+- **Trakt:** for now Couchlog borrows the token of [trakt-scrobbler](https://github.com/iamkroot/trakt-scrobbler): install it and run `trakts auth` once; its service does not need to run. When that token expires Couchlog runs `trakts auth` itself, so the refresh token is spent by the app that owns it.
 - **Simkl:** a `token.json` plus `SIMKL_CLIENT_ID` in an env file.
 
 Secrets never go in `config.toml`, so it can be shared.
