@@ -63,6 +63,7 @@ func (id *Identifier) onService(ctx context.Context, appID, title string) (*Titl
 	}
 	seen := map[string]bool{}
 	var cands []Title
+	words := distinctiveWords(title)
 	for _, q := range searchTerms(title) {
 		found, err := id.Catalog.Search(ctx, q)
 		if err != nil {
@@ -70,7 +71,10 @@ func (id *Identifier) onService(ctx context.Context, appID, title string) (*Titl
 		}
 		for _, t := range found {
 			key := fmt.Sprintf("%s:%d", t.Kind, t.TMDB)
-			if seen[key] || !sharesTerm(t, q) {
+			// The name holds what was searched, or (a translated title:
+			// "El escándalo de Randall Emmet" for "The Randall Scandal")
+			// one of the title's distinctive words.
+			if seen[key] || !(sharesTerm(t, q) || sharesAnyWord(t, words)) {
 				continue
 			}
 			seen[key] = true
@@ -120,12 +124,32 @@ func searchTerms(title string) []string {
 			}
 		}
 	}
+	for _, w := range distinctiveWords(title) {
+		add(w)
+	}
+	return out
+}
+
+// distinctiveWords are a title's long words that are not everyday ones:
+// names, mostly, which translations keep.
+func distinctiveWords(title string) []string {
+	var out []string
 	for _, w := range strings.FieldsFunc(title, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }) {
 		if len([]rune(w)) >= 7 && !commonWord[strings.ToLower(w)] {
-			add(w)
+			out = append(out, w)
 		}
 	}
 	return out
+}
+
+// sharesAnyWord: the candidate's name has one of these words whole.
+func sharesAnyWord(t Title, words []string) bool {
+	for _, w := range words {
+		if sharesTerm(t, w) {
+			return true
+		}
+	}
+	return false
 }
 
 // sharesTerm: the candidate's name really contains the searched words

@@ -281,6 +281,7 @@ func (d *Deliverer) runSink(ctx context.Context, sk sink.Sink, watches []store.W
 			default:
 				d.Store.SetDelivery(ctx, r.ItemID, name, r.Status, r.Error, now)
 				rep.add(name, r.Status)
+				d.logFailure(name, r)
 			}
 		}
 		if !d.ReadOnly && len(send) > 0 {
@@ -291,6 +292,7 @@ func (d *Deliverer) runSink(ctx context.Context, sk sink.Sink, watches []store.W
 			for _, r := range res {
 				d.Store.SetDelivery(ctx, r.ItemID, name, r.Status, r.Error, d.now())
 				rep.add(name, r.Status)
+				d.logFailure(name, r)
 				if r.Status == model.Added {
 					d.absorbParts(ctx, watchOf[r.ItemID], name)
 				}
@@ -454,4 +456,12 @@ func renewFor(s *config.Service) []string {
 func lastLine(b []byte) string {
 	lines := strings.Split(strings.TrimSpace(string(b)), "\n")
 	return lines[len(lines)-1]
+}
+
+// logFailure keeps why a delivery failed: the stored note is overwritten by
+// the retry, and the per-run count says only "error".
+func (d *Deliverer) logFailure(to string, r sink.Result) {
+	if r.Status == model.Failed && d.Log != nil {
+		d.Log.Warn("delivery failed", "to", to, "item", r.ItemID, "err", r.Error)
+	}
 }
