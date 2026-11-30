@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -224,7 +225,7 @@ type reader struct {
 	hdrLast    float64
 	res        *resEvent // picture size the driver decodes right now (adaptive streaming moves it)
 	resLast    float64
-	resApp     string // app the live size belongs to (the one playing when it was first applied)
+	resApp     string            // app the live size belongs to (the one playing when it was first applied)
 	audio      string            // compressed format the box sends to the TV right now ("" = PCM or nothing)
 	audioByApp map[string]string // last audio decoder each app released (Opus, AAC): what it decodes itself
 }
@@ -595,13 +596,22 @@ func parseAudioDecoders(out string) map[string]string {
 	}
 	return res
 }
+
 // splitDescription reads Android's MediaDescription, printed as
-// "title, subtitle, description" with no quoting: a comma in a name looks
-// like a separator ("One Child in Heaven, One in Jail, Evil Lives Here: My
-// Child the Killer, null"). The description is nearly always null, and show
-// names (the subtitle) rarely have commas, so the extra pieces go to the
-// title. Auto-identification tries the other splits when this one finds
-// nothing.
+// "title, subtitle, description" with no quoting, so a comma in any field
+// looks like a separator. A field that is exactly "null" is a sure
+// boundary:
+//   - the description is null (HBO): everything before is title and
+//     subtitle, and the extra pieces go to the title, since show names
+//     rarely have commas ("One Child in Heaven, One in Jail, Evil Lives
+//     Here: My Child the Killer, null");
+//   - the subtitle is null (Tubi): the title is everything before it, and
+//     the rest is the synopsis ("S03:E05 - Trent, null, Trent, 33 is a
+//     four-star chef…");
+//   - no null: the description is prose, which has commas far more often
+//     than names, so title and subtitle are the first two pieces.
+//
+// Auto-identification tries the other splits when this one finds nothing.
 func splitDescription(s string) (title, subtitle string) {
 	clean := func(x string) string {
 		if x = strings.TrimSpace(x); x == "null" {
@@ -611,8 +621,13 @@ func splitDescription(s string) (title, subtitle string) {
 	}
 	f := strings.Split(s, ", ")
 	if len(f) > 3 {
-		f = f[:len(f)-1] // the description: never used
-		f = []string{strings.Join(f[:len(f)-1], ", "), f[len(f)-1]}
+		switch null := slices.Index(f[1:], "null") + 1; {
+		case f[len(f)-1] == "null":
+			f = f[:len(f)-1]
+			f = []string{strings.Join(f[:len(f)-1], ", "), f[len(f)-1]}
+		case null > 0:
+			f = []string{strings.Join(f[:null], ", "), ""}
+		}
 	}
 	title = clean(f[0])
 	if len(f) > 1 {

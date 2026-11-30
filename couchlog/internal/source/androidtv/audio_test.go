@@ -55,11 +55,13 @@ func TestAudioOfTheAppInFront(t *testing.T) {
 
 func TestSplitDescription(t *testing.T) {
 	for in, want := range map[string][2]string{
-		"A Father's Pain, Evil Lives Here: My Child the Killer, null":                  {"A Father's Pain", "Evil Lives Here: My Child the Killer"},
-		"One Child in Heaven, One in Jail, Evil Lives Here: My Child the Killer, null": {"One Child in Heaven, One in Jail", "Evil Lives Here: My Child the Killer"},
-		"A Mermaid in Lisbon, Patrick Watson, Teresa Salgueiro, Attacca Quartet, null": {"A Mermaid in Lisbon, Patrick Watson, Teresa Salgueiro", "Attacca Quartet"},
-		"Stranger Things, null, null":                                                  {"Stranger Things", ""},
-		"null, null, null":                                                             {"", ""},
+		"A Father's Pain, Evil Lives Here: My Child the Killer, null":                                                                                      {"A Father's Pain", "Evil Lives Here: My Child the Killer"},
+		"One Child in Heaven, One in Jail, Evil Lives Here: My Child the Killer, null":                                                                     {"One Child in Heaven, One in Jail", "Evil Lives Here: My Child the Killer"},
+		"A Mermaid in Lisbon, Patrick Watson, Teresa Salgueiro, Attacca Quartet, null":                                                                     {"A Mermaid in Lisbon, Patrick Watson, Teresa Salgueiro", "Attacca Quartet"},
+		"S03:E05 - Trent, null, Trent, 33 is a four-star chef who's served U.S. presidents and Hollywood stars. But as the child of alcoholics, he fights": {"S03:E05 - Trent", ""},
+		"Ozark, Season 1, Wendy, a mother of two, moves":                                                                                                   {"Ozark", "Season 1"},
+		"Stranger Things, null, null": {"Stranger Things", ""},
+		"null, null, null":            {"", ""},
 	} {
 		if ti, su := splitDescription(in); ti != want[0] || su != want[1] {
 			t.Errorf("%q → %q / %q", in, ti, su)
