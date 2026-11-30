@@ -225,6 +225,7 @@ type reader struct {
 	res        *resEvent // picture size the driver decodes right now (adaptive streaming moves it)
 	resLast    float64
 	resApp     string // app the live size belongs to (the one playing when it was first applied)
+	audio      string // compressed format the box sends to the TV right now ("" = PCM or nothing)
 }
 
 const stateCmd = "dumpsys power | grep -m1 mWakefulness=; echo @@; " +
@@ -254,6 +255,12 @@ func (r *reader) read(c *adbConn, o *model.Observation) error {
 		}
 		o.Video.Width, o.Video.Height = r.res.width, r.res.height
 	}
+	if o.State == model.StatePlaying && r.audio != "" {
+		if o.Video == nil {
+			o.Video = &model.Video{}
+		}
+		o.Video.Audio = r.audio
+	}
 	if o.State == model.StatePlaying && r.hdr != "" {
 		if o.Video == nil {
 			o.Video = &model.Video{}
@@ -278,6 +285,9 @@ func (r *reader) formats(c *adbConn) {
 			e := evs[len(evs)-1]
 			r.res, r.resApp = &e, ""
 		}
+	}
+	if out, err := c.Shell(audioCmd, 20*time.Second); err == nil {
+		r.audio = parseAudio(out)
 	}
 	if out, err := c.Shell(`logcat -d -b kernel -v epoch | grep 'DV: \[' | tail -20`, 20*time.Second); err == nil {
 		var evs []hdrEvent
@@ -516,4 +526,32 @@ func parseHDR(out string, last float64) ([]hdrEvent, float64) {
 		}
 	}
 	return res, last
+}
+
+// audioCmd lists the outputs that send compressed audio straight to the TV
+// (passthrough). Streaming apps decode stereo AAC themselves, so no such
+// output means plain PCM; the box never says the bitrate.
+const audioCmd = `dumpsys media.audio_flinger | grep -E -A6 "type [0-9]+ \\((OFFLOAD|DIRECT)\\)"`
+
+var (
+	reAudioThread = regexp.MustCompile(`type \d+ \((OFFLOAD|DIRECT)\)`)
+	reAudioFormat = regexp.MustCompile(`HAL format: \S+ \(AUDIO_FORMAT_(\w+)\)`)
+	audioNames    = map[string]string{"E_AC3": "Dolby Digital+", "E_AC3_JOC": "Dolby Atmos", "AC3": "Dolby Digital",
+		"AC4": "Dolby AC-4", "DOLBY_TRUEHD": "Dolby TrueHD", "MAT": "Dolby Atmos", "DTS": "DTS", "DTS_HD": "DTS-HD"}
+)
+
+// parseAudio names the compressed format of the passthrough output that is
+// not in standby, or "" when none plays.
+func parseAudio(out string) string {
+	for _, block := range reAudioThread.Split(out, -1)[1:] {
+		if !strings.Contains(block, "Standby: no") {
+			continue
+		}
+		if m := reAudioFormat.FindStringSubmatch(block); m != nil {
+			if n, ok := audioNames[m[1]]; ok {
+				return n
+			}
+		}
+	}
+	return ""
 }

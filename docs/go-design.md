@@ -87,7 +87,7 @@ type Observation struct {
     Hint      Hint           // title / subtitle / season / episode the device published, if any
     Position  *time.Duration // real playback position, if the device knows it
     Duration  *time.Duration
-    Video     *Video         // codec, size, dynamic range, when the device reports them
+    Video     *Video         // codec, size, dynamic range and audio format, when the device reports them
     Identity  *Identity      // set only by sources that already know what it is (Plex)
 }
 ```
@@ -112,13 +112,18 @@ optional interface (`Importer`).
   `adbkey` works as is; a new key gets its Android-format `.pub`). One shell
   call per poll reads wakefulness, the resumed activity, uptime and
   `dumpsys media_session` (state, title, subtitle, position advanced to now);
-  every 6 polls, decoder records from `media.metrics` (codec, size) and the
-  content's dynamic range from the Amlogic driver's kernel log.
+  every 6 polls, decoder records from `media.metrics` (codec, size), the
+  content's dynamic range from the Amlogic driver's kernel log, and the audio
+  format from `media.audio_flinger`: the passthrough output (OFFLOAD/DIRECT)
+  that is not in standby names what goes to the TV (`E_AC3` = Dolby Digital+,
+  `E_AC3_JOC`/`MAT` = Atmos, `AC3`, `DTS`…). No such output means the app
+  decodes to PCM itself (stereo AAC); the box never says channels or bitrate.
 - **`source/plex`**: not polled into sessions; `Plays` imports what Plex
   recorded (history API, IDs from the library's GUIDs, legacy agents too) and
   `store.AddPlay` stores each as a closed, identified session. `NowPlaying`
   lists this account's current sessions with the file's format (Plex writes
-  Dolby Vision as "DoVi"). When Plex's own database is readable (Couchlog on
+  Dolby Vision as "DoVi") and the selected audio stream: codec, channels,
+  bitrate, and "Atmos" when its title says so. When Plex's own database is readable (Couchlog on
   the Plex machine), plays come from its views table instead: it keeps each
   viewing's GUID after the file is deleted (watch-then-delete is the common
   case), resolved through Plex's metadata provider, or the IDs the library
@@ -332,7 +337,7 @@ sessions     id, user_id, device_id, source_key UNIQUE, app_id, app_name,
              media_id, hint_title, hint_extra, hint_season, hint_episode,
              position_ms, live_position_ms,
              video_codec, video_width, video_height, video_hdr, video_hdr_ms (JSON),
-             auto_next_from
+             auto_next_from, audio_codec, audio_channels, audio_kbps (v4)
 items        id, session_id, kind (movie|episode), title, year, season, episode,
              episode_title, tmdb, tvdb, imdb, poster, runtime_min, runtime_estimated,
              replaced_at (a correction replaced it; kept until every service removed it)

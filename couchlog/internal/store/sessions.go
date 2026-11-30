@@ -19,7 +19,7 @@ var ErrNoSession = errors.New("store: no such session")
 const sessionCols = `id, user_id, device_id, source_key, app_id, app_name, started_at, last_seen_at,
 	last_play_at, ended_at, played_ms, state, hidden, media_id, hint_title, hint_extra,
 	hint_season, hint_episode, position_ms, live_position_ms, video_codec, video_width,
-	video_height, video_hdr, video_hdr_ms, auto_next_from`
+	video_height, video_hdr, video_hdr_ms, auto_next_from, audio_codec, audio_channels, audio_kbps`
 
 type rowScanner interface{ Scan(dest ...any) error }
 
@@ -30,11 +30,13 @@ func scanSession(r rowScanner) (*model.Session, error) {
 		ended, hintSeason, hintEp, pos, live sql.NullInt64
 		width, height, autoNext              sql.NullInt64
 		state, hidden, codec, hdr, hdrJSON   string
+		audio                                string
+		audioCh, audioKbps                   int
 	)
 	err := r.Scan(&s.ID, &s.UserID, &s.DeviceID, &s.SourceKey, &s.App.ID, &s.App.Name,
 		&started, &seen, &lastPlay, &ended, &playedMS, &state, &hidden, &s.MediaID,
 		&s.Hint.Title, &s.Hint.Subtitle, &hintSeason, &hintEp, &pos, &live, &codec,
-		&width, &height, &hdr, &hdrJSON, &autoNext)
+		&width, &height, &hdr, &hdrJSON, &autoNext, &audio, &audioCh, &audioKbps)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNoSession
 	}
@@ -51,8 +53,9 @@ func scanSession(r rowScanner) (*model.Session, error) {
 	s.Hidden = model.Hidden(hidden)
 	s.Hint.Season, s.Hint.Episode = int(hintSeason.Int64), int(hintEp.Int64)
 	s.Position, s.LivePosition = msPtr(pos), msPtr(live)
-	if codec != "" || width.Valid || hdr != "" {
-		s.Video = &model.Video{Codec: codec, Width: int(width.Int64), Height: int(height.Int64), HDR: hdr}
+	if codec != "" || width.Valid || hdr != "" || audio != "" {
+		s.Video = &model.Video{Codec: codec, Width: int(width.Int64), Height: int(height.Int64), HDR: hdr,
+			Audio: audio, AudioChannels: audioCh, AudioKbps: audioKbps}
 	}
 	if hdrJSON != "" && hdrJSON != "{}" {
 		var m map[string]int64
@@ -160,6 +163,15 @@ func (s *Store) SetPosition(ctx context.Context, id int64, pos time.Duration) er
 func (s *Store) SetVideo(ctx context.Context, id int64, v model.Video) error {
 	return s.exec(ctx, `UPDATE sessions SET video_codec = ?, video_width = ?, video_height = ?
 		WHERE id = ? AND COALESCE(video_width, 0) <= ?`, v.Codec, v.Width, v.Height, id, v.Width)
+}
+
+// SetAudio records the audio format. Channels and bitrate stay when a later
+// report does not know them (the box names the codec only).
+func (s *Store) SetAudio(ctx context.Context, id int64, v model.Video) error {
+	return s.exec(ctx, `UPDATE sessions SET audio_codec = ?,
+		audio_channels = CASE WHEN ? > 0 THEN ? WHEN audio_codec = ? THEN audio_channels ELSE 0 END,
+		audio_kbps = CASE WHEN ? > 0 THEN ? WHEN audio_codec = ? THEN audio_kbps ELSE 0 END
+		WHERE id = ?`, v.Audio, v.AudioChannels, v.AudioChannels, v.Audio, v.AudioKbps, v.AudioKbps, v.Audio, id)
 }
 
 // AddHDRTime adds played time to one dynamic range and sets video_hdr to the
@@ -385,9 +397,10 @@ func (s *Store) SplitNextAt(ctx context.Context, id int64, next model.Item, sink
 		return nil, fmt.Errorf("store: %w", err)
 	}
 	res, err := tx.ExecContext(ctx, `INSERT INTO sessions(user_id, device_id, source_key, app_id, app_name,
-		started_at, last_seen_at, last_play_at, played_ms, media_id, video_codec, video_width, video_height, video_hdr, auto_next_from)
+		started_at, last_seen_at, last_play_at, played_ms, media_id, video_codec, video_width, video_height, video_hdr, auto_next_from,
+		audio_codec, audio_channels, audio_kbps)
 		SELECT user_id, device_id, 'next:' || id, app_id, app_name, ?, ?, ?, ?, media_id,
-		       video_codec, video_width, video_height, video_hdr, id
+		       video_codec, video_width, video_height, video_hdr, id, audio_codec, audio_channels, audio_kbps
 		FROM sessions WHERE id = ?`, ms(at), ms(now), ms(now), moved, id)
 	if err != nil {
 		return nil, fmt.Errorf("store: %w", err)

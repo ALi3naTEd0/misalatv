@@ -62,6 +62,7 @@ type Quality struct {
 	Width      int    `json:"width,omitempty"`
 	Height     int    `json:"height,omitempty"`
 	Label      string `json:"label"` // "4K UHD · HEVC · Dolby Vision"
+	Audio      string `json:"audio,omitempty"` // "Dolby Digital+ 5.1 · 640 kbps"
 }
 
 // Item is what the session was.
@@ -166,7 +167,7 @@ func secs(d *time.Duration) *int {
 // 1080p), and 4:3 masters 1440×1080 (still 1080p). SDR is the norm, so it is
 // left out; HDR formats are named.
 func QualityOf(v *model.Video) *Quality {
-	if v == nil || (v.Width == 0 && v.Codec == "" && v.HDR == "") {
+	if v == nil || (v.Width == 0 && v.Codec == "" && v.HDR == "" && v.Audio == "") {
 		return nil
 	}
 	q := &Quality{Codec: v.Codec, Width: v.Width, Height: v.Height}
@@ -210,7 +211,28 @@ func QualityOf(v *model.Video) *Quality {
 		}
 	}
 	q.Label = strings.Join(parts, " · ")
+	q.Audio = AudioLabel(v.Audio, v.AudioChannels, v.AudioKbps)
 	return q
+}
+
+// AudioLabel names an audio format: "Dolby Digital+ 5.1 · 640 kbps".
+func AudioLabel(codec string, channels, kbps int) string {
+	if codec == "" {
+		return ""
+	}
+	s := codec
+	switch {
+	case channels == 1:
+		s += " mono"
+	case channels == 2:
+		s += " stereo"
+	case channels > 2:
+		s += fmt.Sprintf(" %d.1", channels-1)
+	}
+	if kbps > 0 {
+		s += fmt.Sprintf(" · %d kbps", kbps)
+	}
+	return s
 }
 
 // LinksOf builds links to IMDb, TMDB and Trakt from the IDs it has.

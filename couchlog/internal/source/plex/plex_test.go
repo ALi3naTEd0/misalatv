@@ -31,7 +31,7 @@ func plexServer(t *testing.T) *httptest.Server {
 			 "User":{"id":"2","title":"guest"},"Player":{"title":"Living room","state":"playing"}},
 			{"ratingKey":"20","type":"episode","title":"Green Queen","grandparentTitle":"The Curse","grandparentRatingKey":"10","parentIndex":1,"index":10,
 			 "viewOffset":120000,"duration":4140000,"User":{"id":"1","title":"me"},"Player":{"title":"Mi Box","state":"paused"},
-			 "Media":[{"width":3840,"height":2160,"videoCodec":"hevc","Part":[{"Stream":[{"streamType":1,"displayTitle":"4K DoVi/HDR10 (HEVC Main 10)"}]}]}]},
+			 "Media":[{"width":3840,"height":2160,"videoCodec":"hevc","Part":[{"Stream":[{"streamType":1,"displayTitle":"4K DoVi/HDR10 (HEVC Main 10)"},{"streamType":2,"codec":"aac","channels":2,"bitrate":128},{"streamType":2,"selected":true,"codec":"truehd","channels":8,"bitrate":4500,"displayTitle":"English (TrueHD 7.1)","extendedDisplayTitle":"English (Dolby TrueHD Atmos 7.1)"}]}]}]},
 			{"ratingKey":"30","type":"movie","title":"Dune","year":2021,"viewOffset":5000,"duration":9300000,
 			 "User":{"id":1,"title":"me"},"Player":{"product":"Plex Web","state":"playing"},
 			 "Media":[{"width":1920,"height":1080,"videoCodec":"h264","Part":[{"Stream":[{"streamType":1,"displayTitle":"1080p (H.264)"}]}]}]}]}}`,
@@ -101,7 +101,8 @@ func TestNowPlaying(t *testing.T) {
 	}
 	ep := now[1]
 	if ep.State != model.StatePaused || ep.Identity.TMDB != 114655 || ep.Offset != 2*time.Minute || ep.Video.HDR != "Dolby Vision" ||
-		ep.Video.Width != 3840 || ep.Video.Codec != "HEVC" {
+		ep.Video.Width != 3840 || ep.Video.Codec != "HEVC" ||
+		ep.Video.Audio != "Dolby TrueHD Atmos" || ep.Video.AudioChannels != 8 || ep.Video.AudioKbps != 4500 {
 		t.Errorf("episode %+v %+v", ep, ep.Video)
 	}
 }

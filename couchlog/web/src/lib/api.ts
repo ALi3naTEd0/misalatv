@@ -8,6 +8,8 @@ export interface Quality {
   width?: number
   height?: number
   label: string
+  /** "Dolby Digital+ 5.1 · 640 kbps" */
+  audio?: string
 }
 
 export interface Link { site: 'imdb' | 'tmdb' | 'trakt'; name: string; url: string }

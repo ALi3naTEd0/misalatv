@@ -111,6 +111,11 @@ type media struct {
 			DisplayTitle string `json:"displayTitle"`
 			ColorTrc     string `json:"colorTrc"`
 			DOVIPresent  bool   `json:"DOVIPresent"`
+			Selected     bool   `json:"selected"`
+			Codec        string `json:"codec"`
+			Channels     int    `json:"channels"`
+			Bitrate      int    `json:"bitrate"` // kbps
+			Extended     string `json:"extendedDisplayTitle"`
 		} `json:"Stream"`
 	} `json:"Part"`
 }
@@ -351,5 +356,27 @@ func videoOf(ms []media) *model.Video {
 	if v.HDR == "" && v.Width > 0 {
 		v.HDR = "SDR"
 	}
+	if len(m.Part) > 0 {
+		found := false
+		for _, s := range m.Part[0].Stream {
+			if s.StreamType != 2 || (found && !s.Selected) {
+				continue
+			}
+			found = true
+			v.Audio, v.AudioChannels, v.AudioKbps = plexAudio[s.Codec], s.Channels, s.Bitrate
+			if v.Audio == "" {
+				v.Audio = strings.ToUpper(s.Codec)
+			}
+			if strings.Contains(s.DisplayTitle+s.Extended, "Atmos") {
+				v.Audio += " Atmos"
+			}
+			if s.Selected {
+				break
+			}
+		}
+	}
 	return v
 }
+
+var plexAudio = map[string]string{"eac3": "Dolby Digital+", "ac3": "Dolby Digital", "truehd": "Dolby TrueHD",
+	"dca": "DTS", "dts": "DTS", "dca-ma": "DTS-HD MA", "aac": "AAC", "flac": "FLAC", "opus": "Opus", "mp3": "MP3", "pcm": "PCM"}

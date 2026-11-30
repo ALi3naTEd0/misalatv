@@ -307,6 +307,11 @@ func (t *Tracker) observe(ctx context.Context, o model.Observation) (*model.Sess
 		if o.Video.HDR != "" {
 			t.hdr = o.Video.HDR
 		}
+		if o.Video.Audio != "" && playing {
+			if err := t.st.SetAudio(ctx, sess.ID, *o.Video); err != nil {
+				return nil, err
+			}
+		}
 	}
 
 	if playing {

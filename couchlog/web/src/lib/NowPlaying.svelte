@@ -6,6 +6,7 @@
   import Logo from './Logo.svelte'
   import QualityChips from './QualityChips.svelte'
   import SiteLinks from './SiteLinks.svelte'
+  import Share from './Share.svelte'
   import { identify } from './actions'
 
   let { session, sinks }: { session?: Session; sinks: string[] } = $props()
@@ -15,6 +16,7 @@
   const pos = $derived(session?.live_position_secs ?? session?.position_secs)
   const total = $derived(it?.runtime_min ? it.runtime_min * 60 : undefined)
   const left = $derived(total !== undefined && pos !== undefined ? Math.max(0, total - pos) : undefined)
+  const pct = $derived(session?.progress !== undefined ? Math.min(100, Math.round(session.progress * 100)) : undefined)
   const sinksLine = $derived(sinks.map(sinkName).join(' and '))
 </script>
 
@@ -55,7 +57,10 @@
 
         {#if session.progress !== undefined && pos !== undefined && total}
           <div class="progress">
-            <div class="bar"><span style:width="{(session.progress * 100).toFixed(1)}%"></span></div>
+            <div class="track">
+              <div class="bar" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><span style:width="{(session.progress * 100).toFixed(1)}%"></span></div>
+              <span class="pct">{pct}%</span>
+            </div>
             <div class="meta">
               <span>{clockTime(pos)} / {it?.runtime_estimated ? '~' : ''}{clockTime(total)}</span>
               <span>
@@ -71,6 +76,7 @@
           {#if !session.live}
             <button class="primary" onclick={() => session && identify(session)}>{it ? 'Not this? Change' : 'Identify'}</button>
           {/if}
+          <Share {session} item={it} />
           {#if it}<SiteLinks links={it.links} size={32} />{/if}
         </div>
       </div>
@@ -116,7 +122,10 @@
   .where { display: flex; align-items: center; gap: 10px; font-size: 14px; color: #cdb9d8; }
   .warn { color: var(--accent); }
   .progress { display: flex; flex-direction: column; gap: 8px; max-width: 640px; margin-top: 4px; }
-  .bar { height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }
+  .track { display: flex; align-items: center; gap: 12px; }
+  .pct { min-width: 3.5ch; text-align: right; font-size: 15px; font-weight: 700; color: var(--text);
+    font-variant-numeric: tabular-nums; }
+  .bar { flex: 1; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }
   .bar span { display: block; height: 100%; background: var(--accent); border-radius: 3px; transition: width 1s linear; }
   .meta { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; color: #cdb9d8;
     font-variant-numeric: tabular-nums; }

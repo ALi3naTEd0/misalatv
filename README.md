@@ -9,7 +9,7 @@ It is one Go binary with the dashboard built in (Svelte, served on `127.0.0.1:77
 | Source | How | What it knows |
 |---|---|---|
 | LG webOS TV | SSAP over the LAN | app, playing/paused |
-| Android TV / Google TV box | ADB over the LAN | app, playing/paused, real position, resolution, codec and HDR, title when the app publishes it |
+| Android TV / Google TV box | ADB over the LAN | app, playing/paused, real position, resolution, codec, HDR and audio format (Dolby Digital+, Atmos…), title when the app publishes it |
 | Plex | library database + HTTP | exact title and IDs, live position |
 | Netflix (optional) | your account's viewing activity | the exact episode |
 
@@ -17,7 +17,7 @@ It is one Go binary with the dashboard built in (Svelte, served on `127.0.0.1:77
 
 - **Identifies by itself** when it can: the title the app publishes, Netflix's activity, an alias you taught it, the episode **name** (trusted over the app's number), a title that is unique on that app's catalog in your country (TMDB watch providers), or the next episode of what you are watching. Otherwise the dashboard asks you, with TMDB + IMDb search or a pasted link.
 - **Sends** identified viewings to Trakt and Simkl when the session ends and at least 80 % of the runtime played. Pieces of one viewing (pauses, reconnects) count once. Corrections take the wrong entry back out.
-- **Dashboard:** now playing with quality ("4K UHD · HEVC · Dolby Vision") and an "ends at" clock, up next, history with filters and CSV / Letterboxd export, insights (hours, services and what they cost you), service profiles, and a setup screen that finds TVs and boxes on your network.
+- **Dashboard:** now playing with quality ("4K UHD · HEVC · Dolby Vision", audio format; from Plex also channels and bitrate), percent watched, an "ends at" clock and a Share button (X, Bluesky, Threads, WhatsApp, Telegram, Facebook, copy), up next, history with filters and CSV / Letterboxd export, insights (hours, services and what they cost you), service profiles, and a setup screen that finds TVs and boxes on your network.
 - **Discord:** "Watching HBO Max", then the real title, episode and poster once known.
 
 ## Install
