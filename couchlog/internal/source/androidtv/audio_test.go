@@ -30,3 +30,17 @@ func TestParseAudio(t *testing.T) {
 		t.Fatalf("nothing plays: %q", got)
 	}
 }
+
+func TestSplitDescription(t *testing.T) {
+	for in, want := range map[string][2]string{
+		"A Father's Pain, Evil Lives Here: My Child the Killer, null":                  {"A Father's Pain", "Evil Lives Here: My Child the Killer"},
+		"One Child in Heaven, One in Jail, Evil Lives Here: My Child the Killer, null": {"One Child in Heaven, One in Jail", "Evil Lives Here: My Child the Killer"},
+		"A Mermaid in Lisbon, Patrick Watson, Teresa Salgueiro, Attacca Quartet, null": {"A Mermaid in Lisbon, Patrick Watson, Teresa Salgueiro", "Attacca Quartet"},
+		"Stranger Things, null, null":                                                  {"Stranger Things", ""},
+		"null, null, null":                                                             {"", ""},
+	} {
+		if ti, su := splitDescription(in); ti != want[0] || su != want[1] {
+			t.Errorf("%q → %q / %q", in, ti, su)
+		}
+	}
+}

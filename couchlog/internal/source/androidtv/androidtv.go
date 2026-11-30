@@ -399,15 +399,7 @@ func parseMediaSession(sessions, pkg string, uptimeMS float64) (play, title, sub
 		}
 		title, subtitle = "", ""
 		if m := reDesc.FindStringSubmatch(block); m != nil {
-			f := strings.Split(m[1], ",")
-			if t := strings.TrimSpace(f[0]); t != "" && t != "null" {
-				title = t
-			}
-			if len(f) > 1 {
-				if t := strings.TrimSpace(f[1]); t != "" && t != "null" {
-					subtitle = t
-				}
-			}
+			title, subtitle = splitDescription(m[1])
 		}
 	}
 	return
@@ -554,4 +546,30 @@ func parseAudio(out string) string {
 		}
 	}
 	return ""
+}
+
+// splitDescription reads Android's MediaDescription, printed as
+// "title, subtitle, description" with no quoting: a comma in a name looks
+// like a separator ("One Child in Heaven, One in Jail, Evil Lives Here: My
+// Child the Killer, null"). The description is nearly always null, and show
+// names (the subtitle) rarely have commas, so the extra pieces go to the
+// title. Auto-identification tries the other splits when this one finds
+// nothing.
+func splitDescription(s string) (title, subtitle string) {
+	clean := func(x string) string {
+		if x = strings.TrimSpace(x); x == "null" {
+			return ""
+		}
+		return x
+	}
+	f := strings.Split(s, ", ")
+	if len(f) > 3 {
+		f = f[:len(f)-1] // the description: never used
+		f = []string{strings.Join(f[:len(f)-1], ", "), f[len(f)-1]}
+	}
+	title = clean(f[0])
+	if len(f) > 1 {
+		subtitle = clean(f[1])
+	}
+	return title, subtitle
 }

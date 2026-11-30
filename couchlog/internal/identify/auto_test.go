@@ -284,3 +284,21 @@ func TestAutoEnglishNamesWhenYourLanguageIsAnother(t *testing.T) {
 		t.Fatalf("close English name: %+v", it)
 	}
 }
+
+func TestAutoCommaInTheEpisodeName(t *testing.T) {
+	id, _ := autoRig(t)
+	c := id.Catalog.(*fakeCatalog)
+	evil := Title{Kind: Show, TMDB: 315837, Title: "Evil Lives Here: My Child the Killer", Seasons: []Season{{Number: 1, Episodes: 8}}}
+	c.titles["tv:315837"] = evil
+	c.searches["Evil Lives Here: My Child the Killer"] = []Title{evil}
+	c.seasons["315837:1"] = []Episode{{Number: 6, Name: "Drive To Kill"}, {Number: 7, Name: "One Child in Heaven, One in Jail"}}
+	c.searches["One Child in Heaven"] = []Title{{Kind: Movie, TMDB: 9001, Title: "One Child in Heaven"}}
+	c.titles["movie:9001"] = Title{Kind: Movie, TMDB: 9001, Title: "One Child in Heaven"}
+
+	// what the old reader made of it: the show's name lost after the comma
+	// is not there at all, so this one must not turn into the film
+	it, _, err := id.Auto(context.Background(), store.LocalUserID, hbo("One Child in Heaven", "One in Jail, Evil Lives Here: My Child the Killer"))
+	if err != nil || it == nil || it.TMDB != 315837 || it.Episode != 7 {
+		t.Fatalf("another split finds the episode: %+v %v", it, err)
+	}
+}

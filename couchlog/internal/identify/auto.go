@@ -151,6 +151,54 @@ func splitEpisodeRef(s string) (season, episode int, before, after string, ok bo
 // YouTube titles are video names, so there only aliases and YouTube's own
 // film store count.
 func (id *Identifier) Auto(ctx context.Context, userID int64, s *model.Session) (*model.Item, Method, error) {
+	first, firstHow, err := id.auto(ctx, userID, s)
+	if err != nil || (first != nil && first.Kind == model.KindEpisode) {
+		return first, firstHow, err
+	}
+	// The box prints "title, subtitle" unquoted, so a comma in either name
+	// leaves the split unsure: try the others ("Love, Death & Robots"). A
+	// film found by a piece of the text gives way to a show and episode that
+	// both match another split.
+	for _, h := range otherSplits(s.Hint) {
+		alt := *s
+		alt.Hint = h
+		it, how, err := id.auto(ctx, userID, &alt)
+		if err != nil {
+			return nil, "", err
+		}
+		// only show + episode name, both matching: a piece of a name alone
+		// could be some film's title
+		if it != nil && it.Kind == model.KindEpisode && how == ByMatch {
+			return it, how, nil
+		}
+	}
+	return first, firstHow, nil
+}
+
+// otherSplits are the other ways "title, subtitle" divides at ", ".
+func otherSplits(h model.Hint) []model.Hint {
+	if h.Subtitle == "" || !strings.Contains(h.Title+h.Subtitle, ", ") {
+		return nil
+	}
+	whole := h.Title + ", " + h.Subtitle
+	var out []model.Hint
+	for i := 0; ; {
+		j := strings.Index(whole[i:], ", ")
+		if j < 0 {
+			break
+		}
+		cut := i + j
+		if t := whole[:cut]; t != h.Title {
+			alt := h
+			alt.Title, alt.Subtitle = t, whole[cut+2:]
+			out = append(out, alt)
+		}
+		i = cut + 2
+	}
+	return out
+}
+
+func (id *Identifier) auto(ctx context.Context, userID int64, s *model.Session) (*model.Item, Method, error) {
 	h := s.Hint
 	title, sub := strings.TrimSpace(h.Title), strings.TrimSpace(h.Subtitle)
 	if title == "" {
