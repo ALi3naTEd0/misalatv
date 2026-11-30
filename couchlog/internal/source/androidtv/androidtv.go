@@ -225,7 +225,8 @@ type reader struct {
 	res        *resEvent // picture size the driver decodes right now (adaptive streaming moves it)
 	resLast    float64
 	resApp     string // app the live size belongs to (the one playing when it was first applied)
-	audio      string // compressed format the box sends to the TV right now ("" = PCM or nothing)
+	audio      string            // compressed format the box sends to the TV right now ("" = PCM or nothing)
+	audioByApp map[string]string // last audio decoder each app released (Opus, AAC): what it decodes itself
 }
 
 const stateCmd = "dumpsys power | grep -m1 mWakefulness=; echo @@; " +
@@ -255,11 +256,11 @@ func (r *reader) read(c *adbConn, o *model.Observation) error {
 		}
 		o.Video.Width, o.Video.Height = r.res.width, r.res.height
 	}
-	if o.State == model.StatePlaying && r.audio != "" {
+	if a := r.audioFor(o.App.ID); o.State == model.StatePlaying && a != "" {
 		if o.Video == nil {
 			o.Video = &model.Video{}
 		}
-		o.Video.Audio = r.audio
+		o.Video.Audio = a
 	}
 	if o.State == model.StatePlaying && r.hdr != "" {
 		if o.Video == nil {
@@ -288,6 +289,14 @@ func (r *reader) formats(c *adbConn) {
 	}
 	if out, err := c.Shell(audioCmd, 20*time.Second); err == nil {
 		r.audio = parseAudio(out)
+	}
+	if out, err := c.Shell("dumpsys media.metrics | grep 'mode=audio' | tail -20", 20*time.Second); err == nil {
+		if r.audioByApp == nil {
+			r.audioByApp = map[string]string{}
+		}
+		for app, a := range parseAudioDecoders(out) {
+			r.audioByApp[app] = a
+		}
 	}
 	if out, err := c.Shell(`logcat -d -b kernel -v epoch | grep 'DV: \[' | tail -20`, 20*time.Second); err == nil {
 		var evs []hdrEvent
@@ -520,23 +529,41 @@ func parseHDR(out string, last float64) ([]hdrEvent, float64) {
 	return res, last
 }
 
-// audioCmd lists the outputs that send compressed audio straight to the TV
-// (passthrough). Streaming apps decode stereo AAC themselves, so no such
-// output means plain PCM; the box never says the bitrate.
-const audioCmd = `dumpsys media.audio_flinger | grep -E -A6 "type [0-9]+ \\((OFFLOAD|DIRECT)\\)"`
+// audioFor is the audio of the app in front: the passthrough format when
+// the box sends one, else what that app last decoded itself.
+func (r *reader) audioFor(app string) string {
+	if r.audio != "" {
+		return r.audio
+	}
+	return r.audioByApp[app]
+}
+
+// audioCmd lists the box's outputs with their tracks. A passthrough output
+// (OFFLOAD/DIRECT) with an active track sends compressed audio straight to
+// the TV; one left open with no tracks (HBO's after you switch to YouTube)
+// plays nothing. The box never says the bitrate.
+const audioCmd = `dumpsys media.audio_flinger | grep -E "Output thread|Standby: |HAL format: |Tracks"`
 
 var (
 	reAudioThread = regexp.MustCompile(`type \d+ \((OFFLOAD|DIRECT)\)`)
+	reAnyThread   = regexp.MustCompile(`Output thread `)
 	reAudioFormat = regexp.MustCompile(`HAL format: \S+ \(AUDIO_FORMAT_(\w+)\)`)
+	reActive      = regexp.MustCompile(`(\d+) Tracks of which (\d+) are active`)
 	audioNames    = map[string]string{"E_AC3": "Dolby Digital+", "E_AC3_JOC": "Dolby Atmos", "AC3": "Dolby Digital",
 		"AC4": "Dolby AC-4", "DOLBY_TRUEHD": "Dolby TrueHD", "MAT": "Dolby Atmos", "DTS": "DTS", "DTS_HD": "DTS-HD"}
+	audioMimes = map[string]string{"audio/opus": "Opus", "audio/mp4a-latm": "AAC", "audio/eac3": "Dolby Digital+",
+		"audio/ac3": "Dolby Digital", "audio/eac3-joc": "Dolby Atmos", "audio/vorbis": "Vorbis", "audio/mpeg": "MP3",
+		"audio/flac": "FLAC", "audio/ac4": "Dolby AC-4"}
 )
 
-// parseAudio names the compressed format of the passthrough output that is
-// not in standby, or "" when none plays.
+// parseAudio names the compressed format of the passthrough output that has
+// an active track, or "" when none plays.
 func parseAudio(out string) string {
-	for _, block := range reAudioThread.Split(out, -1)[1:] {
-		if !strings.Contains(block, "Standby: no") {
+	for _, block := range reAnyThread.Split(out, -1)[1:] {
+		if !reAudioThread.MatchString(block) || !strings.Contains(block, "Standby: no") {
+			continue
+		}
+		if m := reActive.FindStringSubmatch(block); m == nil || m[2] == "0" {
 			continue
 		}
 		if m := reAudioFormat.FindStringSubmatch(block); m != nil {
@@ -548,6 +575,26 @@ func parseAudio(out string) string {
 	return ""
 }
 
+// parseAudioDecoders reads the audio decoders apps released (media.metrics
+// logs one per playback), the last per app. "audio/raw" is passthrough:
+// the format is the output's, not a decoder's.
+func parseAudioDecoders(out string) map[string]string {
+	res := map[string]string{}
+	for _, line := range strings.Split(out, "\n") {
+		f := map[string]string{}
+		for _, m := range reCodecField.FindAllStringSubmatch(line, -1) {
+			f[m[1]] = strings.TrimSpace(strings.TrimRight(m[2], " }"))
+		}
+		app := reCodecApp.FindStringSubmatch(line)
+		if app == nil || f["encoder"] == "1" || f["mode"] != "audio" {
+			continue
+		}
+		if n, ok := audioMimes[f["mime"]]; ok {
+			res[app[1]] = n
+		}
+	}
+	return res
+}
 // splitDescription reads Android's MediaDescription, printed as
 // "title, subtitle, description" with no quoting: a comma in a name looks
 // like a separator ("One Child in Heaven, One in Jail, Evil Lives Here: My
