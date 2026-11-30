@@ -3,6 +3,7 @@ package androidtv
 import (
 	"context"
 	"crypto/rsa"
+	"net"
 	"path/filepath"
 	"testing"
 	"time"
@@ -26,9 +27,22 @@ func boxes(t *testing.T) (*Key, *fakeADBD, *fakeADBD, *fakeADBD) {
 	return key, stranger, other, ours
 }
 
+// gone is an address nothing answers: a port just freed (127.0.0.2 is not
+// on macOS's loopback, where dialing it hangs instead of failing).
+func gone(t *testing.T) string {
+	t.Helper()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr := ln.Addr().String()
+	ln.Close()
+	return addr
+}
+
 func TestLookFindsTheBoxByItsSerial(t *testing.T) {
 	key, stranger, other, ours := boxes(t)
-	s := &Source{Addr: "127.0.0.2:1", Serial: "ABC123",
+	s := &Source{Addr: gone(t), Serial: "ABC123",
 		Find: func(context.Context) []string { return []string{stranger.addr, other.addr, ours.addr} }}
 	c, addr := s.look(context.Background(), key)
 	if c == nil || addr != ours.addr {
@@ -57,7 +71,7 @@ func TestRunFollowsTheBoxToItsNewAddress(t *testing.T) {
 	ours.trusted = append(ours.trusted, &k2.priv.PublicKey)
 
 	moved := make(chan [2]string, 4)
-	s := &Source{Addr: "127.0.0.2:1", KeyPath: keyPath, Poll: 10 * time.Millisecond, Retry: 10 * time.Millisecond,
+	s := &Source{Addr: gone(t), KeyPath: keyPath, Poll: 10 * time.Millisecond, Retry: 10 * time.Millisecond,
 		Find:  func(context.Context) []string { return []string{ours.addr} },
 		Moved: func(addr, serial string) { moved <- [2]string{addr, serial} }}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
