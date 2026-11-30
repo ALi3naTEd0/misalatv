@@ -331,6 +331,11 @@ func (s *Store) EnsureDevice(ctx context.Context, userID int64, kind, name, addr
 	return id, nil
 }
 
+// SetDeviceAddress records where a device is now (it moved on the network).
+func (s *Store) SetDeviceAddress(ctx context.Context, userID int64, kind, name, address string) error {
+	return s.exec(ctx, "UPDATE devices SET address = ? WHERE user_id = ? AND kind = ? AND name = ?", address, userID, kind, name)
+}
+
 func (s *Store) exec(ctx context.Context, q string, args ...any) error {
 	if _, err := s.db.ExecContext(ctx, q, args...); err != nil {
 		return fmt.Errorf("store: %w", err)

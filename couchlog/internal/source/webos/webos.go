@@ -21,6 +21,7 @@ import (
 	"github.com/coder/websocket/wsjson"
 
 	"github.com/ALi3naTEd0/couchlog/internal/model"
+	"github.com/ALi3naTEd0/couchlog/internal/source"
 )
 
 // KnownApps names the streaming apps; others take the TV's own title.
@@ -60,7 +61,25 @@ type Source struct {
 
 	// URLs overrides wss://host:3001 then ws://host:3000 (tests).
 	URLs []string
+
+	// ID is the TV's UUID (from its SSDP answer), "" until learnt.
+	ID string
+	// Find lists the LG TVs answering on the local network now, where the
+	// TV may be when it stops answering at Host (the router gave it another
+	// address). nil = never look.
+	Find func(ctx context.Context) []source.Candidate
+	// Moved is told the TV's host and UUID when either is new, to save them.
+	Moved func(host, id string)
 }
+
+// lookAfter failed connections (a poll apart) before asking the network
+// where the TV is; then lookFirst, doubling up to lookMax while it stays
+// away (it is usually just off).
+const (
+	lookAfter = 3
+	lookFirst = time.Minute
+	lookMax   = 10 * time.Minute
+)
 
 // Kind implements source.Source.
 func (s *Source) Kind() string { return "webos" }
@@ -82,10 +101,17 @@ func (s *Source) poll() time.Duration {
 // Run implements source.Source. While the TV cannot be reached it reports
 // it as off on every poll, so the engine closes the session after its grace.
 func (s *Source) Run(ctx context.Context, emit func(model.Observation)) error {
+	fails, lookEvery := 0, lookFirst
+	var lookAt time.Time
+	savedHost := s.Host
 	for {
 		conn, err := s.connect(ctx)
 		if err == nil {
 			s.log().Info("connected to LG TV", "host", s.Host)
+			fails, lookAt, lookEvery = 0, time.Time{}, lookFirst
+			if s.Find != nil && (s.ID == "" || s.Host != savedHost) {
+				s.learn(ctx, &savedHost)
+			}
 			err = s.listen(ctx, conn, emit)
 			conn.CloseNow()
 			s.log().Info("LG TV connection ended", "err", err)
@@ -97,6 +123,13 @@ func (s *Source) Run(ctx context.Context, emit func(model.Observation)) error {
 		}
 		if errors.Is(err, ErrPairing) {
 			s.log().Warn("LG TV pairing refused; accept the prompt on the TV", "host", s.Host)
+		} else if fails++; fails >= lookAfter && s.Find != nil && !time.Now().Before(lookAt) {
+			if h := s.look(ctx); h != "" {
+				s.log().Info("LG TV found at a new address", "from", s.Host, "to", h)
+				s.Host = h
+				continue // connect there now
+			}
+			lookAt, lookEvery = time.Now().Add(lookEvery), min(2*lookEvery, lookMax)
 		}
 		// Off until the next attempt; retry every poll (the TV answers
 		// within seconds of turning on).
@@ -106,6 +139,42 @@ func (s *Source) Run(ctx context.Context, emit func(model.Observation)) error {
 			return nil
 		case <-time.After(s.poll()):
 		}
+	}
+}
+
+// look finds the TV elsewhere on the network: the one with its UUID, or,
+// with no UUID learnt yet, the only LG TV answering.
+func (s *Source) look(ctx context.Context) string {
+	var lgs []source.Candidate
+	for _, c := range s.Find(ctx) {
+		if s.ID != "" && strings.EqualFold(c.ID, s.ID) {
+			if c.Host == s.Host {
+				return "" // it answers there: the TV is just not ready
+			}
+			return c.Host
+		}
+		lgs = append(lgs, c)
+	}
+	if s.ID == "" && len(lgs) == 1 && lgs[0].Host != s.Host {
+		return lgs[0].Host
+	}
+	return ""
+}
+
+// learn reads the connected TV's UUID from the network and reports the
+// host and UUID when either is new.
+func (s *Source) learn(ctx context.Context, savedHost *string) {
+	for _, c := range s.Find(ctx) {
+		if c.Host != s.Host || c.ID == "" {
+			continue
+		}
+		if c.ID != s.ID || s.Host != *savedHost {
+			s.ID, *savedHost = c.ID, s.Host
+			if s.Moved != nil {
+				s.Moved(s.Host, s.ID)
+			}
+		}
+		return
 	}
 }
 

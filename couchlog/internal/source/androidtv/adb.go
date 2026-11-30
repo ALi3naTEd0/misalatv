@@ -188,6 +188,8 @@ type adbConn struct {
 
 // dialADB connects and authenticates. A key the box has not seen yet shows
 // the "Allow USB debugging?" prompt; authWait is how long to wait for it.
+// dialADB connects and authenticates. authWait is how long the user has to
+// allow a new key on the box; 0 means only a box that already trusts it.
 func dialADB(ctx context.Context, addr string, key *Key, authWait time.Duration) (*adbConn, error) {
 	var d net.Dialer
 	dctx, cancel := context.WithTimeout(ctx, 8*time.Second)
@@ -231,6 +233,10 @@ func dialADB(ctx context.Context, addr string, key *Key, authWait time.Duration)
 				if err != nil {
 					return fail(err)
 				}
+			case !sentPub && authWait <= 0:
+				// Only boxes that already trust the key: never put the
+				// "Allow debugging?" prompt on a box nobody asked about.
+				return fail(ErrUnauthorized)
 			case !sentPub:
 				// Not known yet: send the public key and wait for the user.
 				sentPub = true

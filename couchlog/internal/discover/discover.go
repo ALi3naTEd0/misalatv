@@ -30,6 +30,8 @@ type Found struct {
 	// ADB is false for an Android TV that answered DIAL but has network
 	// debugging off: setup explains how to turn it on.
 	ADB bool `json:"adb"`
+	// ID is the device's UUID when it says it (LG's SSDP answer).
+	ID string `json:"id,omitempty"`
 }
 
 const (
@@ -60,6 +62,9 @@ func Scan(ctx context.Context, wait time.Duration) ([]Found, error) {
 			if old.Model == "" {
 				old.Model = f.Model
 			}
+			if old.ID == "" {
+				old.ID = f.ID
+			}
 			old.ADB = old.ADB || f.ADB
 			return
 		}
@@ -77,7 +82,7 @@ func Scan(ctx context.Context, wait time.Duration) ([]Found, error) {
 		}
 		switch r.st {
 		case stWebOS:
-			add(Found{Kind: "webos", Host: host, Name: webOSName(r.headers)})
+			add(Found{Kind: "webos", Host: host, Name: webOSName(r.headers), ID: uuidOf(r.headers.Get("USN"))})
 		case stDIAL:
 			wg.Add(1)
 			go func(loc, host string) {
@@ -104,6 +109,42 @@ func Scan(ctx context.Context, wait time.Duration) ([]Found, error) {
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Kind+out[i].Host > out[j].Kind+out[j].Host })
 	return out, nil
+}
+
+// WebOS finds the LG TVs that answer now, with their UUIDs (quick: one
+// SSDP question, no port scan).
+func WebOS(ctx context.Context, wait time.Duration) []Found {
+	if wait <= 0 {
+		wait = 3 * time.Second
+	}
+	responses, err := ssdp(ctx, []string{stWebOS}, wait)
+	if err != nil {
+		return nil
+	}
+	var out []Found
+	seen := map[string]bool{}
+	for _, r := range responses {
+		host := hostOf(r.location, r.from)
+		if host == "" || seen[host] {
+			continue
+		}
+		seen[host] = true
+		out = append(out, Found{Kind: "webos", Host: host, Name: webOSName(r.headers), ID: uuidOf(r.headers.Get("USN"))})
+	}
+	return out
+}
+
+// ADBHosts are the addresses on the local networks with network debugging
+// (ADB, port 5555) open now.
+func ADBHosts(ctx context.Context) []string { return scanPort(ctx, 5555) }
+
+// uuidOf takes the UUID out of an SSDP USN ("uuid:XXXX::urn:...").
+func uuidOf(usn string) string {
+	usn = strings.TrimPrefix(strings.TrimSpace(usn), "uuid:")
+	if i := strings.Index(usn, "::"); i >= 0 {
+		usn = usn[:i]
+	}
+	return strings.ToLower(usn)
 }
 
 type response struct {
@@ -271,7 +312,8 @@ func scanPort(ctx context.Context, port int) []string {
 }
 
 // localNets are this computer's private IPv4 networks (home LAN), not VPNs
-// like Tailscale's 100.64/10 or container bridges.
+// (Tailscale's 100.64/10, WireGuard, OpenVPN, commercial VPN tunnels) or
+// container bridges.
 func localNets() []*net.IPNet {
 	var out []*net.IPNet
 	ifaces, _ := net.Interfaces()
@@ -281,7 +323,8 @@ func localNets() []*net.IPNet {
 		}
 		n := strings.ToLower(ifc.Name)
 		if strings.HasPrefix(n, "docker") || strings.HasPrefix(n, "br-") || strings.HasPrefix(n, "veth") ||
-			strings.HasPrefix(n, "tailscale") || strings.HasPrefix(n, "podman") || strings.HasPrefix(n, "virbr") {
+			strings.HasPrefix(n, "tailscale") || strings.HasPrefix(n, "podman") || strings.HasPrefix(n, "virbr") ||
+			isTunnel(n) || ifc.Flags&net.FlagPointToPoint != 0 {
 			continue
 		}
 		addrs, _ := ifc.Addrs()
@@ -298,4 +341,14 @@ func localNets() []*net.IPNet {
 		}
 	}
 	return out
+}
+
+// isTunnel says whether an interface name is a VPN's.
+func isTunnel(n string) bool {
+	for _, p := range []string{"tun", "tap", "wg", "proton", "mullvad", "nordlynx", "cscotun", "utun", "ppp", "zt"} {
+		if strings.HasPrefix(n, p) {
+			return true
+		}
+	}
+	return false
 }

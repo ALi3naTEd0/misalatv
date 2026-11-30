@@ -48,6 +48,53 @@ func (s *Server) startDevice(ctx context.Context, wg *sync.WaitGroup, d config.D
 	return nil
 }
 
+// otherDevice says whether host is where another of the settings' devices
+// is: a moved device never takes a neighbour's address.
+func (s *Server) otherDevice(name, host string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, d := range s.Config.Devices {
+		h := d.Host
+		if hh, _, err := net.SplitHostPort(h); err == nil {
+			h = hh
+		}
+		if d.Name != name && h == host {
+			return true
+		}
+	}
+	return false
+}
+
+// deviceMoved saves where a device is now and its hardware identity, so the
+// next start goes straight there (the router changes addresses on its own).
+func (s *Server) deviceMoved(kind, name, host, hwid string) {
+	s.mu.Lock()
+	changed := false
+	for i := range s.Config.Devices {
+		d := &s.Config.Devices[i]
+		if d.Kind != kind || d.Name != name {
+			continue
+		}
+		if d.Host != host || d.ID != hwid {
+			d.Host, d.ID, changed = host, hwid, true
+		}
+	}
+	cfg := *s.Config
+	s.mu.Unlock()
+	if !changed {
+		return
+	}
+	if s.ConfigPath != "" {
+		if err := cfg.Save(s.ConfigPath); err != nil {
+			s.Log.Warn("could not save the device's new address", "device", name, "err", err)
+		}
+	}
+	if err := s.Store.SetDeviceAddress(context.Background(), store.LocalUserID, kind, name, host); err != nil {
+		s.Log.Warn("could not record the device's new address", "device", name, "err", err)
+	}
+	s.Log.Info("device address saved", "device", name, "host", host, "id", hwid)
+}
+
 func (s *Server) deviceTrackers() []deviceTracker {
 	s.mu.Lock()
 	defer s.mu.Unlock()

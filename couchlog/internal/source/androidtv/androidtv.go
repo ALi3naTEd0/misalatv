@@ -48,11 +48,30 @@ type Source struct {
 	// The first connection shows "Allow USB debugging?" on the TV.
 	KeyPath string
 	Poll    time.Duration // 0 = 5 s
+	Retry   time.Duration // between connection attempts; 0 = 30 s
 	Log     *slog.Logger
 
 	// formats runs every this many polls (decoder records, HDR); 0 = 6.
 	FormatsEvery int
+
+	// Serial is the box's hardware serial (ro.serialno), "" until learnt.
+	Serial string
+	// Find lists the local network's hosts (or host:port) with ADB open, where the box may
+	// be when it stops answering at Addr (the router gave it another
+	// address). nil = never look.
+	Find func(ctx context.Context) []string
+	// Moved is told the box's address and serial when either is new, to
+	// save them.
+	Moved func(addr, serial string)
 }
+
+// lookFirst and lookMax pace the search for a box that stopped answering:
+// soon after it goes, then less often while it stays away (it may be off).
+const (
+	lookAfter = 2 // failed connections before looking
+	lookFirst = time.Minute
+	lookMax   = 10 * time.Minute
+)
 
 // Kind implements source.Source.
 func (s *Source) Kind() string { return "androidtv" }
@@ -87,7 +106,9 @@ func (s *Source) Run(ctx context.Context, emit func(model.Observation)) error {
 	}
 	r := &reader{seenCodecs: map[string]bool{}}
 	var conn *adbConn
-	var retryAt time.Time
+	var retryAt, lookAt time.Time
+	fails, lookEvery, warned := 0, lookFirst, false
+	savedAddr := s.addr()
 	tick := time.NewTicker(poll)
 	defer tick.Stop()
 	defer func() {
@@ -104,10 +125,37 @@ func (s *Source) Run(ctx context.Context, emit func(model.Observation)) error {
 				if errors.Is(err, ErrUnauthorized) {
 					s.log().Warn("Android TV: allow USB debugging for this computer on the TV", "addr", s.addr())
 				}
-				retryAt = now.Add(30 * time.Second)
+				retry := s.Retry
+				if retry <= 0 {
+					retry = 30 * time.Second
+				}
+				retryAt = now.Add(retry)
+				fails++
+				if fails >= lookAfter && s.Find != nil && !now.Before(lookAt) {
+					if c, addr := s.look(ctx, key); c != nil {
+						s.log().Info("Android TV found at a new address", "from", s.addr(), "to", addr)
+						s.Addr, conn = addr, c
+					} else {
+						lookAt, lookEvery = now.Add(lookEvery), min(2*lookEvery, lookMax)
+						if !warned {
+							warned = true
+							s.log().Info("Android TV not found on the local network: it is off, or on another network "+
+								"(a repeater or guest Wi-Fi), or a VPN on it blocks the local network", "last", s.addr())
+						}
+					}
+				}
 			} else {
 				conn = c
+			}
+			if conn != nil {
 				s.log().Info("connected to Android TV", "addr", s.addr())
+				fails, lookAt, lookEvery, warned = 0, time.Time{}, lookFirst, false
+				if serial := serialOf(conn); serial != "" && (serial != s.Serial || s.addr() != savedAddr) {
+					s.Serial, savedAddr = serial, s.addr()
+					if s.Moved != nil {
+						s.Moved(s.addr(), serial)
+					}
+				}
 			}
 		}
 		o := model.Observation{DeviceID: s.DeviceID, At: now, State: model.StateOff}
@@ -128,6 +176,42 @@ func (s *Source) Run(ctx context.Context, emit func(model.Observation)) error {
 		case <-tick.C:
 		}
 	}
+}
+
+// look tries the hosts Find gives, with the saved key only (no prompt on a
+// box that does not trust it), and keeps the one with the box's serial.
+// With no serial learnt yet, the first box that trusts the key is it.
+func (s *Source) look(ctx context.Context, key *Key) (*adbConn, string) {
+	port := "5555"
+	if _, p, err := net.SplitHostPort(s.addr()); err == nil {
+		port = p
+	}
+	for _, h := range s.Find(ctx) {
+		addr := h
+		if _, _, err := net.SplitHostPort(h); err != nil {
+			addr = net.JoinHostPort(h, port)
+		}
+		if addr == s.addr() {
+			continue
+		}
+		c, err := dialADB(ctx, addr, key, 0)
+		if err != nil {
+			continue
+		}
+		if s.Serial == "" || serialOf(c) == s.Serial {
+			return c, addr
+		}
+		c.Close()
+	}
+	return nil, ""
+}
+
+func serialOf(c *adbConn) string {
+	out, err := c.Shell("getprop ro.serialno", 5*time.Second)
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(out)
 }
 
 // reader keeps what it needs between polls.

@@ -22,3 +22,22 @@ func TestParseWebOSAnswer(t *testing.T) {
 		t.Error("a NOTIFY is not an answer")
 	}
 }
+
+func TestUUIDOfUSN(t *testing.T) {
+	if got := uuidOf("uuid:4B1A-77::urn:lge-com:service:webos-second-screen:1"); got != "4b1a-77" {
+		t.Fatalf("%q", got)
+	}
+}
+
+func TestTunnelsAreNotTheHomeNetwork(t *testing.T) {
+	for _, n := range []string{"tun0", "wg0", "proton0", "mullvad-wg", "nordlynx"} {
+		if !isTunnel(n) {
+			t.Errorf("%s is a VPN", n)
+		}
+	}
+	for _, n := range []string{"eno1", "wlan0", "enp5s0", "wlp3s0"} {
+		if isTunnel(n) {
+			t.Errorf("%s is the home network", n)
+		}
+	}
+}

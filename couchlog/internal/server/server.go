@@ -17,6 +17,7 @@ import (
 	"github.com/ALi3naTEd0/couchlog/internal/api"
 	"github.com/ALi3naTEd0/couchlog/internal/config"
 	"github.com/ALi3naTEd0/couchlog/internal/deliver"
+	"github.com/ALi3naTEd0/couchlog/internal/discover"
 	"github.com/ALi3naTEd0/couchlog/internal/engine"
 	"github.com/ALi3naTEd0/couchlog/internal/identify"
 	"github.com/ALi3naTEd0/couchlog/internal/model"
@@ -89,12 +90,32 @@ func (s *Server) source(d config.Device, id int64) source.Source {
 	if s.newSource != nil {
 		return s.newSource(d, id)
 	}
+	moved := func(host, hwid string) { s.deviceMoved(d.Kind, d.Name, host, hwid) }
 	switch d.Kind {
 	case "webos":
 		return &webos.Source{Host: d.Host, DeviceID: id, KeyPath: d.KeyFile, IgnoreApps: []string{"cdp-30"},
-			Log: s.Log.With("device", d.Name)}
+			Log: s.Log.With("device", d.Name), ID: d.ID, Moved: moved,
+			Find: func(ctx context.Context) []source.Candidate {
+				var out []source.Candidate
+				for _, f := range discover.WebOS(ctx, 0) {
+					if !s.otherDevice(d.Name, f.Host) {
+						out = append(out, source.Candidate{Host: f.Host, ID: f.ID})
+					}
+				}
+				return out
+			}}
 	default:
-		return &androidtv.Source{Addr: d.Host, DeviceID: id, KeyPath: d.KeyFile, Log: s.Log.With("device", d.Name)}
+		return &androidtv.Source{Addr: d.Host, DeviceID: id, KeyPath: d.KeyFile, Log: s.Log.With("device", d.Name),
+			Serial: d.ID, Moved: moved,
+			Find: func(ctx context.Context) []string {
+				var out []string
+				for _, h := range discover.ADBHosts(ctx) {
+					if !s.otherDevice(d.Name, h) {
+						out = append(out, h)
+					}
+				}
+				return out
+			}}
 	}
 }
 

@@ -22,6 +22,10 @@ type Device struct {
 	Name    string `toml:"name"`     // shown in the dashboard; also the device's identity in the database
 	Host    string `toml:"host"`     // IP or name; androidtv may add :port
 	KeyFile string `toml:"key_file"` // pairing key (webOS client key, adb private key)
+	// ID is the device's hardware identity (Android serial, LG UUID), learnt
+	// on connecting: with it Couchlog finds the device again when the router
+	// gives it a new address, and saves that address here.
+	ID string `toml:"id,omitempty"`
 }
 
 // Plex is the Plex server to import from.

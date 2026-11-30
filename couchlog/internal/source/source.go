@@ -23,6 +23,14 @@ type Source interface {
 	Run(ctx context.Context, emit func(model.Observation)) error
 }
 
+// Candidate is a device of a kind found on the local network now: where a
+// device that stopped answering may have moved (a new address from the
+// router, after a reboot or a change of Wi-Fi).
+type Candidate struct {
+	Host string
+	ID   string // hardware identity when the network says it (LG: SSDP UUID)
+}
+
 // Play is a finished, already identified viewing, as Plex records them.
 type Play struct {
 	SourceKey string // stable id from the source (Plex history key); dedupes re-imports
