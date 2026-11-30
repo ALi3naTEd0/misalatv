@@ -23,9 +23,9 @@
   <div class="inner">
   <header>
     <div class="when">
-      {#if session}<span class="live"><span class="dot"></span>{session.paused ? 'PAUSED' : 'NOW PLAYING'}</span>{/if}
-      {moment(clock.now)}
+      {#if session}<span class="live" class:paused={session.paused}><span class="dot"></span>{session.paused ? 'PAUSED' : 'NOW PLAYING'}</span>{/if}
     </div>
+    <time class="clock">{moment(clock.now)}</time>
   </header>
 
   {#if session}
@@ -96,8 +96,12 @@
   header { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
   .when { display: flex; align-items: center; gap: 10px; font-size: 14px; color: #cdb9d8; }
   .live { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px;
-    background: rgba(255, 90, 97, 0.16); color: #ff9aa0; font-size: 12px; font-weight: 700; }
-  .dot { width: 7px; height: 7px; border-radius: 4px; background: var(--live); animation: pulse 2s infinite; }
+    background: rgba(74, 222, 128, 0.16); color: #86efac; font-size: 12px; font-weight: 700; }
+  .dot { width: 7px; height: 7px; border-radius: 4px; background: var(--ok); animation: pulse 2s infinite; }
+  .live.paused { background: rgba(251, 191, 36, 0.16); color: #fcd34d; }
+  .live.paused .dot { background: #fbbf24; animation: none; }
+  .clock { margin-left: auto; padding: 6px 12px; border-radius: 10px; background: rgba(0, 0, 0, 0.35);
+    color: #f4ecf8; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
   @keyframes pulse { 50% { opacity: 0.35; } }
   .body { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 36px; }
   .poster { position: relative; flex: 0 0 240px; aspect-ratio: 2 / 3; border-radius: 16px; overflow: hidden;
