@@ -81,6 +81,8 @@ export interface SinkSetup {
   /** Signed in from Couchlog (not borrowed from another app). */
   own?: boolean
   account?: string
+  /** Follows playback as it happens (scrobble); else each title goes when you finish it. */
+  live?: boolean
 }
 
 export interface SignIn {
@@ -106,6 +108,8 @@ export interface SetupState {
   netflix: boolean
   trakt: SinkSetup
   simkl: SinkSetup
+  /** How much of the runtime counts as watched: 80, 85 or 90. */
+  watched_percent: number
 }
 export interface SetupChange {
   language?: string
@@ -115,6 +119,9 @@ export interface SetupChange {
   netflix?: boolean
   trakt?: boolean
   simkl?: boolean
+  live_trakt?: boolean
+  live_simkl?: boolean
+  watched_percent?: number
   done?: boolean
 }
 export interface NetflixStatus { enabled: boolean; saved: boolean; saved_at?: string; profile?: string; connecting: boolean; message?: string; error?: string }

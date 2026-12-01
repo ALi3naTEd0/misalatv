@@ -63,6 +63,13 @@ type Config struct {
 	// public API keys; the tokens stay in their files.
 	Trakt *Service `toml:"trakt"`
 	Simkl *Service `toml:"simkl"`
+	// Live are the destinations that follow playback as it happens
+	// (scrobble: "watching now" on your profile); the others get each title
+	// when you finish it. Either way it reaches your history once.
+	Live []string `toml:"live"`
+	// WatchedPercent is how much of the runtime counts as watched: 80
+	// (Trakt's and Simkl's own rule, the default), 85 or 90 (Plex's default).
+	WatchedPercent int `toml:"watched_percent"`
 	// Presence shows what you watch as your Discord status: "on", "off"
 	// (default), or "dry-run" (log it only, while tvpresence owns it).
 	Presence string `toml:"presence"`
@@ -76,6 +83,14 @@ type Config struct {
 	// Dir is the settings file's folder (not saved): Couchlog's own
 	// sign-ins live in its tokens folder.
 	Dir string `toml:"-"`
+}
+
+// WatchedRatio is WatchedPercent as a share: 0.8 unless set to 50–100.
+func (c *Config) WatchedRatio() float64 {
+	if c.WatchedPercent < 50 || c.WatchedPercent > 100 {
+		return 0.8
+	}
+	return float64(c.WatchedPercent) / 100
 }
 
 // TokenDir is where Couchlog keeps its own sign-ins: next to the settings,

@@ -74,6 +74,8 @@ func (s *Server) setupState(ctx context.Context, cfg *config.Config) api.SetupSt
 	if _, _, ok := simklFound(cfg); ok {
 		st.Simkl.Available, st.Simkl.Via = true, "your Simkl folder"
 	}
+	st.WatchedPercent = int(100*cfg.WatchedRatio() + 0.5)
+	st.Trakt.Live, st.Simkl.Live = slices.Contains(cfg.Live, "trakt"), slices.Contains(cfg.Live, "simkl")
 	// Couchlog's own sign-in, which wins over the borrowed ones.
 	for _, x := range []struct {
 		name string
@@ -195,6 +197,18 @@ func (s *Server) ApplySetup(ctx context.Context, ch api.SetupChange) (api.SetupS
 		}
 		cfg.Sinks = withSink(cfg.Sinks, "simkl", *ch.Simkl)
 		restart = true
+	}
+	for name, on := range map[string]*bool{"trakt": ch.LiveTrakt, "simkl": ch.LiveSimkl} {
+		if on != nil {
+			cfg.Live = withSink(slices.Clone(cfg.Live), name, *on)
+			restart = true
+		}
+	}
+	if p := ch.WatchedPercent; p != nil {
+		if *p != 80 && *p != 85 && *p != 90 {
+			return api.SetupState{}, api.ErrSetup{Msg: "watched at 80, 85 or 90 %"}
+		}
+		cfg.WatchedPercent, restart = *p, true
 	}
 	if len(cfg.Sinks) > 0 {
 		cfg.ReadOnly = false

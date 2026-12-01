@@ -3,6 +3,7 @@ package trakt
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/url"
 	"time"
@@ -317,3 +318,32 @@ func (t *Trakt) Remove(ctx context.Context, entries []sink.Entry) ([]sink.Result
 }
 
 var _ sink.Sink = (*Trakt)(nil)
+
+// Scrobble implements sink.Live (POST /scrobble/{start,pause,stop}).
+func (t *Trakt) Scrobble(ctx context.Context, action string, it model.Item, progress float64) (bool, error) {
+	h, err := t.headers(ctx, true)
+	if err != nil {
+		return false, err
+	}
+	body := map[string]any{"progress": round2(progress)}
+	if it.Kind == model.KindMovie {
+		body["movie"] = map[string]any{"ids": idsOf(it)}
+	} else {
+		body["show"] = map[string]any{"ids": idsOf(it)}
+		body["episode"] = map[string]any{"season": it.Season, "number": it.Episode}
+	}
+	var res struct {
+		Action string `json:"action"`
+	}
+	err = t.Do(ctx, "POST", t.base()+"/scrobble/"+action, h, body, &res, true)
+	var st *sink.Status
+	if errors.As(err, &st) && st.Code == 409 && action == "stop" {
+		return true, nil // scrobbled within the last hour already
+	}
+	if err != nil {
+		return false, err
+	}
+	return res.Action == "scrobble", nil
+}
+
+func round2(p float64) float64 { return float64(int(p*100+0.5)) / 100 }

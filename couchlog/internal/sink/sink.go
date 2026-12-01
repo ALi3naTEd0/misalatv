@@ -42,3 +42,14 @@ type Sink interface {
 	// never other viewings of the same title. Success is Removed.
 	Remove(ctx context.Context, entries []Entry) ([]Result, error)
 }
+
+// Live is a destination that can follow playback as it happens (scrobble):
+// your profile there shows what you are watching, and a stop past the
+// service's own threshold (80 % on Trakt and Simkl) adds it to your history.
+type Live interface {
+	Sink
+	// Scrobble reports "start", "pause" or "stop" at progress (0–100).
+	// Watched says the service added the item to your history (a stop
+	// past its threshold, or one it already had from the last hour).
+	Scrobble(ctx context.Context, action string, it model.Item, progress float64) (watched bool, err error)
+}

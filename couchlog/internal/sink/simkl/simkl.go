@@ -3,6 +3,7 @@ package simkl
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/url"
 	"strings"
@@ -343,3 +344,34 @@ func (s *Simkl) Remove(ctx context.Context, entries []sink.Entry) ([]sink.Result
 }
 
 var _ sink.Sink = (*Simkl)(nil)
+
+// Scrobble implements sink.Live (POST /scrobble/{start,pause,stop}).
+func (s *Simkl) Scrobble(ctx context.Context, action string, it model.Item, progress float64) (bool, error) {
+	h, err := s.auth(ctx)
+	if err != nil {
+		return false, err
+	}
+	body := map[string]any{"progress": float64(int(progress*100+0.5)) / 100}
+	entry := map[string]any{"title": it.Title, "ids": idsFor(it)}
+	if it.Year != 0 {
+		entry["year"] = it.Year
+	}
+	if it.Kind == model.KindMovie {
+		body["movie"] = entry
+	} else {
+		body["show"] = entry
+		body["episode"] = map[string]any{"season": it.Season, "number": it.Episode}
+	}
+	var res struct {
+		Action string `json:"action"`
+	}
+	err = s.Do(ctx, "POST", s.url("/scrobble/"+action, nil), h, body, &res, true)
+	var st *sink.Status
+	if errors.As(err, &st) && st.Code == 409 && action == "stop" {
+		return true, nil // marked watched within the last hour already
+	}
+	if err != nil {
+		return false, err
+	}
+	return res.Action == "scrobble", nil
+}

@@ -338,8 +338,23 @@
           {#if sk.own}
             <button class="ghost" disabled={saving === key} onclick={() => signOut(key, name)}>Sign out</button>
           {/if}
+          {#if sk.on}
+            <label class="live" title={sk.live ? `${name} shows what you watch while it plays` : `Each title goes to ${name} when you finish it`}>
+              <input type="checkbox" role="switch" checked={sk.live} disabled={saving === `live-${key}`}
+                onchange={(e) => save(`live-${key}`, { [`live_${key}`]: e.currentTarget.checked }, e.currentTarget.checked ? `${name}: live, shows "watching now"` : `${name}: sent when you finish`)} />
+              <span>Live</span>
+            </label>
+          {/if}
         </div>
       {/each}
+      <p class="tip"><b>Live</b> shows what you watch on your profile while it plays ("watching now"), from the box and Plex once the title is identified.
+        Off, each title goes when you finish it. Either way it reaches your history once, only when you watched enough of it:</p>
+      <div class="pct" role="radiogroup" aria-label="Counts as watched at">
+        {#each [80, 85, 90] as p (p)}
+          <button role="radio" aria-checked={setup.watched_percent === p} class:on={setup.watched_percent === p} disabled={saving === 'pct'}
+            onclick={() => save('pct', { watched_percent: p }, `Counts as watched at ${p} %`)}>{p} %{p === 80 ? ' · Trakt & Simkl' : p === 90 ? ' · Plex' : ''}</button>
+        {/each}
+      </div>
     </div>
   </section>
 
@@ -395,6 +410,17 @@
   .devs li, .found li { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; background: #0e0f12; border: 1px solid #23262e; }
   .dot { width: 10px; height: 10px; border-radius: 5px; background: #4b505a; flex: 0 0 auto; }
   .dot.playing, .dot.paused { background: var(--ok); } .dot.idle { background: #6ea8fe; } .dot.waiting { background: var(--accent); }
+  .live { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }
+  .live input { appearance: none; flex: none; width: 38px; height: 22px; min-width: 0; min-height: 0; padding: 0; border: 0;
+    border-radius: 11px; background: #2a2d35; position: relative; cursor: pointer; transition: background 0.15s; margin: 0; }
+  .live input::after { content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 8px; background: #cdd;
+    transition: transform 0.15s; }
+  .live input:checked { background: var(--ok); }
+  .live input:checked::after { transform: translateX(16px); background: #fff; }
+  .pct { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pct button { min-height: 36px; padding: 0 12px; border-radius: 10px; border: 1px solid #2a2d35; background: transparent; color: var(--text);
+    font-size: 13px; font-weight: 600; }
+  .pct button.on { background: var(--text); color: #0b0c0f; border-color: var(--text); }
   .dn { flex: 1; min-width: 160px; display: flex; flex-direction: column; }
   .dn span { font-size: 12px; color: var(--muted); }
   .ds { font-size: 13px; color: var(--text-2); }

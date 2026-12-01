@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"slices"
 	"sync"
 	"time"
 
@@ -23,6 +24,7 @@ import (
 	"github.com/ALi3naTEd0/couchlog/internal/model"
 	"github.com/ALi3naTEd0/couchlog/internal/netflix"
 	"github.com/ALi3naTEd0/couchlog/internal/presence"
+	"github.com/ALi3naTEd0/couchlog/internal/sink"
 	"github.com/ALi3naTEd0/couchlog/internal/source"
 	"github.com/ALi3naTEd0/couchlog/internal/source/androidtv"
 	"github.com/ALi3naTEd0/couchlog/internal/source/plex"
@@ -151,7 +153,26 @@ func (s *Server) Run(ctx context.Context) error {
 			s.Log.Warn("destination not set up", "err", e)
 		}
 		if len(sinks) > 0 {
-			d := &deliver.Deliverer{Store: s.Store, Sinks: sinks, ReadOnly: s.Config.ReadOnly, Log: s.Log}
+			d := &deliver.Deliverer{Store: s.Store, Sinks: sinks, ReadOnly: s.Config.ReadOnly, Log: s.Log,
+				MinRatio: s.Config.WatchedRatio()}
+			// Live destinations follow playback as it happens; the send at the
+			// end then only checks (and sends what the live stop missed).
+			var live []sink.Live
+			for _, sk := range sinks {
+				if l, ok := sk.(sink.Live); ok && slices.Contains(s.Config.Live, sk.Name()) && !s.Config.ReadOnly {
+					live = append(live, l)
+				}
+			}
+			if len(live) > 0 {
+				sc := &scrobbler{sinks: live, threshold: 100 * s.Config.WatchedRatio(), log: s.Log.With("part", "scrobble")}
+				d.Live = sc.Following
+				wg.Add(1)
+				go func() {
+					defer wg.Done()
+					s.scrobbleLoop(ctx, sc)
+				}()
+				s.Log.Info("live scrobbling", "to", s.Config.Live)
+			}
 			wg.Add(1)
 			go func() {
 				defer wg.Done()

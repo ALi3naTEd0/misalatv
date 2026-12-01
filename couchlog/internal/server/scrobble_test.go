@@ -1,0 +1,93 @@
+package server
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"log/slog"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/ALi3naTEd0/couchlog/internal/model"
+	"github.com/ALi3naTEd0/couchlog/internal/sink"
+)
+
+type fakeLive struct {
+	sink.Sink
+	calls []string
+}
+
+func (f *fakeLive) Name() string { return "trakt" }
+func (f *fakeLive) Scrobble(_ context.Context, action string, it model.Item, p float64) (bool, error) {
+	f.calls = append(f.calls, fmt.Sprintf("%s %s %.0f", action, it.Title, p))
+	return action == "stop" && p >= 80, nil
+}
+
+func ep(id int64, title string) model.Item {
+	return model.Item{ID: id, Identity: model.Identity{Kind: model.KindEpisode, Title: title, TMDB: 1, Season: 1, Episode: int(id)}, RuntimeMinutes: 50}
+}
+
+func TestScrobblerFollowsPlayback(t *testing.T) {
+	ctx := context.Background()
+	f := &fakeLive{}
+	sc := &scrobbler{sinks: []sink.Live{f}, threshold: 80, log: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	t0 := time.Date(2026, 12, 1, 20, 0, 0, 0, time.UTC)
+	at := func(min float64) time.Time { return t0.Add(time.Duration(min * float64(time.Minute))) }
+	a := ep(1, "A")
+	tv := func(state model.PlayState, progress float64) []play {
+		return []play{{device: "tv:box", session: 7, item: a, state: state, progress: progress}}
+	}
+
+	sc.update(ctx, tv(model.StatePlaying, 0), at(0))
+	sc.update(ctx, tv(model.StatePlaying, 10), at(5)) // 5 min of 50 = 10 %: nothing to tell
+	if !sc.Following(7, "trakt") || sc.Following(7, "simkl") {
+		t.Fatal("following for trakt only")
+	}
+	sc.update(ctx, tv(model.StatePaused, 20), at(10))
+	sc.update(ctx, tv(model.StatePlaying, 20), at(12))
+	sc.update(ctx, tv(model.StatePlaying, 60), at(13)) // a seek forward
+	sc.update(ctx, tv(model.StatePaused, 85), at(25))  // past 80 %: no pause
+	sc.update(ctx, nil, at(26))                        // the box stopped
+	if sc.Following(7, "trakt") {
+		t.Fatal("stopped: the usual send may check it")
+	}
+	want := "start A 0|pause A 20|start A 20|start A 60|stop A 85"
+	if got := strings.Join(f.calls, "|"); got != want {
+		t.Fatalf("got  %s\nwant %s", got, want)
+	}
+}
+
+func TestScrobblerStopBelowYourThresholdStaysInProgress(t *testing.T) {
+	ctx := context.Background()
+	f := &fakeLive{}
+	sc := &scrobbler{sinks: []sink.Live{f}, threshold: 90, log: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	now := time.Now()
+	a, b := ep(1, "A"), ep(2, "B")
+	sc.update(ctx, []play{{device: "tv:box", session: 7, item: a, state: model.StatePlaying, progress: 70}}, now)
+	// autoplay: the next episode on the same device, A ended at 85 %
+	sc.update(ctx, []play{{device: "tv:box", session: 7, item: a, state: model.StatePlaying, progress: 85}}, now.Add(7*time.Minute+30*time.Second))
+	sc.update(ctx, []play{{device: "tv:box", session: 8, item: b, state: model.StatePlaying, progress: 0}}, now.Add(8*time.Minute))
+	want := "start A 70|stop A 79|start B 0" // 85 % < your 90 %: kept in progress, not watched
+	if got := strings.Join(f.calls, "|"); got != want {
+		t.Fatalf("got  %s\nwant %s", got, want)
+	}
+	if sc.Following(7, "trakt") || !sc.Following(8, "trakt") {
+		t.Fatal("A is done, B is followed")
+	}
+}
+
+func TestProgressNeedsARealRuntimeAndPosition(t *testing.T) {
+	pos := 25 * time.Minute
+	if p, ok := progressOf(ep(1, "A"), &pos); !ok || p != 50 {
+		t.Fatalf("%v %v", p, ok)
+	}
+	est := ep(1, "A")
+	est.RuntimeEstimated = true
+	if _, ok := progressOf(est, &pos); ok {
+		t.Fatal("an estimated runtime is not followed live")
+	}
+	if _, ok := progressOf(ep(1, "A"), nil); ok {
+		t.Fatal("no position, no progress")
+	}
+}

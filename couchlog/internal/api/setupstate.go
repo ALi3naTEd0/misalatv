@@ -30,6 +30,8 @@ type SetupState struct {
 	Netflix bool      `json:"netflix"`
 	Trakt   SinkSetup `json:"trakt"`
 	Simkl   SinkSetup `json:"simkl"`
+	// WatchedPercent is how much of the runtime counts as watched (80, 85, 90).
+	WatchedPercent int `json:"watched_percent"`
 }
 
 // PlexSetup is the Plex server.
@@ -51,6 +53,9 @@ type SinkSetup struct {
 	CanSignIn bool   `json:"can_sign_in"`
 	Own       bool   `json:"own,omitempty"`
 	Account   string `json:"account,omitempty"`
+	// Live: follows playback as it happens (scrobble, "watching now");
+	// otherwise each title goes when you finish it.
+	Live bool `json:"live"`
 }
 
 // SetupChange is one step's answer; nil fields are left as they are.
@@ -67,6 +72,10 @@ type SetupChange struct {
 	Netflix *bool `json:"netflix"`
 	Trakt   *bool `json:"trakt"`
 	Simkl   *bool `json:"simkl"`
+	// LiveTrakt / LiveSimkl turn live scrobbling on or off for each.
+	LiveTrakt      *bool `json:"live_trakt"`
+	LiveSimkl      *bool `json:"live_simkl"`
+	WatchedPercent *int  `json:"watched_percent"`
 	Done    bool  `json:"done"` // the assistant was finished
 }
 

@@ -34,6 +34,10 @@ type Deliverer struct {
 	// added, nothing is sent or removed.
 	ReadOnly bool
 	MinRatio float64 // share of the runtime to send a TV session; 0 = 0.8
+	// Live tells whether the scrobbler still follows a session (it has not
+	// sent the stop yet): its live destinations wait, so the stop and a send
+	// never both add it. Nil: nothing is live.
+	Live func(sessionID int64, sink string) bool
 	// Rewatch: the same title again within this long after an earlier
 	// session is not sent on its own (usually the same viewing, resumed or
 	// recorded twice); you confirm a real second viewing. 0 = 24 h.
@@ -227,6 +231,9 @@ func (d *Deliverer) runSink(ctx context.Context, sk sink.Sink, watches []store.W
 		rewatch = 24 * time.Hour
 	}
 	for _, w := range watches {
+		if d.Live != nil && d.Live(w.Session.ID, name) {
+			continue // the scrobbler's stop comes first; Check then finds it
+		}
 		ok, note := d.Eligible(w)
 		if ok {
 			prev, err := d.Store.SeenShortlyBefore(ctx, w, rewatch)

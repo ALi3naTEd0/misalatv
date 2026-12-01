@@ -246,6 +246,32 @@ second viewing. Statuses:
 `pending`, `ready`, `added`, `not_found`, `skipped`, `error`, `remove` /
 `removed`.
 
+### Two ways to send: at the end, or live
+
+Per destination (Settings → Where it sends → **Live** switch; `live = ["trakt"]`):
+
+- **At the end** (default): each title goes to your history once the
+  session ends and you watched `watched_percent` of it (80, the default and
+  Trakt's and Simkl's own rule; 85; or 90, Plex's default).
+- **Live** (scrobble): `server.scrobbler` follows, every 5 s, what the box
+  (identified, real runtime and position) and Plex play, and calls the
+  service's `/scrobble/start` on play, resume and seek, `/pause` on pause
+  (not past 80 %: the services only take a stop there), `/stop` when it
+  ends or the device moves on. Your profile shows "watching now"; a stop
+  past the service's 80 % adds it to your history. Below *your*
+  `watched_percent` the stop is sent at 79 % so it stays "in progress".
+  The send at the end still runs, after the stop (`Deliverer.Live` holds a
+  session the scrobbler follows): Check finds the play and marks it added,
+  and only a title the live stop missed (Netflix identified afterwards, a
+  failed call, an LG session without a position) is sent the usual way.
+  Nothing is added twice: Trakt's history window and Simkl's one-hour
+  duplicate guard (409 on stop) back that up.
+
+Thresholds checked against the services (2026-12): Trakt scrobbles a stop
+above 80 % and treats one below as a pause; Simkl marks watched at ≥ 80 %
+and keeps a resumable playback below; Plex marks played at 90 % by
+default (70–95 % configurable).
+
 **Read-only** (`read_only = true`): only Check, never Push or Remove. The
 parallel run uses it with the credentials tvpresence already has
 (trakt-scrobbler's token, your Simkl folder), and `couchlog check` lists
