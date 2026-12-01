@@ -22,7 +22,7 @@
       try { setup = await api.setup(); break } catch { await new Promise(r => setTimeout(r, 500)) }
     }
     await loadStatus()
-    toast(`Connected to ${name}: identified titles go there from now on`)
+    toast(name === 'Plex' ? 'Connected to Plex: what you watch there is imported from now on' : `Connected to ${name}: identified titles go there from now on`)
   }
   async function signOut(key: string, name: string) {
     if (!confirm(`Sign Couchlog out of ${name}? It stops sending there until you connect again.`)) return
@@ -275,10 +275,10 @@
         <div class="row"><button class="ghost" disabled={saving === 'plex'} onclick={() => save('plex', { plex: { off: true } }, 'Plex disconnected')}>Disconnect</button></div>
       {:else}
         <p class="tip">{setup.plex.found ? 'Couchlog found a Plex server on this computer.' : 'If you have a Plex server, Couchlog imports what you watch on it, on any device, with the exact title.'}
-          It reads Plex directly with your Plex token: no webhook or Plex Pass needed.</p>
+          Connect signs in with a code on plex.tv/link, like a Plex app on a TV: no password, no token to look for, no webhook or Plex Pass.</p>
         <div class="row">
-          {#if setup.plex.found}<button class="primary" disabled={saving === 'plex'} onclick={() => connectPlex(true)}>{saving === 'plex' ? 'Connecting…' : 'Connect Plex'}</button>{/if}
-          {#if !plexAsk}<button class="ghost" onclick={() => (plexAsk = true)}>{setup.plex.found ? 'Use a token instead' : 'Connect a Plex server'}</button>{/if}
+          <button class="primary" onclick={() => (signingIn = { key: 'plex', name: 'Plex' })}>Connect Plex</button>
+          {#if !plexAsk}<button class="ghost" onclick={() => (plexAsk = true)}>Use a token instead</button>{/if}
         </div>
         {#if plexAsk}
           <form class="manual" onsubmit={(e) => { e.preventDefault(); connectPlex(false) }}>

@@ -1,5 +1,5 @@
-// Package auth signs Couchlog in to Trakt and Simkl with its own apps, the
-// way a TV does: Couchlog shows a short code, you type it on the service's
+// Package auth signs Couchlog in to Trakt, Simkl and Plex with its own apps,
+// the way a TV does: Couchlog shows a short code, you type it on the service's
 // page from any phone or computer, and the token arrives. No password ever
 // passes through Couchlog, and no file has to be edited.
 package auth
@@ -51,6 +51,7 @@ type Code struct {
 	UserCode  string    `json:"user_code"`
 	URL       string    `json:"url"`              // where to type it
 	Direct    string    `json:"direct,omitempty"` // the same page with the code filled in, when the service has one
+	QR        string    `json:"qr,omitempty"`     // an image of a QR code that opens it (Plex)
 	ExpiresAt time.Time `json:"expires_at"`
 
 	device   string
@@ -96,6 +97,10 @@ func New(service string, secret func(...string) string) (*Provider, error) {
 		if p.ClientID == "" {
 			return nil, ErrNoApp
 		}
+	case "plex":
+		// Plex needs no registered app: ClientID is this copy's own
+		// identifier, which the caller sets (Plex lists it under your
+		// authorized devices).
 	default:
 		return nil, fmt.Errorf("auth: unknown service %q", service)
 	}
@@ -116,11 +121,14 @@ func (p *Provider) base(path string) string {
 	if p.BaseURL != "" {
 		return strings.TrimRight(p.BaseURL, "/")
 	}
-	if p.Service == "trakt" {
+	switch p.Service {
+	case "trakt":
 		if strings.HasPrefix(path, "/oauth/") {
 			return "https://auth.trakt.tv"
 		}
 		return "https://api.trakt.tv"
+	case "plex":
+		return "https://plex.tv"
 	}
 	return "https://api.simkl.com"
 }
@@ -164,16 +172,7 @@ func (p *Provider) call(ctx context.Context, method, path string, body any, toke
 		return 0, err
 	}
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("User-Agent", "Couchlog")
-	if p.Service == "trakt" {
-		req.Header.Set("trakt-api-key", p.ClientID)
-		req.Header.Set("trakt-api-version", "2")
-	} else {
-		req.Header.Set("simkl-api-key", p.ClientID)
-	}
-	if token != "" {
-		req.Header.Set("Authorization", "Bearer "+token)
-	}
+	p.headers(req, token)
 	res, err := p.client().Do(req)
 	if err != nil {
 		return 0, err
@@ -188,6 +187,29 @@ func (p *Provider) call(ctx context.Context, method, path string, body any, toke
 	return res.StatusCode, nil
 }
 
+// headers name Couchlog's app (and the token) the way each service wants.
+func (p *Provider) headers(req *http.Request, token string) {
+	req.Header.Set("Accept", "application/json")
+	req.Header.Set("User-Agent", "Couchlog")
+	switch p.Service {
+	case "trakt":
+		req.Header.Set("trakt-api-key", p.ClientID)
+		req.Header.Set("trakt-api-version", "2")
+	case "simkl":
+		req.Header.Set("simkl-api-key", p.ClientID)
+	case "plex":
+		req.Header.Set("X-Plex-Product", "Couchlog")
+		req.Header.Set("X-Plex-Client-Identifier", p.ClientID)
+		if token != "" {
+			req.Header.Set("X-Plex-Token", token)
+		}
+		return
+	}
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+}
+
 // form posts a form (OAuth 2.0 device flow, RFC 8628) and decodes the
 // JSON answer whatever the status: errors come as {"error": …}.
 func (p *Provider) form(ctx context.Context, path string, v url.Values, out any) (int, error) {
@@ -196,8 +218,7 @@ func (p *Provider) form(ctx context.Context, path string, v url.Values, out any)
 		return 0, err
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	req.Header.Set("Accept", "application/json")
-	req.Header.Set("User-Agent", "Couchlog")
+	p.headers(req, "")
 	res, err := p.client().Do(req)
 	if err != nil {
 		return 0, err
@@ -235,6 +256,9 @@ type codeAnswer struct {
 
 // Start asks the service for a code.
 func (p *Provider) Start(ctx context.Context) (*Code, error) {
+	if p.Service == "plex" {
+		return p.plexStart(ctx)
+	}
 	var r codeAnswer
 	var st int
 	var err error
@@ -297,8 +321,49 @@ func (p *Provider) Wait(ctx context.Context, c *Code) (*Token, error) {
 	}
 }
 
+// plexStart asks plex.tv for a short code (a "PIN") to type on plex.tv/link.
+func (p *Provider) plexStart(ctx context.Context) (*Code, error) {
+	if p.ClientID == "" {
+		return nil, errors.New("plex: no client identifier")
+	}
+	var r struct {
+		ID        int64  `json:"id"`
+		Code      string `json:"code"`
+		QR        string `json:"qr"`
+		ExpiresIn int    `json:"expiresIn"`
+	}
+	st, err := p.form(ctx, "/api/v2/pins", url.Values{"strong": {"false"}}, &r)
+	if err != nil {
+		return nil, err
+	}
+	if st >= 300 || r.Code == "" {
+		return nil, fmt.Errorf("plex did not give a code (HTTP %d)", st)
+	}
+	if r.ExpiresIn <= 0 {
+		r.ExpiresIn = 900
+	}
+	return &Code{UserCode: r.Code, URL: "https://plex.tv/link", QR: r.QR,
+		ExpiresAt: p.now().Add(time.Duration(r.ExpiresIn) * time.Second),
+		device:    fmt.Sprint(r.ID), interval: 2 * time.Second}, nil
+}
+
 // poll is one ask: a token, nothing yet, or an end.
 func (p *Provider) poll(ctx context.Context, c *Code) (tok *Token, slow bool, err error) {
+	if p.Service == "plex" {
+		var r struct {
+			AuthToken string `json:"authToken"`
+		}
+		st, err := p.call(ctx, "GET", "/api/v2/pins/"+c.device, nil, "", &r)
+		switch {
+		case err != nil || st >= 500:
+			return nil, false, nil
+		case st == 404:
+			return nil, false, ErrExpired
+		case r.AuthToken != "":
+			return &Token{Service: "plex", ClientID: p.ClientID, AccessToken: r.AuthToken}, false, nil
+		}
+		return nil, false, nil
+	}
 	if p.Service == "trakt" {
 		var r struct {
 			AccessToken  string `json:"access_token"`
@@ -433,6 +498,16 @@ func (p *Provider) Refresh(ctx context.Context, t *Token) (*Token, error) {
 
 // Account is the user's name on the service, to show; "" if it does not say.
 func (p *Provider) Account(ctx context.Context, t *Token) string {
+	if p.Service == "plex" {
+		var u struct {
+			Username string `json:"username"`
+			Title    string `json:"title"`
+		}
+		if st, err := p.call(ctx, "GET", "/api/v2/user", nil, t.AccessToken, &u); err != nil || st >= 300 {
+			return ""
+		}
+		return first(u.Username, u.Title)
+	}
 	var r struct {
 		User struct {
 			Username string `json:"username"`

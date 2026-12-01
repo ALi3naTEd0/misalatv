@@ -30,6 +30,7 @@ type SignIn struct {
 	UserCode  string    `json:"user_code,omitempty"`
 	URL       string    `json:"url,omitempty"`    // where to type it
 	Direct    string    `json:"direct,omitempty"` // the same page with the code already in
+	QR        string    `json:"qr,omitempty"`     // a QR image that opens it (Plex)
 	ExpiresAt time.Time `json:"expires_at,omitzero"`
 	Account   string    `json:"account,omitempty"`
 	Error     string    `json:"error,omitempty"`

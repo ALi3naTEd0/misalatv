@@ -128,6 +128,7 @@ func (s *Server) Run(ctx context.Context) error {
 	s.runCtx, s.wg = ctx, &wg
 	devices := append([]config.Device(nil), s.Config.Devices...)
 	s.mu.Unlock()
+	go s.fillAccounts(ctx)
 	for _, d := range devices {
 		if err := s.startDevice(ctx, &wg, d); err != nil {
 			return err

@@ -90,6 +90,8 @@ export interface SignIn {
   url?: string
   /** The same page with the code already filled in. */
   direct?: string
+  /** An image of a QR code that opens the page (Plex). */
+  qr?: string
   expires_at?: string
   account?: string
   error?: string

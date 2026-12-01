@@ -33,7 +33,7 @@
       if (st.state === 'connected') return done()
       if (st.state === 'idle') { // restarted since: did it sign in?
         const s = await api.setup()
-        if (s[service as 'trakt' | 'simkl'].own) return done()
+        if (service === 'plex' ? s.plex.on : s[service as 'trakt' | 'simkl'].own) return done()
       } else run = st
       if (st.state === 'expired' || st.state === 'error') return
     } catch { /* restarting */ }
@@ -68,7 +68,10 @@
         <li>On your phone or computer, open <a href={run.url} target="_blank" rel="noopener noreferrer">{run.url?.replace(/^https?:\/\//, '').replace(/\/$/, '')}</a></li>
         <li>Type this code and allow Couchlog:</li>
       </ol>
-      <button class="code" onclick={copy} title="Copy">{run.user_code}</button>
+      <div class="codes">
+        <button class="code" onclick={copy} title="Copy">{run.user_code}</button>
+        {#if run.qr}<img class="qr" src={run.qr} alt="QR code that opens {run.url}" width="120" height="120" />{/if}
+      </div>
       <p class="tip small">{copied ? 'Copied ✓' : `Tap the code to copy it · valid for ${mmss}`}</p>
       <p class="wait"><span class="dot"></span> Waiting for you to enter it… Nothing else to do here: Couchlog notices by itself.</p>
       <div class="row">
@@ -87,6 +90,9 @@
   h2 { margin: 0; display: flex; align-items: center; gap: 10px; font-size: 20px; }
   ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; color: #e3d6ea; font-size: 14px; line-height: 1.45; }
   a { color: var(--accent); }
+  .codes { display: flex; gap: 12px; align-items: center; }
+  .codes .code { flex: 1; }
+  .qr { border-radius: 10px; background: #000; padding: 6px; flex: none; } /* Plex draws it white on transparent */
   .code { align-self: stretch; padding: 16px; border-radius: 14px; border: 1px dashed rgba(255, 255, 255, 0.25);
     background: rgba(255, 255, 255, 0.05); color: var(--text); font: 700 34px/1 ui-monospace, monospace; letter-spacing: 0.18em;
     text-align: center; cursor: copy; }

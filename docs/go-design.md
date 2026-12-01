@@ -375,7 +375,8 @@ Users never edit files or paste tokens:
 |---|---|
 | Trakt | Couchlog's own Trakt app, **device code**: code on screen, approve on trakt.tv. New Trakt apps (since 2026-10) have **no client secret** (PKCE / client ID only); an older app's secret is optional (`COUCHLOG_TRAKT_APP_SECRET`) |
 | Simkl | Couchlog's own Simkl app (an **OAuth 2.0** app): standard device flow (RFC 8628, `POST /oauth2/device`, `/oauth2/token`), code on simkl.com/pin with a link that has it filled in; no secret. Older Simkl apps get the PIN flow (`/oauth/pin`) as a fallback |
-| TMDB | Couchlog's own API key, with the attribution TMDB requires in the UI |
+| Plex | **plex.tv/link** PIN (`POST plex.tv/api/v2/pins strong=false`, poll `/api/v2/pins/{id}` for `authToken`), with Plex's own QR image; no registered app — the client identifier is this copy's `install_id` (store setting), so Plex lists Couchlog under authorized devices. The server is the one on this computer if it answers, else your owned server from `clients.plex.tv/api/v2/resources` (local connections first). The token is saved as `COUCHLOG_PLEX_TOKEN` in the settings' `.env`, as before. Fallbacks: read Plex's own `Preferences.xml` when readable (not on Arch: it is the `plex` user's, mode 600), or paste a token |
+| TMDB | Couchlog's own API key, with the attribution TMDB requires in the UI; the setup step shows only in a copy with no key at all |
 | Discord | Couchlog's own application id (public by design) |
 
 The client IDs are public (every request carries them, and any build
@@ -402,6 +403,8 @@ Settings → Connect ──POST /api/v1/signin/{service}──▶ auth.Provider.
    dialog sees "connected" (or, after the restart, setup.{service}.own) → closes
 ```
 
+Plex uses the same endpoints and dialog (`service = plex`): on the code,
+the server finds the Plex server and runs ApplySetup({plex: url, token}).
 `couchlog connect trakt|simkl` does the same in a terminal (a server
 without a screen). Sign out (`DELETE /api/v1/signin/{service}`, the Sign
 out button) deletes the token file and turns the service off.

@@ -228,3 +228,45 @@ func TestNewNeedsAnApp(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestPlexPinFlow(t *testing.T) {
+	var polls atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("X-Plex-Client-Identifier") != "couchlog-x" || r.Header.Get("X-Plex-Product") != "Couchlog" {
+			t.Errorf("headers %v", r.Header)
+		}
+		switch {
+		case r.Method == "POST" && r.URL.Path == "/api/v2/pins":
+			r.ParseForm()
+			if r.PostForm.Get("strong") != "false" { // a short code for plex.tv/link
+				t.Errorf("form %v", r.PostForm)
+			}
+			json.NewEncoder(w).Encode(map[string]any{"id": 42, "code": "5WTT", "qr": "https://plex.tv/api/v2/pins/qr/5WTT", "expiresIn": 900, "authToken": nil})
+		case r.URL.Path == "/api/v2/pins/42":
+			if polls.Add(1) < 2 {
+				json.NewEncoder(w).Encode(map[string]any{"id": 42, "authToken": nil})
+				return
+			}
+			json.NewEncoder(w).Encode(map[string]any{"id": 42, "authToken": "PT"})
+		case r.URL.Path == "/api/v2/user":
+			if r.Header.Get("X-Plex-Token") != "PT" {
+				w.WriteHeader(401)
+				return
+			}
+			json.NewEncoder(w).Encode(map[string]any{"username": "gordo"})
+		default:
+			w.WriteHeader(404)
+		}
+	}))
+	defer srv.Close()
+	p := &Provider{Service: "plex", ClientID: "couchlog-x", BaseURL: srv.URL}
+	c, err := p.Start(context.Background())
+	if err != nil || c.UserCode != "5WTT" || c.URL != "https://plex.tv/link" || c.QR == "" {
+		t.Fatalf("%+v %v", c, err)
+	}
+	fast(p, c)
+	tok, err := p.Wait(context.Background(), c)
+	if err != nil || tok.AccessToken != "PT" || tok.Service != "plex" || tok.Account != "gordo" {
+		t.Fatalf("%+v %v", tok, err)
+	}
+}
