@@ -160,6 +160,9 @@ func (sc *scrobbler) update(ctx context.Context, now []play, at time.Time) {
 			case watched:
 				sc.log.Info("watched (live)", "to", sk.Name(), "title", c.p.item.Title, "season", c.p.item.Season,
 					"episode", c.p.item.Episode, "progress", math.Round(progress))
+			case c.action == "start":
+				sc.log.Info("watching now", "to", sk.Name(), "title", c.p.item.Title, "season", c.p.item.Season,
+					"episode", c.p.item.Episode, "progress", math.Round(progress))
 			default:
 				sc.log.Debug("scrobble", "to", sk.Name(), "action", c.action, "title", c.p.item.Title, "progress", math.Round(progress))
 			}

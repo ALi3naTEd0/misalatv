@@ -372,8 +372,10 @@ func (s *Simkl) Scrobble(ctx context.Context, action string, it model.Item, prog
 	}
 	err = s.Do(ctx, "POST", s.url("/scrobble/"+action, nil), h, body, &res, true)
 	var st *sink.Status
-	if errors.As(err, &st) && st.Code == 409 && action == "stop" {
-		return true, nil // marked watched within the last hour already
+	if errors.As(err, &st) && action == "stop" && (st.Code == 409 || st.Code == 422) {
+		// 409: already completed within the last hour (counted then);
+		// 422: too little progress to keep. Neither is a new watch.
+		return false, nil
 	}
 	if err != nil {
 		return false, err

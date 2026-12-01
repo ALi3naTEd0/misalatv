@@ -43,9 +43,11 @@ func TestScrobbleMovieAndDuplicateStop(t *testing.T) {
 	if mv["title"] != "Heat" || mv["ids"].(map[string]any)["imdb"] != "tt0113277" || got["progress"] != 3.0 {
 		t.Fatalf("body %v", got)
 	}
-	for i := 0; i < 2; i++ {
-		if w, err := s.Scrobble(context.Background(), "stop", it, 95); err != nil || !w {
-			t.Fatalf("stop %d: %v %v", i, w, err)
-		}
+	if w, err := s.Scrobble(context.Background(), "stop", it, 95); err != nil || !w {
+		t.Fatalf("stop: %v %v", w, err)
+	}
+	// the same title stopped again within the hour: 409, not a new watch, not an error
+	if w, err := s.Scrobble(context.Background(), "stop", it, 95); err != nil || w {
+		t.Fatalf("second stop: %v %v", w, err)
 	}
 }
