@@ -439,11 +439,7 @@ func (p *Provider) Account(ctx context.Context, t *Token) string {
 			Name     string `json:"name"`
 		} `json:"user"`
 	}
-	method := "GET"
-	if p.Service == "simkl" {
-		method = "POST"
-	}
-	if st, err := p.call(ctx, method, "/users/settings", nil, t.AccessToken, &r); err != nil || st >= 300 {
+	if st, err := p.call(ctx, "GET", "/users/settings", nil, t.AccessToken, &r); err != nil || st >= 300 {
 		return ""
 	}
 	return first(r.User.Username, r.User.Name)
@@ -501,13 +497,22 @@ func Remove(dir, service string) error {
 // expires (Trakt; Simkl's OAuth 2.0 tokens if they do) a day before, and
 // saving the new one.
 func Source(dir string, p *Provider) func(context.Context) (string, error) {
-	var mu sync.Mutex
+	var (
+		mu        sync.Mutex
+		askedName bool
+	)
 	return func(ctx context.Context) (string, error) {
 		mu.Lock()
 		defer mu.Unlock()
 		t, err := Load(dir, p.Service)
 		if err != nil || t == nil {
 			return "", fmt.Errorf("%s: not signed in (connect it from Set up): %v", p.Service, err)
+		}
+		if t.Account == "" && !askedName { // a sign-in saved without the name: ask once
+			askedName = true
+			if t.Account = p.Account(ctx, t); t.Account != "" {
+				_ = Save(dir, t)
+			}
 		}
 		if t.ExpiresAt == 0 || p.now().Add(24*time.Hour).Unix() < t.ExpiresAt {
 			return t.AccessToken, nil

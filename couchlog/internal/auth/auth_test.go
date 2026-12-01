@@ -143,7 +143,7 @@ func TestSimklPinFlow(t *testing.T) {
 				return
 			}
 			json.NewEncoder(w).Encode(map[string]any{"result": "OK", "access_token": "SAT"})
-		case r.URL.Path == "/users/settings" && r.Method == "POST":
+		case r.URL.Path == "/users/settings" && r.Method == "GET":
 			json.NewEncoder(w).Encode(map[string]any{"user": map[string]string{"name": "Ed"}})
 		default:
 			w.WriteHeader(404)

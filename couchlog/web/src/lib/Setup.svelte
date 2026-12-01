@@ -157,21 +157,19 @@
     </div>
   </section>
 
-  {#if !setup.tmdb.built_in || setup.tmdb.set}
+  <!-- Looking titles up uses Couchlog's own TMDB key: the step shows only
+       in a copy built without one, until a key is given. -->
+  {#if !setup.tmdb.built_in && !setup.tmdb.set}
   <section class="step">
     <div class="num"></div>
     <div class="body">
-      <h2>TMDB key {#if setup.tmdb.set}<span class="check">✓</span>{/if}</h2>
-      {#if setup.tmdb.set}
-        <p class="ok">✓ Couchlog can look titles up.</p>
-      {:else}
+      <h2>TMDB key</h2>
         <p class="tip">Couchlog looks titles up on <a href="https://www.themoviedb.org" target="_blank" rel="noreferrer">TMDB</a>. Without a key it still records, but cannot recognize anything. A key is free:
           sign in at TMDB, open <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noreferrer">Settings → API</a>, and copy the <b>API Key</b>.</p>
         <form class="manual" onsubmit={(e) => { e.preventDefault(); saveKey() }}>
           <input bind:value={tmdbKey} placeholder="Paste your TMDB API key" aria-label="TMDB API key" autocomplete="off" required />
           <button class="primary" type="submit" disabled={!tmdbKey.trim() || saving === 'tmdb'}>{saving === 'tmdb' ? 'Checking…' : 'Check and save'}</button>
         </form>
-      {/if}
     </div>
   </section>
   {/if}
@@ -271,9 +269,13 @@
       <h2><Logo slug="plex" size={26} /> Plex {#if setup.plex.on}<span class="check">✓</span>{/if}</h2>
       {#if setup.plex.on}
         <p class="ok">✓ Importing what you watch on Plex, on any device.</p>
+        <p class="tip">No webhook and no Plex Pass: Couchlog asks Plex itself, with your Plex token. Every few seconds it reads what is playing
+          (the <b>Now playing</b> card and your Discord status), and every 5 minutes it brings in what Plex recorded as watched, from Plex's own
+          database on this computer. Those go to Trakt and Simkl as they are, because Plex already marked them as watched.</p>
         <div class="row"><button class="ghost" disabled={saving === 'plex'} onclick={() => save('plex', { plex: { off: true } }, 'Plex disconnected')}>Disconnect</button></div>
       {:else}
-        <p class="tip">{setup.plex.found ? 'Couchlog found a Plex server on this computer.' : 'If you have a Plex server, Couchlog imports what you watch on it, on any device, with the exact title.'}</p>
+        <p class="tip">{setup.plex.found ? 'Couchlog found a Plex server on this computer.' : 'If you have a Plex server, Couchlog imports what you watch on it, on any device, with the exact title.'}
+          It reads Plex directly with your Plex token: no webhook or Plex Pass needed.</p>
         <div class="row">
           {#if setup.plex.found}<button class="primary" disabled={saving === 'plex'} onclick={() => connectPlex(true)}>{saving === 'plex' ? 'Connecting…' : 'Connect Plex'}</button>{/if}
           {#if !plexAsk}<button class="ghost" onclick={() => (plexAsk = true)}>{setup.plex.found ? 'Use a token instead' : 'Connect a Plex server'}</button>{/if}
