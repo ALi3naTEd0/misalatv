@@ -20,7 +20,7 @@
   $effect(() => {
     if (!sentToSetup && app.status) { sentToSetup = true; if (app.status.setup_needed && app.route === 'home') go('setup') }
   })
-  const titles = { home: 'Couchlog', history: 'History · Couchlog', insights: 'Insights · Couchlog', services: 'Your services · Couchlog', about: 'About · Couchlog', setup: 'Set up · Couchlog' }
+  const titles = { home: 'Couchlog', history: 'History · Couchlog', insights: 'Insights · Couchlog', services: 'Your services · Couchlog', about: 'About · Couchlog', setup: 'Settings · Couchlog' }
   $effect(() => { document.title = titles[app.route] })
 </script>
 

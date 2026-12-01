@@ -356,7 +356,7 @@
 
   {#if setup.needed}
     <div class="finish">
-      <p>You can come back to any of this from <b>Set up</b> in the menu.</p>
+      <p>You can come back to any of this from <b>Settings</b> in the menu.</p>
       <button class="primary" disabled={saving === 'done'} onclick={finish}>Done, show my history</button>
     </div>
   {/if}

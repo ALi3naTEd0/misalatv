@@ -389,7 +389,7 @@ file) override them for a build of your own.
 ### Sign-in flow
 
 ```
-Set up → Connect ──POST /api/v1/signin/{service}──▶ auth.Provider.Start
+Settings → Connect ──POST /api/v1/signin/{service}──▶ auth.Provider.Start
                                                    (Trakt: auth.trakt.tv/oauth/device/code;
                                                     Simkl: api.simkl.com/oauth2/device)
    dialog shows code + link ◀── {user_code, url, direct, expires_at}

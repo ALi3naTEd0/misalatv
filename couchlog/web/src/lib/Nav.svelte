@@ -16,6 +16,8 @@
     { r: 'history', label: 'History', icon: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2' },
     { r: 'insights', label: 'Insights', icon: 'M4 20V10M10 20V4M16 20v-7M22 20H2' },
     { r: 'services', label: 'Services', icon: 'M2 7a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2zM2 10h20' },
+    // where TVs, Plex, Netflix, Trakt and Simkl are connected
+    { r: 'setup', label: 'Settings', icon: 'M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M16 4v4M10 10v4M18 16v4' },
   ]
   function toIdentifyTab() { sessionStorage.setItem('history-tab', 'identify'); go('history'); dispatchEvent(new Event('history-tab')) }
 </script>
@@ -56,11 +58,11 @@
       {#if app.status.sinks.length || app.status.discord !== 'off'}
         <div class="label">Sends to</div>
         {#each app.status.sinks as k (k)}
-          <div class="dev">
+          <a class="dev link" href="#/setup" title="Connect or change {sinkName(k)} in Settings">
             <Logo slug={k} size={24} fallback={k} />
             <span class="grow">{sinkName(k)}</span>
             {#if app.status.read_only}<span class="state" title="Checks only while the old dashboard sends">check only</span>{/if}
-          </div>
+          </a>
         {/each}
         <div class="dev" title={app.status.discord === 'dry-run' ? 'Worked out but not shown: the old dashboard shows your Discord status for now' : app.status.discord === 'on' ? 'What you watch shows as your Discord status' : 'Discord status is off'}>
           <Logo slug="discord" size={24} fallback="Discord" />
@@ -74,6 +76,8 @@
 </nav>
 
 <style>
+  a.dev.link { color: inherit; text-decoration: none; border-radius: 8px; }
+  a.dev.link:hover { background: rgba(255, 255, 255, 0.05); }
   nav { flex: 1 1 220px; max-width: 250px; padding: 28px 18px; display: flex; flex-direction: column; gap: 6px;
     border-right: 1px solid #1e2027; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
   .brand { display: flex; align-items: center; gap: 10px; padding: 0 10px 24px; text-decoration: none; color: var(--text); }
