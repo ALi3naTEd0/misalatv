@@ -72,7 +72,24 @@ export interface Status {
 export interface DeviceState { state: 'playing' | 'paused' | 'idle' | 'off' | 'waiting'; since?: string; app?: string }
 export interface DeviceInfo { id: number; kind: string; name: string; state?: DeviceState }
 export interface FoundDevice { kind: 'webos' | 'androidtv'; name: string; host: string; model?: string; adb: boolean; added_as?: string }
-export interface SinkSetup { on: boolean; available: boolean; via?: string; note?: string }
+export interface SinkSetup {
+  on: boolean; available: boolean; via?: string; note?: string
+  /** Couchlog has its own app there: Connect signs in with a code. */
+  can_sign_in?: boolean
+  /** Signed in from Couchlog (not borrowed from another app). */
+  own?: boolean
+  account?: string
+}
+
+export interface SignIn {
+  service: string
+  state: 'idle' | 'waiting' | 'connected' | 'expired' | 'error'
+  user_code?: string
+  url?: string
+  expires_at?: string
+  account?: string
+  error?: string
+}
 export interface SetupState {
   needed: boolean
   language: string
@@ -168,6 +185,9 @@ export const api = {
   scan: () => get<FoundDevice[]>('/api/v1/setup/scan'),
   addDevice: (kind: string, host: string, name: string) => call<{ id: number }>('POST', '/api/v1/setup/devices', { kind, host, name }),
   netflix: () => get<NetflixStatus>('/api/v1/netflix'),
+  startSignIn: (service: string) => call<SignIn>('POST', `/api/v1/signin/${service}`, {}),
+  signInStatus: (service: string) => get<SignIn>(`/api/v1/signin/${service}`),
+  signOut: (service: string) => call<SignIn>('DELETE', `/api/v1/signin/${service}`),
   connectNetflix: () => call<NetflixStatus>('POST', '/api/v1/netflix/connect', {}),
   setProfile: (key: string, value: string) => call<void>('PUT', `/api/v1/settings/profile:${encodeURIComponent(key)}`, { value }),
 }

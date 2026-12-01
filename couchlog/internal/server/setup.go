@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/ALi3naTEd0/couchlog/internal/auth"
 	"net/http"
 	"net/url"
 	"os"
@@ -72,6 +73,17 @@ func (s *Server) setupState(ctx context.Context, cfg *config.Config) api.SetupSt
 	st.Simkl.On = slices.Contains(cfg.Sinks, "simkl")
 	if _, _, ok := simklFound(cfg); ok {
 		st.Simkl.Available, st.Simkl.Via = true, "your Simkl folder"
+	}
+	// Couchlog's own sign-in, which wins over the borrowed ones.
+	for _, x := range []struct {
+		name string
+		sk   *api.SinkSetup
+	}{{"trakt", &st.Trakt}, {"simkl", &st.Simkl}} {
+		_, err := auth.New(x.name, cfg.Secret)
+		x.sk.CanSignIn = err == nil
+		if t, _ := auth.Load(cfg.TokenDir(), x.name); t != nil {
+			x.sk.Available, x.sk.Own, x.sk.Account, x.sk.Via, x.sk.Note = true, true, t.Account, "Couchlog", ""
+		}
 	}
 	return st
 }
@@ -160,7 +172,7 @@ func (s *Server) ApplySetup(ctx context.Context, ch api.SetupChange) (api.SetupS
 		cfg.Netflix, restart = *ch.Netflix, true
 	}
 	if ch.Trakt != nil {
-		if *ch.Trakt {
+		if own, _ := auth.Load(cfg.TokenDir(), "trakt"); *ch.Trakt && own == nil {
 			ts, err := traktScrobbler(ctx)
 			if err != nil {
 				return api.SetupState{}, api.ErrSetup{Msg: "Trakt: " + err.Error()}
@@ -171,7 +183,7 @@ func (s *Server) ApplySetup(ctx context.Context, ch api.SetupChange) (api.SetupS
 		restart = true
 	}
 	if ch.Simkl != nil {
-		if *ch.Simkl {
+		if own, _ := auth.Load(cfg.TokenDir(), "simkl"); *ch.Simkl && own == nil {
 			token, env, ok := simklFound(&cfg)
 			if !ok {
 				return api.SetupState{}, api.ErrSetup{Msg: "Simkl: no token.json and SIMKL_CLIENT_ID found in " + simklDir()}

@@ -72,6 +72,22 @@ type Config struct {
 	// Listen is where the dashboard and its API are served; "" =
 	// 127.0.0.1:7791 (this computer only), "off" = not served.
 	Listen string `toml:"listen"`
+
+	// Dir is the settings file's folder (not saved): Couchlog's own
+	// sign-ins live in its tokens folder.
+	Dir string `toml:"-"`
+}
+
+// TokenDir is where Couchlog keeps its own sign-ins: next to the settings,
+// or the user's config folder when there is no settings file.
+func (c *Config) TokenDir() string {
+	if c.Dir != "" {
+		return c.Dir
+	}
+	if d, err := os.UserConfigDir(); err == nil {
+		return filepath.Join(d, "couchlog")
+	}
+	return ""
 }
 
 // DefaultListen is the dashboard's address when the settings name none.
@@ -93,6 +109,7 @@ func Load(path string) (*Config, error) {
 	if _, err := toml.DecodeFile(path, &c); err != nil {
 		return nil, fmt.Errorf("config: %w", err)
 	}
+	c.Dir = filepath.Dir(path)
 	for i := range c.Devices {
 		d := &c.Devices[i]
 		d.KeyFile = Expand(d.KeyFile)
@@ -300,7 +317,9 @@ func Default() *Config {
 // (found is false then: a first run).
 func LoadOrDefault(path string) (c *Config, found bool, err error) {
 	if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
-		return Default(), false, nil
+		c = Default()
+		c.Dir = filepath.Dir(path)
+		return c, false, nil
 	}
 	c, err = Load(path)
 	return c, err == nil, err

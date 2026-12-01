@@ -46,6 +46,11 @@ type SinkSetup struct {
 	Available bool   `json:"available"` // a sign-in Couchlog can use was found
 	Via       string `json:"via,omitempty"`
 	Note      string `json:"note,omitempty"` // why it is not available
+	// CanSignIn: this copy has Couchlog's own app for the service, so it
+	// can sign in with a code (Connect). Own: signed in that way.
+	CanSignIn bool   `json:"can_sign_in"`
+	Own       bool   `json:"own,omitempty"`
+	Account   string `json:"account,omitempty"`
 }
 
 // SetupChange is one step's answer; nil fields are left as they are.

@@ -61,7 +61,7 @@ type Quality struct {
 	HDR        string `json:"hdr,omitempty"`        // HDR10, HLG, Dolby Vision; "" for SDR (not shown)
 	Width      int    `json:"width,omitempty"`
 	Height     int    `json:"height,omitempty"`
-	Label      string `json:"label"` // "4K UHD · HEVC · Dolby Vision"
+	Label      string `json:"label"`           // "4K UHD · HEVC · Dolby Vision"
 	Audio      string `json:"audio,omitempty"` // "Dolby Digital+ 5.1 · 640 kbps"
 }
 

@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/ALi3naTEd0/couchlog/internal/auth"
 	"log/slog"
 	"os"
 	"os/exec"
@@ -337,6 +338,16 @@ func Sinks(cfg *config.Config) ([]sink.Sink, []error) {
 	var out []sink.Sink
 	var errs []error
 	for _, name := range cfg.Sinks {
+		// Couchlog's own sign-in, when you connected it, wins over the
+		// borrowed ones below.
+		if s, ok, err := ownSink(cfg, name); ok || err != nil {
+			if err != nil {
+				errs = append(errs, err)
+			} else {
+				out = append(out, s)
+			}
+			continue
+		}
 		switch name {
 		case "trakt":
 			s := cfg.Trakt
@@ -371,6 +382,31 @@ func Sinks(cfg *config.Config) ([]sink.Sink, []error) {
 		}
 	}
 	return out, errs
+}
+
+// ownSink is a destination signed in from Couchlog (Set up → Connect, or
+// couchlog login); ok is false when there is no such sign-in.
+func ownSink(cfg *config.Config, name string) (sink.Sink, bool, error) {
+	dir := cfg.TokenDir()
+	t, err := auth.Load(dir, name)
+	if err != nil {
+		return nil, false, err
+	}
+	if t == nil {
+		return nil, false, nil
+	}
+	p, _ := auth.New(name, cfg.Secret)
+	if p == nil { // the token's own app is enough: no secret is needed
+		p = &auth.Provider{Service: name}
+	}
+	p.ClientID = t.ClientID // requests must name the app that holds the token
+	switch name {
+	case "trakt":
+		return &trakt.Trakt{ClientID: t.ClientID, Token: auth.Source(dir, p)}, true, nil
+	case "simkl":
+		return &simkl.Simkl{ClientID: t.ClientID, Token: auth.Source(dir, p)}, true, nil
+	}
+	return nil, false, nil
 }
 
 // tokenFrom reads an OAuth token file. Couchlog never spends the refresh

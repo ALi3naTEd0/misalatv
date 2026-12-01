@@ -16,6 +16,59 @@ type DeviceHooks struct {
 	Add            func(ctx context.Context, kind, host, name string) (int64, error)
 	ConnectNetflix func() error
 	NetflixStatus  func(ctx context.Context) NetflixStatus
+	StartSignIn    func(ctx context.Context, service string) (SignIn, error)
+	SignInStatus   func(service string) SignIn
+	SignOut        func(ctx context.Context, service string) error
+}
+
+// SignIn is a Trakt or Simkl sign-in with a code.
+type SignIn struct {
+	Service string `json:"service"`
+	// State: idle | waiting (for you to type the code) | connected |
+	// expired | error.
+	State     string    `json:"state"`
+	UserCode  string    `json:"user_code,omitempty"`
+	URL       string    `json:"url,omitempty"` // where to type it
+	ExpiresAt time.Time `json:"expires_at,omitzero"`
+	Account   string    `json:"account,omitempty"`
+	Error     string    `json:"error,omitempty"`
+}
+
+func (a *API) startSignIn(w http.ResponseWriter, r *http.Request) {
+	if a.Devices.StartSignIn == nil {
+		http.Error(w, "not available", http.StatusServiceUnavailable)
+		return
+	}
+	var req struct{}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	st, err := a.Devices.StartSignIn(r.Context(), r.PathValue("service"))
+	if err != nil {
+		a.fail(w, err)
+		return
+	}
+	writeJSON(w, st)
+}
+
+func (a *API) signInStatus(w http.ResponseWriter, r *http.Request) {
+	if a.Devices.SignInStatus == nil {
+		writeJSON(w, SignIn{Service: r.PathValue("service"), State: "idle"})
+		return
+	}
+	writeJSON(w, a.Devices.SignInStatus(r.PathValue("service")))
+}
+
+func (a *API) signOut(w http.ResponseWriter, r *http.Request) {
+	if a.Devices.SignOut == nil {
+		http.Error(w, "not available", http.StatusServiceUnavailable)
+		return
+	}
+	if err := a.Devices.SignOut(r.Context(), r.PathValue("service")); err != nil {
+		a.fail(w, err)
+		return
+	}
+	writeJSON(w, SignIn{Service: r.PathValue("service"), State: "idle"})
 }
 
 // DeviceState is what a device is doing now.

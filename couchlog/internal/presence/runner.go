@@ -18,8 +18,8 @@ type Runner struct {
 	DryRun bool
 	Log    *slog.Logger
 
-	conn    *Conn
-	retryAt time.Time
+	conn      *Conn
+	retryAt   time.Time
 	lastKey   string
 	lastStart int64 // the shown activity's start, Unix seconds (0 = none)
 }

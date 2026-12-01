@@ -1,0 +1,426 @@
+// Package auth signs Couchlog in to Trakt and Simkl with its own apps, the
+// way a TV does: Couchlog shows a short code, you type it on the service's
+// page from any phone or computer, and the token arrives. No password ever
+// passes through Couchlog, and no file has to be edited.
+package auth
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+)
+
+// Couchlog's own apps. The client IDs are public (every request carries
+// them). Trakt apps made since October 2026 have no secret (PKCE / device
+// code with the client ID alone); an older app's secret can be given as
+// COUCHLOG_TRAKT_APP_SECRET.
+var (
+	TraktClientID     = ""
+	TraktClientSecret = ""
+	SimklClientID     = ""
+)
+
+// Services Couchlog can sign in to.
+var Services = []string{"trakt", "simkl"}
+
+// Token is a sign-in, saved in its own file (0600).
+type Token struct {
+	Service      string `json:"service"`
+	ClientID     string `json:"client_id"` // the app that holds it: requests must name the same one
+	AccessToken  string `json:"access_token"`
+	RefreshToken string `json:"refresh_token,omitempty"`
+	ExpiresAt    int64  `json:"expires_at,omitempty"` // Unix seconds; 0 = does not expire (Simkl)
+	Account      string `json:"account,omitempty"`    // the user's name there, to show
+}
+
+// Code is what you type on the service's page.
+type Code struct {
+	UserCode  string    `json:"user_code"`
+	URL       string    `json:"url"` // where to type it
+	ExpiresAt time.Time `json:"expires_at"`
+
+	device   string
+	interval time.Duration
+}
+
+// Errors a sign-in ends with.
+var (
+	ErrExpired = errors.New("the code expired before it was entered: start again")
+	ErrDenied  = errors.New("access was denied on the service's page")
+	ErrNoApp   = errors.New("this copy of Couchlog has no app registered for that service")
+)
+
+// Provider is one service's sign-in.
+type Provider struct {
+	Service      string
+	ClientID     string
+	ClientSecret string // Trakt only
+	BaseURL      string // "" = the service's API
+	HTTP         *http.Client
+	Now          func() time.Time
+}
+
+// New is Couchlog's app for service, with secret overriding the built-in
+// values when they are set (an app of your own, or a local build).
+func New(service string, secret func(...string) string) (*Provider, error) {
+	p := &Provider{Service: service}
+	env := func(name string) string {
+		if secret == nil {
+			return ""
+		}
+		return secret(name)
+	}
+	switch service {
+	case "trakt":
+		p.ClientID, p.ClientSecret = first(env("COUCHLOG_TRAKT_APP_ID"), TraktClientID), first(env("COUCHLOG_TRAKT_APP_SECRET"), TraktClientSecret)
+		if p.ClientID == "" {
+			return nil, ErrNoApp
+		}
+	case "simkl":
+		p.ClientID = first(env("COUCHLOG_SIMKL_APP_ID"), SimklClientID)
+		if p.ClientID == "" {
+			return nil, ErrNoApp
+		}
+	default:
+		return nil, fmt.Errorf("auth: unknown service %q", service)
+	}
+	return p, nil
+}
+
+func first(v ...string) string {
+	for _, s := range v {
+		if s = strings.TrimSpace(s); s != "" {
+			return s
+		}
+	}
+	return ""
+}
+
+// base is the API; Trakt's sign-in routes (/oauth/…) live on auth.trakt.tv.
+func (p *Provider) base(path string) string {
+	if p.BaseURL != "" {
+		return strings.TrimRight(p.BaseURL, "/")
+	}
+	if p.Service == "trakt" {
+		if strings.HasPrefix(path, "/oauth/") {
+			return "https://auth.trakt.tv"
+		}
+		return "https://api.trakt.tv"
+	}
+	return "https://api.simkl.com"
+}
+
+// withSecret adds the client secret to a Trakt sign-in body, for the older
+// apps that have one.
+func (p *Provider) withSecret(m map[string]string) map[string]string {
+	if p.ClientSecret != "" {
+		m["client_secret"] = p.ClientSecret
+	}
+	return m
+}
+
+func (p *Provider) now() time.Time {
+	if p.Now != nil {
+		return p.Now()
+	}
+	return time.Now()
+}
+
+func (p *Provider) client() *http.Client {
+	if p.HTTP != nil {
+		return p.HTTP
+	}
+	return &http.Client{Timeout: 20 * time.Second}
+}
+
+// call sends a request and decodes a JSON answer; it returns the status
+// so the device flow can read Trakt's "still waiting" codes.
+func (p *Provider) call(ctx context.Context, method, path string, body any, token string, out any) (int, error) {
+	var rd io.Reader
+	if body != nil {
+		b, err := json.Marshal(body)
+		if err != nil {
+			return 0, err
+		}
+		rd = bytes.NewReader(b)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, p.base(path)+path, rd)
+	if err != nil {
+		return 0, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("User-Agent", "Couchlog")
+	if p.Service == "trakt" {
+		req.Header.Set("trakt-api-key", p.ClientID)
+		req.Header.Set("trakt-api-version", "2")
+	} else {
+		req.Header.Set("simkl-api-key", p.ClientID)
+	}
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+	res, err := p.client().Do(req)
+	if err != nil {
+		return 0, err
+	}
+	defer res.Body.Close()
+	b, _ := io.ReadAll(io.LimitReader(res.Body, 1<<20))
+	if out != nil && res.StatusCode < 300 && len(bytes.TrimSpace(b)) > 0 {
+		if err := json.Unmarshal(b, out); err != nil {
+			return res.StatusCode, fmt.Errorf("%s: %w", p.Service, err)
+		}
+	}
+	return res.StatusCode, nil
+}
+
+// Start asks the service for a code.
+func (p *Provider) Start(ctx context.Context) (*Code, error) {
+	var r struct {
+		Result          string `json:"result"`
+		DeviceCode      string `json:"device_code"`
+		UserCode        string `json:"user_code"`
+		VerificationURL string `json:"verification_url"`
+		ExpiresIn       int    `json:"expires_in"`
+		Interval        int    `json:"interval"`
+	}
+	var st int
+	var err error
+	if p.Service == "trakt" {
+		st, err = p.call(ctx, "POST", "/oauth/device/code", map[string]string{"client_id": p.ClientID}, "", &r)
+	} else {
+		st, err = p.call(ctx, "GET", "/oauth/pin?"+url.Values{"client_id": {p.ClientID}}.Encode(), nil, "", &r)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if st >= 300 || r.UserCode == "" {
+		return nil, fmt.Errorf("%s did not give a code (HTTP %d): is the app's client ID right?", p.Service, st)
+	}
+	if r.Interval <= 0 {
+		r.Interval = 5
+	}
+	if r.ExpiresIn <= 0 {
+		r.ExpiresIn = 600
+	}
+	if r.VerificationURL == "" {
+		r.VerificationURL = map[string]string{"trakt": "https://trakt.tv/activate", "simkl": "https://simkl.com/pin/"}[p.Service]
+	}
+	return &Code{UserCode: r.UserCode, URL: r.VerificationURL, ExpiresAt: p.now().Add(time.Duration(r.ExpiresIn) * time.Second),
+		device: r.DeviceCode, interval: time.Duration(r.Interval) * time.Second}, nil
+}
+
+// Wait asks every few seconds until the code is entered, denied or expired.
+func (p *Provider) Wait(ctx context.Context, c *Code) (*Token, error) {
+	every := c.interval
+	for {
+		if p.now().After(c.ExpiresAt) {
+			return nil, ErrExpired
+		}
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(every):
+		}
+		tok, slow, err := p.poll(ctx, c)
+		switch {
+		case err != nil:
+			return nil, err
+		case tok != nil:
+			tok.Account = p.Account(ctx, tok)
+			return tok, nil
+		case slow:
+			every += 5 * time.Second
+		}
+	}
+}
+
+// poll is one ask: a token, nothing yet, or an end.
+func (p *Provider) poll(ctx context.Context, c *Code) (tok *Token, slow bool, err error) {
+	if p.Service == "trakt" {
+		var r struct {
+			AccessToken  string `json:"access_token"`
+			RefreshToken string `json:"refresh_token"`
+			ExpiresIn    int64  `json:"expires_in"`
+			CreatedAt    int64  `json:"created_at"`
+		}
+		st, err := p.call(ctx, "POST", "/oauth/device/token",
+			p.withSecret(map[string]string{"code": c.device, "client_id": p.ClientID}), "", &r)
+		if err != nil {
+			return nil, false, nil // the network: ask again
+		}
+		switch st {
+		case 200:
+			return p.traktToken(r.AccessToken, r.RefreshToken, r.CreatedAt, r.ExpiresIn), false, nil
+		case 400:
+			return nil, false, nil // waiting for you
+		case 429:
+			return nil, true, nil
+		case 404, 409, 410:
+			return nil, false, ErrExpired
+		case 418:
+			return nil, false, ErrDenied
+		default:
+			return nil, false, fmt.Errorf("trakt answered HTTP %d", st)
+		}
+	}
+	var r struct {
+		Result      string `json:"result"`
+		Message     string `json:"message"`
+		AccessToken string `json:"access_token"`
+	}
+	st, err := p.call(ctx, "GET", "/oauth/pin/"+url.PathEscape(c.UserCode)+"?"+url.Values{"client_id": {p.ClientID}}.Encode(), nil, "", &r)
+	if err != nil || st >= 500 {
+		return nil, false, nil
+	}
+	if r.AccessToken != "" {
+		return &Token{Service: "simkl", ClientID: p.ClientID, AccessToken: r.AccessToken}, false, nil
+	}
+	if strings.Contains(strings.ToLower(r.Message), "slow") {
+		return nil, true, nil
+	}
+	if st >= 400 {
+		return nil, false, ErrExpired
+	}
+	return nil, false, nil
+}
+
+func (p *Provider) traktToken(access, refresh string, created, expiresIn int64) *Token {
+	if created == 0 {
+		created = p.now().Unix()
+	}
+	t := &Token{Service: "trakt", ClientID: p.ClientID, AccessToken: access, RefreshToken: refresh}
+	if expiresIn > 0 {
+		t.ExpiresAt = created + expiresIn
+	}
+	return t
+}
+
+// Refresh renews a Trakt token with its refresh token (single use: the new
+// one replaces it).
+func (p *Provider) Refresh(ctx context.Context, t *Token) (*Token, error) {
+	if p.Service != "trakt" || t.RefreshToken == "" {
+		return t, nil
+	}
+	var r struct {
+		AccessToken  string `json:"access_token"`
+		RefreshToken string `json:"refresh_token"`
+		ExpiresIn    int64  `json:"expires_in"`
+		CreatedAt    int64  `json:"created_at"`
+	}
+	st, err := p.call(ctx, "POST", "/oauth/token", p.withSecret(map[string]string{
+		"refresh_token": t.RefreshToken, "client_id": p.ClientID,
+		"redirect_uri": "urn:ietf:wg:oauth:2.0:oob", "grant_type": "refresh_token"}), "", &r)
+	if err != nil {
+		return nil, err
+	}
+	if st != 200 || r.AccessToken == "" {
+		return nil, fmt.Errorf("trakt did not renew the sign-in (HTTP %d): connect again from Set up", st)
+	}
+	n := p.traktToken(r.AccessToken, r.RefreshToken, r.CreatedAt, r.ExpiresIn)
+	n.Account = t.Account
+	return n, nil
+}
+
+// Account is the user's name on the service, to show; "" if it does not say.
+func (p *Provider) Account(ctx context.Context, t *Token) string {
+	var r struct {
+		User struct {
+			Username string `json:"username"`
+			Name     string `json:"name"`
+		} `json:"user"`
+	}
+	method := "GET"
+	if p.Service == "simkl" {
+		method = "POST"
+	}
+	if st, err := p.call(ctx, method, "/users/settings", nil, t.AccessToken, &r); err != nil || st >= 300 {
+		return ""
+	}
+	return first(r.User.Username, r.User.Name)
+}
+
+// Path is where a service's sign-in is saved.
+func Path(dir, service string) string { return filepath.Join(dir, "tokens", service+".json") }
+
+// Load reads a saved sign-in; nil, nil when there is none.
+func Load(dir, service string) (*Token, error) {
+	b, err := os.ReadFile(Path(dir, service))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var t Token
+	if err := json.Unmarshal(b, &t); err != nil {
+		return nil, fmt.Errorf("%s: %w", Path(dir, service), err)
+	}
+	if t.AccessToken == "" {
+		return nil, nil
+	}
+	return &t, nil
+}
+
+// Save writes a sign-in readable only by you.
+func Save(dir string, t *Token) error {
+	p := Path(dir, t.Service)
+	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
+		return err
+	}
+	b, err := json.MarshalIndent(t, "", "  ")
+	if err != nil {
+		return err
+	}
+	tmp := p + ".new"
+	if err := os.WriteFile(tmp, b, 0o600); err != nil {
+		return err
+	}
+	return os.Rename(tmp, p)
+}
+
+// Remove forgets a sign-in.
+func Remove(dir, service string) error {
+	err := os.Remove(Path(dir, service))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	return err
+}
+
+// Source gives a valid access token for a saved sign-in, renewing a Trakt
+// one a day before it expires and saving the new one.
+func Source(dir string, p *Provider) func(context.Context) (string, error) {
+	var mu sync.Mutex
+	return func(ctx context.Context) (string, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		t, err := Load(dir, p.Service)
+		if err != nil || t == nil {
+			return "", fmt.Errorf("%s: not signed in (connect it from Set up): %v", p.Service, err)
+		}
+		if t.ExpiresAt == 0 || p.now().Add(24*time.Hour).Unix() < t.ExpiresAt {
+			return t.AccessToken, nil
+		}
+		n, err := p.Refresh(ctx, t)
+		if err != nil {
+			if p.now().Unix() < t.ExpiresAt {
+				return t.AccessToken, nil // still valid: try again on the next send
+			}
+			return "", err
+		}
+		if err := Save(dir, n); err != nil {
+			return "", err
+		}
+		return n.AccessToken, nil
+	}
+}

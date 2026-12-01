@@ -33,7 +33,7 @@ func main() {
 
 func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	if len(args) == 0 {
-		return errors.New("usage: couchlog init | server | compare | connect netflix | check | probe samsung | replay | import | version")
+		return errors.New("usage: couchlog init | server | compare | connect netflix|trakt|simkl | check | probe samsung | replay | import | version")
 	}
 	switch args[0] {
 	case "version":

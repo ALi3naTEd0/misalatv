@@ -172,8 +172,11 @@ func compareCmd(ctx context.Context, args []string, stdout, stderr io.Writer) er
 }
 
 func connectCmd(ctx context.Context, args []string, stdout, stderr io.Writer) error {
+	if len(args) > 0 && (args[0] == "trakt" || args[0] == "simkl") {
+		return signInCmd(ctx, args[0], args[1:], stdout, stderr)
+	}
 	if len(args) == 0 || args[0] != "netflix" {
-		return errors.New("usage: couchlog connect netflix")
+		return errors.New("usage: couchlog connect netflix | trakt | simkl")
 	}
 	fs := flag.NewFlagSet("connect netflix", flag.ContinueOnError)
 	fs.SetOutput(stderr)

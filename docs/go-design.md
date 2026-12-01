@@ -62,7 +62,7 @@ Running `couchlog server --with-agent` on a single PC gives today's setup.
 | `internal/store` | SQLite schema, migrations, queries, the tvpresence importer |
 | `internal/identify` | TMDB + IMDb + TVmaze search and ID resolution |
 | `internal/sink` | the `Sink` interface; `trakt`, `simkl` |
-| `internal/auth` | device-code logins (Trakt, Simkl), token refresh, credential storage |
+| `internal/auth` | Couchlog's own sign-in to Trakt and Simkl with a code (device / PIN flow), Trakt token renewal, `tokens/*.json` |
 | `internal/presence` | Discord Rich Presence (agent side) |
 | `internal/events` | typed event bus (the one from CatchMe: slow subscribers are dropped, not waited for) |
 | `internal/api` | HTTP + WebSocket API for the dashboard and agents; loopback by default, tokens always |
@@ -249,8 +249,9 @@ second viewing. Statuses:
 **Read-only** (`read_only = true`): only Check, never Push or Remove. The
 parallel run uses it with the credentials tvpresence already has
 (trakt-scrobbler's token, your Simkl folder), and `couchlog check` lists
-what Trakt and Simkl have for what Couchlog identified. Sending turns on at
-the switch-over, with Couchlog's own apps and device login.
+what Trakt and Simkl have for what Couchlog identified. Sending is on since
+the switch-over (2026-11-27); where the credentials come from is in
+[Accounts and keys](#accounts-and-keys).
 
 ## Discord status
 
@@ -368,17 +369,70 @@ and then requires HTTPS or a reverse proxy.
 
 ## Accounts and keys
 
-Users never create apps or paste tokens:
+Users never edit files or paste tokens:
 
 | Service | How Couchlog gets in |
 |---|---|
-| Trakt | Couchlog's own Trakt app, **device code** login (code on screen, approve on trakt.tv) |
-| Simkl | Couchlog's own Simkl app, **PIN** login |
+| Trakt | Couchlog's own Trakt app, **device code**: code on screen, approve on trakt.tv. New Trakt apps (since 2026-10) have **no client secret** (PKCE / client ID only); an older app's secret is optional (`COUCHLOG_TRAKT_APP_SECRET`) |
+| Simkl | Couchlog's own Simkl app, **PIN**: the same with a code on simkl.com/pin; no secret, the token does not expire |
 | TMDB | Couchlog's own API key, with the attribution TMDB requires in the UI |
 | Discord | Couchlog's own application id (public by design) |
 
-Tokens go in `credentials`, refreshed automatically. Desktop apps cannot keep
-a client secret truly secret; Trakt and Simkl accept that for device flows.
+The client IDs are public (every request carries them) and live in the
+source as `auth.TraktClientID`, `auth.SimklClientID` and
+`presence.DefaultClientID`; release builds may set them with `-ldflags -X`.
+`COUCHLOG_TRAKT_APP_ID` / `COUCHLOG_SIMKL_APP_ID` (environment or an env
+file) override them for a build of your own.
+
+### Sign-in flow
+
+```
+Set up → Connect ──POST /api/v1/signin/{service}──▶ auth.Provider.Start
+                                                   (Trakt: auth.trakt.tv/oauth/device/code;
+                                                    Simkl: api.simkl.com/oauth/pin)
+   dialog shows code + link ◀── {user_code, url, expires_at}
+   you type the code on the service's page (any phone or computer)
+   dialog asks GET /api/v1/signin/{service} every 3 s
+                           server: Provider.Wait polls the service every `interval`
+                           → token → auth.Save(<settings dir>/tokens/{service}.json, 0600)
+                           → ApplySetup({service: on}): sinks += service, read_only off,
+                             config saved → restart
+   dialog sees "connected" (or, after the restart, setup.{service}.own) → closes
+```
+
+`couchlog connect trakt|simkl` does the same in a terminal (a server
+without a screen). Sign out (`DELETE /api/v1/signin/{service}`, the Sign
+out button) deletes the token file and turns the service off.
+
+A token file holds the **client id of the app that issued it**: requests
+name that app, whatever the build's defaults are later. `auth.Source`
+hands out the access token and renews a Trakt one a day before it expires
+(`auth.trakt.tv/oauth/token`, refresh token is single-use, the new pair is
+saved at once); Simkl tokens do not expire.
+
+### Which credentials a destination uses
+
+`deliver.Sinks`, per destination in `sinks`:
+
+1. **Couchlog's own sign-in** (`tokens/{service}.json`) — always wins.
+2. **Borrowed** (until you connect): Trakt from trakt-scrobbler's token
+   (`[trakt] client_id` + `token_file`; when it expires Couchlog runs
+   `trakts auth` so trakt-scrobbler renews it, since its refresh token is
+   not Couchlog's to spend); Simkl from your Simkl folder (`token.json` +
+   `SIMKL_CLIENT_ID`).
+3. Neither: the destination is left out with a warning in the log.
+
+### Migration (borrowed → own), done once per service
+
+1. Register the app on the service (done by the owner of the project; the
+   name shown on the consent page is the app's, renamable later).
+2. Put its client ID in the source (`auth.*ClientID`) — public, committed.
+3. Set up → Connect → type the code. From then on the own token is used;
+   nothing else changes (history, deliveries and their statuses stay).
+4. The borrowed settings (`[trakt]`, `[simkl]` in config.toml, the Simkl
+   folder, trakt-scrobbler) are no longer read for that service and can be
+   removed; leaving them is harmless. **Rollback:** Sign out, and the
+   borrowed sign-in is used again when you turn the service on.
 
 ## Migration from tvpresence
 

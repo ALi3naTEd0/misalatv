@@ -59,6 +59,7 @@ type Server struct {
 	// from the dashboard; "" = devices added there last until a restart.
 	ConfigPath string
 	connect    connectState // Connect Netflix from the dashboard
+	signIns    signIns      // Trakt / Simkl sign-ins from the dashboard
 	// Restart makes Run return so the command starts again with the saved
 	// settings (the setup assistant); nil = changes wait for a restart.
 	Restart func()
@@ -612,7 +613,8 @@ func (s *Server) serveHTTP(ctx context.Context, wg *sync.WaitGroup, addr string)
 	a := &api.API{Store: s.Store, Ident: s.Ident, Version: s.Version, Sinks: s.Config.Sinks, ReadOnly: s.Config.ReadOnly,
 		Presence: s.Config.Presence, Log: s.Log.With("part", "api")}
 	a.Devices = api.DeviceHooks{States: s.DeviceStates, Scan: s.Scan, Add: s.AddDevice,
-		ConnectNetflix: s.ConnectNetflix, NetflixStatus: s.NetflixStatus}
+		ConnectNetflix: s.ConnectNetflix, NetflixStatus: s.NetflixStatus,
+		StartSignIn: s.StartSignIn, SignInStatus: s.SignInStatus, SignOut: s.SignOut}
 	a.Setup = api.SetupHooks{Needed: s.SetupNeeded, State: s.SetupState, Apply: s.ApplySetup}
 	a.LiveExtra = s.PlexSessions
 	if nf := s.nf; nf != nil {

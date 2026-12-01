@@ -2,6 +2,7 @@
   import { onMount } from 'svelte'
   import { api, type FoundDevice, type NetflixStatus, type SetupChange, type SetupState } from './api'
   import Logo from './Logo.svelte'
+  import SignInDialog from './SignInDialog.svelte'
   import { app, go, loadStatus, toast } from './store.svelte'
 
   const KIND: Record<string, string> = { webos: 'LG webOS TV', androidtv: 'Android TV / Google TV', plex: 'Plex server' }
@@ -13,6 +14,28 @@
   let manual = $state({ kind: 'webos', host: '', name: '' })
   let showManual = $state(false)
   let netflix = $state<NetflixStatus>()
+  let signingIn = $state<{ key: string; name: string }>()
+  async function signedIn(name: string, ok: boolean) {
+    signingIn = undefined
+    if (!ok) return
+    for (let i = 0; i < 30; i++) {
+      try { setup = await api.setup(); break } catch { await new Promise(r => setTimeout(r, 500)) }
+    }
+    await loadStatus()
+    toast(`Connected to ${name}: identified titles go there from now on`)
+  }
+  async function signOut(key: string, name: string) {
+    if (!confirm(`Sign Couchlog out of ${name}? It stops sending there until you connect again.`)) return
+    saving = key
+    try {
+      await api.signOut(key)
+      for (let i = 0; i < 30; i++) {
+        await new Promise(r => setTimeout(r, 600))
+        try { setup = await api.setup(); break } catch { /* restarting */ }
+      }
+      toast(`Signed out of ${name}`)
+    } catch (e) { toast((e as Error).message) } finally { saving = undefined }
+  }
   let autoScanned = false
   // a first run: look for TVs right away (once the status says there are none)
   $effect(() => { if (app.status && !autoScanned && !tvs.length) { autoScanned = true; scan() } })
@@ -299,12 +322,19 @@
         <div class="sink">
           <Logo slug={key} size={30} />
           <div class="dn"><b>{name}</b>
-            <span>{sk.on ? `On${sk.via ? ` · signed in through ${sk.via}` : ''}` : sk.available ? `Ready · signed in through ${sk.via}` : (sk.note || 'Sign-in from Couchlog is coming')}</span>
+            <span>{sk.own ? `${sk.on ? 'On' : 'Off'} · signed in${sk.account ? ` as ${sk.account}` : ''}`
+              : sk.on ? `On${sk.via ? ` · signed in through ${sk.via}` : ''}` : sk.available ? `Ready · signed in through ${sk.via}` : sk.can_sign_in ? 'Not connected' : (sk.note || 'Sign-in from Couchlog is coming')}</span>
           </div>
+          {#if sk.can_sign_in && !sk.own}
+            <button class="primary" onclick={() => (signingIn = { key, name })}>Connect</button>
+          {/if}
           {#if sk.on}
             <button class="ghost" disabled={saving === key} onclick={() => save(key, { [key]: false }, `${name} turned off`)}>Turn off</button>
           {:else if sk.available}
-            <button class="primary" disabled={saving === key} onclick={() => save(key, { [key]: true }, `Sending to ${name}`)}>{saving === key ? 'Turning on…' : 'Send here'}</button>
+            <button class={sk.can_sign_in && !sk.own ? 'ghost' : 'primary'} disabled={saving === key} onclick={() => save(key, { [key]: true }, `Sending to ${name}`)}>{saving === key ? 'Turning on…' : 'Send here'}</button>
+          {/if}
+          {#if sk.own}
+            <button class="ghost" disabled={saving === key} onclick={() => signOut(key, name)}>Sign out</button>
           {/if}
         </div>
       {/each}
@@ -319,6 +349,10 @@
       <div class="row"><button class="ghost" onclick={() => go('services')}>Set prices →</button></div>
     </div>
   </section>
+
+  {#if signingIn}
+    <SignInDialog service={signingIn.key} name={signingIn.name} onclose={(ok) => signedIn(signingIn?.name ?? '', ok)} />
+  {/if}
 
   {#if setup.needed}
     <div class="finish">
