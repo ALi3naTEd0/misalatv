@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"net/http"
 	"path"
+	"regexp"
 	"strings"
 )
 
@@ -38,4 +39,20 @@ func Handler() http.Handler {
 		}
 		files.ServeHTTP(w, r)
 	})
+}
+
+var reBundle = regexp.MustCompile(`src="/assets/([^"]+\.js)"`)
+
+// Build names the dashboard this binary serves (its main bundle, whose name
+// changes with every build). A page left open compares it with its own and
+// reloads itself after an update.
+func Build() string {
+	b, err := dist.ReadFile("dist/index.html")
+	if err != nil {
+		return ""
+	}
+	if m := reBundle.FindSubmatch(b); m != nil {
+		return string(m[1])
+	}
+	return ""
 }

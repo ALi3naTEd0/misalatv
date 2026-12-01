@@ -38,6 +38,8 @@ type API struct {
 	// LiveExtra adds what plays without a recorded session (Plex) to
 	// /api/v1/now; nil = none.
 	LiveExtra func(ctx context.Context) []Session
+	// UI is the dashboard build served with the API (web.Build).
+	UI string
 }
 
 func (a *API) now() time.Time {
@@ -93,6 +95,9 @@ type Status struct {
 	Discord string `json:"discord"`
 	// SetupNeeded: a first run; the dashboard opens the setup assistant.
 	SetupNeeded bool `json:"setup_needed,omitempty"`
+	// UI is the dashboard build the server has; a page running another one
+	// reloads itself.
+	UI string `json:"ui,omitempty"`
 }
 
 // Device is a TV, box or server.
@@ -110,7 +115,7 @@ func (a *API) status(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	st := Status{Version: a.Version, ServerTime: a.now(), Sinks: a.Sinks, ReadOnly: a.ReadOnly, Devices: []Device{},
-		Identify: a.Ident != nil, Discord: a.Presence}
+		Identify: a.Ident != nil, Discord: a.Presence, UI: a.UI}
 	if st.Discord == "" {
 		st.Discord = "off"
 	}

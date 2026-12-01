@@ -19,3 +19,20 @@ func TestServesTheAppAndFallsBackToIndex(t *testing.T) {
 		}
 	}
 }
+
+func TestBuildIsTheBundleTheIndexLoads(t *testing.T) {
+	b := Build()
+	if !strings.HasSuffix(b, ".js") {
+		t.Fatalf("build %q", b)
+	}
+	rec := httptest.NewRecorder()
+	Handler().ServeHTTP(rec, httptest.NewRequest("GET", "/", nil))
+	if !strings.Contains(rec.Body.String(), "/assets/"+b) {
+		t.Fatal("index.html does not load the build it names")
+	}
+	rec = httptest.NewRecorder()
+	Handler().ServeHTTP(rec, httptest.NewRequest("GET", "/sw.js", nil))
+	if ct := rec.Header().Get("Content-Type"); !strings.Contains(ct, "javascript") || !strings.Contains(rec.Body.String(), "unregister") {
+		t.Fatalf("the old service worker's replacement: %q", ct)
+	}
+}

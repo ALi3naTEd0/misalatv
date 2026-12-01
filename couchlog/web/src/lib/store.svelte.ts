@@ -30,7 +30,22 @@ async function poll(fn: () => Promise<void>) {
 }
 export const loadNow = () => poll(async () => { const r = await api.now(); syncClock(r.server_time); app.now = r.sessions })
 export const loadHistory = () => poll(async () => { app.history = (await api.history(30)).sessions })
-export const loadStatus = () => poll(async () => { app.status = await api.status() })
+export const loadStatus = () => poll(async () => { app.status = await api.status(); reloadIfUpdated(app.status.ui) })
+
+// This page's own build: the bundle it was loaded from (none in development).
+const mine = document.querySelector<HTMLScriptElement>('script[type="module"][src*="/assets/"]')?.src.split('/').pop()
+
+/** After Couchlog is updated, a page left open reloads itself to get the new
+ * dashboard, unless you are in the middle of something (a dialog, typing). */
+function reloadIfUpdated(ui?: string) {
+  if (!mine || !ui || ui === mine) return
+  const el = document.activeElement
+  if (document.querySelector('dialog[open]') || app.identifying || el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) return
+  location.reload()
+}
+
+// Coming back to the tab or the installed app checks at once.
+addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') loadStatus() })
 
 /** Put a changed session back into the lists without waiting for the next poll. */
 export function replaceSession(s: Session) {

@@ -67,6 +67,8 @@ export interface Status {
   identify: boolean
   discord: 'on' | 'dry-run' | 'off'
   setup_needed?: boolean
+  /** The dashboard build the server has: another one than this page's means an update. */
+  ui?: string
 }
 
 export interface DeviceState { state: 'playing' | 'paused' | 'idle' | 'off' | 'waiting'; since?: string; app?: string }
