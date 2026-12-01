@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Session } from './api'
   import { clock } from './clock.svelte'
-  import { clockTime, current, episodeLine, moment, sinkName, time, titleOf } from './format'
+  import { clockTime, current, episodeLine, moment, time, titleOf } from './format'
   import { slugFor } from './logos'
   import Logo from './Logo.svelte'
   import QualityChips from './QualityChips.svelte'
@@ -9,7 +9,7 @@
   import Share from './Share.svelte'
   import { identify } from './actions'
 
-  let { session, sinks }: { session?: Session; sinks: string[] } = $props()
+  let { session }: { session?: Session } = $props()
 
   const it = $derived(session && current(session))
   const slug = $derived(session && slugFor(session.app.id, session.app.name))
@@ -17,7 +17,11 @@
   const total = $derived(it?.runtime_min ? it.runtime_min * 60 : undefined)
   const left = $derived(total !== undefined && pos !== undefined ? Math.max(0, total - pos) : undefined)
   const pct = $derived(session?.progress !== undefined ? Math.min(100, Math.round(session.progress * 100)) : undefined)
-  const sinksLine = $derived(sinks.map(sinkName).join(' and '))
+  // Not identified yet: what Couchlog is waiting for, in words
+  const waitedSecs = $derived(session ? Math.max(0, Math.round((clock.now - Date.parse(session.started_at)) / 1000)) : 0)
+  const netflix = $derived(!!session && /netflix/i.test(session.app.id))
+  const waiting = $derived(!!session && !it && session.open && !session.live)
+  const waitKind = $derived(!waiting ? '' : netflix ? 'netflix' : session?.hint?.title ? (waitedSecs < 90 ? 'lookup' : 'unsure') : 'silent')
 </script>
 
 <section class="hero" aria-label="Now playing" style:--poster={it?.poster ? `url("${it.poster}")` : 'none'}>
@@ -52,8 +56,23 @@
         <div class="where">
           <Logo {slug} size={22} fallback={session.app.name} />
           {session.app.name} on {session.device.name}
-          {#if !it}· <span class="warn">not identified yet</span>{/if}
         </div>
+        {#if waiting}
+          <div class="identifying" role="status">
+            <div class="ihead">
+              {#if waitKind === 'netflix' || waitKind === 'lookup'}<span class="spin" aria-hidden="true"></span><b>Identifying…</b>
+              {:else}<b>Not identified</b>{/if}
+              <span class="elapsed">{clockTime(waitedSecs)}</span>
+            </div>
+            {#if waitKind === 'netflix' || waitKind === 'lookup'}<div class="ibar"><span></span></div>{/if}
+            <p>
+              {#if waitKind === 'netflix'}Netflix does not say on the TV what plays: Couchlog reads it from your Netflix activity, which Netflix fills in a few minutes after you start (usually 2–6 min).
+              {:else if waitKind === 'lookup'}Looking up “{session.hint?.title}”{session.hint?.subtitle ? ` · ${session.hint.subtitle}` : ''}.
+              {:else if waitKind === 'unsure'}Couchlog is not sure what “{session.hint?.title}” is: pick it and it goes as usual.
+              {:else}{session.app.name} does not say what plays: pick it and it goes as usual.{/if}
+            </p>
+          </div>
+        {/if}
 
         {#if session.progress !== undefined && pos !== undefined && total}
           <div class="progress">
@@ -70,7 +89,6 @@
             </div>
           </div>
         {/if}
-        {#if it && sinksLine}<div class="dest">{session.live === 'plex' ? `Plex adds it to your history when it ends; then it goes to ${sinksLine}` : `Goes to ${sinksLine} when it ends`}</div>{/if}
 
         <div class="acts">
           {#if !session.live}
@@ -120,7 +138,6 @@
   h1 { margin: 0; font-size: clamp(34px, 5vw, 56px); line-height: 1; letter-spacing: -0.03em; }
   .ep { font-size: 20px; color: #e3d6ea; }
   .where { display: flex; align-items: center; gap: 10px; font-size: 14px; color: #cdb9d8; }
-  .warn { color: var(--accent); }
   .progress { display: flex; flex-direction: column; gap: 8px; max-width: 640px; margin-top: 4px; }
   .track { display: flex; align-items: center; gap: 12px; }
   .pct { min-width: 3.5ch; text-align: right; font-size: 15px; font-weight: 700; color: var(--text);
@@ -130,7 +147,18 @@
   .meta { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; color: #cdb9d8;
     font-variant-numeric: tabular-nums; }
   .meta strong { color: var(--text); }
-  .dest { font-size: 13px; color: #a995b6; }
+  .identifying { display: flex; flex-direction: column; gap: 8px; max-width: 640px; padding: 12px 14px; border-radius: 12px;
+    background: rgba(0, 0, 0, 0.28); border: 1px solid rgba(255, 255, 255, 0.08); }
+  .ihead { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+  .elapsed { margin-left: auto; font-size: 12px; color: #a995b6; font-variant-numeric: tabular-nums; }
+  .identifying p { margin: 0; font-size: 13px; line-height: 1.45; color: #cdb9d8; }
+  .spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.2); border-top-color: var(--accent);
+    animation: spin 0.9s linear infinite; flex: none; }
+  .ibar { height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.1); overflow: hidden; position: relative; }
+  .ibar span { position: absolute; top: 0; bottom: 0; width: 35%; border-radius: 2px; background: var(--accent); animation: slide 1.6s ease-in-out infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes slide { 0% { left: -35%; } 100% { left: 100%; } }
+  @media (prefers-reduced-motion: reduce) { .spin, .ibar span { animation: none; } .ibar span { left: 0; width: 100%; opacity: 0.4; } }
   .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 6px; }
   .primary { min-height: 44px; padding: 0 18px; border-radius: 12px; border: 0; background: var(--text); color: #0b0c0f;
     font-weight: 700; font-size: 14px; }

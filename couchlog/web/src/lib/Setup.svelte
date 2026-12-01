@@ -347,6 +347,17 @@
           {/if}
         </div>
       {/each}
+      <div class="sink">
+        <Logo slug="discord" size={30} />
+        <div class="dn"><b>Discord</b>
+          <span>{setup.discord.on ? (setup.discord.connected ? 'On · your status shows what you watch' : 'On · open Discord on this computer to show it') : 'Off · what you watch is not shown'}</span>
+        </div>
+        <label class="live" title="What you watch as your Discord status, with the poster and time">
+          <input type="checkbox" role="switch" checked={setup.discord.on} disabled={saving === 'discord'}
+            onchange={(e) => save('discord', { discord: e.currentTarget.checked }, e.currentTarget.checked ? 'Discord status on' : 'Discord status off')} />
+          <span>Status</span>
+        </label>
+      </div>
       <p class="tip"><b>Live</b> shows what you watch on your profile while it plays ("watching now"), from the box and Plex once the title is identified.
         Off, each title goes when you finish it. Either way it reaches your history once, only when you watched enough of it:</p>
       <div class="pct" role="radiogroup" aria-label="Counts as watched at">

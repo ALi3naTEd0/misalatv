@@ -299,7 +299,10 @@ seek. `presence = "dry-run"` logs it instead (the parallel run, while
 tvpresence owns the status). Couchlog's Discord application id, like its
 TMDB key, goes into release builds at compile time from CI secrets
 (`-ldflags -X …presence.DefaultClientID`, `…identify.DefaultKey`), so
-nobody installing it sets either.
+nobody installing it sets either. Settings → Where it sends has a Discord
+row: a Status switch (`presence = "on"|"off"`) and whether the Discord app
+is open; the runner connects even while nothing plays so that can be told,
+and the sidebar marks Discord "live" while it is connected.
 
 ## Netflix
 

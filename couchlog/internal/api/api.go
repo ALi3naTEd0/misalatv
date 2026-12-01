@@ -40,6 +40,10 @@ type API struct {
 	LiveExtra func(ctx context.Context) []Session
 	// UI is the dashboard build served with the API (web.Build).
 	UI string
+	// Live are the live (scrobbling) destinations; DiscordLive reports
+	// whether Discord is connected (nil: never).
+	Live        []string
+	DiscordLive func() bool
 }
 
 func (a *API) now() time.Time {
@@ -98,6 +102,10 @@ type Status struct {
 	// UI is the dashboard build the server has; a page running another one
 	// reloads itself.
 	UI string `json:"ui,omitempty"`
+	// Live are the destinations that follow playback as it happens;
+	// DiscordLive says the Discord app is open and showing your status.
+	Live        []string `json:"live"`
+	DiscordLive bool     `json:"discord_live,omitempty"`
 }
 
 // Device is a TV, box or server.
@@ -115,7 +123,13 @@ func (a *API) status(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	st := Status{Version: a.Version, ServerTime: a.now(), Sinks: a.Sinks, ReadOnly: a.ReadOnly, Devices: []Device{},
-		Identify: a.Ident != nil, Discord: a.Presence, UI: a.UI}
+		Identify: a.Ident != nil, Discord: a.Presence, UI: a.UI, Live: a.Live}
+	if st.Live == nil {
+		st.Live = []string{}
+	}
+	if a.DiscordLive != nil {
+		st.DiscordLive = a.DiscordLive()
+	}
 	if st.Discord == "" {
 		st.Discord = "off"
 	}

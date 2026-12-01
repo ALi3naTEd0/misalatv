@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"math/bits"
 	"net"
 	"regexp"
 	"slices"
@@ -226,6 +227,7 @@ type reader struct {
 	res        *resEvent // picture size the driver decodes right now (adaptive streaming moves it)
 	resLast    float64
 	resApp     string            // app the live size belongs to (the one playing when it was first applied)
+	audioCh    int               // its channels, when the box says
 	audio      string            // compressed format the box sends to the TV right now ("" = PCM or nothing)
 	audioByApp map[string]string // last audio decoder each app released (Opus, AAC): what it decodes itself
 }
@@ -257,11 +259,11 @@ func (r *reader) read(c *adbConn, o *model.Observation) error {
 		}
 		o.Video.Width, o.Video.Height = r.res.width, r.res.height
 	}
-	if a := r.audioFor(o.App.ID); o.State == model.StatePlaying && a != "" {
+	if a, ch := r.audioFor(o.App.ID); o.State == model.StatePlaying && a != "" {
 		if o.Video == nil {
 			o.Video = &model.Video{}
 		}
-		o.Video.Audio = a
+		o.Video.Audio, o.Video.AudioChannels = a, ch
 	}
 	if o.State == model.StatePlaying && r.hdr != "" {
 		if o.Video == nil {
@@ -289,7 +291,7 @@ func (r *reader) formats(c *adbConn) {
 		}
 	}
 	if out, err := c.Shell(audioCmd, 20*time.Second); err == nil {
-		r.audio = parseAudio(out)
+		r.audio, r.audioCh = parseAudio(out)
 	}
 	if out, err := c.Shell("dumpsys media.metrics | grep 'mode=audio' | tail -20", 20*time.Second); err == nil {
 		if r.audioByApp == nil {
@@ -532,24 +534,28 @@ func parseHDR(out string, last float64) ([]hdrEvent, float64) {
 
 // audioFor is the audio of the app in front: the passthrough format when
 // the box sends one, else what that app last decoded itself.
-func (r *reader) audioFor(app string) string {
+func (r *reader) audioFor(app string) (string, int) {
 	if r.audio != "" {
-		return r.audio
+		return r.audio, r.audioCh
 	}
-	return r.audioByApp[app]
+	return r.audioByApp[app], 0
 }
 
 // audioCmd lists the box's outputs with their tracks. A passthrough output
 // (OFFLOAD/DIRECT) with an active track sends compressed audio straight to
 // the TV; one left open with no tracks (HBO's after you switch to YouTube)
 // plays nothing. The box never says the bitrate.
-const audioCmd = `dumpsys media.audio_flinger | grep -E "Output thread|Standby: |HAL format: |Tracks"`
+//
+// The channels come from the output's effect buffer (its channel mask,
+// 0x3f = 5.1), filled once the box decodes the stream for the TV.
+const audioCmd = `dumpsys media.audio_flinger | grep -E "Output thread|Standby: |HAL format: |Tracks|\(AUDIO_FORMAT_PCM_FLOAT\)"`
 
 var (
 	reAudioThread = regexp.MustCompile(`type \d+ \((OFFLOAD|DIRECT)\)`)
 	reAnyThread   = regexp.MustCompile(`Output thread `)
 	reAudioFormat = regexp.MustCompile(`HAL format: \S+ \(AUDIO_FORMAT_(\w+)\)`)
 	reActive      = regexp.MustCompile(`(\d+) Tracks of which (\d+) are active`)
+	reBufMask     = regexp.MustCompile(`0x[0-9a-f]+\s+\d+\s+\d+\s+([0-9a-f]{8})\s+\d+ \(AUDIO_FORMAT_PCM_FLOAT\)`)
 	audioNames    = map[string]string{"E_AC3": "Dolby Digital+", "E_AC3_JOC": "Dolby Atmos", "AC3": "Dolby Digital",
 		"AC4": "Dolby AC-4", "DOLBY_TRUEHD": "Dolby TrueHD", "MAT": "Dolby Atmos", "DTS": "DTS", "DTS_HD": "DTS-HD"}
 	audioMimes = map[string]string{"audio/opus": "Opus", "audio/mp4a-latm": "AAC", "audio/eac3": "Dolby Digital+",
@@ -558,8 +564,9 @@ var (
 )
 
 // parseAudio names the compressed format of the passthrough output that has
-// an active track, or "" when none plays.
-func parseAudio(out string) string {
+// an active track, with its channels when the box says (0 = unknown), or
+// "" when none plays.
+func parseAudio(out string) (string, int) {
 	for _, block := range reAnyThread.Split(out, -1)[1:] {
 		if !reAudioThread.MatchString(block) || !strings.Contains(block, "Standby: no") {
 			continue
@@ -569,11 +576,17 @@ func parseAudio(out string) string {
 		}
 		if m := reAudioFormat.FindStringSubmatch(block); m != nil {
 			if n, ok := audioNames[m[1]]; ok {
-				return n
+				ch := 0
+				if b := reBufMask.FindStringSubmatch(block); b != nil {
+					if mask, err := strconv.ParseUint(b[1], 16, 32); err == nil {
+						ch = bits.OnesCount64(mask)
+					}
+				}
+				return n, ch
 			}
 		}
 	}
-	return ""
+	return "", 0
 }
 
 // parseAudioDecoders reads the audio decoders apps released (media.metrics

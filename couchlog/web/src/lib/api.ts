@@ -68,6 +68,10 @@ export interface Status {
   discord: 'on' | 'dry-run' | 'off'
   setup_needed?: boolean
   /** The dashboard build the server has: another one than this page's means an update. */
+  /** Destinations that follow playback live (scrobble). */
+  live?: string[]
+  /** The Discord app is open and showing your status. */
+  discord_live?: boolean
   ui?: string
 }
 
@@ -110,6 +114,8 @@ export interface SetupState {
   netflix: boolean
   trakt: SinkSetup
   simkl: SinkSetup
+  /** Your Discord status: on, and whether the Discord app is open and showing it. */
+  discord: { on: boolean; connected: boolean }
   /** How much of the runtime counts as watched: 80, 85 or 90. */
   watched_percent: number
 }
@@ -121,6 +127,7 @@ export interface SetupChange {
   netflix?: boolean
   trakt?: boolean
   simkl?: boolean
+  discord?: boolean
   live_trakt?: boolean
   live_simkl?: boolean
   watched_percent?: number

@@ -61,14 +61,18 @@
           <a class="dev link" href="#/setup" title="Connect or change {sinkName(k)} in Settings">
             <Logo slug={k} size={24} fallback={k} />
             <span class="grow">{sinkName(k)}</span>
-            {#if app.status.read_only}<span class="state" title="Checks only while the old dashboard sends">check only</span>{/if}
+            {#if app.status.read_only}<span class="state" title="Checks only while the old dashboard sends">check only</span>
+            {:else if app.status.live?.includes(k)}<span class="livebadge" title="Live: {sinkName(k)} shows what you watch while it plays">live</span>{/if}
           </a>
         {/each}
-        <div class="dev" title={app.status.discord === 'dry-run' ? 'Worked out but not shown: the old dashboard shows your Discord status for now' : app.status.discord === 'on' ? 'What you watch shows as your Discord status' : 'Discord status is off'}>
-          <Logo slug="discord" size={24} fallback="Discord" />
-          <span class="grow">Discord</span>
-          <span class="state">{app.status.discord === 'on' ? 'status' : app.status.discord === 'dry-run' ? 'preview only' : 'off'}</span>
-        </div>
+        {#if app.status.discord !== 'off'}
+          <a class="dev link" href="#/setup" title="What you watch shows as your Discord status (Settings to change it)">
+            <Logo slug="discord" size={24} fallback="Discord" />
+            <span class="grow">Discord</span>
+            {#if app.status.discord === 'dry-run'}<span class="state">preview only</span>
+            {:else if app.status.discord_live}<span class="livebadge" title="Live: your Discord status shows what you watch">live</span>{/if}
+          </a>
+        {/if}
       {/if}
       <a class="ver" href="#/about" class:on={app.route === 'about'}>About Couchlog · {app.status.version}</a>
     </div>
@@ -76,6 +80,8 @@
 </nav>
 
 <style>
+  .livebadge { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 700; color: #86efac; text-transform: lowercase; }
+  .livebadge::before { content: ""; width: 6px; height: 6px; border-radius: 3px; background: var(--ok); }
   a.dev.link { color: inherit; text-decoration: none; border-radius: 8px; }
   a.dev.link:hover { background: rgba(255, 255, 255, 0.05); }
   nav { flex: 1 1 220px; max-width: 250px; padding: 28px 18px; display: flex; flex-direction: column; gap: 6px;

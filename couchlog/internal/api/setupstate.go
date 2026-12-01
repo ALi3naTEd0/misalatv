@@ -30,6 +30,12 @@ type SetupState struct {
 	Netflix bool      `json:"netflix"`
 	Trakt   SinkSetup `json:"trakt"`
 	Simkl   SinkSetup `json:"simkl"`
+	// Discord: what you watch as your Discord status. Connected: the
+	// Discord app is open on this computer and showing it.
+	Discord struct {
+		On        bool `json:"on"`
+		Connected bool `json:"connected"`
+	} `json:"discord"`
 	// WatchedPercent is how much of the runtime counts as watched (80, 85, 90).
 	WatchedPercent int `json:"watched_percent"`
 }
@@ -76,6 +82,7 @@ type SetupChange struct {
 	Trakt   *bool `json:"trakt"`
 	Simkl   *bool `json:"simkl"`
 	// LiveTrakt / LiveSimkl turn live scrobbling on or off for each.
+	Discord        *bool `json:"discord"`
 	LiveTrakt      *bool `json:"live_trakt"`
 	LiveSimkl      *bool `json:"live_simkl"`
 	WatchedPercent *int  `json:"watched_percent"`

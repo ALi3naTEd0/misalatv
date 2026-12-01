@@ -75,6 +75,10 @@ func (s *Server) setupState(ctx context.Context, cfg *config.Config) api.SetupSt
 		st.Simkl.Available, st.Simkl.Via = true, "your Simkl folder"
 	}
 	st.WatchedPercent = int(100*cfg.WatchedRatio() + 0.5)
+	st.Discord.On = cfg.Presence == "on"
+	s.mu.Lock()
+	st.Discord.Connected = st.Discord.On && s.discord.Connected()
+	s.mu.Unlock()
 	st.Trakt.Live, st.Simkl.Live = slices.Contains(cfg.Live, "trakt"), slices.Contains(cfg.Live, "simkl")
 	// Couchlog's own sign-in, which wins over the borrowed ones.
 	for _, x := range []struct {
@@ -203,6 +207,12 @@ func (s *Server) ApplySetup(ctx context.Context, ch api.SetupChange) (api.SetupS
 		if on != nil {
 			cfg.Live = withSink(slices.Clone(cfg.Live), name, *on)
 			restart = true
+		}
+	}
+	if d := ch.Discord; d != nil {
+		cfg.Presence, restart = "off", true
+		if *d {
+			cfg.Presence = "on"
 		}
 	}
 	if p := ch.WatchedPercent; p != nil {

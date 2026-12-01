@@ -35,7 +35,7 @@
   })
 </script>
 
-<NowPlaying session={playing} sinks={app.status?.sinks ?? []} />
+<NowPlaying session={playing} />
 <div class="content">
   {#if app.status && !app.status.devices.some(d => d.kind !== 'plex')}
     <a class="setup" href="#/setup">

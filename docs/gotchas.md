@@ -56,7 +56,12 @@ Things that cost real debugging time. Check here first.
 - Netflix registers a media session but with `metadata: null`: state and position only, no title.
 - **`dumpsys media_session` prints `description=title, subtitle, description` unquoted.** A comma in a name looks like a separator (HBO: `One Child in Heaven, One in Jail, Evil Lives Here: …, null`; Tubi: `S03:E05 - Trent, null, <synopsis with commas>`). A field that is exactly `null` is the only sure boundary. Raw lines from every app go in `TestSplitDescription`: the replay only sees stored hints, never the raw line.
 - **Audio format:** `dumpsys media.audio_flinger` shows a passthrough output (`OFFLOAD`/`DIRECT`) with `HAL format: AUDIO_FORMAT_E_AC3` (Dolby Digital+) while HBO plays. That output **stays open after you switch apps**, with `0 Tracks`: only one with an active track is what plays. Apps that decode themselves (YouTube: Opus/AAC) go through the mixer as PCM; their codec shows up in `media.metrics` when the app releases the decoder. The box never says the bitrate, and `Channel count: 2` on a passthrough output is the transport, not the content.
+- **Surround on the box decides what Netflix sends:** with *Surround sound: PCM / Never* (`encoded_surround_output`, `FORCE_ENCODED_SURROUND_NEVER`) the box tells apps there is no surround, Netflix's own capabilities (`settings get global nrdp_audio_platform_capabilities`) say `ddplus enabled:false` and it streams **AAC stereo**. On *Automatic* (formats the TV reports over HDMI) Netflix sends **Dolby Digital+ 5.1** (`E_AC3` on an OFFLOAD output). Atmos stays off (`atmos enabled:false`) unless the TV reports it. The channels come from the output's effect buffer mask (`0000003f` = 5.1).
 - **The box changes address** (DHCP, a VPN app on it): Couchlog finds it again by its serial (`ro.serialno`), scanning the LAN for ADB with the already-trusted key only. A box behind a VPN that blocks the local network is simply not found.
+
+## Netflix
+
+- It says nothing on the TV, so Couchlog reads your Netflix **viewing activity**, which Netflix fills in a few minutes after you start: identification takes **2–6 min** (other apps: under a second). While an unidentified Netflix session plays, Couchlog asks every 30 s instead of every 2 min; the Now card says "Identifying…" with the reason.
 
 ## HBO Max
 

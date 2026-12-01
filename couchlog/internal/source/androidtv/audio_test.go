@@ -12,6 +12,7 @@ Output thread 0xef54db70, name AudioOut_485, tid 12306, type 4 (OFFLOAD):
   Standby: no
   HAL format: 0xa000000 (AUDIO_FORMAT_E_AC3)
   1 Tracks of which 1 are active
+			0xe853d000 00788   48000    0000003f      5 (AUDIO_FORMAT_PCM_FLOAT)
 `
 
 // YouTube playing after HBO: the offload output is still open, with no
@@ -27,10 +28,10 @@ const flingerLeftOpen = `Output thread 0xf2cde030, name AudioOut_D, tid 538, typ
 `
 
 func TestParseAudio(t *testing.T) {
-	if got := parseAudio(flingerDDP); got != "Dolby Digital+" {
-		t.Fatalf("got %q", got)
+	if got, ch := parseAudio(flingerDDP); got != "Dolby Digital+" || ch != 6 {
+		t.Fatalf("got %q %d (Netflix, mask 0x3f = 5.1)", got, ch)
 	}
-	if got := parseAudio(flingerLeftOpen); got != "" {
+	if got, _ := parseAudio(flingerLeftOpen); got != "" {
 		t.Fatalf("an output with no tracks plays nothing: %q", got)
 	}
 }
@@ -40,15 +41,15 @@ func TestAudioOfTheAppInFront(t *testing.T) {
  1766: {codec, (11-29 17:16:53.753), (com.wbd.stream, 0, 10080), (android.media.mediacodec.codec=c2.android.raw.decoder, android.media.mediacodec.encoder=0, android.media.mediacodec.mime=audio/raw, android.media.mediacodec.mode=audio)}
  1900: {codec, (11-30 02:10:00.000), (com.google.android.youtube.tv, 0, 10090), (android.media.mediacodec.codec=c2.android.opus.decoder, android.media.mediacodec.encoder=0, android.media.mediacodec.mime=audio/opus, android.media.mediacodec.mode=audio)}`
 	r := &reader{audioByApp: parseAudioDecoders(metrics)}
-	r.audio = parseAudio(flingerLeftOpen)
-	if got := r.audioFor("com.google.android.youtube.tv"); got != "Opus" {
+	r.audio, r.audioCh = parseAudio(flingerLeftOpen)
+	if got, _ := r.audioFor("com.google.android.youtube.tv"); got != "Opus" {
 		t.Fatalf("YouTube: %q", got)
 	}
-	r.audio = parseAudio(flingerDDP)
-	if got := r.audioFor("com.wbd.stream"); got != "Dolby Digital+" {
+	r.audio, r.audioCh = parseAudio(flingerDDP)
+	if got, ch := r.audioFor("com.wbd.stream"); got != "Dolby Digital+" || ch != 6 {
 		t.Fatalf("passthrough wins: %q", got)
 	}
-	if got := r.audioFor("com.netflix.ninja"); got != "Dolby Digital+" {
+	if got, _ := r.audioFor("com.netflix.ninja"); got != "Dolby Digital+" {
 		t.Fatalf("passthrough is what plays, whatever the app: %q", got)
 	}
 }

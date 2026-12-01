@@ -62,6 +62,7 @@ type Server struct {
 	ConfigPath string
 	connect    connectState // Connect Netflix from the dashboard
 	signIns    signIns      // Trakt / Simkl sign-ins from the dashboard
+	discord    *presence.Runner
 	// Restart makes Run return so the command starts again with the saved
 	// settings (the setup assistant); nil = changes wait for a restart.
 	Restart func()
@@ -237,6 +238,9 @@ func (s *Server) Run(ctx context.Context) error {
 			s.Log.Warn("no Discord application id: the Discord status stays off")
 		} else {
 			r := &presence.Runner{ClientID: id, DryRun: mode == "dry-run", Log: s.Log}
+			s.mu.Lock()
+			s.discord = r
+			s.mu.Unlock()
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
@@ -472,12 +476,28 @@ func (s *Server) posterLoop(ctx context.Context) {
 		} else if n > 0 {
 			s.Log.Info("posters filled", "count", n)
 		}
+		// Netflix writes a title into your activity a few minutes after it
+		// starts: while one plays unidentified, ask every 30 s, not every 2 min.
+		every := 2 * time.Minute
+		if s.netflixWaiting(ctx) {
+			every = 30 * time.Second
+		}
 		select {
 		case <-ctx.Done():
 			return
-		case <-time.After(2 * time.Minute):
+		case <-time.After(every):
 		}
 	}
+}
+
+// netflixWaiting: a Netflix session is playing and not identified yet.
+func (s *Server) netflixWaiting(ctx context.Context) bool {
+	open, err := s.Store.OpenIn(ctx, netflix.Apps, time.Now())
+	if err != nil || open == nil {
+		return false
+	}
+	its, err := s.Store.Items(ctx, open.ID)
+	return err == nil && len(its) == 0
 }
 
 // FillPosters gives a poster to recent items without one: TMDB again, then
@@ -640,6 +660,14 @@ func (s *Server) serveHTTP(ctx context.Context, wg *sync.WaitGroup, addr string)
 	a.Setup = api.SetupHooks{Needed: s.SetupNeeded, State: s.SetupState, Apply: s.ApplySetup}
 	a.LiveExtra = s.PlexSessions
 	a.UI = web.Build()
+	if !s.Config.ReadOnly {
+		a.Live = s.Config.Live
+	}
+	a.DiscordLive = func() bool {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		return s.discord.Connected()
+	}
 	if nf := s.nf; nf != nil {
 		a.NetflixProfile = func(ctx context.Context) (string, error) {
 			p, err := nf.Profile(ctx)
