@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"runtime"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -146,7 +147,7 @@ func TestSourceRenewsTraktBeforeItExpires(t *testing.T) {
 	if saved.RefreshToken != "RT2" || saved.Account != "ed" {
 		t.Fatalf("saved %+v", saved)
 	}
-	if fi, _ := os.Stat(Path(dir, "trakt")); fi.Mode().Perm() != 0o600 {
+	if fi, _ := os.Stat(Path(dir, "trakt")); runtime.GOOS != "windows" && fi.Mode().Perm() != 0o600 { // Windows has no Unix modes
 		t.Fatalf("mode %v", fi.Mode())
 	}
 }
