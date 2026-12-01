@@ -374,12 +374,14 @@ Users never edit files or paste tokens:
 | Service | How Couchlog gets in |
 |---|---|
 | Trakt | Couchlog's own Trakt app, **device code**: code on screen, approve on trakt.tv. New Trakt apps (since 2026-10) have **no client secret** (PKCE / client ID only); an older app's secret is optional (`COUCHLOG_TRAKT_APP_SECRET`) |
-| Simkl | Couchlog's own Simkl app, **PIN**: the same with a code on simkl.com/pin; no secret, the token does not expire |
+| Simkl | Couchlog's own Simkl app (an **OAuth 2.0** app): standard device flow (RFC 8628, `POST /oauth2/device`, `/oauth2/token`), code on simkl.com/pin with a link that has it filled in; no secret. Older Simkl apps get the PIN flow (`/oauth/pin`) as a fallback |
 | TMDB | Couchlog's own API key, with the attribution TMDB requires in the UI |
 | Discord | Couchlog's own application id (public by design) |
 
-The client IDs are public (every request carries them) and live in the
-source as `auth.TraktClientID`, `auth.SimklClientID` and
+The client IDs are public (every request carries them, and any build
+contains them), so they are **committed in the source**, not CI secrets:
+a copy built by anyone signs in the same way. Only what grants access is
+secret (the TMDB key, tokens). They live as `auth.TraktClientID`, `auth.SimklClientID` and
 `presence.DefaultClientID`; release builds may set them with `-ldflags -X`.
 `COUCHLOG_TRAKT_APP_ID` / `COUCHLOG_SIMKL_APP_ID` (environment or an env
 file) override them for a build of your own.
@@ -389,8 +391,8 @@ file) override them for a build of your own.
 ```
 Set up → Connect ──POST /api/v1/signin/{service}──▶ auth.Provider.Start
                                                    (Trakt: auth.trakt.tv/oauth/device/code;
-                                                    Simkl: api.simkl.com/oauth/pin)
-   dialog shows code + link ◀── {user_code, url, expires_at}
+                                                    Simkl: api.simkl.com/oauth2/device)
+   dialog shows code + link ◀── {user_code, url, direct, expires_at}
    you type the code on the service's page (any phone or computer)
    dialog asks GET /api/v1/signin/{service} every 3 s
                            server: Provider.Wait polls the service every `interval`
@@ -406,9 +408,10 @@ out button) deletes the token file and turns the service off.
 
 A token file holds the **client id of the app that issued it**: requests
 name that app, whatever the build's defaults are later. `auth.Source`
-hands out the access token and renews a Trakt one a day before it expires
-(`auth.trakt.tv/oauth/token`, refresh token is single-use, the new pair is
-saved at once); Simkl tokens do not expire.
+hands out the access token and renews one a day before it expires (Trakt:
+`auth.trakt.tv/oauth/token`; Simkl, if its OAuth 2.0 tokens carry an
+expiry: `/oauth2/token`); a refresh token is single-use, so the new pair is
+saved at once.
 
 ### Which credentials a destination uses
 

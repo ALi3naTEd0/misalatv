@@ -36,7 +36,7 @@ func (s *Server) StartSignIn(ctx context.Context, service string) (api.SignIn, e
 	if err != nil {
 		return api.SignIn{}, api.ErrSetup{Msg: err.Error()}
 	}
-	run := &api.SignIn{Service: service, State: "waiting", UserCode: code.UserCode, URL: code.URL, ExpiresAt: code.ExpiresAt}
+	run := &api.SignIn{Service: service, State: "waiting", UserCode: code.UserCode, URL: code.URL, Direct: code.Direct, ExpiresAt: code.ExpiresAt}
 	si := &s.signIns
 	si.mu.Lock()
 	if si.runs == nil {

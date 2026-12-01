@@ -86,6 +86,8 @@ export interface SignIn {
   state: 'idle' | 'waiting' | 'connected' | 'expired' | 'error'
   user_code?: string
   url?: string
+  /** The same page with the code already filled in. */
+  direct?: string
   expires_at?: string
   account?: string
   error?: string

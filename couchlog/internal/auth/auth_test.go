@@ -13,7 +13,7 @@ import (
 	"time"
 )
 
-func fast(p *Provider, c *Code) { c.interval = 10 * time.Millisecond }
+func fast(p *Provider, c *Code) { c.interval, slowStep = 10*time.Millisecond, 10*time.Millisecond }
 
 func TestTraktDeviceFlow(t *testing.T) {
 	var polls atomic.Int32
@@ -76,9 +76,60 @@ func TestTraktDenied(t *testing.T) {
 	}
 }
 
+func TestSimklOAuth2DeviceFlow(t *testing.T) {
+	var polls atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r.ParseForm()
+		switch r.URL.Path {
+		case "/oauth2/device":
+			if r.Method != "POST" || r.PostForm.Get("client_id") != "SID" {
+				t.Errorf("device %s %v", r.Method, r.PostForm)
+			}
+			json.NewEncoder(w).Encode(map[string]any{"device_code": "DC", "user_code": "MQ3A-1ZKJ",
+				"verification_uri": "https://simkl.com/pin", "verification_uri_complete": "https://simkl.com/pin?user_code=MQ3A-1ZKJ",
+				"expires_in": 900, "interval": 5})
+		case "/oauth2/token":
+			if r.PostForm.Get("grant_type") != "urn:ietf:params:oauth:grant-type:device_code" || r.PostForm.Get("device_code") != "DC" {
+				t.Errorf("token %v", r.PostForm)
+			}
+			w.WriteHeader(400)
+			switch polls.Add(1) {
+			case 1:
+				json.NewEncoder(w).Encode(map[string]string{"error": "authorization_pending"})
+			case 2:
+				json.NewEncoder(w).Encode(map[string]string{"error": "slow_down"})
+			default:
+				w.WriteHeader(200)
+				json.NewEncoder(w).Encode(map[string]any{"access_token": "SAT", "token_type": "bearer"})
+			}
+		case "/users/settings":
+			json.NewEncoder(w).Encode(map[string]any{"user": map[string]string{"name": "Ed"}})
+		default:
+			w.WriteHeader(404)
+		}
+	}))
+	defer srv.Close()
+	p := &Provider{Service: "simkl", ClientID: "SID", BaseURL: srv.URL}
+	c, err := p.Start(context.Background())
+	if err != nil || c.UserCode != "MQ3A-1ZKJ" || c.URL != "https://simkl.com/pin" || c.Direct != "https://simkl.com/pin?user_code=MQ3A-1ZKJ" || c.pin {
+		t.Fatalf("%+v %v", c, err)
+	}
+	fast(p, c)
+	tok, err := p.Wait(context.Background(), c)
+	if err != nil || tok.AccessToken != "SAT" || tok.Service != "simkl" || tok.Account != "Ed" || polls.Load() != 3 {
+		t.Fatalf("%+v %v polls=%d", tok, err, polls.Load())
+	}
+}
+
+// An older Simkl app knows only the PIN flow.
 func TestSimklPinFlow(t *testing.T) {
 	var polls atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/oauth2/device" { // an older app: Simkl refuses the new flow
+			w.WriteHeader(400)
+			json.NewEncoder(w).Encode(map[string]string{"error": "unauthorized_client"})
+			return
+		}
 		if r.URL.Query().Get("client_id") != "SID" && r.URL.Path != "/users/settings" {
 			t.Errorf("no client_id on %s", r.URL)
 		}
@@ -156,6 +207,9 @@ func TestNewNeedsAnApp(t *testing.T) {
 	if p := (&Provider{Service: "trakt"}); p.base("/oauth/device/code") != "https://auth.trakt.tv" || p.base("/users/settings") != "https://api.trakt.tv" {
 		t.Fatal("sign-in routes go to auth.trakt.tv, the rest to api.trakt.tv")
 	}
+	saved := [2]string{TraktClientID, SimklClientID}
+	TraktClientID, SimklClientID = "", ""
+	defer func() { TraktClientID, SimklClientID = saved[0], saved[1] }()
 	if _, err := New("trakt", nil); err != ErrNoApp {
 		t.Fatalf("no built-in app: %v", err)
 	}

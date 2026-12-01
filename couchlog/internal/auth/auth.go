@@ -25,10 +25,13 @@ import (
 // code with the client ID alone); an older app's secret can be given as
 // COUCHLOG_TRAKT_APP_SECRET.
 var (
-	TraktClientID     = ""
+	TraktClientID     = "Sd7fX2HZJCthOc5-jzqenr8jwgYei6Fh7VPfFFitwfw"
 	TraktClientSecret = ""
-	SimklClientID     = ""
+	SimklClientID     = "97e80d56b3a75c76119dee21c12ebb3f89862ddf0203bff32467f168f5bd1e51"
 )
+
+// slowStep is what a "slow down" adds to the wait between asks (RFC 8628).
+var slowStep = 5 * time.Second
 
 // Services Couchlog can sign in to.
 var Services = []string{"trakt", "simkl"}
@@ -46,11 +49,13 @@ type Token struct {
 // Code is what you type on the service's page.
 type Code struct {
 	UserCode  string    `json:"user_code"`
-	URL       string    `json:"url"` // where to type it
+	URL       string    `json:"url"`              // where to type it
+	Direct    string    `json:"direct,omitempty"` // the same page with the code filled in, when the service has one
 	ExpiresAt time.Time `json:"expires_at"`
 
 	device   string
 	interval time.Duration
+	pin      bool // Simkl's older PIN flow (apps made before its OAuth 2.0 ones)
 }
 
 // Errors a sign-in ends with.
@@ -183,25 +188,73 @@ func (p *Provider) call(ctx context.Context, method, path string, body any, toke
 	return res.StatusCode, nil
 }
 
+// form posts a form (OAuth 2.0 device flow, RFC 8628) and decodes the
+// JSON answer whatever the status: errors come as {"error": …}.
+func (p *Provider) form(ctx context.Context, path string, v url.Values, out any) (int, error) {
+	req, err := http.NewRequestWithContext(ctx, "POST", p.base(path)+path, strings.NewReader(v.Encode()))
+	if err != nil {
+		return 0, err
+	}
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("Accept", "application/json")
+	req.Header.Set("User-Agent", "Couchlog")
+	res, err := p.client().Do(req)
+	if err != nil {
+		return 0, err
+	}
+	defer res.Body.Close()
+	b, _ := io.ReadAll(io.LimitReader(res.Body, 1<<20))
+	if len(bytes.TrimSpace(b)) > 0 {
+		if err := json.Unmarshal(b, out); err != nil {
+			return res.StatusCode, fmt.Errorf("%s: %w", p.Service, err)
+		}
+	}
+	return res.StatusCode, nil
+}
+
+// oauth2 is an RFC 8628 / RFC 6749 token answer.
+type oauth2 struct {
+	Error        string `json:"error"`
+	AccessToken  string `json:"access_token"`
+	RefreshToken string `json:"refresh_token"`
+	ExpiresIn    int64  `json:"expires_in"`
+	CreatedAt    int64  `json:"created_at"`
+}
+
+// codeAnswer is a device-code answer, from either flow.
+type codeAnswer struct {
+	Result          string `json:"result"`
+	DeviceCode      string `json:"device_code"`
+	UserCode        string `json:"user_code"`
+	VerificationURL string `json:"verification_url"` // Trakt, Simkl PIN
+	VerificationURI string `json:"verification_uri"` // RFC 8628
+	Complete        string `json:"verification_uri_complete"`
+	ExpiresIn       int    `json:"expires_in"`
+	Interval        int    `json:"interval"`
+}
+
 // Start asks the service for a code.
 func (p *Provider) Start(ctx context.Context) (*Code, error) {
-	var r struct {
-		Result          string `json:"result"`
-		DeviceCode      string `json:"device_code"`
-		UserCode        string `json:"user_code"`
-		VerificationURL string `json:"verification_url"`
-		ExpiresIn       int    `json:"expires_in"`
-		Interval        int    `json:"interval"`
-	}
+	var r codeAnswer
 	var st int
 	var err error
+	pin := false
 	if p.Service == "trakt" {
 		st, err = p.call(ctx, "POST", "/oauth/device/code", map[string]string{"client_id": p.ClientID}, "", &r)
 	} else {
-		st, err = p.call(ctx, "GET", "/oauth/pin?"+url.Values{"client_id": {p.ClientID}}.Encode(), nil, "", &r)
+		// Simkl's OAuth 2.0 apps use the standard device flow; older apps
+		// only know the PIN one.
+		st, err = p.form(ctx, "/oauth2/device", url.Values{"client_id": {p.ClientID}}, &r)
+		if err == nil && (st >= 300 || r.UserCode == "") {
+			r, pin = codeAnswer{}, true
+			st, err = p.call(ctx, "GET", "/oauth/pin?"+url.Values{"client_id": {p.ClientID}}.Encode(), nil, "", &r)
+		}
 	}
 	if err != nil {
 		return nil, err
+	}
+	if r.VerificationURL == "" {
+		r.VerificationURL = r.VerificationURI
 	}
 	if st >= 300 || r.UserCode == "" {
 		return nil, fmt.Errorf("%s did not give a code (HTTP %d): is the app's client ID right?", p.Service, st)
@@ -215,8 +268,8 @@ func (p *Provider) Start(ctx context.Context) (*Code, error) {
 	if r.VerificationURL == "" {
 		r.VerificationURL = map[string]string{"trakt": "https://trakt.tv/activate", "simkl": "https://simkl.com/pin/"}[p.Service]
 	}
-	return &Code{UserCode: r.UserCode, URL: r.VerificationURL, ExpiresAt: p.now().Add(time.Duration(r.ExpiresIn) * time.Second),
-		device: r.DeviceCode, interval: time.Duration(r.Interval) * time.Second}, nil
+	return &Code{UserCode: r.UserCode, URL: r.VerificationURL, Direct: r.Complete, ExpiresAt: p.now().Add(time.Duration(r.ExpiresIn) * time.Second),
+		device: r.DeviceCode, interval: time.Duration(r.Interval) * time.Second, pin: pin}, nil
 }
 
 // Wait asks every few seconds until the code is entered, denied or expired.
@@ -239,7 +292,7 @@ func (p *Provider) Wait(ctx context.Context, c *Code) (*Token, error) {
 			tok.Account = p.Account(ctx, tok)
 			return tok, nil
 		case slow:
-			every += 5 * time.Second
+			every += slowStep
 		}
 	}
 }
@@ -273,6 +326,28 @@ func (p *Provider) poll(ctx context.Context, c *Code) (tok *Token, slow bool, er
 			return nil, false, fmt.Errorf("trakt answered HTTP %d", st)
 		}
 	}
+	if !c.pin {
+		var r oauth2
+		st, err := p.form(ctx, "/oauth2/token", url.Values{"client_id": {p.ClientID}, "device_code": {c.device},
+			"grant_type": {"urn:ietf:params:oauth:grant-type:device_code"}}, &r)
+		if err != nil || st >= 500 {
+			return nil, false, nil // the network: ask again
+		}
+		switch {
+		case r.AccessToken != "":
+			return p.oauthToken(r), false, nil
+		case r.Error == "authorization_pending":
+			return nil, false, nil
+		case r.Error == "slow_down":
+			return nil, true, nil
+		case r.Error == "access_denied":
+			return nil, false, ErrDenied
+		case r.Error == "expired_token":
+			return nil, false, ErrExpired
+		default:
+			return nil, false, fmt.Errorf("simkl answered HTTP %d %s", st, r.Error)
+		}
+	}
 	var r struct {
 		Result      string `json:"result"`
 		Message     string `json:"message"`
@@ -294,6 +369,14 @@ func (p *Provider) poll(ctx context.Context, c *Code) (tok *Token, slow bool, er
 	return nil, false, nil
 }
 
+// oauthToken is a Simkl OAuth 2.0 token: it may expire and come with a
+// refresh token, like Trakt's.
+func (p *Provider) oauthToken(r oauth2) *Token {
+	t := p.traktToken(r.AccessToken, r.RefreshToken, r.CreatedAt, r.ExpiresIn)
+	t.Service = p.Service
+	return t
+}
+
 func (p *Provider) traktToken(access, refresh string, created, expiresIn int64) *Token {
 	if created == 0 {
 		created = p.now().Unix()
@@ -308,8 +391,25 @@ func (p *Provider) traktToken(access, refresh string, created, expiresIn int64) 
 // Refresh renews a Trakt token with its refresh token (single use: the new
 // one replaces it).
 func (p *Provider) Refresh(ctx context.Context, t *Token) (*Token, error) {
-	if p.Service != "trakt" || t.RefreshToken == "" {
+	if t.RefreshToken == "" {
 		return t, nil
+	}
+	if p.Service == "simkl" {
+		var r oauth2
+		st, err := p.form(ctx, "/oauth2/token", url.Values{"client_id": {p.ClientID}, "refresh_token": {t.RefreshToken},
+			"grant_type": {"refresh_token"}}, &r)
+		if err != nil {
+			return nil, err
+		}
+		if r.AccessToken == "" {
+			return nil, fmt.Errorf("simkl did not renew the sign-in (HTTP %d %s): connect again from Set up", st, r.Error)
+		}
+		n := p.oauthToken(r)
+		if n.RefreshToken == "" {
+			n.RefreshToken = t.RefreshToken
+		}
+		n.Account = t.Account
+		return n, nil
 	}
 	var r struct {
 		AccessToken  string `json:"access_token"`
@@ -397,8 +497,9 @@ func Remove(dir, service string) error {
 	return err
 }
 
-// Source gives a valid access token for a saved sign-in, renewing a Trakt
-// one a day before it expires and saving the new one.
+// Source gives a valid access token for a saved sign-in, renewing one that
+// expires (Trakt; Simkl's OAuth 2.0 tokens if they do) a day before, and
+// saving the new one.
 func Source(dir string, p *Provider) func(context.Context) (string, error) {
 	var mu sync.Mutex
 	return func(ctx context.Context) (string, error) {

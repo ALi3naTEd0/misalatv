@@ -28,7 +28,8 @@ type SignIn struct {
 	// expired | error.
 	State     string    `json:"state"`
 	UserCode  string    `json:"user_code,omitempty"`
-	URL       string    `json:"url,omitempty"` // where to type it
+	URL       string    `json:"url,omitempty"`    // where to type it
+	Direct    string    `json:"direct,omitempty"` // the same page with the code already in
 	ExpiresAt time.Time `json:"expires_at,omitzero"`
 	Account   string    `json:"account,omitempty"`
 	Error     string    `json:"error,omitempty"`

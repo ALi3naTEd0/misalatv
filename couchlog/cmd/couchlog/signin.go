@@ -37,8 +37,11 @@ func signInCmd(ctx context.Context, service string, args []string, stdout, stder
 	if err != nil {
 		return err
 	}
-	fmt.Fprintf(stdout, "On your phone or computer, open\n\n    %s\n\nand type the code\n\n    %s\n\nWaiting (until %s)…\n",
-		code.URL, code.UserCode, code.ExpiresAt.Local().Format("15:04"))
+	fmt.Fprintf(stdout, "On your phone or computer, open\n\n    %s\n\nand type the code\n\n    %s\n\n", code.URL, code.UserCode)
+	if code.Direct != "" {
+		fmt.Fprintf(stdout, "(or open %s, with the code already in)\n\n", code.Direct)
+	}
+	fmt.Fprintf(stdout, "Waiting (until %s)…\n", code.ExpiresAt.Local().Format("15:04"))
 	tok, err := p.Wait(ctx, code)
 	if err != nil {
 		return err

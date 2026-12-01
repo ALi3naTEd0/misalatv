@@ -7,7 +7,7 @@ import (
 
 // DefaultClientID is Couchlog's own Discord application, put into release
 // builds at compile time (-ldflags "-X .../presence.DefaultClientID=...").
-var DefaultClientID string
+var DefaultClientID = "1577219147245424691"
 
 // Runner keeps Discord showing what plays: it sends a status only when it
 // changes (or after a seek), and reconnects when Discord comes back.

@@ -72,7 +72,7 @@
       <p class="tip small">{copied ? 'Copied ✓' : `Tap the code to copy it · valid for ${mmss}`}</p>
       <p class="wait"><span class="dot"></span> Waiting for you to enter it… Nothing else to do here: Couchlog notices by itself.</p>
       <div class="row">
-        <a class="primary" href={run.url} target="_blank" rel="noopener noreferrer">Open {name}</a>
+        <a class="primary" href={run.direct || run.url} target="_blank" rel="noopener noreferrer">Open {name}{run.direct ? ' with the code' : ''}</a>
         <button class="ghost" onclick={cancel}>Cancel</button>
       </div>
     {/if}
