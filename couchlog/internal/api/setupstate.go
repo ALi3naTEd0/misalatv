@@ -56,6 +56,9 @@ type SinkSetup struct {
 	// Live: follows playback as it happens (scrobble, "watching now");
 	// otherwise each title goes when you finish it.
 	Live bool `json:"live"`
+	// Reconnect: signed in, but without leave to send (an older Simkl
+	// sign-in made read-only): Connect again to fix it.
+	Reconnect bool `json:"reconnect,omitempty"`
 }
 
 // SetupChange is one step's answer; nil fields are left as they are.

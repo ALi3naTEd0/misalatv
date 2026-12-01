@@ -83,6 +83,8 @@ export interface SinkSetup {
   account?: string
   /** Follows playback as it happens (scrobble); else each title goes when you finish it. */
   live?: boolean
+  /** Signed in without leave to send: Connect again. */
+  reconnect?: boolean
 }
 
 export interface SignIn {

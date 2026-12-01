@@ -85,6 +85,7 @@ func (s *Server) setupState(ctx context.Context, cfg *config.Config) api.SetupSt
 		x.sk.CanSignIn = err == nil
 		if t, _ := auth.Load(cfg.TokenDir(), x.name); t != nil {
 			x.sk.Available, x.sk.Own, x.sk.Account, x.sk.Via, x.sk.Note = true, true, t.Account, "Couchlog", ""
+			x.sk.Reconnect = !t.CanWrite()
 		}
 	}
 	return st

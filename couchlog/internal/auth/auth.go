@@ -44,6 +44,13 @@ type Token struct {
 	RefreshToken string `json:"refresh_token,omitempty"`
 	ExpiresAt    int64  `json:"expires_at,omitempty"` // Unix seconds; 0 = does not expire (Simkl)
 	Account      string `json:"account,omitempty"`    // the user's name there, to show
+	Scope        string `json:"scope,omitempty"`      // what it allows, when the service says (Simkl)
+}
+
+// CanWrite says whether the sign-in may send to your history. Simkl grants
+// read only unless media:write was asked for; Trakt and Plex have no scopes.
+func (t *Token) CanWrite() bool {
+	return t.Service != "simkl" || strings.Contains(t.Scope, "media:write")
 }
 
 // Code is what you type on the service's page.
@@ -236,6 +243,7 @@ func (p *Provider) form(ctx context.Context, path string, v url.Values, out any)
 // oauth2 is an RFC 8628 / RFC 6749 token answer.
 type oauth2 struct {
 	Error        string `json:"error"`
+	Scope        string `json:"scope"`
 	AccessToken  string `json:"access_token"`
 	RefreshToken string `json:"refresh_token"`
 	ExpiresIn    int64  `json:"expires_in"`
@@ -268,7 +276,9 @@ func (p *Provider) Start(ctx context.Context) (*Code, error) {
 	} else {
 		// Simkl's OAuth 2.0 apps use the standard device flow; older apps
 		// only know the PIN one.
-		st, err = p.form(ctx, "/oauth2/device", url.Values{"client_id": {p.ClientID}}, &r)
+		// without a scope Simkl grants read only: sending to your history and
+		// scrobbling need media:write (which includes read)
+		st, err = p.form(ctx, "/oauth2/device", url.Values{"client_id": {p.ClientID}, "scope": {"media:read media:write"}}, &r)
 		if err == nil && (st >= 300 || r.UserCode == "") {
 			r, pin = codeAnswer{}, true
 			st, err = p.call(ctx, "GET", "/oauth/pin?"+url.Values{"client_id": {p.ClientID}}.Encode(), nil, "", &r)
@@ -438,7 +448,7 @@ func (p *Provider) poll(ctx context.Context, c *Code) (tok *Token, slow bool, er
 // refresh token, like Trakt's.
 func (p *Provider) oauthToken(r oauth2) *Token {
 	t := p.traktToken(r.AccessToken, r.RefreshToken, r.CreatedAt, r.ExpiresIn)
-	t.Service = p.Service
+	t.Service, t.Scope = p.Service, r.Scope
 	return t
 }
 
@@ -472,6 +482,9 @@ func (p *Provider) Refresh(ctx context.Context, t *Token) (*Token, error) {
 		n := p.oauthToken(r)
 		if n.RefreshToken == "" {
 			n.RefreshToken = t.RefreshToken
+		}
+		if n.Scope == "" {
+			n.Scope = t.Scope
 		}
 		n.Account = t.Account
 		return n, nil

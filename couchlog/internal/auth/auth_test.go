@@ -82,7 +82,7 @@ func TestSimklOAuth2DeviceFlow(t *testing.T) {
 		r.ParseForm()
 		switch r.URL.Path {
 		case "/oauth2/device":
-			if r.Method != "POST" || r.PostForm.Get("client_id") != "SID" {
+			if r.Method != "POST" || r.PostForm.Get("client_id") != "SID" || r.PostForm.Get("scope") != "media:read media:write" {
 				t.Errorf("device %s %v", r.Method, r.PostForm)
 			}
 			json.NewEncoder(w).Encode(map[string]any{"device_code": "DC", "user_code": "MQ3A-1ZKJ",
@@ -100,7 +100,7 @@ func TestSimklOAuth2DeviceFlow(t *testing.T) {
 				json.NewEncoder(w).Encode(map[string]string{"error": "slow_down"})
 			default:
 				w.WriteHeader(200)
-				json.NewEncoder(w).Encode(map[string]any{"access_token": "SAT", "token_type": "bearer"})
+				json.NewEncoder(w).Encode(map[string]any{"access_token": "SAT", "token_type": "bearer", "scope": "media:read media:write", "expires_in": 604800})
 			}
 		case "/users/settings":
 			json.NewEncoder(w).Encode(map[string]any{"user": map[string]string{"name": "Ed"}})
@@ -116,7 +116,7 @@ func TestSimklOAuth2DeviceFlow(t *testing.T) {
 	}
 	fast(p, c)
 	tok, err := p.Wait(context.Background(), c)
-	if err != nil || tok.AccessToken != "SAT" || tok.Service != "simkl" || tok.Account != "Ed" || polls.Load() != 3 {
+	if err != nil || tok.AccessToken != "SAT" || tok.Service != "simkl" || tok.Account != "Ed" || polls.Load() != 3 || !tok.CanWrite() || tok.ExpiresAt == 0 {
 		t.Fatalf("%+v %v polls=%d", tok, err, polls.Load())
 	}
 }

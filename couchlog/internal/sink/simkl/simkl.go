@@ -194,7 +194,12 @@ func (s *Simkl) exists(ctx context.Context, it model.Item) (bool, error) {
 			v.Set("type", typ)
 		}
 		var res []map[string]any
-		if err := s.Do(ctx, "GET", s.url("/search/id", v), nil, nil, &res, false); err != nil {
+		// with the user's token: Simkl's OAuth 2.0 apps need it even to search
+		h, err := s.auth(ctx)
+		if err != nil {
+			return false, err
+		}
+		if err := s.Do(ctx, "GET", s.url("/search/id", v), h, nil, &res, false); err != nil {
 			return false, err
 		}
 		if len(res) > 0 {
