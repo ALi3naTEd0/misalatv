@@ -16,9 +16,10 @@ It is one Go binary with the dashboard built in (Svelte, served on `127.0.0.1:77
 ## What it does
 
 - **Identifies by itself** when it can: the title the app publishes, Netflix's activity, an alias you taught it, the episode **name** (trusted over the app's number), a title that is unique on that app's catalog in your country (TMDB watch providers), or the next episode of what you are watching. Otherwise the dashboard asks you, with TMDB + IMDb search or a pasted link.
-- **Sends** identified viewings to Trakt and Simkl when the session ends and at least 80 % of the runtime played. Pieces of one viewing (pauses, reconnects) count once. Corrections take the wrong entry back out.
-- **Dashboard:** now playing with quality ("4K UHD · HEVC · Dolby Vision", audio format; from Plex also channels and bitrate), percent watched, an "ends at" clock and a Share button (X, Bluesky, Threads, WhatsApp, Telegram, Facebook, copy), up next, history with filters and CSV / Letterboxd export, insights (hours, services and what they cost you), service profiles, and a setup screen that finds TVs and boxes on your network and connects Trakt and Simkl with a code (no passwords, no files to edit).
-- **Discord:** "Watching HBO Max", then the real title, episode and poster once known.
+- **Sends** identified viewings to Trakt and Simkl, each in one of two ways: **at the end** (once the session ends and you watched enough of it) or **live** (scrobble: your profile shows "watching now" while it plays, from the box and Plex, and the end-of-session check makes sure it reached your history once). What counts as watched is yours to choose: 80 % (Trakt's and Simkl's rule), 85 % or 90 % (Plex's). Pieces of one viewing (pauses, reconnects) count once. Corrections take the wrong entry back out.
+- **Dashboard:** now playing with quality ("4K UHD · HEVC · Dolby Vision", audio format; from Plex also channels and bitrate), percent watched, an "ends at" clock and a Share button (X, Bluesky, Threads, WhatsApp, Telegram, Facebook, copy), up next, history with filters and CSV / Letterboxd export, insights (hours, services and what they cost you), service profiles, and **Settings**, which finds TVs and boxes on your network and connects **Trakt, Simkl and Plex with a code** (like a TV app: type it on the service's page or scan the QR; no passwords, no tokens to look for, no files to edit). An open dashboard reloads itself after an update.
+- **Discord:** "Watching HBO Max", then the real title, episode and poster once known, through Couchlog's own Discord application.
+- **Devices follow their own address:** if the TV or the box gets a new IP (DHCP, a router change), Couchlog finds it again by its serial / UUID and saves the new address.
 
 ## Install
 
@@ -31,7 +32,7 @@ go build -o ~/.local/bin/couchlog ./cmd/couchlog
 couchlog server
 ```
 
-The first run opens <http://127.0.0.1:7791> on a setup assistant: language and country, a TMDB key, your TVs (it finds them on the network), Plex, Netflix, and Trakt / Simkl. Each step saves as you go and Couchlog restarts by itself to use it. The settings land in `~/.config/couchlog/config.toml` (secrets in the `.env` next to it); [`config.example.toml`](couchlog/config.example.toml) documents every key. To keep it running on Linux:
+The first run opens <http://127.0.0.1:7791> on a setup assistant (later **Settings** in the menu): language and country, your TVs (it finds them on the network), Plex, Netflix, and Trakt / Simkl. Each step saves as you go and Couchlog restarts by itself to use it. The settings land in `~/.config/couchlog/config.toml` (secrets in the `.env` next to it); [`config.example.toml`](couchlog/config.example.toml) documents every key. To keep it running on Linux:
 
 ```bash
 cp ../systemd/couchlog.service ~/.config/systemd/user/
@@ -40,12 +41,12 @@ systemctl --user enable --now couchlog
 
 Packages (GoReleaser, Docker, AUR) are planned.
 
-### Keys
+### Accounts and keys
 
-- **TMDB** (required for identification): a free API key, as `COUCHLOG_TMDB_KEY` in the environment or in one of the `env_files`.
-- **Plex:** `COUCHLOG_PLEX_TOKEN`.
-- **Trakt:** for now Couchlog borrows the token of [trakt-scrobbler](https://github.com/iamkroot/trakt-scrobbler): install it and run `trakts auth` once; its service does not need to run. When that token expires Couchlog runs `trakts auth` itself, so the refresh token is spent by the app that owns it.
-- **Simkl:** a `token.json` plus `SIMKL_CLIENT_ID` in an env file.
+- **Trakt, Simkl, Plex:** Settings → **Connect** shows a code; type it on trakt.tv/activate, simkl.com/pin or plex.tv/link (or scan the QR) and allow Couchlog. Couchlog's own apps are built in (their client IDs are public), Trakt and Simkl tokens renew themselves, and **Sign out** forgets them. On a computer without a screen: `couchlog connect trakt|simkl`. Couchlog's sign-ins live in `~/.config/couchlog/tokens/` (mode 600).
+  Until you connect, Couchlog still uses what an older setup had: the token of [trakt-scrobbler](https://github.com/iamkroot/trakt-scrobbler) (renewed by running `trakts auth`) and a Simkl `token.json` + `SIMKL_CLIENT_ID`.
+- **TMDB:** Couchlog's own key is built into release builds, so you never see it. A build of your own needs `COUCHLOG_TMDB_KEY` (environment or one of the `env_files`); Settings asks for it only then.
+- **Plex** without Connect: `COUCHLOG_PLEX_TOKEN`, or "Use a token instead" in Settings.
 
 Secrets never go in `config.toml`, so it can be shared.
 
@@ -55,15 +56,16 @@ Secrets never go in `config.toml`, so it can be shared.
 
 **Android TV / Google TV:** on the box, enable Developer options (press *Build* 7 times) and **USB debugging**, which also opens ADB on port 5555. Add it as an `androidtv` device and tick **"Always allow from this computer"** on the first prompt.
 
-The **Setup** screen in the dashboard scans your network for both (SSDP, DIAL and ADB) and adds them without editing the file.
+**Settings** in the dashboard scans your network for both (SSDP, DIAL and ADB) and adds them without editing the file.
 
-**Plex:** set `[plex]`. Plays from any device on your account are imported; Plex is not captured from the box, to avoid duplicates.
+**Plex:** Settings → Connect Plex. No webhook and no Plex Pass: Couchlog asks Plex itself, reading what plays every few seconds and importing what Plex recorded every 5 minutes, from any device on your account. Plex is not captured from the box, to avoid duplicates.
 
 ## Commands
 
 ```
 couchlog server [-listen addr]    listen to the TVs, import Plex, serve the dashboard
 couchlog connect netflix          sign in to Netflix in Couchlog's own window
+couchlog connect trakt|simkl      sign in with a code, like Connect in Settings
 couchlog check [-days 7]          what Trakt and Simkl already have (read-only)
 couchlog init --from-tvpresence   settings from the old Python version's config
 couchlog import [history.db]      bring in the old Python version's history

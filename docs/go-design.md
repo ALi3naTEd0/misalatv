@@ -61,8 +61,12 @@ Running `couchlog server --with-agent` on a single PC gives today's setup.
 | `internal/engine` | turns a stream of observations per device into sessions, with today's rules |
 | `internal/store` | SQLite schema, migrations, queries, the tvpresence importer |
 | `internal/identify` | TMDB + IMDb + TVmaze search and ID resolution |
-| `internal/sink` | the `Sink` interface; `trakt`, `simkl` |
-| `internal/auth` | Couchlog's own sign-in to Trakt and Simkl with a code (device / PIN flow), Trakt token renewal, `tokens/*.json` |
+| `internal/sink` | the `Sink` interface, `Live` for scrobbling; `trakt`, `simkl` |
+| `internal/deliver` | the send at the end: eligibility (watched %, re-watches), Check before Push, corrections; waits for the live scrobbler |
+| `internal/auth` | Couchlog's own sign-in to Trakt, Simkl and Plex with a code (device / PIN flows), token renewal, `tokens/*.json` |
+| `internal/server` | runs everything: sources, trackers, identification, the scrobbler (`scrobble.go`), deliveries, Plex import, sign-ins (`signin.go`), Settings (`setup.go`) |
+| `internal/discover` | finds TVs and boxes on the LAN (SSDP, DIAL, ADB scan), also to follow a device to a new address |
+| `internal/web` | the built dashboard, embedded; `Build()` names it so open pages reload after an update |
 | `internal/presence` | Discord Rich Presence (agent side) |
 | `internal/events` | typed event bus (the one from CatchMe: slow subscribers are dropped, not waited for) |
 | `internal/api` | HTTP + WebSocket API for the dashboard and agents; loopback by default, tokens always |
@@ -465,6 +469,12 @@ saved at once.
    folder, trakt-scrobbler) are no longer read for that service and can be
    removed; leaving them is harmless. **Rollback:** Sign out, and the
    borrowed sign-in is used again when you turn the service on.
+
+**Status (2026-12-01):** done on the owner's setup for Trakt (`edfortuny`)
+and Simkl (`Eduardo`, after a second Connect: the first token was read-only,
+see `docs/gotchas.md` → Simkl), and Plex connected with a code. Discord uses
+Couchlog's own application; the borrowed DRPP id was removed. Both
+destinations run Live, watched at 80 %.
 
 ## Migration from tvpresence
 

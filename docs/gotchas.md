@@ -12,9 +12,10 @@ Things that cost real debugging time. Check here first.
 
 - Always send a custom `User-Agent`. urllib's default gets Cloudflare `403 error code: 1010`.
 - `/sync/watched` is truncated (100 items, no seasons for some shapes). Use paginated `/sync/history`.
-- Only a scrobble **stop at ≥ 80 %** writes history. Below that it stays in `/sync/playback` (resume points), which is why "Trakt notified me but nothing is in my history".
+- Only a scrobble **stop above 80 %** writes history. Below that it stays in `/sync/playback` (resume points), which is why "Trakt notified me but nothing is in my history". A `/scrobble/pause` past 80 % is refused ("use stop"), so the live scrobbler skips pauses there.
 - Titles that exist on TMDB/IMDb/TVDB can still be missing on Trakt for days; search does not "pull" them on demand and VIP does not change that. Mark them `not_found` and push later.
-- **Never refresh the token from this project.** Refresh tokens are single-use and trakt-scrobbler owns them; refreshing from two places breaks its session.
+- **Sign-in (2026-12):** apps created since 2026-10-01 have **no client secret** (PKCE / device code with the client ID alone), and every OAuth route moved to **`auth.trakt.tv`** (`/oauth/device/code`, `/oauth/device/token`, `/oauth/token`); the rest of the API stays on `api.trakt.tv`. Couchlog's own token renews itself a day before it expires.
+- **Never refresh a borrowed token.** Refresh tokens are single-use: trakt-scrobbler's token (the fallback before Couchlog's own sign-in) is renewed by running `trakts auth`, never by Couchlog.
 
 ## trakt-scrobbler (`trakts`)
 
@@ -31,6 +32,10 @@ Things that cost real debugging time. Check here first.
 - ~1 POST/s; free tier ~500 writes/day; no rewatches.
 - A title with **no release date on TMDB** is `upcoming` on Simkl; pushing it as watched returns `plantowatch` and only adds it to *Plan to Watch*. Fix the date on TMDB first, wait for Simkl to refresh, then push again.
 - Completed shows do not list their episodes in some list endpoints; use `/sync/all-items/{movies,shows,anime}?extended=full&episode_watched_at=yes`.
+- **AUTH V2 (OAuth 2.0) apps (2026-12):** the PIN flow (`/oauth/pin`) is refused (`unauthorized_client: use POST /oauth2/device`); use the RFC 8628 device flow (`/oauth2/device`, `/oauth2/token`), which also gives `verification_uri_complete` (a link with the code filled in). V1 client IDs cannot be upgraded and V1 retires around April 2027.
+- **Ask for `scope=media:read media:write`.** Without it the token is **read-only**: `/sync/history` and `/scrobble/*` answer `403 insufficient_scope`, while reads keep working, so it looks half-broken. A sign-in saved without write shows "Connect again" in Settings.
+- **Every V2 request needs the user's token**, even `/search/id` (`401 user_token_required`), only catalog pages are exempt. `app-name` and `app-version` are required on every request too.
+- V2 access tokens last **7 days**; the refresh token 180 days, sliding and not rotating. `/users/settings` is a **GET** (POST is 403). A second `/scrobble/stop` of the same title within an hour is `409` (already watched).
 
 ## Plex
 
@@ -38,6 +43,7 @@ Things that cost real debugging time. Check here first.
 - Brand-new titles can get a Plex GUID that `metadata.provider.plex.tv` still 404s, and episodes that only carry a `tmdb://` ID (no TVDB/IMDb). Simkl's Plex webhook then fails to match them silently; refreshing the show's metadata in Plex later usually fills the missing IDs.
 - `/status/sessions` includes every account on the server and music; filter by `User.id` and type.
 - The Plex webOS app (`cdp-30`) is ignored by the TV recorder to avoid duplicates.
+- **Sign-in without a token hunt:** `POST plex.tv/api/v2/pins` (`strong=false`) gives a 4-character code for **plex.tv/link** and a QR image (**white on transparent**: show it on a dark background), then poll `/api/v2/pins/{id}` for `authToken`. Requests carry `X-Plex-Product` and a stable `X-Plex-Client-Identifier`. On Arch, `Preferences.xml` (where the server's own token lives) belongs to the `plex` user with mode 600, so reading it never works there.
 
 ## Android TV (Mi Box)
 
@@ -48,6 +54,9 @@ Things that cost real debugging time. Check here first.
 - **HDR of the content** (not the output, which is always HDR on the Mi Box): the Amlogic video driver logs `DV: [0,<ts>,<bitdepth>,<SDR|HDR10|HLG|DV>,0,0]` in the kernel log each time a video starts (`logcat -d -b kernel -v epoch`, readable over ADB without root). Matched to the session by time; the best format seen wins, since trailers and intros are often SDR. The kernel ring buffer is 256 KiB, so it is polled with the formats (~30 s).
 - **HDR on the Mi Box (MiTV-AFKR0, Android 11)**: the output is always HDR ("Match content dynamic range" only offers *Always HDR*); SDR is converted. The switch exists internally (`setHdrPolicySource`, stored in `ubootenv.var.hdr_policy`) but is not reachable without root, and the LG's HDR picture mode therefore does not tell whether the content is HDR.
 - Netflix registers a media session but with `metadata: null`: state and position only, no title.
+- **`dumpsys media_session` prints `description=title, subtitle, description` unquoted.** A comma in a name looks like a separator (HBO: `One Child in Heaven, One in Jail, Evil Lives Here: …, null`; Tubi: `S03:E05 - Trent, null, <synopsis with commas>`). A field that is exactly `null` is the only sure boundary. Raw lines from every app go in `TestSplitDescription`: the replay only sees stored hints, never the raw line.
+- **Audio format:** `dumpsys media.audio_flinger` shows a passthrough output (`OFFLOAD`/`DIRECT`) with `HAL format: AUDIO_FORMAT_E_AC3` (Dolby Digital+) while HBO plays. That output **stays open after you switch apps**, with `0 Tracks`: only one with an active track is what plays. Apps that decode themselves (YouTube: Opus/AAC) go through the mixer as PCM; their codec shows up in `media.metrics` when the app releases the decoder. The box never says the bitrate, and `Channel count: 2` on a passthrough output is the transport, not the content.
+- **The box changes address** (DHCP, a VPN app on it): Couchlog finds it again by its serial (`ro.serialno`), scanning the LAN for ADB with the already-trusted key only. A box behind a VPN that blocks the local network is simply not found.
 
 ## HBO Max
 
@@ -72,3 +81,8 @@ note ("send it if you finished it"). The Mi Box media session does not expose th
 For an Android TV session with one title the furthest point is the watched amount (list rows and
 auto-send); the Now card shows the live position (`at 24:10 of ~120 min`) plus `reached …` when you
 went back more than a minute.
+
+## Dashboard (2026-12-01)
+
+- It is a single-page app: a tab left open keeps the code it loaded. After an install it used to miss new buttons ("no Connect button"). `/api/v1/status` now carries the build (`ui`), and a page with another one reloads itself on the next status poll or when you come back to it, unless a dialog is open or you are typing.
+- The old Python dashboard registered a service worker at `/sw.js` on the same address (`:8444`); `/sw.js` now serves one that unregisters itself.

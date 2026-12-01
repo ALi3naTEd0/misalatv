@@ -6,6 +6,8 @@ language = "es-MX"            # TMDB language; also gives your country ("MX") un
 region = ""                   # ISO country for "where does this stream"; "" = from language, else the time zone
 listen = ""                   # "" = 127.0.0.1:7791 (this computer only); "off" = no dashboard
 sinks = ["trakt", "simkl"]    # where identified titles go; [] = only record
+live = []                     # of those, which follow playback live (scrobble, "watching now"); the rest get each title at the end
+watched_percent = 80          # how much of the runtime counts as watched: 80 (Trakt, Simkl), 85 or 90 (Plex)
 presence = "on"               # Discord status: "on", "off", "dry-run"
 discord_client_id = ""        # "" = Couchlog's own Discord application
 netflix = false               # identify Netflix from your account's activity (`couchlog connect netflix`)
@@ -23,17 +25,22 @@ env_files = ["~/.config/couchlog/.env"]   # KEY=value lines: COUCHLOG_TMDB_KEY, 
   name = "Android TV"
   host = "192.168.1.117"
   key_file = "~/.config/couchlog/adbkey"
+  # id = "…"                  # written by Couchlog: the box's serial (a webOS TV's UUID), to find it at a new address
 
+# Plex, Trakt and Simkl are best connected from Settings → Connect (a code on
+# plex.tv/link, trakt.tv/activate, simkl.com/pin). Couchlog's own Trakt and
+# Simkl sign-ins live in ~/.config/couchlog/tokens/ and win over the blocks
+# below, which only describe the older, borrowed sign-ins.
 [plex]
   url = "http://127.0.0.1:32400"
   account = 1                 # 1 = the server owner
   import_days = 7             # look-back on the first import
 
-# Trakt: for now Couchlog borrows trakt-scrobbler's token (and runs `trakts auth`
-# when it expires). The client id is trakt-scrobbler's public API key.
+# Borrowed Trakt sign-in (before Connect): trakt-scrobbler's token, renewed by
+# running `trakts auth`. The client id is trakt-scrobbler's public API key.
 [trakt]
   client_id = ""
   token_file = "~/.local/share/trakt-scrobbler/trakt_token.json"
 
-[simkl]
+[simkl]                        # borrowed Simkl sign-in (before Connect)
   token_file = "~/.config/simkl/token.json"   # client id: SIMKL_CLIENT_ID in an env file
