@@ -58,13 +58,15 @@ type Video struct {
 	Type                 string `json:"type"` // show | movie
 	Title                string `json:"title"`
 	Year                 int    `json:"year"`
+	Runtime              int    `json:"runtime"` // seconds, for a movie; 0 if not given
 	HiddenEpisodeNumbers bool   `json:"hiddenEpisodeNumbers"`
 	Seasons              []struct {
 		Seq      int `json:"seq"`
 		Episodes []struct {
-			ID    int64  `json:"id"`
-			Seq   int    `json:"seq"`
-			Title string `json:"title"`
+			ID      int64  `json:"id"`
+			Seq     int    `json:"seq"`
+			Title   string `json:"title"`
+			Runtime int    `json:"runtime"` // seconds; 0 if not given
 		} `json:"episodes"`
 	} `json:"seasons"`
 }

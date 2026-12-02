@@ -74,7 +74,7 @@ func fakeNetflix(t *testing.T) *httptest.Server {
 				w.Write([]byte(`{"video":{"id":81777231,"type":"show","title":"The Trials of Karen Read","hiddenEpisodeNumbers":false,
 					"seasons":[{"seq":1,"episodes":[{"id":81949110,"seq":1,"title":"A Broken Taillight"},{"id":81949112,"seq":3,"title":"The Evidence"}]}]}}`))
 			case "82980714":
-				w.Write([]byte(`{"video":{"id":82980714,"type":"movie","title":"One Last Order","year":2026}}`))
+				w.Write([]byte(`{"video":{"id":82980714,"type":"movie","title":"One Last Order","year":2026,"runtime":6921}}`))
 			default:
 				w.WriteHeader(404)
 			}
@@ -170,6 +170,14 @@ func TestResolve(t *testing.T) {
 	mv, err := Resolve(ctx, c, id, Viewed{MovieID: 82980714, Title: "One Last Order"})
 	if err != nil || mv == nil || mv.TMDB != 1655112 || mv.Kind != model.KindMovie {
 		t.Fatalf("movie %+v %v", mv, err)
+	}
+	// No runtime on TMDB yet (a brand-new film): Netflix's own length.
+	if mv.RuntimeMinutes != 115 || mv.RuntimeEstimated {
+		t.Errorf("runtime %d (estimated %v), want Netflix's 115", mv.RuntimeMinutes, mv.RuntimeEstimated)
+	}
+	// TMDB's episode length wins over Netflix's.
+	if ep.RuntimeMinutes != 48 {
+		t.Errorf("episode runtime %d, want TMDB's 48", ep.RuntimeMinutes)
 	}
 }
 

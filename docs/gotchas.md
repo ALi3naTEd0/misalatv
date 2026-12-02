@@ -65,6 +65,8 @@ Things that cost real debugging time. Check here first.
 
 - It says nothing on the TV, so Couchlog reads your Netflix **viewing activity**, which Netflix fills in a few minutes after you start: identification takes **2–6 min** (other apps: under a second). While an unidentified Netflix session plays, Couchlog asks every 30 s instead of every 2 min; the Now card says "Identifying…" with the reason.
 
+- **Runtime from Netflix (2026-12-02):** brand-new titles often have no runtime on TMDB yet (*Marcos: Another World Is Possible*, out that week), and without one there is no progress bar, no end time on Discord and no live scrobble. Netflix's metadata carries `runtime` in seconds (movies and episodes), so it fills in when TMDB has none or only an estimate. The viewing activity itself has no duration.
+
 ## HBO Max
 
 - There is no watch-history endpoint at all (only *Continue Watching*, ~90 days). The legacy `api.hbo.com` endpoints browser scrobblers used are dead. The TV recorder + dashboard is the workaround.

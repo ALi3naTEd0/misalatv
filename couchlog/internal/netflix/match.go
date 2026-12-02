@@ -80,6 +80,7 @@ func Resolve(ctx context.Context, c *Client, id *identify.Identifier, v Viewed) 
 					if err != nil {
 						return nil, err
 					}
+					fillRuntime(&it, e.Runtime)
 					return &it, nil
 				}
 			}
@@ -102,7 +103,19 @@ func Resolve(ctx context.Context, c *Client, id *identify.Identifier, v Viewed) 
 	if err != nil {
 		return nil, err
 	}
+	fillRuntime(&it, md.Runtime)
 	return &it, nil
+}
+
+// fillRuntime uses Netflix's own length when TMDB has none or only an
+// estimate: brand-new titles (a film out this week) often have no runtime on
+// TMDB yet, and without one there is no progress bar, no end time on
+// Discord and no live scrobble.
+func fillRuntime(it *model.Item, seconds int) {
+	if seconds <= 0 || (it.RuntimeMinutes > 0 && !it.RuntimeEstimated) {
+		return
+	}
+	it.RuntimeMinutes, it.RuntimeEstimated = (seconds+30)/60, false
 }
 
 // ContinueAfter is how old a session with no entry of its own must be to be
