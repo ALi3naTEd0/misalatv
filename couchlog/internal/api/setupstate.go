@@ -86,7 +86,7 @@ type SetupChange struct {
 	LiveTrakt      *bool `json:"live_trakt"`
 	LiveSimkl      *bool `json:"live_simkl"`
 	WatchedPercent *int  `json:"watched_percent"`
-	Done    bool  `json:"done"` // the assistant was finished
+	Done           bool  `json:"done"` // the assistant was finished
 }
 
 // ErrSetup is a change the assistant cannot use; the message says why.

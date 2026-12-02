@@ -1,6 +1,7 @@
 package androidtv
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -112,5 +113,57 @@ func TestParseHDR(t *testing.T) {
 	}
 	if evs, _ := parseHDR(out, last); len(evs) != 0 {
 		t.Errorf("old events reported again: %+v", evs)
+	}
+}
+
+// YouTube stamps its position with a clock that skips the box's sleep:
+// "0:00 at updated" read as 76 min into a film five minutes in.
+func TestRebaseYouTubeClockSkew(t *testing.T) {
+	const skew = 4_281_000 // the box slept ~71 min
+	yt := func(state, pos, updated int) string {
+		return `MEDIA SESSION SERVICE (dumpsys media_session)
+  Sessions Stack - have 1 sessions:
+    YouTube com.google.android.youtube.tv/YouTube (userId=0)
+      package=com.google.android.youtube.tv
+      active=true
+      state=PlaybackState {state=` + strconv.Itoa(state) + `, position=` + strconv.Itoa(pos) + `, buffered position=0, speed=1.0, updated=` + strconv.Itoa(updated) + `, actions=382, custom actions=[], active item id=-1, error=null}
+      metadata: size=5, description=Meet Me Where I Am, Películas y TV de YouTube, null
+`
+	}
+	const front = " mResumedActivity: ActivityRecord{x u0 com.google.android.youtube.tv/.Main t3}"
+	r := &reader{}
+	read := func(uptimeMS, state, pos, updated int) time.Duration {
+		var o model.Observation
+		r.rebase(&o, parseState(stateOut(awake, front, strconv.FormatFloat(float64(uptimeMS)/1000, 'f', 3, 64)+" 1", yt(state, pos, updated)), &o))
+		if o.Position == nil {
+			t.Fatal("no position")
+		}
+		return *o.Position
+	}
+	// After a restart, mid-video: nothing to learn from, the app is trusted.
+	read(80_000_000, 3, 600_000, 80_000_000-skew-60_000)
+	// A new video starts at uptime 82,018 s, stamped 71 min behind.
+	start := 82_018_000
+	if got := read(start+3_000, 3, 476, start-skew); got > 5*time.Second {
+		t.Fatalf("at the start: %v, want ~3s", got)
+	}
+	if got := read(start+300_000, 3, 476, start-skew); got < 295*time.Second || got > 302*time.Second { // off by the polling delay at most
+		t.Fatalf("5 min in: %v, want ~5m", got)
+	}
+	// Paused and played again at 4:04: still right.
+	read(start+310_000, 2, 244_663, start+305_000-skew)
+	if got := read(start+400_000, 3, 244_663, start+395_000-skew); got < 240*time.Second || got > 250*time.Second {
+		t.Fatalf("after play: %v, want ~4m09s", got)
+	}
+}
+
+// An app on the right clock is left alone, even with a slow first read.
+func TestRebaseRightClock(t *testing.T) {
+	r := &reader{}
+	o := model.Observation{App: model.App{ID: "com.netflix.ninja"}}
+	r.rebase(&o, &posSample{base: 1000, speed: 1, updated: 5_000_000, at: 5_010_000, playing: true})
+	r.rebase(&o, &posSample{base: 2000, speed: 1, updated: 5_020_000, at: 5_022_000, playing: true})
+	if o.Position != nil {
+		t.Fatalf("rebased: %v", *o.Position)
 	}
 }

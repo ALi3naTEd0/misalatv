@@ -28,6 +28,8 @@ type History interface {
 // store: a video there is a real film, so it is identified like any app.
 var YouTubeMovieChannels = map[string]bool{
 	"películas y series de youtube": true,
+	"películas y tv de youtube":     true,
+	"películas de youtube":          true,
 	"youtube movies":                true,
 	"youtube movies & tv":           true,
 	"youtube movies and tv":         true,

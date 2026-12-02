@@ -158,6 +158,10 @@ func TestAutoYouTubeFilmStore(t *testing.T) {
 	if err != nil || it == nil || it.TMDB != 555 || how != ByMatch {
 		t.Fatalf("film store: %+v %q %v", it, how, err)
 	}
+	// Mexico's store name (2026-12: "Películas y TV de YouTube").
+	if it, _, _ := id.Auto(ctx, store.LocalUserID, yt("Missing From Fire Trail Road", "Películas y TV de YouTube")); it == nil || it.TMDB != 555 {
+		t.Errorf("store named 'y TV' not identified: %+v", it)
+	}
 	if it, _, _ := id.Auto(ctx, store.LocalUserID, yt("Missing From Fire Trail Road", "Some channel")); it != nil {
 		t.Errorf("a regular YouTube video identified: %+v", it)
 	}

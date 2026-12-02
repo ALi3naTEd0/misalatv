@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"math"
 	"math/bits"
 	"net"
 	"regexp"
@@ -226,10 +227,12 @@ type reader struct {
 	hdrLast    float64
 	res        *resEvent // picture size the driver decodes right now (adaptive streaming moves it)
 	resLast    float64
-	resApp     string            // app the live size belongs to (the one playing when it was first applied)
-	audioCh    int               // its channels, when the box says
-	audio      string            // compressed format the box sends to the TV right now ("" = PCM or nothing)
-	audioByApp map[string]string // last audio decoder each app released (Opus, AAC): what it decodes itself
+	resApp     string             // app the live size belongs to (the one playing when it was first applied)
+	audioCh    int                // its channels, when the box says
+	audio      string             // compressed format the box sends to the TV right now ("" = PCM or nothing)
+	audioByApp map[string]string  // last audio decoder each app released (Opus, AAC): what it decodes itself
+	stamp      map[string]float64 // last position timestamp each app published
+	skew       map[string]float64 // how far behind the box's clock each app stamps (ms)
 }
 
 const stateCmd = "dumpsys power | grep -m1 mWakefulness=; echo @@; " +
@@ -241,7 +244,7 @@ func (r *reader) read(c *adbConn, o *model.Observation) error {
 	if err != nil {
 		return err
 	}
-	parseState(out, o)
+	r.rebase(o, parseState(out, o))
 	if o.App.ID != "" && r.videoApp == o.App.ID && r.video != nil {
 		v := *r.video
 		o.Video = &v
@@ -319,14 +322,14 @@ var (
 )
 
 // parseState fills an observation from the combined state command's output.
-func parseState(out string, o *model.Observation) {
+func parseState(out string, o *model.Observation) *posSample {
 	parts := strings.SplitN(out, "@@", 4)
 	for len(parts) < 4 {
 		parts = append(parts, "")
 	}
 	o.State = model.StateOff
 	if !strings.Contains(parts[0], "Awake") {
-		return
+		return nil
 	}
 	o.State = model.StateIdle
 	pkg := ""
@@ -334,7 +337,7 @@ func parseState(out string, o *model.Observation) {
 		pkg = m[1]
 	}
 	if pkg == "" || isSystem(pkg) {
-		return
+		return nil
 	}
 	uptimeMS := 0.0
 	if f := strings.Fields(parts[2]); len(f) > 0 {
@@ -342,11 +345,11 @@ func parseState(out string, o *model.Observation) {
 			uptimeMS = v * 1000 // = elapsedRealtime, the clock "updated" uses
 		}
 	}
-	play, title, subtitle, pos := parseMediaSession(parts[3], pkg, uptimeMS)
+	play, title, subtitle, pos, smp := parseMediaSession(parts[3], pkg, uptimeMS)
 	name := KnownApps[pkg]
 	if name == "" {
 		if play == "" {
-			return // an unknown app with no media session is not a player
+			return nil // an unknown app with no media session is not a player
 		}
 		i := strings.LastIndex(pkg, ".")
 		name = strings.ToUpper(pkg[i+1:i+2]) + pkg[i+2:]
@@ -363,6 +366,48 @@ func parseState(out string, o *model.Observation) {
 	o.MediaID = title
 	o.Hint = model.Hint{Title: title, Subtitle: subtitle}
 	o.Position = pos
+	return smp
+}
+
+// posSample is a playing position as the app published it: base ms at its
+// timestamp updated, advancing at speed; at is the box uptime of the read.
+// playing is false when the app was paused or buffering.
+type posSample struct {
+	base, speed, updated, at float64
+	playing                  bool
+}
+
+// rebase fixes the position of apps whose timestamp runs on another clock.
+// A playing position is extrapolated from the moment the app published it
+// ("updated", meant to be elapsed time since boot, which counts the time the
+// box slept). YouTube stamps it with a clock that skips sleep: after the box
+// had slept 72 min, "0:04 at updated" read as 76 min into a film five
+// minutes in (Meet Me Where I Am, 2026-12-01, marked watched by mistake).
+//
+// The app publishes a new state on every play, pause, seek and new video, and
+// Couchlog reads within seconds, so when the timestamp changes between two
+// reads, the read time minus the timestamp is that app's clock skew. Below a
+// minute it is just the polling delay. The first read after a restart has no
+// change to learn from and trusts the app.
+func (r *reader) rebase(o *model.Observation, s *posSample) {
+	if s == nil || !s.playing || o.App.ID == "" {
+		return
+	}
+	if r.stamp == nil {
+		r.stamp, r.skew = map[string]float64{}, map[string]float64{}
+	}
+	app := o.App.ID
+	if last, ok := r.stamp[app]; ok && last != s.updated {
+		r.skew[app] = 0
+		if d := s.at - s.updated; d > 60_000 {
+			r.skew[app] = d
+		}
+	}
+	r.stamp[app] = s.updated
+	if k := r.skew[app]; k > 0 {
+		d := time.Duration(s.base+math.Max(0, s.at-s.updated-k)*s.speed) * time.Millisecond
+		o.Position = &d
+	}
 }
 
 func isSystem(pkg string) bool {
@@ -376,7 +421,7 @@ func isSystem(pkg string) bool {
 
 // parseMediaSession finds the package's media session in `dumpsys
 // media_session`: playing wins over paused or buffering.
-func parseMediaSession(sessions, pkg string, uptimeMS float64) (play, title, subtitle string, pos *time.Duration) {
+func parseMediaSession(sessions, pkg string, uptimeMS float64) (play, title, subtitle string, pos *time.Duration, smp *posSample) {
 	// Sessions are blocks indented by four spaces.
 	blocks := reBlock.ReplaceAllString(sessions, "\n\x00$1")
 	for _, block := range strings.Split(blocks, "\n\x00") {
@@ -395,12 +440,13 @@ func parseMediaSession(sessions, pkg string, uptimeMS float64) (play, title, sub
 		if code == 3 || code == 6 {
 			play = "playing"
 		}
-		pos = nil
+		pos, smp = nil, nil
 		if m := rePosition.FindStringSubmatch(block); m != nil {
 			p, _ := strconv.ParseFloat(m[1], 64)
 			speed, _ := strconv.ParseFloat(m[2], 64)
 			upd, _ := strconv.ParseFloat(m[3], 64)
 			if p >= 0 {
+				smp = &posSample{base: p, speed: speed, updated: upd, at: uptimeMS, playing: code == 3}
 				// sampled at `updated`: advance to now while playing
 				if code == 3 && uptimeMS > upd {
 					p += (uptimeMS - upd) * speed
