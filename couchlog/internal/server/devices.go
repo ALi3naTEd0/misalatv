@@ -284,3 +284,14 @@ func (s *Server) NetflixStatus(ctx context.Context) api.NetflixStatus {
 	}
 	return st
 }
+
+// sessionPaused says whether the device playing a recorded session is
+// paused right now.
+func (s *Server) sessionPaused(sessionID int64) bool {
+	for _, d := range s.deviceTrackers() {
+		if o, sess := d.tr.Last(); sess != nil && sess.ID == sessionID {
+			return o.State == model.StatePaused
+		}
+	}
+	return false
+}

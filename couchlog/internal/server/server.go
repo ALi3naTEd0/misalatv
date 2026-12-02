@@ -659,6 +659,7 @@ func (s *Server) serveHTTP(ctx context.Context, wg *sync.WaitGroup, addr string)
 		StartSignIn: s.StartSignIn, SignInStatus: s.SignInStatus, SignOut: s.SignOut}
 	a.Setup = api.SetupHooks{Needed: s.SetupNeeded, State: s.SetupState, Apply: s.ApplySetup}
 	a.LiveExtra = s.PlexSessions
+	a.Paused = s.sessionPaused
 	a.UI = web.Build()
 	if !s.Config.ReadOnly {
 		a.Live = s.Config.Live

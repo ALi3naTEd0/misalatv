@@ -13,10 +13,20 @@
 
   const it = $derived(session && current(session))
   const slug = $derived(session && slugFor(session.app.id, session.app.name))
-  const pos = $derived(session?.live_position_secs ?? session?.position_secs)
   const total = $derived(it?.runtime_min ? it.runtime_min * 60 : undefined)
+  // The box is read every few seconds; between reads the clock keeps going
+  // from the last sample (at most 30 s ahead, in case reads stop), so it
+  // ticks every second instead of jumping by five.
+  const sampled = $derived(session?.live_position_secs ?? session?.position_secs)
+  const pos = $derived.by(() => {
+    if (sampled === undefined || !session || session.paused || !session.open) return sampled
+    const ahead = Math.min(30, Math.max(0, (clock.now - Date.parse(session.last_seen_at)) / 1000))
+    const p = sampled + ahead
+    return total ? Math.min(total, p) : p
+  })
   const left = $derived(total !== undefined && pos !== undefined ? Math.max(0, total - pos) : undefined)
-  const pct = $derived(session?.progress !== undefined ? Math.min(100, Math.round(session.progress * 100)) : undefined)
+  const frac = $derived(session?.progress === undefined ? undefined : total && pos !== undefined ? Math.min(1, pos / total) : session.progress)
+  const pct = $derived(frac !== undefined ? Math.min(100, Math.round(frac * 100)) : undefined)
   // Not identified yet: what Couchlog is waiting for, in words
   const waitedSecs = $derived(session ? Math.max(0, Math.round((clock.now - Date.parse(session.started_at)) / 1000)) : 0)
   const netflix = $derived(!!session && /netflix/i.test(session.app.id))
@@ -77,7 +87,7 @@
         {#if session.progress !== undefined && pos !== undefined && total}
           <div class="progress">
             <div class="track">
-              <div class="bar" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><span style:width="{(session.progress * 100).toFixed(1)}%"></span></div>
+              <div class="bar" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><span style:width="{((frac ?? 0) * 100).toFixed(1)}%"></span></div>
               <span class="pct">{pct}%</span>
             </div>
             <div class="meta">

@@ -38,6 +38,9 @@ type API struct {
 	// LiveExtra adds what plays without a recorded session (Plex) to
 	// /api/v1/now; nil = none.
 	LiveExtra func(ctx context.Context) []Session
+	// Paused says whether a recorded session's device is paused right now,
+	// so the dashboard stops its clock.
+	Paused func(sessionID int64) bool
 	// UI is the dashboard build served with the API (web.Build).
 	UI string
 	// Live are the live (scrobbling) destinations; DiscordLive reports
@@ -164,6 +167,11 @@ func (a *API) nowPlaying(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		a.fail(w, err)
 		return
+	}
+	if a.Paused != nil {
+		for i := range out.Sessions {
+			out.Sessions[i].Paused = a.Paused(out.Sessions[i].ID)
+		}
 	}
 	if a.LiveExtra != nil { // what plays without a recorded session (Plex)
 		out.Sessions = append(out.Sessions, a.LiveExtra(r.Context())...)

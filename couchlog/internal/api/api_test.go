@@ -94,6 +94,18 @@ func TestNowShowsWhenItEnds(t *testing.T) {
 	if len(s.Items) != 1 || s.Items[0].Deliveries["trakt"].Status != "pending" || len(s.Items[0].Links) != 2 {
 		t.Errorf("items: %+v", s.Items)
 	}
+	if s.Paused {
+		t.Error("paused without a Paused hook")
+	}
+	// Paused on the TV: the dashboard stops its clock.
+	a.Paused = func(id int64) bool { return id == sess.ID }
+	rec = httptest.NewRecorder()
+	a.Handler().ServeHTTP(rec, httptest.NewRequest("GET", "/api/v1/now", nil))
+	got = Sessions{}
+	json.Unmarshal(rec.Body.Bytes(), &got)
+	if len(got.Sessions) != 1 || !got.Sessions[0].Paused {
+		t.Errorf("not paused: %s", rec.Body)
+	}
 	rec = httptest.NewRecorder()
 	a.Handler().ServeHTTP(rec, httptest.NewRequest("GET", "/api/v1/history?days=abc", nil))
 	if rec.Code != 400 {
