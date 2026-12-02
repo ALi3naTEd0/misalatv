@@ -366,6 +366,19 @@ func TestPositionVideoAndHDR(t *testing.T) {
 	}
 }
 
+// An unsure position (its clock not checked after a restart) is shown but
+// never raises the furthest point, which is what counts as watched.
+func TestUnsurePositionNotCounted(t *testing.T) {
+	r := newRig(t, true)
+	r.play(0, 300, youtube, media("Film"), pos(300*time.Second))
+	unsure := func(o *model.Observation) { o.PositionUnsure = true }
+	r.at(305, model.StatePlaying, youtube, media("Film"), pos(76*time.Minute), unsure)
+	s := r.wantSessions(1)[0]
+	if *s.Position != 300*time.Second || *s.LivePosition != 76*time.Minute {
+		t.Errorf("position %v live %v, want 5m0s and 1h16m0s", *s.Position, *s.LivePosition)
+	}
+}
+
 func TestHintKeepsFirst(t *testing.T) {
 	r := newRig(t, true)
 	r.play(0, 300, netflix, media("Dark"), hint("Dark"))

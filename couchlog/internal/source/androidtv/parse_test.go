@@ -140,10 +140,20 @@ func TestRebaseYouTubeClockSkew(t *testing.T) {
 		}
 		return *o.Position
 	}
-	// After a restart, mid-video: nothing to learn from, the app is trusted.
-	read(80_000_000, 3, 600_000, 80_000_000-skew-60_000)
+	// After a restart, mid-video: nothing to learn from yet, and a stamp
+	// that old may be skewed: shown, but unsure.
+	var o model.Observation
+	r.rebase(&o, parseState(stateOut(awake, front, "80000.000 1", yt(3, 600_000, 80_000_000-skew-60_000)), &o))
+	if !o.PositionUnsure {
+		t.Fatal("old stamp after a restart not marked unsure")
+	}
 	// A new video starts at uptime 82,018 s, stamped 71 min behind.
 	start := 82_018_000
+	o = model.Observation{}
+	r.rebase(&o, parseState(stateOut(awake, front, "82021.000 1", yt(3, 476, start-skew)), &o))
+	if o.PositionUnsure {
+		t.Fatal("still unsure after the stamp changed")
+	}
 	if got := read(start+3_000, 3, 476, start-skew); got > 5*time.Second {
 		t.Fatalf("at the start: %v, want ~3s", got)
 	}
@@ -165,5 +175,9 @@ func TestRebaseRightClock(t *testing.T) {
 	r.rebase(&o, &posSample{base: 2000, speed: 1, updated: 5_020_000, at: 5_022_000, playing: true})
 	if o.Position != nil {
 		t.Fatalf("rebased: %v", *o.Position)
+	}
+	// A first read with a fresh stamp is sure: a skew could not hide in it.
+	if o.PositionUnsure {
+		t.Fatal("fresh stamp marked unsure")
 	}
 }

@@ -158,6 +158,12 @@ func (s *Store) SetPosition(ctx context.Context, id int64, pos time.Duration) er
 		WHERE id = ? AND state = 'open'`, p, p, id)
 }
 
+// SetLivePosition records the last sample only, for a position that may
+// be off: the furthest point (what counts as watched) stays.
+func (s *Store) SetLivePosition(ctx context.Context, id int64, pos time.Duration) error {
+	return s.exec(ctx, `UPDATE sessions SET live_position_ms = ? WHERE id = ? AND state = 'open'`, pos.Milliseconds(), id)
+}
+
 // SetVideo records the decoded format, keeping the widest seen (the highest
 // resolution: a low-resolution start of an adaptive stream does not win).
 func (s *Store) SetVideo(ctx context.Context, id int64, v model.Video) error {

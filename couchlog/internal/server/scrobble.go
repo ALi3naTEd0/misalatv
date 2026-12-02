@@ -189,7 +189,7 @@ func (s *Server) livePlays(ctx context.Context) []play {
 	var out []play
 	for _, d := range filterKind(s.deviceTrackers(), "androidtv") {
 		o, sess := d.tr.Last()
-		if sess == nil || notShownOnTV[o.App.ID] || (o.State != model.StatePlaying && o.State != model.StatePaused) {
+		if sess == nil || notShownOnTV[o.App.ID] || o.PositionUnsure || (o.State != model.StatePlaying && o.State != model.StatePaused) {
 			continue
 		}
 		its, err := s.Store.Items(ctx, sess.ID)

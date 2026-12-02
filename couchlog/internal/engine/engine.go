@@ -288,13 +288,17 @@ func (t *Tracker) observe(ctx context.Context, o model.Observation) (*model.Sess
 			t.startPos[sess.ID] = *o.Position // where this session picked the title up
 		}
 	}
-	if playing && o.Position != nil && sess.LivePosition != nil && t.Next != nil {
+	if playing && o.Position != nil && !o.PositionUnsure && sess.LivePosition != nil && t.Next != nil {
 		if next := t.autoplay(ctx, sess, *sess.LivePosition, *o.Position, now); next != nil {
 			sess = next
 		}
 	}
 	if o.Position != nil {
-		if err := t.st.SetPosition(ctx, sess.ID, *o.Position); err != nil {
+		set := t.st.SetPosition
+		if o.PositionUnsure {
+			set = t.st.SetLivePosition // not the furthest point: the send counts that
+		}
+		if err := set(ctx, sess.ID, *o.Position); err != nil {
 			return nil, err
 		}
 	}

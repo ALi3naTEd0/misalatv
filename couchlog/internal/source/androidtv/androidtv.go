@@ -388,7 +388,8 @@ type posSample struct {
 // Couchlog reads within seconds, so when the timestamp changes between two
 // reads, the read time minus the timestamp is that app's clock skew. Below a
 // minute it is just the polling delay. The first read after a restart has no
-// change to learn from and trusts the app.
+// change to learn from: an old stamp may be skewed, so the position is
+// marked unsure (shown, not counted as watched) until the app publishes again.
 func (r *reader) rebase(o *model.Observation, s *posSample) {
 	if s == nil || !s.playing || o.App.ID == "" {
 		return
@@ -404,7 +405,11 @@ func (r *reader) rebase(o *model.Observation, s *posSample) {
 		}
 	}
 	r.stamp[app] = s.updated
-	if k := r.skew[app]; k > 0 {
+	k, learned := r.skew[app]
+	if !learned && s.at-s.updated > 60_000 {
+		o.PositionUnsure = true
+	}
+	if k > 0 {
 		d := time.Duration(s.base+math.Max(0, s.at-s.updated-k)*s.speed) * time.Millisecond
 		o.Position = &d
 	}

@@ -66,6 +66,9 @@ type Observation struct {
 	MediaID  string         // device's content id (webOS mediaId, Android session), "" if none
 	Hint     Hint           // zero if the device publishes nothing
 	Position *time.Duration // real playback position, nil if unknown
+	// PositionUnsure: the position may be far off (its clock not checked
+	// yet). It is shown, but not counted as watched.
+	PositionUnsure bool
 	Duration *time.Duration // length of what plays, nil if unknown
 	Video    *Video         // nil if the device does not report it
 	Identity *Identity      // nil unless the source knows exactly what this is
