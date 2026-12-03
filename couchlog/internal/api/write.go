@@ -248,15 +248,23 @@ func (a *API) hideSession(w http.ResponseWriter, r *http.Request) {
 	}
 	var req struct {
 		Hidden bool `json:"hidden"`
+		// NotMine: someone else watched it; for an episode, its show's
+		// later episodes are hidden too.
+		NotMine bool `json:"not_mine"`
 	}
 	if !readJSON(w, r, &req) {
 		return
 	}
-	h := model.Shown
-	if req.Hidden {
-		h = model.Ignored
+	var err error
+	switch {
+	case req.Hidden && req.NotMine:
+		_, err = a.Store.NotMineShows(r.Context(), sess.ID, a.now())
+	case req.Hidden:
+		err = a.Store.SetHidden(r.Context(), sess.ID, model.Ignored, a.now())
+	default:
+		err = a.Store.SetHidden(r.Context(), sess.ID, model.Shown, a.now())
 	}
-	if err := a.Store.SetHidden(r.Context(), sess.ID, h); err != nil {
+	if err != nil {
 		a.fail(w, err)
 		return
 	}

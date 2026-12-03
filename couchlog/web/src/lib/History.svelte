@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import type { Session } from './api'
-  import { identify, setHidden } from './actions'
+  import { identify, notMine, setHidden } from './actions'
   import { clock } from './clock.svelte'
   import { current, dayLabel, deliveryWord, episodeLine, minutes, sinkName, time, titleOf } from './format'
   import { slugFor } from './logos'
@@ -159,6 +159,7 @@
                   <button role="menuitem" onclick={() => setHidden(s, false)}>Show in history</button>
                 {:else}
                   <button role="menuitem" onclick={() => setHidden(s, true)}>Hide</button>
+                  <button role="menuitem" onclick={() => notMine(s)}>Not mine (someone else watched)</button>
                 {/if}
               </div>
             {/if}

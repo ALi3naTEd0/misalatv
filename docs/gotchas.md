@@ -131,3 +131,10 @@ went back more than a minute.
 - Extrapolating from that stamp makes E08's clock keep running through E09, which showed 58 min, 7 min in.
 - Fix (`reanchor` in the androidtv source): a title that changes on an unchanged stamp starts at 0 where it changed. Any new state Tubi publishes (pause, seek) clears the anchor.
 - Limit: after a Couchlog restart the reader has no memory of the change. The position reads as unsure (shown, but not counted) until Tubi publishes again; pausing and resuming fixes it on the spot.
+
+## "Not mine": someone else watched it (2026-12-03)
+
+- Hiding a session used to leave it on Trakt and Simkl if it had already gone. Now `SetHidden(Ignored)` turns the session's pending/ready/added/skipped/error deliveries into `remove`. `Replaced` also lists items of ignored sessions, so the usual removal loop takes them out. Showing it again turns `remove`/`removed` back into `pending`.
+- Only sessions hidden from now on are retracted. Sessions ignored before this change keep their old statuses (`Replaced` picks only `remove`), so nothing old is pulled out by surprise.
+- Live: `livePlays` skips sessions hidden in the database, and `scrobbler.forget` drops them without a stop. A stop at ≥80 % would mark the title watched. What was already in Trakt's playback progress (the start) stays there.
+- "Not mine" on an episode saves `notmine:show:<tmdb>`. `identifyTx` hides later episodes of that show automatically. Showing any of them again deletes the rule.

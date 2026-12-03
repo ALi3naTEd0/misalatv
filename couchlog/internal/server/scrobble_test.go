@@ -130,3 +130,22 @@ func TestScrobblerRetriesAFailedStart(t *testing.T) {
 		t.Errorf("simkl: %s", got)
 	}
 }
+
+// "Not mine" while it plays: Live goes quiet, no stop that could mark it
+// watched.
+func TestScrobblerForgetsAHiddenSessionWithoutAStop(t *testing.T) {
+	ctx := context.Background()
+	f := &fakeLive{}
+	sc := &scrobbler{sinks: []sink.Live{f}, threshold: 80, log: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	t0 := time.Date(2026, 12, 1, 20, 0, 0, 0, time.UTC)
+	a := ep(1, "A")
+	sc.update(ctx, []play{{device: "tv:box", session: 7, item: a, state: model.StatePlaying, progress: 85}}, t0)
+	sc.forget([]int64{7})
+	sc.update(ctx, nil, t0.Add(5*time.Second))
+	if sc.Following(7, "trakt") {
+		t.Fatal("still following")
+	}
+	if got := strings.Join(f.calls, "|"); got != "start A 85" {
+		t.Fatalf("got %s", got)
+	}
+}

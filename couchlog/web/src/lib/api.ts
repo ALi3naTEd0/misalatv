@@ -241,7 +241,7 @@ export const api = {
   show: (tmdb: number) => get<Show>(`/api/v1/shows/${tmdb}`),
   season: (tmdb: number, n: number) => get<Episode[]>(`/api/v1/shows/${tmdb}/seasons/${n}`),
   identify: (id: number, req: IdentifyRequest) => call<Session>('POST', `/api/v1/sessions/${id}/identify`, req),
-  setHidden: (id: number, hidden: boolean) => call<Session>('POST', `/api/v1/sessions/${id}/hidden`, { hidden }),
+  setHidden: (id: number, hidden: boolean, notMine = false) => call<Session>('POST', `/api/v1/sessions/${id}/hidden`, { hidden, not_mine: notMine }),
   setPrice: (key: string, price: number, currency: string, period: string) =>
     call<Services>('PUT', `/api/v1/services/${encodeURIComponent(key)}`, { price, currency, period }),
   addService: (name: string) => call<Services>('POST', '/api/v1/services', { name }),

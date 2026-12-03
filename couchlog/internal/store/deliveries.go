@@ -50,12 +50,14 @@ func (s *Store) Watches(ctx context.Context, since, endedBefore time.Time) ([]Wa
 	return out, nil
 }
 
-// Replaced lists items a correction replaced whose delivery to sink is
-// still "remove", with their sessions (for when they were watched).
+// Replaced lists items to take back out of sink ("remove"): replaced by a
+// correction, or of a session you hid. With their sessions (for when
+// they were watched).
 func (s *Store) Replaced(ctx context.Context, sink string) ([]Watch, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT i.session_id, i.id FROM items i
-		JOIN deliveries d ON d.item_id = i.id
-		WHERE d.sink = ? AND d.status = 'remove' AND i.replaced_at IS NOT NULL ORDER BY i.id`, sink)
+		JOIN deliveries d ON d.item_id = i.id JOIN sessions s ON s.id = i.session_id
+		WHERE d.sink = ? AND d.status = 'remove' AND (i.replaced_at IS NOT NULL OR s.hidden = 'ignored')
+		ORDER BY i.id`, sink)
 	if err != nil {
 		return nil, fmt.Errorf("store: %w", err)
 	}

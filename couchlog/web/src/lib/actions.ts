@@ -13,6 +13,24 @@ export async function setHidden(s: Session, hidden: boolean) {
   }
 }
 
+/**
+ * Someone else watched it: hidden, taken back out of Trakt and Simkl if it
+ * got there, Live stops without marking it watched, and later episodes of
+ * the same show hide themselves (until you show one again).
+ */
+export async function notMine(s: Session) {
+  const sent = s.items.some(it => Object.values(it.deliveries ?? {}).some(d => d.status === 'added' || d.status === 'skipped'))
+  const show = s.items.find(it => it.kind === 'episode')
+  try {
+    replaceSession(await api.setHidden(s.id, true, true))
+    toast([`Not yours: ${titleOf(s)}`,
+      sent ? 'taken back out of Trakt and Simkl' : '',
+      show ? `later episodes of ${show.title} hide too` : ''].filter(Boolean).join(' · '))
+  } catch (e) {
+    toast(`Could not change it: ${(e as Error).message}`)
+  }
+}
+
 /** Confirm a guessed episode as it is: it goes to Trakt and Simkl like any other. */
 export async function confirmGuess(s: Session) {
   const it = s.items.find(i => i.guessed)

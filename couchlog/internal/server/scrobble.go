@@ -203,10 +203,31 @@ func (sc *scrobbler) noteStart(device, key, sinkName string, ok bool) {
 	lp.retry[sinkName] = true
 }
 
+// forget drops the plays of sessions you hid without telling the
+// destinations a stop: a stop past 80 % would mark it watched there. What
+// a stop already marked is taken back out by the send (see SetHidden).
+func (sc *scrobbler) forget(sessions []int64) {
+	if len(sessions) == 0 {
+		return
+	}
+	sc.mu.Lock()
+	defer sc.mu.Unlock()
+	for dev, p := range sc.plays {
+		if p.session != 0 && slices.Contains(sessions, p.session) {
+			delete(sc.plays, dev)
+		}
+	}
+	for _, id := range sessions {
+		delete(sc.following, id)
+	}
+}
+
 // scrobbleLoop tells the live destinations what plays, every 5 seconds.
 func (s *Server) scrobbleLoop(ctx context.Context, sc *scrobbler) {
 	for {
-		sc.update(ctx, s.livePlays(ctx), time.Now())
+		plays, hidden := s.livePlays(ctx)
+		sc.forget(hidden)
+		sc.update(ctx, plays, time.Now())
 		select {
 		case <-ctx.Done():
 			return // no stop: after a restart the same play is picked up again
@@ -218,11 +239,15 @@ func (s *Server) scrobbleLoop(ctx context.Context, sc *scrobbler) {
 // livePlays is what the box and Plex play or have paused, identified, with
 // a real position and runtime. Plex on the box is Plex's to tell (as for
 // the Discord status), so a title is never told twice.
-func (s *Server) livePlays(ctx context.Context) []play {
-	var out []play
+func (s *Server) livePlays(ctx context.Context) (out []play, hidden []int64) {
 	for _, d := range filterKind(s.deviceTrackers(), "androidtv") {
 		o, sess := d.tr.Last()
 		if sess == nil || notShownOnTV[o.App.ID] || o.PositionUnsure || (o.State != model.StatePlaying && o.State != model.StatePaused) {
+			continue
+		}
+		// hidden since (not yours): no longer told, and no stop
+		if cur, err := s.Store.Session(ctx, sess.ID); err == nil && cur.Hidden == model.Ignored {
+			hidden = append(hidden, sess.ID)
 			continue
 		}
 		its, err := s.Store.Items(ctx, sess.ID)
@@ -244,5 +269,5 @@ func (s *Server) livePlays(ctx context.Context) []play {
 			out = append(out, play{device: "plex:" + p.Device, item: it, state: p.State, progress: pr})
 		}
 	}
-	return out
+	return out, hidden
 }

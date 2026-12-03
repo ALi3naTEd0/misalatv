@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"time"
 
 	"github.com/ALi3naTEd0/couchlog/internal/model"
@@ -81,18 +82,68 @@ func (s *Store) SetSetting(ctx context.Context, userID int64, key, value string)
 
 // SetHidden hides a session from the history ("ignored") or shows it again
 // (""). Hiding does not touch what was already sent.
-func (s *Store) SetHidden(ctx context.Context, id int64, h model.Hidden) error {
+func (s *Store) SetHidden(ctx context.Context, id int64, h model.Hidden, now time.Time) error {
 	if h != model.Shown && h != model.Ignored {
 		return fmt.Errorf("store: hidden %q", h)
 	}
-	res, err := s.db.ExecContext(ctx, "UPDATE sessions SET hidden = ? WHERE id = ?", string(h), id)
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("store: %w", err)
+	}
+	defer tx.Rollback()
+	res, err := tx.ExecContext(ctx, "UPDATE sessions SET hidden = ? WHERE id = ?", string(h), id)
 	if err != nil {
 		return fmt.Errorf("store: %w", err)
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
 		return ErrNoSession
 	}
-	return nil
+	// Hidden is not yours: whatever reached Trakt or Simkl (sent, or
+	// marked there by the live scrobble: skipped) is taken back out, and
+	// what was on its way is too (a remove of nothing is done at once).
+	// Shown again, it goes out again (the send checks first).
+	q := `UPDATE deliveries SET status = 'remove', error = '', attempts = 0, updated_at = ?
+		WHERE status IN ('pending', 'ready', 'added', 'skipped', 'error')
+		AND item_id IN (SELECT id FROM items WHERE session_id = ? AND replaced_at IS NULL)`
+	if h == model.Shown {
+		q = `UPDATE deliveries SET status = 'pending', error = '', attempts = 0, updated_at = ?
+			WHERE status IN ('remove', 'removed')
+			AND item_id IN (SELECT id FROM items WHERE session_id = ? AND replaced_at IS NULL)`
+		// shown again: its show is yours after all
+		if _, err := tx.ExecContext(ctx, `DELETE FROM settings WHERE key IN (
+			SELECT 'notmine:show:' || i.tmdb FROM items i WHERE i.session_id = ? AND i.kind = 'episode'
+			AND i.tmdb IS NOT NULL AND i.replaced_at IS NULL)
+			AND user_id = (SELECT user_id FROM sessions WHERE id = ?)`, id, id); err != nil {
+			return fmt.Errorf("store: %w", err)
+		}
+	}
+	if _, err := tx.ExecContext(ctx, q, ms(now), id); err != nil {
+		return fmt.Errorf("store: %w", err)
+	}
+	return tx.Commit()
+}
+
+// NotMineShows hides a session and every later episode of its shows: a
+// show someone else watches on your TV (identifying one hides it too).
+func (s *Store) NotMineShows(ctx context.Context, id int64, now time.Time) ([]int, error) {
+	sess, err := s.Session(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	items, err := s.Items(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	var shows []int
+	for _, it := range items {
+		if it.Kind == model.KindEpisode && it.TMDB != 0 && !slices.Contains(shows, it.TMDB) {
+			shows = append(shows, it.TMDB)
+			if err := s.SetSetting(ctx, sess.UserID, fmt.Sprintf("notmine:show:%d", it.TMDB), "1"); err != nil {
+				return nil, err
+			}
+		}
+	}
+	return shows, s.SetHidden(ctx, id, model.Ignored, now)
 }
 
 // SettingsWithPrefix returns the user's settings whose key starts with

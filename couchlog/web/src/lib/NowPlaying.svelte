@@ -7,7 +7,7 @@
   import QualityChips from './QualityChips.svelte'
   import SiteLinks from './SiteLinks.svelte'
   import Share from './Share.svelte'
-  import { identify } from './actions'
+  import { identify, notMine } from './actions'
 
   let { session }: { session?: Session } = $props()
 
@@ -107,6 +107,7 @@
             <button class="primary" onclick={() => session && identify(session)}>{it ? 'Not this? Change' : 'Identify'}</button>
           {/if}
           <Share {session} item={it} />
+          {#if session.id && !session.hidden}<button class="ghost" title="Someone else is watching: hide it and keep it out of Trakt and Simkl" onclick={() => session && notMine(session)}>Not mine</button>{/if}
           {#if it}<SiteLinks links={it.links} size={32} />{/if}
         </div>
       </div>
@@ -175,6 +176,9 @@
   .primary { min-height: 44px; padding: 0 18px; border-radius: 12px; border: 0; background: var(--text); color: #0b0c0f;
     font-weight: 700; font-size: 14px; }
   .primary:hover { background: #fff; }
+  .ghost { min-height: 44px; padding: 0 16px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.18); background: transparent;
+    color: var(--text-2); font: inherit; font-weight: 600; cursor: pointer; }
+  .ghost:hover { color: var(--text); border-color: rgba(255, 255, 255, 0.35); }
   .idle h1 { font-size: 40px; }
   .idle p { color: #cdb9d8; margin: 8px 0 0; }
   @media (max-width: 640px) {

@@ -40,13 +40,13 @@ func TestSubscriptionsAndSettings(t *testing.T) {
 	}
 	dev, _ := s.EnsureDevice(ctx, LocalUserID, "androidtv", "Box", "")
 	sess, _ := s.StartSession(ctx, dev, model.App{ID: "x"}, "", now)
-	if err := s.SetHidden(ctx, sess.ID, model.Ignored); err != nil {
+	if err := s.SetHidden(ctx, sess.ID, model.Ignored, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := s.Session(ctx, sess.ID); got.Hidden != model.Ignored {
 		t.Errorf("hidden %q", got.Hidden)
 	}
-	if err := s.SetHidden(ctx, 999, model.Shown); err != ErrNoSession {
+	if err := s.SetHidden(ctx, 999, model.Shown, time.Now()); err != ErrNoSession {
 		t.Errorf("missing: %v", err)
 	}
 }
@@ -130,5 +130,60 @@ func TestGuessesStayUnsentUntilConfirmed(t *testing.T) {
 	}
 	if n, _ := s.EnsureDeliveries(ctx, []string{"trakt"}, now.AddDate(0, 0, -60), now); n != 1 {
 		t.Errorf("confirmed item got %d deliveries", n)
+	}
+}
+
+// Hiding a session takes back out what reached Trakt or Simkl, and showing
+// it again sends it again. "Not mine" on an episode hides the show's later
+// episodes, until you show one again.
+func TestHideRetractsAndNotMineLearns(t *testing.T) {
+	ctx := context.Background()
+	s := openTemp(t)
+	now := time.Now()
+	dev, _ := s.EnsureDevice(ctx, LocalUserID, "androidtv", "Box", "")
+	ep := func(n int) *model.Session {
+		sess, _ := s.StartSession(ctx, dev, model.App{ID: "com.tubitv"}, "", now.Add(time.Duration(n)*time.Hour))
+		it := model.Item{Identity: model.Identity{Kind: model.KindEpisode, TMDB: 55, Title: "Kids Show", Season: 1, Episode: n}}
+		if err := s.Identify(ctx, sess.ID, []model.Item{it}, []string{"trakt", "simkl"}, now); err != nil {
+			t.Fatal(err)
+		}
+		return sess
+	}
+	status := func(id int64) map[string]model.DeliveryStatus {
+		its, _ := s.Items(ctx, id)
+		ds, _ := s.Deliveries(ctx, its[0].ID)
+		out := map[string]model.DeliveryStatus{}
+		for _, d := range ds {
+			out[d.Sink] = d.Status
+		}
+		return out
+	}
+	a := ep(1)
+	its, _ := s.Items(ctx, a.ID)
+	s.SetDelivery(ctx, its[0].ID, "trakt", model.Added, "", now)
+
+	if _, err := s.NotMineShows(ctx, a.ID, now); err != nil {
+		t.Fatal(err)
+	}
+	if st := status(a.ID); st["trakt"] != model.Remove || st["simkl"] != model.Remove {
+		t.Fatalf("not retracted: %v", st)
+	}
+	if w, _ := s.Replaced(ctx, "trakt"); len(w) != 1 || w[0].Session.ID != a.ID {
+		t.Fatalf("not queued for removal: %+v", w)
+	}
+	// the next episode hides itself
+	b := ep(2)
+	if got, _ := s.Session(ctx, b.ID); got.Hidden != model.Ignored {
+		t.Fatalf("next episode shown: %q", got.Hidden)
+	}
+	// shown again: sent again, and the show is yours
+	if err := s.SetHidden(ctx, a.ID, model.Shown, now); err != nil {
+		t.Fatal(err)
+	}
+	if st := status(a.ID); st["trakt"] != model.Pending {
+		t.Fatalf("not sent again: %v", st)
+	}
+	if c := ep(3); func() model.Hidden { g, _ := s.Session(ctx, c.ID); return g.Hidden }() != model.Shown {
+		t.Fatal("the show is still not yours")
 	}
 }

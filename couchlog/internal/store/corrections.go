@@ -115,6 +115,14 @@ func identifyTx(ctx context.Context, tx *sql.Tx, sessionID int64, items []model.
 			}
 		}
 	}
+	// An episode of a show you said is not yours hides the session (its
+	// deliveries stay pending: hidden is never sent; shown, it goes).
+	if _, err := tx.ExecContext(ctx, `UPDATE sessions SET hidden = 'ignored' WHERE id = ? AND EXISTS (
+		SELECT 1 FROM items i JOIN settings st ON st.key = 'notmine:show:' || i.tmdb
+		WHERE i.session_id = sessions.id AND i.kind = 'episode' AND i.replaced_at IS NULL
+		AND st.user_id = sessions.user_id)`, sessionID); err != nil {
+		return fmt.Errorf("store: %w", err)
+	}
 	// Identifying a session shows it, even if it was hidden as short.
 	if _, err := tx.ExecContext(ctx, "UPDATE sessions SET hidden = '' WHERE id = ? AND hidden = 'short'", sessionID); err != nil {
 		return fmt.Errorf("store: %w", err)
