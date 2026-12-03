@@ -353,7 +353,9 @@ func (s *Server) follow(ctx context.Context, name string, src source.Source, tr 
 			s.Log.Error("source stopped", "device", name, "err", err)
 		}
 	}()
-	tried := map[string]bool{} // session+title already sent to Auto
+	// session+title already sent to Auto, again every 10 minutes of
+	// position: what was watched rules out titles shorter than that
+	tried := map[string]bool{}
 	for o := range obs {
 		sess, err := tr.Observe(ctx, o)
 		if err != nil {
@@ -363,7 +365,11 @@ func (s *Server) follow(ctx context.Context, name string, src source.Source, tr 
 			continue
 		}
 		if sess != nil && sess.Hint.Title != "" && s.Ident != nil {
-			key := fmt.Sprintf("%d\x00%s", sess.ID, sess.Hint.Title)
+			var mark time.Duration
+			if sess.Position != nil {
+				mark = *sess.Position / (10 * time.Minute)
+			}
+			key := fmt.Sprintf("%d\x00%s\x00%d", sess.ID, sess.Hint.Title, mark)
 			if !tried[key] {
 				tried[key] = true
 				s.autoIdentify(ctx, sess)

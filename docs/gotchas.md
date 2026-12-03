@@ -113,3 +113,14 @@ went back more than a minute.
 - **Keep every renewed cookie, from every host.** The new tokens come on `na.primevideo.com`; a jar read back only for `www` saves tokens Amazon already replaced. The client records every Set-Cookie on a primevideo.com host.
 - **503 = Amazon refusing for now.** Couchlog waits 30 min, never retries in a loop. A sign-in page = signed out: no more requests until you connect again. Back-to-back requests (status + profile choice) got 503 too: reads are at least 90 s apart and the dashboard status uses what the loop last read. The wait after a 503 grows 10, 20, 30 min and resets on the next answer. Nothing is lost while waiting: the session stays pending (7 days) and is matched and sent (≥ 80 %) once Amazon answers; only the live "watching now" is missed. Never dress requests up as a browser to get past the 503.
 - **A UK VPN on the box changes nothing:** the history is per account and profile, not per country (identified fine with the box on a UK VPN).
+
+## Identifying by service: VPN, exact name, and titles with no data (2026-12-03)
+
+- The country comes from the timezone (MX), but behind a VPN the app shows **another country's catalog**. HBO Max's "Seized" (2026) is on HBO Max in 21 countries, none of them Mexico. With nothing on the service here, the one title named **exactly** that on the service in any country wins.
+- The published name, whole, beats titles that only share a word. "Contraband: Seized at the Border" and "...at the Airport" are on HBO Max MX, and the old rule saw two hits and gave up.
+- A title with no provider data at all (brand-new) is identified by elimination among the exact-name titles:
+  - drop the ones known to stream only on other services (Seized 2020 → Prime);
+  - drop films shorter than what was already watched (a 9-minute short once you reach minute 10).
+  - If exactly one remains, it is identified.
+- `follow` retries Auto every 10 minutes of position, not just once per title, so the elimination fires during playback rather than in the hourly retry.
+- Replay side effect: Tubi's "I Spit on Your Grave" (11/22) went from "ask" to the 2010 film, the only one with that exact name on Tubi (US/CA). The 1978 one ("Day of the Woman") has no data.

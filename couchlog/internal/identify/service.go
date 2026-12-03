@@ -4,8 +4,10 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 	"unicode"
 
+	"github.com/ALi3naTEd0/couchlog/internal/model"
 	"github.com/ALi3naTEd0/couchlog/internal/store"
 )
 
@@ -55,9 +57,16 @@ func ProvidersOf(appID string) []int {
 // "Looksmaxxing extremo: Asesinato en Pattaya" for Get Huge: Looksmaxxing
 // to Death); the words they keep, narrowed to what that service carries
 // there, leave one candidate or none.
-func (id *Identifier) onService(ctx context.Context, appID, title string) (*Title, error) {
+//
+// Your country is a guess (the timezone), and behind a VPN the app shows
+// another country's catalog: with nothing on the service here, the one
+// title named exactly that on the service anywhere is it. And a brand-new
+// title has no provider data at all (HBO Max's "Seized", 2026): among the
+// titles named exactly that, the ones known to stream only elsewhere, and
+// films shorter than what you already watched, are not it; one left is.
+func (id *Identifier) onService(ctx context.Context, s *model.Session, title string) (*Title, error) {
 	pc, ok := id.Catalog.(ProviderCatalog)
-	ids := ProvidersOf(appID)
+	ids := ProvidersOf(s.App.ID)
 	if !ok || len(ids) == 0 || id.Region == "" {
 		return nil, nil
 	}
@@ -84,20 +93,70 @@ func (id *Identifier) onService(ctx context.Context, appID, title string) (*Titl
 	if len(cands) > 20 {
 		cands = cands[:20] // a word that common narrows nothing; keep the calls bounded
 	}
-	var hits []Title
+	want := store.NormalizeTitle(foldText(title))
+	var here, exactHere, elsewhere, unknown []Title
 	for _, t := range cands {
 		prov, err := pc.Providers(ctx, t.Kind, t.TMDB)
 		if err != nil {
 			continue
 		}
-		if hasAny(prov[id.Region], ids) {
-			hits = append(hits, t)
+		exact := want != "" && t.Named(want)
+		switch {
+		case hasAny(prov[id.Region], ids):
+			here = append(here, t)
+			if exact {
+				exactHere = append(exactHere, t)
+			}
+		case !exact:
+		case onAny(prov, ids):
+			elsewhere = append(elsewhere, t)
+		case len(prov) == 0:
+			unknown = append(unknown, t)
 		}
+		// exact, with providers, none of them the app's: not it
 	}
-	if len(hits) != 1 {
+	// The name the app published, whole, beats names that only share a
+	// word with it ("Seized" over "Contraband: Seized at the Border").
+	if len(exactHere) == 1 {
+		return &exactHere[0], nil
+	}
+	if len(exactHere) == 0 && len(here) == 1 {
+		return &here[0], nil
+	}
+	if len(exactHere) > 1 {
 		return nil, nil
 	}
-	return &hits[0], nil
+	if len(elsewhere) > 0 {
+		if len(elsewhere) == 1 {
+			return &elsewhere[0], nil
+		}
+		return nil, nil
+	}
+	// No provider data: drop the films shorter than what was watched.
+	var left []Title
+	for _, t := range unknown {
+		if t.Kind == Movie && s.Position != nil {
+			full, err := id.Catalog.Get(ctx, Movie, t.TMDB)
+			if err == nil && full.Runtime > 0 && *s.Position >= time.Duration(full.Runtime+1)*time.Minute {
+				continue
+			}
+		}
+		left = append(left, t)
+	}
+	if len(left) != 1 {
+		return nil, nil
+	}
+	return &left[0], nil
+}
+
+// onAny: the service carries it in some country.
+func onAny(prov map[string][]int, ids []int) bool {
+	for _, have := range prov {
+		if hasAny(have, ids) {
+			return true
+		}
+	}
+	return false
 }
 
 // searchTerms are what to search for: the whole title, its parts around

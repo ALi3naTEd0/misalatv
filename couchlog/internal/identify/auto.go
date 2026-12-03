@@ -338,7 +338,7 @@ func (id *Identifier) auto(ctx context.Context, userID int64, s *model.Session) 
 		if n == "" {
 			continue
 		}
-		t, err := id.onService(ctx, s.App.ID, n)
+		t, err := id.onService(ctx, s, n)
 		if err != nil {
 			return nil, "", err
 		}
