@@ -205,6 +205,34 @@ type Client struct {
 	mu    sync.Mutex
 	jar   http.CookieJar
 	fresh map[string]string // every cookie Amazon set, on any of its hosts
+	// what the last page said, so the dashboard need not ask Amazon
+	last   *page
+	lastAt time.Time
+}
+
+// MinGap is the least time between two reads of the history page: back-to-
+// back requests (the dashboard's status right after the loop's read) were
+// what Amazon answered with 503.
+const MinGap = 90 * time.Second
+
+// ErrTooSoon means the page was read less than MinGap ago; Last has it.
+var ErrTooSoon = errors.New("prime: read moments ago")
+
+// Last is what the last read of the page said: the profile it was read
+// with and the account's profiles. ok is false before the first read.
+func (c *Client) Last() (active string, profiles []string, at time.Time, ok bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.last == nil {
+		return "", nil, time.Time{}, false
+	}
+	for _, p := range c.last.profiles {
+		profiles = append(profiles, p.Name)
+		if p.Active {
+			active = p.Name
+		}
+	}
+	return active, profiles, c.lastAt, true
 }
 
 // recordingJar is a cookie jar that also notes every cookie set on a
@@ -376,7 +404,25 @@ func (c *Client) page(ctx context.Context) (*page, error) {
 	if err != nil {
 		return nil, err
 	}
-	return parsePage(b)
+	pg, err := parsePage(b)
+	if err == nil {
+		c.mu.Lock()
+		c.last, c.lastAt = pg, time.Now()
+		c.mu.Unlock()
+	}
+	return pg, err
+}
+
+// HistoryPaced reads the history unless it was read less than MinGap ago
+// (ErrTooSoon): for loops and checks that should never ask twice in a row.
+func (c *Client) HistoryPaced(ctx context.Context) ([]Viewed, error) {
+	c.mu.Lock()
+	soon := c.last != nil && time.Since(c.lastAt) < MinGap
+	c.mu.Unlock()
+	if soon {
+		return nil, ErrTooSoon
+	}
+	return c.History(ctx)
 }
 
 // active says whether name is the profile the page was read with.

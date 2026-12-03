@@ -198,3 +198,23 @@ func TestMatchTwoEpisodesInOneSession(t *testing.T) {
 		t.Fatalf("%+v", p)
 	}
 }
+
+// Two reads in a row are what Amazon refused: the paced read says "too
+// soon" and the dashboard uses what the last read said.
+func TestPacedReadAndLast(t *testing.T) {
+	srv, _, served := fakeAmazon(t)
+	c := &Client{BaseURL: srv.URL, Cookies: func() (map[string]string, error) { return map[string]string{"at-main-av": "x"}, nil }}
+	if _, _, _, ok := c.Last(); ok {
+		t.Fatal("nothing read yet")
+	}
+	if _, err := c.HistoryPaced(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.HistoryPaced(context.Background()); !errors.Is(err, ErrTooSoon) {
+		t.Fatalf("second read right after: %v", err)
+	}
+	active, profiles, _, ok := c.Last()
+	if !ok || active != "Patricia" || len(profiles) != 2 || *served != 1 {
+		t.Fatalf("%v %q %v, %d pages", ok, active, profiles, *served)
+	}
+}

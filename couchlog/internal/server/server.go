@@ -599,6 +599,7 @@ type primeState struct {
 	profiles  []string
 	err       error
 	waitUntil time.Time // Amazon refused: no requests before this
+	refusals  int       // in a row: the wait grows 10, 20, 30 min
 }
 
 // primeClient is the client for the saved session, made again when you
@@ -631,8 +632,14 @@ func (s *Server) primeNote(err error) {
 	s.pv.mu.Lock()
 	defer s.pv.mu.Unlock()
 	s.pv.err = err
-	if errors.Is(err, prime.ErrRefused) {
-		s.pv.waitUntil = time.Now().Add(30 * time.Minute)
+	switch {
+	case errors.Is(err, prime.ErrRefused):
+		s.pv.refusals++
+		wait := time.Duration(min(s.pv.refusals, 3)) * 10 * time.Minute
+		s.pv.waitUntil = time.Now().Add(wait)
+		s.Log.Info("Prime Video: Amazon refused, waiting", "minutes", wait.Minutes())
+	case err == nil:
+		s.pv.refusals, s.pv.checked = 0, time.Now()
 	}
 }
 
@@ -643,13 +650,13 @@ func (s *Server) primeNote(err error) {
 func (s *Server) primeLoop(ctx context.Context) {
 	for {
 		if c := s.primeClient(); c != nil && s.primeAllowed() {
-			n, err := s.IdentifyPrime(ctx, c)
+			n, asked, err := s.IdentifyPrime(ctx, c)
 			if err != nil {
 				s.Log.Warn("Prime Video", "err", err)
 			} else if n > 0 {
 				s.Log.Info("Prime Video sessions identified", "count", n)
 			}
-			if err == nil || errors.Is(err, prime.ErrSignedOut) || errors.Is(err, prime.ErrRefused) {
+			if asked && (err == nil || errors.Is(err, prime.ErrSignedOut) || errors.Is(err, prime.ErrRefused)) {
 				s.primeNote(err)
 			}
 		}
@@ -664,16 +671,18 @@ func (s *Server) primeLoop(ctx context.Context) {
 // IdentifyPrime matches unidentified Prime Video sessions of the last week
 // with the watch history of the account's profiles and identifies the
 // ones it is sure about.
-func (s *Server) IdentifyPrime(ctx context.Context, c *prime.Client) (int, error) {
+func (s *Server) IdentifyPrime(ctx context.Context, c *prime.Client) (n int, asked bool, err error) {
 	pending, err := s.Store.Unidentified(ctx, prime.Apps, time.Now().AddDate(0, 0, -7))
 	if err != nil || len(pending) == 0 {
-		return 0, err
+		return 0, false, err
 	}
-	viewed, err := c.History(ctx)
+	viewed, err := c.HistoryPaced(ctx)
+	if errors.Is(err, prime.ErrTooSoon) {
+		return 0, false, nil
+	}
 	if err != nil {
-		return 0, err
+		return 0, true, err
 	}
-	n := 0
 	for _, p := range prime.Match(pending, viewed, time.Now()) {
 		var items []model.Item
 		for _, v := range p.Viewed {
@@ -691,14 +700,14 @@ func (s *Server) IdentifyPrime(ctx context.Context, c *prime.Client) (int, error
 			continue
 		}
 		if err := s.Store.Identify(ctx, p.Session.ID, items, s.Config.Sinks, time.Now()); err != nil {
-			return n, err
+			return n, true, err
 		}
 		for _, it := range items {
 			s.Log.Info("identified", "session", p.Session.ID, "title", it.Title, "season", it.Season, "episode", it.Episode, "by", "prime", "profile", p.Viewed[0].Profile)
 		}
 		n++
 	}
-	return n, nil
+	return n, true, nil
 }
 
 // deliverLoop checks and sends to the destinations every half minute, so a

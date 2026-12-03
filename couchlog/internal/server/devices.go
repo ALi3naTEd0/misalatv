@@ -324,9 +324,9 @@ func (s *Server) ConnectPrime() error {
 	return nil
 }
 
-// PrimeStatus says whether Prime Video is connected and how a connect goes.
-// It asks Amazon at most every 10 minutes (and not while it refuses or
-// after it signed the session out); otherwise it says what Amazon last said.
+// PrimeStatus says whether Prime Video is connected and how a connect goes,
+// from what the identify loop last read: it asks Amazon itself only when
+// nothing was read yet, and never right after another request.
 func (s *Server) PrimeStatus(ctx context.Context) api.PrimeStatus {
 	c := &s.primeConn
 	c.mu.Lock()
@@ -341,24 +341,20 @@ func (s *Server) PrimeStatus(ctx context.Context) api.PrimeStatus {
 	if st.Connecting || pc == nil {
 		return st
 	}
-	s.pv.mu.Lock()
-	stale := time.Since(s.pv.checked) > 10*time.Minute
-	s.pv.mu.Unlock()
-	if stale && s.primeAllowed() {
+	active, profiles, _, read := pc.Last()
+	if !read && s.primeAllowed() {
+		// never read yet (just started or connected): once, paced
 		pctx, cancel := context.WithTimeout(ctx, 15*time.Second)
-		active, ps, err := pc.Active(pctx)
+		_, err := pc.HistoryPaced(pctx)
 		cancel()
-		s.primeNote(err)
-		s.pv.mu.Lock()
-		s.pv.checked = time.Now()
-		if err == nil {
-			s.pv.active, s.pv.profiles = active, nil
-			for _, p := range ps {
-				s.pv.profiles = append(s.pv.profiles, p.Name)
-			}
+		if !errors.Is(err, prime.ErrTooSoon) {
+			s.primeNote(err)
 		}
-		s.pv.mu.Unlock()
+		active, profiles, _, _ = pc.Last()
 	}
+	s.pv.mu.Lock()
+	s.pv.active, s.pv.profiles = active, profiles
+	s.pv.mu.Unlock()
 	s.pv.mu.Lock()
 	defer s.pv.mu.Unlock()
 	st.Profiles, st.Reading = s.pv.profiles, s.pv.active
@@ -376,7 +372,7 @@ func friendlyPrime(err error) string {
 	case errors.Is(err, prime.ErrSignedOut):
 		return "Amazon signed this session out: connect Prime Video again"
 	case errors.Is(err, prime.ErrRefused):
-		return "Amazon is refusing requests for now; Couchlog waits half an hour before asking again"
+		return "Amazon is refusing requests for now; Couchlog waits 10–30 min before asking again (nothing is lost: what you watch meanwhile is matched then)"
 	}
 	return err.Error()
 }
