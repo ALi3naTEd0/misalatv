@@ -125,16 +125,23 @@ func (d *Deliverer) Eligible(w store.Watch) (bool, string) {
 	// the measure: played time adds up every attempt and rewind. An episode
 	// picked up over several sessions is one viewing: its furthest point in
 	// any of them counts.
-	if w.Session.Position != nil {
-		if len(w.Items) == 1 && w.DeviceKind == "androidtv" {
-			watched = *w.Session.Position
-			for _, p := range d.parts(w) {
-				if p.Position > watched {
-					watched = p.Position
-				}
+	// Where the TV gives no position, the parts' played time adds up instead
+	// (half one evening, the rest a week later).
+	switch {
+	case w.Session.Position != nil && len(w.Items) == 1 && w.DeviceKind == "androidtv":
+		watched = *w.Session.Position
+		for _, p := range d.parts(w) {
+			if p.Position > watched {
+				watched = p.Position
 			}
-		} else if *w.Session.Position > watched {
+		}
+	case w.Session.Position != nil:
+		if *w.Session.Position > watched {
 			watched = *w.Session.Position
+		}
+	case len(w.Items) == 1:
+		for _, p := range d.parts(w) {
+			watched += p.Played
 		}
 	}
 	min := d.MinRatio
@@ -148,9 +155,9 @@ func (d *Deliverer) Eligible(w store.Watch) (bool, string) {
 	return true, ""
 }
 
-// PartsWindow is how long after an earlier session an episode picked up
-// again is still the same viewing.
-const PartsWindow = 24 * time.Hour
+// PartsWindow is how long after an earlier session a title picked up again
+// is still the same viewing: people leave things half-watched for weeks.
+const PartsWindow = 120 * 24 * time.Hour
 
 func (d *Deliverer) parts(w store.Watch) []store.Part {
 	if d.Store == nil || w.Session == nil {

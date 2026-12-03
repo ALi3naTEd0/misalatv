@@ -200,7 +200,8 @@ func episodeOrNone(it model.Item) int {
 // Part is an earlier, unsent session of the same single title.
 type Part struct {
 	SessionID, ItemID int64
-	Position          time.Duration
+	Position          time.Duration // furthest point; 0 where the TV gives none
+	Played            time.Duration
 }
 
 // Parts lists the earlier sessions (same app, within window) holding only
@@ -214,7 +215,7 @@ func (s *Store) Parts(ctx context.Context, w Watch, window time.Duration) ([]Par
 	if it.TMDB == 0 && it.IMDb == "" {
 		return nil, nil
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT s.id, i.id, COALESCE(s.position_ms, 0) FROM sessions s
+	rows, err := s.db.QueryContext(ctx, `SELECT s.id, i.id, COALESCE(s.position_ms, 0), s.played_ms FROM sessions s
 		JOIN items i ON i.session_id = s.id AND i.replaced_at IS NULL
 		WHERE s.id <> ? AND s.app_id = ? AND s.hidden <> 'ignored' AND s.started_at < ? AND s.started_at > ?
 		AND i.kind = ? AND COALESCE(i.season, -1) = ? AND COALESCE(i.episode, -1) = ?
@@ -230,11 +231,12 @@ func (s *Store) Parts(ctx context.Context, w Watch, window time.Duration) ([]Par
 	var out []Part
 	for rows.Next() {
 		var p Part
-		var pos int64
-		if err := rows.Scan(&p.SessionID, &p.ItemID, &pos); err != nil {
+		var pos, played int64
+		if err := rows.Scan(&p.SessionID, &p.ItemID, &pos, &played); err != nil {
 			return nil, fmt.Errorf("store: %w", err)
 		}
 		p.Position = time.Duration(pos) * time.Millisecond
+		p.Played = time.Duration(played) * time.Millisecond
 		out = append(out, p)
 	}
 	return out, rows.Err()

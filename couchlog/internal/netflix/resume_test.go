@@ -30,3 +30,19 @@ func TestResumeStart(t *testing.T) {
 		t.Error("no position")
 	}
 }
+
+// Back to A after B, mid-way: Continuations would take the newest entry (B),
+// so a session that starts mid-title is kept away from it.
+func TestMidTitleIsNotAContinuation(t *testing.T) {
+	d := func(m int) *time.Duration { x := time.Duration(m) * time.Minute; return &x }
+	back := &model.Session{Played: 10 * time.Minute, Position: d(40)} // started at 30
+	if !MidTitle(back) {
+		t.Error("started at 30 min: mid-title")
+	}
+	if MidTitle(&model.Session{Played: 10 * time.Minute, Position: d(11)}) {
+		t.Error("started at 1 min: from the top")
+	}
+	if MidTitle(&model.Session{Played: 10 * time.Minute}) {
+		t.Error("no position: unknown, not mid-title")
+	}
+}

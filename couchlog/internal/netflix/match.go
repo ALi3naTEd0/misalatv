@@ -168,14 +168,22 @@ func ResumeStart(s *model.Session, viewed []Viewed, now time.Time) (time.Duratio
 	if s.Position == nil || now.Sub(s.StartedAt) < ContinueAfter {
 		return 0, false
 	}
-	start := *s.Position - s.Played
-	if start < ResumeSlack {
+	if !MidTitle(s) {
 		return 0, false // from the beginning: a new title or a rewatch
 	}
+	start := *s.Position - s.Played
 	for _, v := range viewed {
 		if v.Started().After(s.StartedAt.Add(-Window)) {
 			return 0, false
 		}
 	}
 	return start, true
+}
+
+// MidTitle says whether s started well into its title (its furthest position
+// minus what it played is at least ResumeSlack): picked up again, not
+// started. Such a session is never taken as the newest entry, which is right
+// for a title restarted from the top and wrong after switching titles.
+func MidTitle(s *model.Session) bool {
+	return s.Position != nil && *s.Position-s.Played >= ResumeSlack
 }

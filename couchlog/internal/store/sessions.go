@@ -489,11 +489,23 @@ func (s *Store) OpenIn(ctx context.Context, appIDs []string, before time.Time) (
 // started between since and before and stopped (furthest position) within
 // slack of pos, newest first: the candidates for a title picked up again.
 func (s *Store) StoppedNear(ctx context.Context, userID int64, appIDs []string, pos, slack time.Duration, since, before time.Time) ([]*model.Session, error) {
+	return s.identifiedNear(ctx, "position_ms", userID, appIDs, pos, slack, since, before)
+}
+
+// StartedNear lists the user's identified sessions in these apps that
+// started between since and before at a position (furthest position minus
+// played) within slack of pos: the title a session that stopped at pos was,
+// when it was picked up again later.
+func (s *Store) StartedNear(ctx context.Context, userID int64, appIDs []string, pos, slack time.Duration, since, before time.Time) ([]*model.Session, error) {
+	return s.identifiedNear(ctx, "(position_ms - played_ms)", userID, appIDs, pos, slack, since, before)
+}
+
+func (s *Store) identifiedNear(ctx context.Context, at string, userID int64, appIDs []string, pos, slack time.Duration, since, before time.Time) ([]*model.Session, error) {
 	if len(appIDs) == 0 {
 		return nil, nil
 	}
 	q := "SELECT " + sessionCols + " FROM sessions WHERE user_id = ? AND hidden <> 'ignored' AND started_at > ? AND started_at < ?" +
-		" AND position_ms BETWEEN ? AND ? AND app_id IN (?" + strings.Repeat(",?", len(appIDs)-1) + ")" +
+		" AND position_ms IS NOT NULL AND " + at + " BETWEEN ? AND ? AND app_id IN (?" + strings.Repeat(",?", len(appIDs)-1) + ")" +
 		" AND EXISTS (SELECT 1 FROM items WHERE session_id = sessions.id AND replaced_at IS NULL) ORDER BY started_at DESC"
 	args := []any{userID, ms(since), ms(before), (pos - slack).Milliseconds(), (pos + slack).Milliseconds()}
 	for _, a := range appIDs {

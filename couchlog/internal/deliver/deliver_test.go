@@ -240,3 +240,36 @@ func TestPickedUpOverSessionsIsOneViewing(t *testing.T) {
 		t.Errorf("parts a=%s b=%s", r.status(a), r.status(b))
 	}
 }
+
+// Half a film one evening, the rest a week later: one viewing, sent once,
+// the first half absorbed. Where the TV gives no position (LG), the halves'
+// played time adds up.
+func TestPickedUpAWeekLater(t *testing.T) {
+	for _, kind := range []string{"androidtv", "webos"} {
+		t.Run(kind, func(t *testing.T) {
+			r := newRig(t)
+			tv, _ := r.st.EnsureDevice(r.ctx, store.LocalUserID, kind, "TV "+kind, "")
+			part := func(start time.Time, played, pos time.Duration) int64 {
+				s, _ := r.st.StartSession(r.ctx, tv, model.App{ID: "netflix"}, "", start)
+				r.st.Touch(r.ctx, s.ID, start.Add(played), played, true)
+				if kind == "androidtv" {
+					r.st.SetPosition(r.ctx, s.ID, pos)
+				}
+				r.st.CloseSession(r.ctx, s.ID, 0, 0)
+				r.st.Identify(r.ctx, s.ID, []model.Item{{Identity: model.Identity{Kind: model.KindMovie, Title: "m", TMDB: 5}, RuntimeMinutes: 100}}, []string{"trakt"}, t0)
+				its, _ := r.st.Items(r.ctx, s.ID)
+				return its[0].ID
+			}
+			first := part(t0.Add(-7*24*time.Hour), 45*time.Minute, 45*time.Minute)
+			rest := part(t0, 50*time.Minute, 98*time.Minute)
+			m := &memSink{has: map[int]bool{}}
+			(&Deliverer{Store: r.st, Sinks: []sink.Sink{m}}).Run(r.ctx)
+			if len(m.pushed) != 1 || m.pushed[0] != rest {
+				t.Fatalf("pushed %v, want only the second half", m.pushed)
+			}
+			if r.status(first) != model.Skipped {
+				t.Errorf("first half %s, want absorbed", r.status(first))
+			}
+		})
+	}
+}

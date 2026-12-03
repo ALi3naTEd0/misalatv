@@ -49,7 +49,7 @@ func TestNetflixResumeAfterOtherTitles(t *testing.T) {
 	resumed := add(tvA, now.Add(-20*time.Minute), 19*time.Minute, 71*time.Minute, "", 0)
 
 	s := &Server{Store: st, Config: &config.Config{}, Log: slog.New(slog.NewTextHandler(io.Discard, nil))}
-	if n, err := s.netflixResumes(ctx, []*model.Session{resumed}, nil, nil); err != nil || n != 1 {
+	if n, err := s.netflixResumes(ctx, []*model.Session{resumed}, map[int64]bool{}, nil); err != nil || n != 1 {
 		t.Fatalf("identified %d, err %v", n, err)
 	}
 	items, _ := st.Items(ctx, resumed.ID)
@@ -60,7 +60,7 @@ func TestNetflixResumeAfterOtherTitles(t *testing.T) {
 	// Another film also stopped at 53: no way to tell which one this is.
 	add(tvA, now.Add(-5*24*time.Hour), 53*time.Minute, 53*time.Minute, "Lookalike", 4)
 	again := add(tvA, now.Add(-15*time.Minute), 10*time.Minute, 62*time.Minute, "", 0)
-	if n, _ := s.netflixResumes(ctx, []*model.Session{again}, nil, nil); n != 0 {
+	if n, _ := s.netflixResumes(ctx, []*model.Session{again}, map[int64]bool{}, nil); n != 0 {
 		t.Error("guessed between two titles stopped at the same minute")
 	}
 }

@@ -567,91 +567,57 @@ func (s *Server) IdentifyNetflix(ctx context.Context, c *netflix.Client) (int, e
 		return 0, err
 	}
 	n := s.splitNetflix(ctx, c, viewed)
-	pairs := netflix.Match(pending, viewed)
-	pairs = append(pairs, netflix.Continuations(pending, viewed, pairs, time.Now())...)
-	for _, p := range pairs {
-		it, err := netflix.Resolve(ctx, c, s.Ident, p.Viewed)
-		if err != nil {
-			s.Log.Warn("Netflix", "title", p.Viewed.Title, "err", err)
-			continue
-		}
-		if it == nil {
-			continue
-		}
-		if err := s.Store.Identify(ctx, p.Session.ID, []model.Item{*it}, s.Config.Sinks, time.Now()); err != nil {
-			return n, err
-		}
-		s.Log.Info("identified", "session", p.Session.ID, "title", it.Title, "season", it.Season, "episode", it.Episode, "by", "netflix")
-		n++
-	}
-	m, err := s.netflixResumes(ctx, pending, pairs, viewed)
-	return n + m, err
-}
-
-// netflixResumes identifies sessions that pick a title up where an earlier
-// Netflix session stopped, on any TV and up to ResumeLookback ago, even
-// with other titles watched in between: Netflix adds no entry for it, so
-// nothing else can tell what it is. Only when every session that stopped
-// there was the same title; two titles stopped at the same minute stay for
-// the picker.
-func (s *Server) netflixResumes(ctx context.Context, pending []*model.Session, matched []netflix.Pair, viewed []netflix.Viewed) (int, error) {
 	used := map[int64]bool{}
-	for _, p := range matched {
-		used[p.Session.ID] = true
+	identify := func(pairs []netflix.Pair) error {
+		for _, p := range pairs {
+			used[p.Session.ID] = true
+			it, err := netflix.Resolve(ctx, c, s.Ident, p.Viewed)
+			if err != nil {
+				s.Log.Warn("Netflix", "title", p.Viewed.Title, "err", err)
+				continue
+			}
+			if it == nil {
+				continue
+			}
+			if err := s.Store.Identify(ctx, p.Session.ID, []model.Item{*it}, s.Config.Sinks, time.Now()); err != nil {
+				return err
+			}
+			s.Log.Info("identified", "session", p.Session.ID, "title", it.Title, "season", it.Season, "episode", it.Episode, "by", "netflix")
+			n++
+		}
+		return nil
 	}
-	now := time.Now()
-	n := 0
+	// Own entries first, then titles picked up mid-way by where they stopped
+	// (whatever was watched in between), and only then sessions taken as the
+	// newest entry: that guess is right for a title restarted from the top,
+	// wrong for one picked up again after another title.
+	if err := identify(netflix.Match(pending, viewed)); err != nil {
+		return n, err
+	}
+	m, err := s.netflixResumes(ctx, pending, used, viewed)
+	n += m
+	if err != nil {
+		return n, err
+	}
+	var rest []*model.Session
 	for _, sess := range pending {
-		if used[sess.ID] {
-			continue
+		if !used[sess.ID] && !netflix.MidTitle(sess) {
+			rest = append(rest, sess)
 		}
-		start, ok := netflix.ResumeStart(sess, viewed, now)
-		if !ok {
-			continue
-		}
-		cands, err := s.Store.StoppedNear(ctx, sess.UserID, netflix.Apps, start, netflix.ResumeSlack, sess.StartedAt.Add(-ResumeLookback), sess.StartedAt)
-		if err != nil {
-			return n, err
-		}
-		it, from := s.sameTitle(ctx, cands)
-		if it == nil {
-			continue
-		}
-		if err := s.Store.Identify(ctx, sess.ID, []model.Item{*it}, s.Config.Sinks, now); err != nil {
-			return n, err
-		}
-		s.Log.Info("identified", "session", sess.ID, "title", it.Title, "season", it.Season, "episode", it.Episode, "by", "netflix (resumed)", "from", from)
-		n++
 	}
-	return n, nil
+	err = identify(netflix.Continuations(rest, viewed, nil, time.Now()))
+	return n, err
 }
 
-// ResumeLookback is how long ago a title may have been left half-watched and
-// still be recognized when it is picked up again.
-const ResumeLookback = 120 * 24 * time.Hour
-
-// sameTitle is the one title all these sessions were (each a single,
-// confirmed item), ready to identify another session with, and the newest
-// of them; nil when there are none or they disagree.
-func (s *Server) sameTitle(ctx context.Context, sessions []*model.Session) (*model.Item, int64) {
-	var it *model.Item
-	var from int64
-	for _, c := range sessions {
-		items, err := s.Store.Items(ctx, c.ID)
-		if err != nil || len(items) != 1 || items[0].Guessed {
-			return nil, 0
-		}
-		if it == nil {
-			cp := items[0]
-			it, from = &cp, c.ID
-		} else if !it.Identity.SameTitle(items[0].Identity) {
-			return nil, 0
-		}
-	}
-	if it != nil {
-		it.ID, it.SessionID, it.ReplacedAt = 0, 0, nil
-	}
-	return it, from
+// netflixResumes identifies Netflix sessions by where they start and stop
+// (see identifyByPosition). Picking up mid-way also needs Netflix to show no
+// newer entry, the hint that no new title began.
+func (s *Server) netflixResumes(ctx context.Context, pending []*model.Session, used map[int64]bool, viewed []netflix.Viewed) (int, error) {
+	now := time.Now()
+	return s.identifyByPosition(ctx, netflix.Apps, pending, used, "netflix (resumed)", func(sess *model.Session) bool {
+		_, ok := netflix.ResumeStart(sess, viewed, now)
+		return ok
+	})
 }
 
 // primeState is the one Prime Video client Couchlog uses (its cookie
@@ -743,12 +709,32 @@ func (s *Server) IdentifyPrime(ctx context.Context, c *prime.Client) (n int, ask
 	if err != nil || len(pending) == 0 {
 		return 0, false, err
 	}
+	// Where sessions start and stop needs no request, so it works while
+	// Amazon refuses. It also finds a session whose history entry moved on:
+	// Prime keeps one entry per title at the time it was last watched, so
+	// picking the title up again before the first session was matched takes
+	// its entry away.
+	used := map[int64]bool{}
+	if n, err = s.identifyByPosition(ctx, prime.Apps, pending, used, "prime (resumed)", func(sess *model.Session) bool {
+		return time.Since(sess.StartedAt) >= netflix.ContinueAfter
+	}); err != nil {
+		return n, false, err
+	}
+	var left []*model.Session
+	for _, p := range pending {
+		if !used[p.ID] {
+			left = append(left, p)
+		}
+	}
+	if pending = left; len(pending) == 0 {
+		return n, false, nil
+	}
 	viewed, err := c.HistoryPaced(ctx)
 	if errors.Is(err, prime.ErrTooSoon) {
-		return 0, false, nil
+		return n, false, nil
 	}
 	if err != nil {
-		return 0, true, err
+		return n, true, err
 	}
 	for _, p := range prime.Match(pending, viewed, time.Now()) {
 		var items []model.Item
