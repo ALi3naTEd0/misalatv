@@ -54,22 +54,36 @@ func (v Viewed) Started() time.Time { return time.UnixMilli(v.DateMS) }
 
 // Video is a title's metadata: a show with its seasons and episodes, or a movie.
 type Video struct {
-	ID                   int64  `json:"id"`
-	Type                 string `json:"type"` // show | movie
-	Title                string `json:"title"`
-	Year                 int    `json:"year"`
-	Runtime              int    `json:"runtime"` // seconds, for a movie; 0 if not given
-	HiddenEpisodeNumbers bool   `json:"hiddenEpisodeNumbers"`
+	ID                   int64    `json:"id"`
+	Type                 string   `json:"type"` // show | movie
+	Title                string   `json:"title"`
+	Year                 int      `json:"year"`
+	Runtime              int      `json:"runtime"` // seconds, for a movie; 0 if not given
+	HiddenEpisodeNumbers bool     `json:"hiddenEpisodeNumbers"`
+	Bookmark             Bookmark `json:"bookmark"` // a movie's
 	Seasons              []struct {
 		Seq      int `json:"seq"`
 		Episodes []struct {
-			ID      int64  `json:"id"`
-			Seq     int    `json:"seq"`
-			Title   string `json:"title"`
-			Runtime int    `json:"runtime"` // seconds; 0 if not given
+			ID       int64    `json:"id"`
+			Seq      int      `json:"seq"`
+			Title    string   `json:"title"`
+			Runtime  int      `json:"runtime"` // seconds; 0 if not given
+			Bookmark Bookmark `json:"bookmark"`
 		} `json:"episodes"`
 	} `json:"seasons"`
 }
+
+// Bookmark is where the profile stopped in a movie or episode and when:
+// Netflix moves it while playing (seen within seconds of the TV's position),
+// on whatever device, so it tells what a session is even when the viewing
+// activity has no entry for it (a title picked up again keeps its old one).
+type Bookmark struct {
+	WatchedMS int64 `json:"watchedDate"`
+	Offset    int   `json:"offset"` // seconds
+}
+
+// Watched is when the bookmark was last moved.
+func (b Bookmark) Watched() time.Time { return time.UnixMilli(b.WatchedMS) }
 
 func (c *Client) base() string {
 	if c.BaseURL != "" {
@@ -215,8 +229,17 @@ func (c *Client) Activity(ctx context.Context, page, size int) ([]Viewed, error)
 // Metadata reads a show (all seasons and episodes) or a movie, with English
 // titles, trying the routes Netflix has used (it moves them).
 func (c *Client) Metadata(ctx context.Context, id int64) (*Video, error) {
+	return c.metadata(ctx, id, false)
+}
+
+// Fresh reads a title's metadata again for its current bookmarks.
+func (c *Client) Fresh(ctx context.Context, id int64) (*Video, error) {
+	return c.metadata(ctx, id, true)
+}
+
+func (c *Client) metadata(ctx context.Context, id int64, fresh bool) (*Video, error) {
 	c.mu.Lock()
-	if v, ok := c.meta[id]; ok {
+	if v, ok := c.meta[id]; ok && !fresh {
 		c.mu.Unlock()
 		return v, nil
 	}

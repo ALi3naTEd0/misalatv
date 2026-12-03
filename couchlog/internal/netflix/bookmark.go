@@ -1,0 +1,62 @@
+package netflix
+
+import (
+	"time"
+
+	"github.com/ALi3naTEd0/couchlog/internal/model"
+)
+
+// BookmarkSlack is how far a bookmark may be from the TV's position (beyond
+// the time between the two readings) and still be the same playback.
+const BookmarkSlack = 2 * time.Minute
+
+// AtBookmark finds the movie or episode of v that session s was playing: its
+// bookmark was moved during s (or within a few minutes after its last play)
+// and sits where the TV's position was then. Only one may fit; two (an
+// episode and the next, both near the same point) is no answer.
+func AtBookmark(v *Video, s *model.Session, now time.Time) (Viewed, bool) {
+	pos := s.LivePosition
+	if pos == nil {
+		pos = s.Position
+	}
+	if v == nil || pos == nil {
+		return Viewed{}, false
+	}
+	ref := s.LastPlayAt
+	if s.Open {
+		ref = now
+	}
+	fits := func(b Bookmark) bool {
+		if b.WatchedMS == 0 {
+			return false
+		}
+		w := b.Watched()
+		if w.Before(s.StartedAt.Add(-time.Minute)) || w.After(ref.Add(3*time.Minute)) {
+			return false
+		}
+		gap := ref.Sub(w)
+		if gap < 0 {
+			gap = -gap
+		}
+		d := time.Duration(b.Offset)*time.Second - *pos
+		if d < 0 {
+			d = -d
+		}
+		return d <= BookmarkSlack+gap
+	}
+	var found []Viewed
+	if v.Type == "movie" && fits(v.Bookmark) {
+		found = append(found, Viewed{MovieID: v.ID, Title: v.Title})
+	}
+	for _, se := range v.Seasons {
+		for _, e := range se.Episodes {
+			if fits(e.Bookmark) {
+				found = append(found, Viewed{MovieID: e.ID, Series: v.ID, Title: v.Title, SeriesTitle: v.Title, EpisodeTitle: e.Title})
+			}
+		}
+	}
+	if len(found) != 1 {
+		return Viewed{}, false
+	}
+	return found[0], true
+}

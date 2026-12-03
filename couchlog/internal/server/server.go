@@ -54,6 +54,7 @@ type Server struct {
 	plex      *plex.Client // set by Run when Plex is configured
 	plexNow   plexNow
 	splitDone map[string]bool // Netflix splits already made (session/entry)
+	nfTried   map[int64]int   // closed Netflix sessions already looked up by bookmark
 	nf        *netflix.Client // the Netflix connection, when Netflix is on
 	trackers  []deviceTracker // one per TV or box, guarded by mu
 	runCtx    context.Context
@@ -568,7 +569,7 @@ func (s *Server) IdentifyNetflix(ctx context.Context, c *netflix.Client) (int, e
 	}
 	n := s.splitNetflix(ctx, c, viewed)
 	used := map[int64]bool{}
-	identify := func(pairs []netflix.Pair) error {
+	identify := func(pairs []netflix.Pair, by string) error {
 		for _, p := range pairs {
 			used[p.Session.ID] = true
 			it, err := netflix.Resolve(ctx, c, s.Ident, p.Viewed)
@@ -582,16 +583,20 @@ func (s *Server) IdentifyNetflix(ctx context.Context, c *netflix.Client) (int, e
 			if err := s.Store.Identify(ctx, p.Session.ID, []model.Item{*it}, s.Config.Sinks, time.Now()); err != nil {
 				return err
 			}
-			s.Log.Info("identified", "session", p.Session.ID, "title", it.Title, "season", it.Season, "episode", it.Episode, "by", "netflix")
+			s.Log.Info("identified", "session", p.Session.ID, "title", it.Title, "season", it.Season, "episode", it.Episode, "by", by)
 			n++
 		}
 		return nil
 	}
-	// Own entries first, then titles picked up mid-way by where they stopped
+	// Own entries first, then the bookmark (Netflix's own record of what
+	// played when and where), then titles picked up mid-way by where they stopped
 	// (whatever was watched in between), and only then sessions taken as the
 	// newest entry: that guess is right for a title restarted from the top,
 	// wrong for one picked up again after another title.
-	if err := identify(netflix.Match(pending, viewed)); err != nil {
+	if err := identify(netflix.Match(pending, viewed), "netflix"); err != nil {
+		return n, err
+	}
+	if err := identify(s.netflixBookmarks(ctx, c, pending, used, viewed), "netflix (bookmark)"); err != nil {
 		return n, err
 	}
 	m, err := s.netflixResumes(ctx, pending, used, viewed)
@@ -605,8 +610,75 @@ func (s *Server) IdentifyNetflix(ctx context.Context, c *netflix.Client) (int, e
 			rest = append(rest, sess)
 		}
 	}
-	err = identify(netflix.Continuations(rest, viewed, nil, time.Now()))
+	err = identify(netflix.Continuations(rest, viewed, nil, time.Now()), "netflix")
 	return n, err
+}
+
+// bookmarkTitles is how many of the latest titles in the activity are read
+// again for their bookmarks, and bookmarkTries how often a closed session is
+// looked up that way (an open one is looked up every round until known).
+const (
+	bookmarkTitles = 8
+	bookmarkTries  = 2
+)
+
+// netflixBookmarks pairs sessions with the movie or episode whose bookmark
+// Netflix moved while they played, at the TV's position: what a session is
+// even with no entry of its own (picked up again weeks later, started on
+// another TV or at someone else's house, back to A after B), down to the
+// episode. One request per title, only while a session waits.
+func (s *Server) netflixBookmarks(ctx context.Context, c *netflix.Client, pending []*model.Session, used map[int64]bool, viewed []netflix.Viewed) []netflix.Pair {
+	now := time.Now()
+	var want []*model.Session
+	for _, sess := range pending {
+		if used[sess.ID] || (sess.Position == nil && sess.LivePosition == nil) || now.Sub(sess.StartedAt) < time.Minute {
+			continue
+		}
+		if !sess.Open {
+			if s.nfTried == nil {
+				s.nfTried = map[int64]int{}
+			}
+			if s.nfTried[sess.ID] >= bookmarkTries {
+				continue
+			}
+			s.nfTried[sess.ID]++
+		}
+		want = append(want, sess)
+	}
+	if len(want) == 0 {
+		return nil
+	}
+	var out []netflix.Pair
+	seen := map[int64]bool{}
+	for _, v := range viewed {
+		id := v.Series
+		if id == 0 {
+			id = v.MovieID
+		}
+		if seen[id] {
+			continue
+		}
+		if seen[id] = true; len(seen) > bookmarkTitles {
+			break
+		}
+		md, err := c.Fresh(ctx, id)
+		if err != nil {
+			s.Log.Warn("Netflix bookmark", "title", v.Title, "err", err)
+			continue
+		}
+		left := want[:0]
+		for _, sess := range want {
+			if at, ok := netflix.AtBookmark(md, sess, now); ok {
+				out = append(out, netflix.Pair{Session: sess, Viewed: at})
+			} else {
+				left = append(left, sess)
+			}
+		}
+		if want = left; len(want) == 0 {
+			break
+		}
+	}
+	return out
 }
 
 // netflixResumes identifies Netflix sessions by where they start and stop
