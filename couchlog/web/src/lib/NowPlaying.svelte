@@ -30,8 +30,9 @@
   // Not identified yet: what Couchlog is waiting for, in words
   const waitedSecs = $derived(session ? Math.max(0, Math.round((clock.now - Date.parse(session.started_at)) / 1000)) : 0)
   const netflix = $derived(!!session && /netflix/i.test(session.app.id))
+  const prime = $derived(!!session && /amazon|prime/i.test(session.app.id))
   const waiting = $derived(!!session && !it && session.open && !session.live)
-  const waitKind = $derived(!waiting ? '' : netflix ? 'netflix' : session?.hint?.title ? (waitedSecs < 90 ? 'lookup' : 'unsure') : 'silent')
+  const waitKind = $derived(!waiting ? '' : netflix ? 'netflix' : prime ? 'prime' : session?.hint?.title ? (waitedSecs < 90 ? 'lookup' : 'unsure') : 'silent')
 </script>
 
 <section class="hero" aria-label="Now playing" style:--poster={it?.poster ? `url("${it.poster}")` : 'none'}>
@@ -77,6 +78,7 @@
             {#if waitKind === 'netflix' || waitKind === 'lookup'}<div class="ibar"><span></span></div>{/if}
             <p>
               {#if waitKind === 'netflix'}Netflix does not say on the TV what plays: Couchlog reads it from your Netflix activity, which Netflix fills in a few minutes after you start (usually 2–6 min).
+              {:else if waitKind === 'prime'}Prime Video does not say on the TV what plays: Couchlog reads it from your Prime Video watch history, which Prime fills in when you stop or finish.
               {:else if waitKind === 'lookup'}Looking up “{session.hint?.title}”{session.hint?.subtitle ? ` · ${session.hint.subtitle}` : ''}.
               {:else if waitKind === 'unsure'}Couchlog is not sure what “{session.hint?.title}” is: pick it and it goes as usual.
               {:else}{session.app.name} does not say what plays: pick it and it goes as usual.{/if}

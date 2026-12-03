@@ -18,6 +18,7 @@ import (
 	"github.com/ALi3naTEd0/couchlog/internal/engine"
 	"github.com/ALi3naTEd0/couchlog/internal/model"
 	"github.com/ALi3naTEd0/couchlog/internal/netflix"
+	"github.com/ALi3naTEd0/couchlog/internal/prime"
 	"github.com/ALi3naTEd0/couchlog/internal/store"
 )
 
@@ -280,6 +281,71 @@ func (s *Server) NetflixStatus(ctx context.Context) api.NetflixStatus {
 			st.Profile = p.Name
 		} else if !st.Connecting && st.Error == "" {
 			st.Error = "The saved Netflix session no longer works: connect again"
+		}
+	}
+	return st
+}
+
+// ConnectPrime opens Couchlog's own browser window to sign in to Prime
+// Video (or none, if it is still signed in) and saves the session; it
+// returns at once and the dashboard follows PrimeStatus.
+func (s *Server) ConnectPrime() error {
+	c := &s.primeConn
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.running {
+		return nil
+	}
+	c.running, c.message, c.err = true, "Opening Prime Video…", ""
+	dir := s.DataDir
+	s.mu.Lock()
+	base := s.runCtx
+	s.mu.Unlock()
+	if base == nil {
+		base = context.Background()
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(base, 15*time.Minute)
+		defer cancel()
+		err := prime.Connect(ctx, filepath.Join(dir, "prime-browser"), prime.SessionPath(dir), func(msg string) {
+			c.mu.Lock()
+			c.message = msg
+			c.mu.Unlock()
+		})
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		c.running = false
+		if err != nil {
+			c.err = err.Error()
+			return
+		}
+		c.message = "Connected"
+	}()
+	return nil
+}
+
+// PrimeStatus says whether Prime Video is connected and how a connect goes.
+func (s *Server) PrimeStatus(ctx context.Context) api.PrimeStatus {
+	c := &s.primeConn
+	c.mu.Lock()
+	st := api.PrimeStatus{Connecting: c.running, Message: c.message, Error: c.err}
+	c.mu.Unlock()
+	path := prime.SessionPath(s.DataDir)
+	if saved, err := prime.LoadSaved(path); err == nil {
+		st.Saved = true
+		st.SavedAt = &saved.SavedAt
+	}
+	if st.Saved && !st.Connecting {
+		pctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+		defer cancel()
+		pc := &prime.Client{Cookies: prime.SessionCookies(path), SessionPath: path}
+		if ps, err := pc.Profiles(pctx); err == nil {
+			st.Works = true
+			for _, p := range ps {
+				st.Profiles = append(st.Profiles, p.Name)
+			}
+		} else if st.Error == "" {
+			st.Error = err.Error()
 		}
 	}
 	return st

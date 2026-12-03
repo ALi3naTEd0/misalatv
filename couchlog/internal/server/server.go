@@ -24,6 +24,7 @@ import (
 	"github.com/ALi3naTEd0/couchlog/internal/model"
 	"github.com/ALi3naTEd0/couchlog/internal/netflix"
 	"github.com/ALi3naTEd0/couchlog/internal/presence"
+	"github.com/ALi3naTEd0/couchlog/internal/prime"
 	"github.com/ALi3naTEd0/couchlog/internal/sink"
 	"github.com/ALi3naTEd0/couchlog/internal/source"
 	"github.com/ALi3naTEd0/couchlog/internal/source/androidtv"
@@ -61,6 +62,7 @@ type Server struct {
 	// from the dashboard; "" = devices added there last until a restart.
 	ConfigPath string
 	connect    connectState // Connect Netflix from the dashboard
+	primeConn  connectState // Connect Prime Video from the dashboard
 	signIns    signIns      // Trakt / Simkl sign-ins from the dashboard
 	discord    *presence.Runner
 	// Restart makes Run return so the command starts again with the saved
@@ -188,6 +190,13 @@ func (s *Server) Run(ctx context.Context) error {
 		go func() {
 			defer wg.Done()
 			s.netflixLoop(ctx, s.nf)
+		}()
+	}
+	if s.Ident != nil {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			s.primeLoop(ctx)
 		}()
 	}
 	if p := s.Config.Plex; p != nil {
@@ -577,6 +586,71 @@ func (s *Server) IdentifyNetflix(ctx context.Context, c *netflix.Client) (int, e
 	return n, nil
 }
 
+// primeLoop identifies Prime Video sessions from the account's watch
+// history every two minutes, asking Amazon only while Prime Video is
+// connected and some session from the last week waits.
+func (s *Server) primeLoop(ctx context.Context) {
+	path := prime.SessionPath(s.DataDir)
+	c := &prime.Client{Cookies: prime.SessionCookies(path), SessionPath: path}
+	for {
+		if _, err := prime.LoadSaved(path); err == nil {
+			if n, err := s.IdentifyPrime(ctx, c); err != nil {
+				s.Log.Warn("Prime Video", "err", err)
+			} else if n > 0 {
+				s.Log.Info("Prime Video sessions identified", "count", n)
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(2 * time.Minute):
+		}
+	}
+}
+
+// IdentifyPrime matches unidentified Prime Video sessions of the last week
+// with the watch history of the account's profiles and identifies the
+// ones it is sure about.
+func (s *Server) IdentifyPrime(ctx context.Context, c *prime.Client) (int, error) {
+	pending, err := s.Store.Unidentified(ctx, prime.Apps, time.Now().AddDate(0, 0, -7))
+	if err != nil || len(pending) == 0 {
+		return 0, err
+	}
+	viewed, err := c.History(ctx)
+	if err != nil {
+		if len(viewed) == 0 {
+			return 0, err
+		}
+		s.Log.Warn("Prime Video", "err", err) // a profile could not be read; the rest still counts
+	}
+	n := 0
+	for _, p := range prime.Match(pending, viewed, time.Now()) {
+		var items []model.Item
+		for _, v := range p.Viewed {
+			it, err := prime.Resolve(ctx, s.Ident, v)
+			if err != nil {
+				s.Log.Warn("Prime Video", "title", v.Title, "episode", v.EpisodeTitle, "err", err)
+			}
+			if err != nil || it == nil {
+				items = nil // all or nothing: a gap would send a wrong list
+				break
+			}
+			items = append(items, *it)
+		}
+		if len(items) == 0 {
+			continue
+		}
+		if err := s.Store.Identify(ctx, p.Session.ID, items, s.Config.Sinks, time.Now()); err != nil {
+			return n, err
+		}
+		for _, it := range items {
+			s.Log.Info("identified", "session", p.Session.ID, "title", it.Title, "season", it.Season, "episode", it.Episode, "by", "prime", "profile", p.Viewed[0].Profile)
+		}
+		n++
+	}
+	return n, nil
+}
+
 // deliverLoop checks and sends to the destinations every half minute, so a
 // finished viewing reaches Trakt and Simkl right after it ends.
 func (s *Server) deliverLoop(ctx context.Context, d *deliver.Deliverer) {
@@ -656,6 +730,7 @@ func (s *Server) serveHTTP(ctx context.Context, wg *sync.WaitGroup, addr string)
 		Presence: s.Config.Presence, Log: s.Log.With("part", "api")}
 	a.Devices = api.DeviceHooks{States: s.DeviceStates, Scan: s.Scan, Add: s.AddDevice,
 		ConnectNetflix: s.ConnectNetflix, NetflixStatus: s.NetflixStatus,
+		ConnectPrime: s.ConnectPrime, PrimeStatus: s.PrimeStatus,
 		StartSignIn: s.StartSignIn, SignInStatus: s.SignInStatus, SignOut: s.SignOut}
 	a.Setup = api.SetupHooks{Needed: s.SetupNeeded, State: s.SetupState, Apply: s.ApplySetup}
 	a.LiveExtra = s.PlexSessions

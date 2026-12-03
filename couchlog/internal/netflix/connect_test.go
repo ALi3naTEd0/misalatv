@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/ALi3naTEd0/couchlog/internal/chromium"
 )
 
 func chromeUS(t time.Time) int64 { return (t.Unix()+11644473600)*1e6 + int64(t.Nanosecond()/1e3) }
@@ -34,8 +36,8 @@ func TestCookieTimes(t *testing.T) {
 	now := time.Now().Truncate(time.Microsecond)
 	add(db, "NetflixId", now, now.Add(time.Minute))
 	db.Exec("INSERT INTO cookies VALUES ('.example.com', 'other', x'00', 1, 1)")
-	c, err := cookieTimes(dir)
-	if err != nil || len(c) != 1 || !c["NetflixId"].created.Equal(now) || !c["NetflixId"].accessed.Equal(now.Add(time.Minute)) {
+	c, err := chromium.CookieTimes(dir, "netflix.com")
+	if err != nil || len(c) != 1 || !c["NetflixId"].Created.Equal(now) || !c["NetflixId"].Accessed.Equal(now.Add(time.Minute)) {
 		t.Fatalf("%+v %v", c, err)
 	}
 }

@@ -668,3 +668,13 @@ func subsetWords(small, big []string) bool {
 	}
 	return true
 }
+
+// EpisodeByNumberOrName is numberOrName for other packages: a service's
+// "season 1, episode 6: SIX" checked against TMDB's names for the show.
+// Placeholder names ("Episode 6") are left out, so the number decides.
+func (id *Identifier) EpisodeByNumberOrName(ctx context.Context, show, season, episode int, epName string) (int, int, bool, error) {
+	if isPlaceholder(epName) {
+		epName = ""
+	}
+	return id.numberOrName(ctx, show, season, episode, epName, false)
+}

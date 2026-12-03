@@ -463,6 +463,9 @@ func parseMediaSession(sessions, pkg string, uptimeMS float64) (play, title, sub
 		title, subtitle = "", ""
 		if m := reDesc.FindStringSubmatch(block); m != nil {
 			title, subtitle = splitDescription(m[1])
+			if isAppName(title) {
+				title, subtitle = "", "" // Prime Video says only "PrimeVideo"
+			}
 		}
 	}
 	return
@@ -676,6 +679,17 @@ func parseAudioDecoders(out string) map[string]string {
 //     than names, so title and subtitle are the first two pieces.
 //
 // Auto-identification tries the other splits when this one finds nothing.
+// isAppName: the "title" is only an app's own name, not what plays.
+func isAppName(t string) bool {
+	k := strings.ToLower(strings.ReplaceAll(t, " ", ""))
+	for _, n := range KnownApps {
+		if k != "" && k == strings.ToLower(strings.ReplaceAll(n, " ", "")) {
+			return true
+		}
+	}
+	return false
+}
+
 func splitDescription(s string) (title, subtitle string) {
 	clean := func(x string) string {
 		if x = strings.TrimSpace(x); x == "null" {

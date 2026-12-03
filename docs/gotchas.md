@@ -95,3 +95,11 @@ went back more than a minute.
 
 - It is a single-page app: a tab left open keeps the code it loaded. After an install it used to miss new buttons ("no Connect button"). `/api/v1/status` now carries the build (`ui`), and a page with another one reloads itself on the next status poll or when you come back to it, unless a dialog is open or you are typing.
 - The old Python dashboard registered a service worker at `/sw.js` on the same address (`:8444`); `/sw.js` now serves one that unregisters itself.
+
+## Prime Video (2026-12-02)
+
+- **The box says nothing.** Prime's media session description is just `PrimeVideo` (the app's name; dropped as a title), and the app (`IgnitionActivity`, web-based) leaves nothing in windows, notifications or logcat. Identification comes from the account's watch history, like Netflix.
+- **Connect Prime Video** (Settings) opens Couchlog's own Chrome profile (`prime-browser/`) on `primevideo.com/settings/watch-history`; the session is saved to `prime-session.json` (0600). Signed in = an `at-*-av` cookie on primevideo.com.
+- **The history is JSON in the page**, in `<script id="dv-web-page-hydration-data" type="application/json">` (older pages: `type="text/template"`): widget `watch-history` → `content.content.titles[]` (date sections) → `titles[]` with `title.text`, `titleType` (movie | season), `time` (epoch ms) and, for a season, `children[]` episodes ("Episode 6: SIX"). Season titles read "Show - Season 3" or "Show, Season 1"; none = season 1. Movies carry the year: "The Odyssey (2026)".
+- **`time` is when you stopped, not when it started**: tonight's S1E1 said 20:25:24, the box's last playback was 20:25:21, the session started 20:16. So a session matches entries from its start to 5 min after its last playback; a title appears only once you stop or finish it.
+- **Each profile has its own history.** The window opens the default profile; Couchlog reads every profile by switching *its own session* (`/profiles/switch?pid=…&csrfToken=…` from the page's `otherProfiles[].switchLink`). The switch goes `pickactor` → `auth/return` (these set the profile's cookies) → `/storefront`; stop before the store front, which sometimes answers 503 to scripts. Check the page's `activeProfile` after switching, or one profile's history gets counted twice.

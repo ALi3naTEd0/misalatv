@@ -1,0 +1,572 @@
+// Package prime identifies Prime Video sessions from the account's watch
+// history. Prime Video on a TV or box does not say what is playing (the
+// media session only says "PrimeVideo"), but primevideo.com/settings/
+// watch-history lists what the account watched, with when. Couchlog reads
+// it with its own session, taken from a sign-in window (Connect), the same
+// way it reads Netflix.
+package prime
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"html"
+	"io"
+	"net/http"
+	"net/http/cookiejar"
+	"net/url"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/ALi3naTEd0/couchlog/internal/chromium"
+)
+
+// Apps are the Prime Video app ids on the devices Couchlog watches.
+var Apps = []string{"com.amazon.amazonvideo.livingroom", "amazon", "primevideo"}
+
+// Saved is the Prime Video session Couchlog owns. It lives in a 0600 file
+// next to the database and is only ever sent to primevideo.com.
+type Saved struct {
+	Cookies map[string]string `json:"cookies"`
+	SavedAt time.Time         `json:"saved_at"`
+}
+
+// SessionPath is where the saved session lives, in Couchlog's folder.
+func SessionPath(dir string) string { return filepath.Join(dir, "prime-session.json") }
+
+// LoadSaved reads the saved session; os.ErrNotExist when there is none.
+func LoadSaved(path string) (*Saved, error) {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	var s Saved
+	if err := json.Unmarshal(b, &s); err != nil {
+		return nil, fmt.Errorf("prime: %s: %w", path, err)
+	}
+	if !signedInCookies(s.Cookies) {
+		return nil, os.ErrNotExist
+	}
+	return &s, nil
+}
+
+// Save writes the session atomically, readable only by you.
+func (s *Saved) Save(path string) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return err
+	}
+	b, err := json.Marshal(s)
+	if err != nil {
+		return err
+	}
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, b, 0o600); err != nil {
+		return err
+	}
+	return os.Rename(tmp, path)
+}
+
+// signedInCookies: primevideo.com sets at-<region>-av once you sign in
+// (at-main-av for the worldwide site).
+func signedInCookies(c map[string]string) bool {
+	for k, v := range c {
+		if strings.HasPrefix(k, "at-") && strings.HasSuffix(k, "-av") && v != "" {
+			return true
+		}
+	}
+	return false
+}
+
+const historyPage = "https://www.primevideo.com/settings/watch-history"
+
+// Connect signs in to Prime Video with Couchlog's own browser profile
+// (profileDir, kept between connections) and saves the session:
+//
+//  1. If that profile is still signed in, it connects without a window.
+//  2. Otherwise a plain window opens on the watch-history page, which asks
+//     you to sign in first. Nothing watches or drives the page: Couchlog
+//     only looks at cookie names and times, closes the window once you are
+//     signed in and reads the session from the browser itself.
+//  3. If you close the window first, it reads the session right then.
+func Connect(ctx context.Context, profileDir, sessionPath string, status func(string)) error {
+	if status == nil {
+		status = func(string) {}
+	}
+	bin, err := chromium.Find()
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(profileDir, 0o700); err != nil {
+		return err
+	}
+	if err := takeSession(ctx, bin, profileDir, sessionPath); err == nil {
+		return nil
+	}
+	start := time.Now()
+	win, err := chromium.Open(bin, profileDir, historyPage)
+	if err != nil {
+		return fmt.Errorf("prime: %w", err)
+	}
+	closed := make(chan struct{})
+	go func() { win.Wait(); close(closed) }()
+	status("Sign in to Prime Video in the window that opened; it closes by itself (up to half a minute)")
+	select {
+	case <-closed:
+	case <-ctx.Done():
+		win.Process.Kill()
+		return ctx.Err()
+	case <-signedIn(ctx, profileDir, start, closed):
+		chromium.Close(win, closed)
+	}
+	status("Reading the session…")
+	err = takeSession(ctx, bin, profileDir, sessionPath)
+	if errors.Is(err, errNotSignedIn) {
+		return errors.New("prime: the window closed before signing in to Prime Video; try again")
+	}
+	return err
+}
+
+var errNotSignedIn = errors.New("prime: not signed in")
+
+// takeSession reads the profile's session and keeps it if the watch
+// history opens with it.
+func takeSession(ctx context.Context, bin, profileDir, sessionPath string) error {
+	cookies, err := chromium.ReadCookies(ctx, bin, profileDir, "primevideo.com")
+	if err != nil {
+		return err
+	}
+	if !signedInCookies(cookies) {
+		return errNotSignedIn
+	}
+	c := &Client{Cookies: func() (map[string]string, error) { return cookies, nil }}
+	if _, err := c.History(ctx); err != nil {
+		return err
+	}
+	return (&Saved{Cookies: cookies, SavedAt: time.Now()}).Save(sessionPath)
+}
+
+// signedIn closes the channel when the profile's cookie store shows a
+// sign-in made after start. Chrome writes cookies to disk in batches
+// (about every 30 s), so this can lag the sign-in a little.
+func signedIn(ctx context.Context, profileDir string, start time.Time, stop <-chan struct{}) <-chan struct{} {
+	done := make(chan struct{})
+	go func() {
+		tick := time.NewTicker(1500 * time.Millisecond)
+		defer tick.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-stop:
+				return
+			case <-tick.C:
+			}
+			c, err := chromium.CookieTimes(profileDir, "primevideo.com")
+			if err != nil {
+				continue
+			}
+			for name, t := range c {
+				if strings.HasPrefix(name, "at-") && strings.HasSuffix(name, "-av") && t.Created.After(start) {
+					close(done)
+					return
+				}
+			}
+		}
+	}()
+	return done
+}
+
+// Client reads the account's watch history with a session.
+type Client struct {
+	Cookies     func() (map[string]string, error)
+	SessionPath string // updated with the cookies Amazon renews, so the session lasts
+	BaseURL     string // "" = https://www.primevideo.com (tests override)
+	HTTP        *http.Client
+
+	mu  sync.Mutex
+	jar http.CookieJar
+}
+
+// SessionCookies reads the cookies of the saved session.
+func SessionCookies(path string) func() (map[string]string, error) {
+	return func() (map[string]string, error) {
+		s, err := LoadSaved(path)
+		if err != nil {
+			return nil, ErrNotConnected
+		}
+		return s.Cookies, nil
+	}
+}
+
+// ErrNotConnected means there is no saved Prime Video session.
+var ErrNotConnected = errors.New("prime: Prime Video is not connected")
+
+// ErrSignedOut means Amazon no longer takes the saved session.
+var ErrSignedOut = errors.New("prime: the saved Prime Video session no longer works: connect again")
+
+// Viewed is one title of the watch history: a movie, or one episode.
+type Viewed struct {
+	Profile      string    // the Prime profile that watched it
+	ID           string    // the title's GTI (amzn1.dv.gti...)
+	Title        string    // the movie (with its year), or the season ("Show - Season 3")
+	Kind         string    // movie | season | episode | ... as Prime says
+	EpisodeID    string    // the episode's GTI; "" for a movie
+	EpisodeTitle string    // as Prime shows it: "Episode 6: SIX"
+	Time         time.Time // when it was watched
+}
+
+// Profile is a Prime Video profile of the account.
+type Profile struct {
+	ID, Name string
+	Active   bool
+	switchTo string // the link that makes it the session's profile
+}
+
+// page is what the watch-history page says.
+type page struct {
+	history  []Viewed
+	profiles []Profile
+}
+
+// History reads the latest page of the watch history of every profile of
+// the account, newest first within each. Profiles are switched only in
+// Couchlog's own session: the TV and your browsers are not touched.
+func (c *Client) History(ctx context.Context) ([]Viewed, error) {
+	pg, err := c.page(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := pg.history
+	var errs []error
+	for _, p := range pg.profiles {
+		if p.Active || p.switchTo == "" {
+			continue
+		}
+		if _, err := c.fetch(ctx, p.switchTo, false); err != nil {
+			errs = append(errs, fmt.Errorf("prime: switching to profile %s: %w", p.Name, err))
+			continue
+		}
+		other, err := c.page(ctx)
+		if err != nil {
+			errs = append(errs, fmt.Errorf("prime: profile %s: %w", p.Name, err))
+			continue
+		}
+		if !other.active(p.Name) {
+			errs = append(errs, fmt.Errorf("prime: the switch to profile %s did not take", p.Name))
+			continue
+		}
+		out = append(out, other.history...)
+	}
+	// what was read is still good: the caller uses it and reports the rest
+	return out, errors.Join(errs...)
+}
+
+// Profiles lists the account's profiles.
+func (c *Client) Profiles(ctx context.Context) ([]Profile, error) {
+	pg, err := c.page(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return pg.profiles, nil
+}
+
+// Page returns the raw watch-history page (for troubleshooting).
+func (c *Client) Page(ctx context.Context) ([]byte, error) {
+	return c.get(ctx, "/settings/watch-history")
+}
+
+func (c *Client) page(ctx context.Context) (*page, error) {
+	b, err := c.get(ctx, "/settings/watch-history")
+	if err != nil {
+		return nil, err
+	}
+	return parsePage(b)
+}
+
+// active says whether name is the profile the page was read with.
+func (pg *page) active(name string) bool {
+	for _, p := range pg.profiles {
+		if p.Active {
+			return p.Name == name
+		}
+	}
+	return false
+}
+
+func (c *Client) base() string {
+	if b := strings.TrimRight(c.BaseURL, "/"); b != "" {
+		return b
+	}
+	return "https://www.primevideo.com"
+}
+
+// cookieJar holds the session while Couchlog runs, seeded from Cookies;
+// the cookies Amazon sets (renewals, the profile switch) land in it.
+func (c *Client) cookieJar() (http.CookieJar, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.jar != nil {
+		return c.jar, nil
+	}
+	if c.Cookies == nil {
+		return nil, ErrNotConnected
+	}
+	cookies, err := c.Cookies()
+	if err != nil {
+		return nil, err
+	}
+	jar, _ := cookiejar.New(nil)
+	u, _ := url.Parse(c.base())
+	list := make([]*http.Cookie, 0, len(cookies))
+	for k, v := range cookies {
+		list = append(list, &http.Cookie{Name: k, Value: v, Domain: u.Hostname(), Path: "/"})
+	}
+	if strings.HasPrefix(u.Hostname(), "www.") {
+		for _, k := range list {
+			k.Domain = strings.TrimPrefix(u.Hostname(), "www.")
+		}
+	}
+	jar.SetCookies(u, list)
+	c.jar = jar
+	return jar, nil
+}
+
+func (c *Client) get(ctx context.Context, path string) ([]byte, error) {
+	return c.fetch(ctx, path, true)
+}
+
+// fetch GETs path with the session. follow=false is for the profile
+// switch: it goes through Amazon's sign-in hops (pickactor, auth/return),
+// which set the new profile's cookies, and stops before the store front it
+// ends on (a heavy page Amazon sometimes refuses to scripts), taking that
+// last redirect as success.
+func (c *Client) fetch(ctx context.Context, path string, follow bool) ([]byte, error) {
+	jar, err := c.cookieJar()
+	if err != nil {
+		return nil, err
+	}
+	req, err := http.NewRequestWithContext(ctx, "GET", c.base()+path, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("User-Agent", "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36")
+	req.Header.Set("Accept", "text/html,application/xhtml+xml")
+	hc := &http.Client{Timeout: 25 * time.Second, Jar: jar}
+	if c.HTTP != nil {
+		hc.Transport, hc.Timeout = c.HTTP.Transport, c.HTTP.Timeout
+	}
+	if !follow {
+		hc.CheckRedirect = func(r *http.Request, via []*http.Request) error {
+			if len(via) >= 10 || strings.Contains(r.URL.Path, "/storefront") {
+				return http.ErrUseLastResponse
+			}
+			return nil
+		}
+	}
+	resp, err := hc.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("prime: %w", err)
+	}
+	defer resp.Body.Close()
+	b, err := io.ReadAll(io.LimitReader(resp.Body, 16<<20))
+	if err != nil {
+		return nil, err
+	}
+	if !follow && resp.StatusCode >= 300 && resp.StatusCode < 400 {
+		c.keepSession()
+		return nil, nil
+	}
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("prime: HTTP %d on %s", resp.StatusCode, strings.SplitN(path, "?", 2)[0])
+	}
+	if strings.Contains(resp.Request.URL.Path, "/ap/signin") {
+		return nil, ErrSignedOut
+	}
+	c.keepSession()
+	return b, nil
+}
+
+// keepSession writes the jar's cookies back to the saved session, so
+// renewals last past a restart.
+func (c *Client) keepSession() {
+	if c.SessionPath == "" {
+		return
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	s, err := LoadSaved(c.SessionPath)
+	if err != nil {
+		return
+	}
+	u, _ := url.Parse(c.base())
+	dirty := false
+	for _, k := range c.jar.Cookies(u) {
+		if k.Value != "" && s.Cookies[k.Name] != k.Value {
+			s.Cookies[k.Name], dirty = k.Value, true
+		}
+	}
+	if dirty {
+		s.SavedAt = time.Now()
+		s.Save(c.SessionPath)
+	}
+}
+
+var reData = regexp.MustCompile(`(?s)<script[^>]*type="(?:application/json|text/template)"[^>]*>(.*?)</script>`)
+
+// ErrNoHistory means the page did not carry a watch history: Amazon
+// changed it, or it is a sign-in page.
+var ErrNoHistory = errors.New("prime: the watch-history page has no history in it")
+
+// parsePage reads the JSON the page carries: a widget of type
+// watch-history with date sections, each with the titles watched that day
+// (a season lists its episodes as children), and the account's profiles.
+func parsePage(b []byte) (*page, error) {
+	pg := &page{}
+	found := false
+	var active string
+	for _, m := range reData.FindAllSubmatch(b, -1) {
+		var doc any
+		if json.Unmarshal(m[1], &doc) != nil {
+			continue
+		}
+		if pg.profiles == nil {
+			pg.profiles = findProfiles(doc)
+		}
+		w := findWidget(doc)
+		if w == nil || found {
+			continue
+		}
+		found = true
+		for _, sec := range sections(w) {
+			for _, t := range list(sec["titles"]) {
+				item := Viewed{ID: str(t["gti"]), Title: text(t["title"]), Kind: str(t["titleType"]), Time: ms(t["time"])}
+				kids := list(t["children"])
+				if len(kids) == 0 {
+					pg.history = append(pg.history, item)
+					continue
+				}
+				for _, e := range kids {
+					ep := item
+					ep.Kind, ep.EpisodeID, ep.EpisodeTitle = str(e["titleType"]), str(e["gti"]), text(e["title"])
+					if t := ms(e["time"]); !t.IsZero() {
+						ep.Time = t
+					}
+					pg.history = append(pg.history, ep)
+				}
+			}
+		}
+	}
+	if !found {
+		return nil, ErrNoHistory
+	}
+	for _, p := range pg.profiles {
+		if p.Active {
+			active = p.Name
+		}
+	}
+	for i := range pg.history {
+		pg.history[i].Profile = active
+	}
+	return pg, nil
+}
+
+// findProfiles reads activeProfile and otherProfiles from the navigation bar.
+func findProfiles(v any) []Profile {
+	switch x := v.(type) {
+	case map[string]any:
+		if a, ok := x["activeProfile"].(map[string]any); ok {
+			out := []Profile{{ID: str(a["id"]), Name: str(a["name"]), Active: true}}
+			for _, o := range list(x["otherProfiles"]) {
+				p := Profile{ID: str(o["id"]), Name: str(o["name"])}
+				if sl, ok := o["switchLink"].(map[string]any); ok {
+					q := url.Values{}
+					if qm, ok := sl["query"].(map[string]any); ok {
+						for k, v := range qm {
+							q.Set(k, str(v))
+						}
+					}
+					if pu := str(sl["partialURL"]); strings.HasPrefix(pu, "/") {
+						p.switchTo = pu + "?" + q.Encode()
+					}
+				}
+				out = append(out, p)
+			}
+			return out
+		}
+		for _, c := range x {
+			if p := findProfiles(c); p != nil {
+				return p
+			}
+		}
+	case []any:
+		for _, c := range x {
+			if p := findProfiles(c); p != nil {
+				return p
+			}
+		}
+	}
+	return nil
+}
+
+// findWidget walks the JSON for the object with widgetType watch-history.
+func findWidget(v any) map[string]any {
+	switch x := v.(type) {
+	case map[string]any:
+		if x["widgetType"] == "watch-history" {
+			return x
+		}
+		for _, c := range x {
+			if w := findWidget(c); w != nil {
+				return w
+			}
+		}
+	case []any:
+		for _, c := range x {
+			if w := findWidget(c); w != nil {
+				return w
+			}
+		}
+	}
+	return nil
+}
+
+// sections finds the date sections under the widget: content.content.titles.
+func sections(w map[string]any) []map[string]any {
+	c, _ := w["content"].(map[string]any)
+	if cc, ok := c["content"].(map[string]any); ok {
+		c = cc
+	}
+	return list(c["titles"])
+}
+
+func list(v any) []map[string]any {
+	a, _ := v.([]any)
+	out := make([]map[string]any, 0, len(a))
+	for _, e := range a {
+		if m, ok := e.(map[string]any); ok {
+			out = append(out, m)
+		}
+	}
+	return out
+}
+
+func str(v any) string { s, _ := v.(string); return s }
+
+func text(v any) string {
+	if m, ok := v.(map[string]any); ok {
+		return html.UnescapeString(str(m["text"]))
+	}
+	return html.UnescapeString(str(v))
+}
+
+func ms(v any) time.Time {
+	if f, ok := v.(float64); ok && f > 0 {
+		return time.UnixMilli(int64(f))
+	}
+	return time.Time{}
+}

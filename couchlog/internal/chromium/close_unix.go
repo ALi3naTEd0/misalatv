@@ -1,6 +1,6 @@
 //go:build !windows
 
-package netflix
+package chromium
 
 import (
 	"os/exec"

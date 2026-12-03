@@ -181,3 +181,9 @@ func TestRebaseRightClock(t *testing.T) {
 		t.Fatal("fresh stamp marked unsure")
 	}
 }
+
+func TestAppNameIsNoTitle(t *testing.T) {
+	if !isAppName("PrimeVideo") || !isAppName("Prime Video") || isAppName("Reacher") || isAppName("") {
+		t.Fatal("isAppName")
+	}
+}

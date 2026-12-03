@@ -16,6 +16,8 @@ type DeviceHooks struct {
 	Add            func(ctx context.Context, kind, host, name string) (int64, error)
 	ConnectNetflix func() error
 	NetflixStatus  func(ctx context.Context) NetflixStatus
+	ConnectPrime   func() error
+	PrimeStatus    func(ctx context.Context) PrimeStatus
 	StartSignIn    func(ctx context.Context, service string) (SignIn, error)
 	SignInStatus   func(service string) SignIn
 	SignOut        func(ctx context.Context, service string) error
@@ -97,6 +99,41 @@ type NetflixStatus struct {
 	Connecting bool       `json:"connecting"`
 	Message    string     `json:"message,omitempty"`
 	Error      string     `json:"error,omitempty"`
+}
+
+// PrimeStatus is the Prime Video connection.
+type PrimeStatus struct {
+	Saved      bool       `json:"saved"` // a session is saved
+	SavedAt    *time.Time `json:"saved_at,omitempty"`
+	Works      bool       `json:"works"`              // the watch history opens with it
+	Profiles   []string   `json:"profiles,omitempty"` // read, every one
+	Connecting bool       `json:"connecting"`
+	Message    string     `json:"message,omitempty"`
+	Error      string     `json:"error,omitempty"`
+}
+
+func (a *API) connectPrime(w http.ResponseWriter, r *http.Request) {
+	if a.Devices.ConnectPrime == nil {
+		http.Error(w, "not available", http.StatusServiceUnavailable)
+		return
+	}
+	var req struct{}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	if err := a.Devices.ConnectPrime(); err != nil {
+		a.fail(w, err)
+		return
+	}
+	a.primeStatus(w, r)
+}
+
+func (a *API) primeStatus(w http.ResponseWriter, r *http.Request) {
+	if a.Devices.PrimeStatus == nil {
+		writeJSON(w, PrimeStatus{})
+		return
+	}
+	writeJSON(w, a.Devices.PrimeStatus(r.Context()))
 }
 
 func (a *API) scan(w http.ResponseWriter, r *http.Request) {

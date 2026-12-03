@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { api, type FoundDevice, type NetflixStatus, type SetupChange, type SetupState } from './api'
+  import { api, type FoundDevice, type NetflixStatus, type PrimeStatus, type SetupChange, type SetupState } from './api'
   import Logo from './Logo.svelte'
   import SignInDialog from './SignInDialog.svelte'
   import { app, go, loadStatus, toast } from './store.svelte'
@@ -14,6 +14,7 @@
   let manual = $state({ kind: 'webos', host: '', name: '' })
   let showManual = $state(false)
   let netflix = $state<NetflixStatus>()
+  let prime = $state<PrimeStatus>()
   let signingIn = $state<{ key: string; name: string }>()
   async function signedIn(name: string, ok: boolean) {
     signingIn = undefined
@@ -74,6 +75,16 @@
     try { netflix = await api.connectNetflix(); loadNetflix() } catch (e) { toast((e as Error).message) }
   }
 
+  let pvTimer: ReturnType<typeof setTimeout>
+  async function loadPrime() {
+    try { prime = await api.prime() } catch { /* offline banner */ }
+    clearTimeout(pvTimer)
+    if (prime?.connecting) pvTimer = setTimeout(loadPrime, 2000)
+  }
+  async function connectPrime() {
+    try { prime = await api.connectPrime(); loadPrime() } catch (e) { toast((e as Error).message) }
+  }
+
   // ---- the assistant's own settings (language, keys, Plex, Netflix, Trakt/Simkl)
   const LANGS: [string, string][] = [['es-MX', 'Español (México)'], ['es-ES', 'Español (España)'], ['en-US', 'English (US)'],
     ['en-GB', 'English (UK)'], ['pt-BR', 'Português (Brasil)'], ['fr-FR', 'Français'], ['de-DE', 'Deutsch'], ['it-IT', 'Italiano']]
@@ -125,8 +136,9 @@
   onMount(() => {
     loadSetup()
     loadNetflix()
+    loadPrime()
     const t = setInterval(loadStatus, 3000) // see a new TV connect as soon as you accept it
-    return () => { clearInterval(t); clearTimeout(nfTimer) }
+    return () => { clearInterval(t); clearTimeout(nfTimer); clearTimeout(pvTimer) }
   })
 </script>
 
@@ -310,6 +322,26 @@
         <div class="row">
           <button class="primary" onclick={connect} disabled={netflix.connecting}>{netflix.profile ? 'Connect again' : 'Connect Netflix'}</button>
           <button class="ghost" disabled={saving === 'netflix'} onclick={() => save('netflix', { netflix: false }, 'Netflix turned off')}>Turn off</button>
+        </div>
+      {/if}
+    </div>
+  </section>
+
+  <section class="step">
+    <div class="num"></div>
+    <div class="body">
+      <h2><Logo slug="prime" size={26} /> Prime Video {#if prime?.works}<span class="check">✓</span>{/if}</h2>
+      <p class="tip">Prime Video on a TV does not say what is playing either. Couchlog reads your account's watch history instead, with a window it opens to sign in. Your password never reaches Couchlog.</p>
+      {#if prime}
+        {#if prime.works && !prime.connecting}
+          <p class="ok">✓ Connected{#if prime.profiles?.length} · reads the profiles <b>{prime.profiles.join(', ')}</b>{/if}</p>
+        {:else if prime.connecting}
+          <p class="tip">{prime.message || 'Opening Prime Video…'}</p>
+        {:else if prime.error}
+          <p class="warn">{prime.error}</p>
+        {/if}
+        <div class="row">
+          <button class="primary" onclick={connectPrime} disabled={prime.connecting}>{prime.works ? 'Connect again' : 'Connect Prime Video'}</button>
         </div>
       {/if}
     </div>
