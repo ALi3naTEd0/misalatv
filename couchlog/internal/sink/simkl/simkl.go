@@ -382,3 +382,29 @@ func (s *Simkl) Scrobble(ctx context.Context, action string, it model.Item, prog
 	}
 	return res.Action == "scrobble", nil
 }
+
+// Seen implements sink.Seer: what your Simkl lists say you watched,
+// started or dropped (not "plan to watch"), by TMDB id (read only).
+func (s *Simkl) Seen(ctx context.Context) (map[string]bool, error) {
+	l, err := s.all(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]bool{}
+	add := func(kind string, x ids) {
+		if id := str(x.TMDB); id != "" && id != "0" {
+			out[kind+":"+id] = true
+		}
+	}
+	for _, x := range l.movies {
+		if x.Movie != nil && x.Status != "plantowatch" {
+			add("movie", x.Movie.IDs)
+		}
+	}
+	for _, x := range l.shows {
+		if x.Show != nil && x.Status != "plantowatch" {
+			add("show", x.Show.IDs)
+		}
+	}
+	return out, nil
+}

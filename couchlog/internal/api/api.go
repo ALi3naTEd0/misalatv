@@ -48,6 +48,10 @@ type API struct {
 	Live        []string
 	DiscordLive func() bool
 
+	// Seen lists what your destinations say you watched ("movie:1",
+	// "show:2"), from before Couchlog recorded; nil = none.
+	Seen func(ctx context.Context) map[string]bool
+
 	fy forYouCache // suggestions, computed at most every few hours
 }
 

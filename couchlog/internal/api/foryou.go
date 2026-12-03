@@ -141,6 +141,11 @@ func (a *API) computeForYou(ctx context.Context, fresh bool) ([]ForYou, error) {
 		return nil, err
 	}
 	seeds, seen := seedsOf(ps, a.now())
+	if a.Seen != nil {
+		for k := range a.Seen(ctx) { // Trakt, Simkl: everything before Couchlog
+			seen[k] = true
+		}
+	}
 	hidden, err := a.hiddenForYou(ctx)
 	if err != nil {
 		return nil, err

@@ -162,3 +162,28 @@ func showByIMDb(id int64, imdb string) sink.Entry {
 	return sink.Entry{Item: model.Item{ID: id, Identity: model.Identity{Kind: model.KindEpisode, Title: "s", IMDb: imdb, Season: 1, Episode: 1}},
 		WatchedAt: at.UnixMilli()}
 }
+
+func TestSeen(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer tok" || r.Method != "GET" {
+			t.Errorf("%s %s %q", r.Method, r.URL, r.Header.Get("Authorization"))
+		}
+		switch r.URL.Path {
+		case "/sync/watched/movies":
+			w.Write([]byte(`[{"plays":1,"movie":{"title":"A","ids":{"trakt":1,"tmdb":11}}},{"movie":{"ids":{"imdb":"tt1"}}}]`))
+		case "/sync/watched/shows":
+			if r.URL.Query().Get("extended") != "noseasons" {
+				t.Errorf("shows without noseasons: %s", r.URL)
+			}
+			w.Write([]byte(`[{"show":{"title":"B","ids":{"tmdb":22}}}]`))
+		default:
+			t.Errorf("unexpected %s", r.URL)
+		}
+	}))
+	defer srv.Close()
+	tr := &Trakt{ClientID: "cid", BaseURL: srv.URL, Token: func(context.Context) (string, error) { return "tok", nil }}
+	seen, err := tr.Seen(context.Background())
+	if err != nil || len(seen) != 2 || !seen["movie:11"] || !seen["show:22"] {
+		t.Fatalf("%v %v", seen, err)
+	}
+}

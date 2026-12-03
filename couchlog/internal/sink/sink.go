@@ -53,3 +53,10 @@ type Live interface {
 	// past its threshold, or one it already had from the last hour).
 	Scrobble(ctx context.Context, action string, it model.Item, progress float64) (watched bool, err error)
 }
+
+// Seer is a destination that can list everything you have watched there,
+// with what Couchlog recorded before it existed: "movie:<tmdb>" and
+// "show:<tmdb>" (any episode seen). Suggestions leave these out.
+type Seer interface {
+	Seen(ctx context.Context) (map[string]bool, error)
+}

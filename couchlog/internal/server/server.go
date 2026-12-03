@@ -939,6 +939,27 @@ func (s *Server) serveHTTP(ctx context.Context, wg *sync.WaitGroup, addr string)
 		StartSignIn: s.StartSignIn, SignInStatus: s.SignInStatus, SignOut: s.SignOut}
 	a.Setup = api.SetupHooks{Needed: s.SetupNeeded, State: s.SetupState, Apply: s.ApplySetup}
 	a.LiveExtra = s.PlexSessions
+	if len(s.Config.Sinks) > 0 {
+		sinks, _ := deliver.Sinks(s.Config) // their errors are logged where they send
+		a.Seen = func(ctx context.Context) map[string]bool {
+			out := map[string]bool{}
+			for _, sk := range sinks {
+				sr, ok := sk.(sink.Seer)
+				if !ok {
+					continue
+				}
+				seen, err := sr.Seen(ctx)
+				if err != nil {
+					s.Log.Warn("for you: what you watched", "destination", sk.Name(), "err", err)
+					continue
+				}
+				for k := range seen {
+					out[k] = true
+				}
+			}
+			return out
+		}
+	}
 	a.Paused = s.sessionPaused
 	a.UI = web.Build()
 	if !s.Config.ReadOnly {

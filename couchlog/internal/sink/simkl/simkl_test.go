@@ -117,3 +117,22 @@ func TestPushAndRemove(t *testing.T) {
 		t.Errorf("remove %+v %s", rr, w[len(w)-1])
 	}
 }
+
+func TestSeen(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/sync/all-items/movies":
+			w.Write([]byte(`{"movies":[{"status":"completed","movie":{"ids":{"tmdb":"11"}}},{"status":"plantowatch","movie":{"ids":{"tmdb":12}}}]}`))
+		case "/sync/all-items/shows":
+			w.Write([]byte(`{"shows":[{"status":"dropped","show":{"ids":{"tmdb":22}}}]}`))
+		default:
+			w.Write([]byte(`{}`))
+		}
+	}))
+	defer srv.Close()
+	s := &Simkl{ClientID: "cid", BaseURL: srv.URL, Token: func(context.Context) (string, error) { return "tok", nil }}
+	seen, err := s.Seen(context.Background())
+	if err != nil || len(seen) != 2 || !seen["movie:11"] || !seen["show:22"] || seen["movie:12"] {
+		t.Fatalf("%v %v", seen, err)
+	}
+}

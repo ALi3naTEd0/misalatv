@@ -349,3 +349,39 @@ func (t *Trakt) Scrobble(ctx context.Context, action string, it model.Item, prog
 }
 
 func round2(p float64) float64 { return float64(int(p*100+0.5)) / 100 }
+
+// Seen implements sink.Seer: the movies and shows in your Trakt watched
+// lists, by TMDB id (read only).
+func (t *Trakt) Seen(ctx context.Context) (map[string]bool, error) {
+	h, err := t.headers(ctx, true)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]bool{}
+	for _, kind := range []string{"movies", "shows"} {
+		var list []struct {
+			Movie *struct {
+				IDs ids `json:"ids"`
+			} `json:"movie"`
+			Show *struct {
+				IDs ids `json:"ids"`
+			} `json:"show"`
+		}
+		q := ""
+		if kind == "shows" {
+			q = "?extended=noseasons" // which episodes is not needed
+		}
+		if err := t.Do(ctx, "GET", t.base()+"/sync/watched/"+kind+q, h, nil, &list, false); err != nil {
+			return nil, fmt.Errorf("trakt: reading what you watched: %w", err)
+		}
+		for _, x := range list {
+			switch {
+			case x.Movie != nil && x.Movie.IDs.TMDB != 0:
+				out[fmt.Sprintf("movie:%d", x.Movie.IDs.TMDB)] = true
+			case x.Show != nil && x.Show.IDs.TMDB != 0:
+				out[fmt.Sprintf("show:%d", x.Show.IDs.TMDB)] = true
+			}
+		}
+	}
+	return out, nil
+}
