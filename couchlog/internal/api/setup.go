@@ -3,7 +3,6 @@ package api
 import (
 	"context"
 	"net/http"
-	"strings"
 	"time"
 
 	"github.com/ALi3naTEd0/couchlog/internal/discover"
@@ -17,9 +16,9 @@ type DeviceHooks struct {
 	Add            func(ctx context.Context, kind, host, name string) (int64, error)
 	ConnectNetflix func() error
 	NetflixStatus  func(ctx context.Context) NetflixStatus
-	ConnectPrime   func() error
+	ConnectPrime   func(pick bool) error // pick: choose the profile in the window
 	PrimeStatus    func(ctx context.Context) PrimeStatus
-	PrimeProfile   func(ctx context.Context, name string) error
+	ConfirmPrime   func() error
 	StartSignIn    func(ctx context.Context, service string) (SignIn, error)
 	SignInStatus   func(service string) SignIn
 	SignOut        func(ctx context.Context, service string) error
@@ -110,7 +109,10 @@ type PrimeStatus struct {
 	Works      bool       `json:"works"`              // the watch history opens with it
 	Profiles   []string   `json:"profiles,omitempty"` // the account's
 	Reading    string     `json:"reading,omitempty"`  // the profile whose history is read
-	Profile    string     `json:"profile,omitempty"`  // the one you chose ("" = none yet)
+	Profile    string     `json:"profile,omitempty"`  // the profile the saved session reads
+	Confirmed  bool       `json:"confirmed"`          // you said it is the TV's (or there is only one)
+	Unmatched  int        `json:"unmatched"`          // TV sessions not in its history: another profile?
+	Picking    bool       `json:"picking"`            // the window is open to choose the profile
 	Connecting bool       `json:"connecting"`
 	Message    string     `json:"message,omitempty"`
 	Error      string     `json:"error,omitempty"`
@@ -121,34 +123,30 @@ func (a *API) connectPrime(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "not available", http.StatusServiceUnavailable)
 		return
 	}
-	var req struct{}
+	var req struct {
+		Pick bool `json:"pick"`
+	}
 	if !readJSON(w, r, &req) {
 		return
 	}
-	if err := a.Devices.ConnectPrime(); err != nil {
+	if err := a.Devices.ConnectPrime(req.Pick); err != nil {
 		a.fail(w, err)
 		return
 	}
 	a.primeStatus(w, r)
 }
 
-func (a *API) primeProfile(w http.ResponseWriter, r *http.Request) {
-	if a.Devices.PrimeProfile == nil {
+func (a *API) confirmPrime(w http.ResponseWriter, r *http.Request) {
+	if a.Devices.ConfirmPrime == nil {
 		http.Error(w, "not available", http.StatusServiceUnavailable)
 		return
 	}
-	var req struct {
-		Name string `json:"name"`
-	}
+	var req struct{}
 	if !readJSON(w, r, &req) {
 		return
 	}
-	if strings.TrimSpace(req.Name) == "" {
-		badRequest(w, "name the profile")
-		return
-	}
-	if err := a.Devices.PrimeProfile(r.Context(), req.Name); err != nil {
-		badRequest(w, err.Error())
+	if err := a.Devices.ConfirmPrime(); err != nil {
+		a.fail(w, err)
 		return
 	}
 	a.primeStatus(w, r)

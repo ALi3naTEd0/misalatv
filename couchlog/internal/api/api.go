@@ -83,7 +83,7 @@ func (a *API) Handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/netflix/connect", a.connectNetflix)
 	mux.HandleFunc("GET /api/v1/prime", a.primeStatus)
 	mux.HandleFunc("POST /api/v1/prime/connect", a.connectPrime)
-	mux.HandleFunc("PUT /api/v1/prime/profile", a.primeProfile)
+	mux.HandleFunc("POST /api/v1/prime/confirm", a.confirmPrime)
 	mux.HandleFunc("POST /api/v1/signin/{service}", a.startSignIn)
 	mux.HandleFunc("GET /api/v1/signin/{service}", a.signInStatus)
 	mux.HandleFunc("DELETE /api/v1/signin/{service}", a.signOut)

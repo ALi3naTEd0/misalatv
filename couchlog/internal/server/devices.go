@@ -222,6 +222,7 @@ func (s *Server) Scan(ctx context.Context) ([]api.FoundDevice, error) {
 type connectState struct {
 	mu      sync.Mutex
 	running bool
+	picking bool // choosing the profile in the window (Prime)
 	message string
 	err     string
 }
@@ -289,7 +290,7 @@ func (s *Server) NetflixStatus(ctx context.Context) api.NetflixStatus {
 // ConnectPrime opens Couchlog's own browser window to sign in to Prime
 // Video (or none, if it is still signed in) and saves the session; it
 // returns at once and the dashboard follows PrimeStatus.
-func (s *Server) ConnectPrime() error {
+func (s *Server) ConnectPrime(pick bool) error {
 	c := &s.primeConn
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -297,6 +298,7 @@ func (s *Server) ConnectPrime() error {
 		return nil
 	}
 	c.running, c.message, c.err = true, "Opening Prime Video…", ""
+	c.picking = pick
 	dir := s.DataDir
 	s.mu.Lock()
 	base := s.runCtx
@@ -307,7 +309,7 @@ func (s *Server) ConnectPrime() error {
 	go func() {
 		ctx, cancel := context.WithTimeout(base, 15*time.Minute)
 		defer cancel()
-		err := prime.Connect(ctx, filepath.Join(dir, "prime-browser"), prime.SessionPath(dir), func(msg string) {
+		err := prime.Connect(ctx, filepath.Join(dir, "prime-browser"), prime.SessionPath(dir), pick, func(msg string) {
 			c.mu.Lock()
 			c.message = msg
 			c.mu.Unlock()
@@ -330,18 +332,18 @@ func (s *Server) ConnectPrime() error {
 func (s *Server) PrimeStatus(ctx context.Context) api.PrimeStatus {
 	c := &s.primeConn
 	c.mu.Lock()
-	st := api.PrimeStatus{Connecting: c.running, Message: c.message, Error: c.err}
+	st := api.PrimeStatus{Connecting: c.running, Picking: c.running && c.picking, Message: c.message, Error: c.err}
 	c.mu.Unlock()
 	saved, err := prime.LoadSaved(prime.SessionPath(s.DataDir))
 	if err != nil {
 		return st
 	}
-	st.Saved, st.SavedAt, st.Profile = true, &saved.SavedAt, saved.Profile
+	st.Saved, st.SavedAt, st.Profile, st.Confirmed = true, &saved.SavedAt, saved.Profile, saved.Confirmed
 	pc := s.primeClient()
 	if st.Connecting || pc == nil {
 		return st
 	}
-	active, profiles, _, read := pc.Last()
+	active, profiles, lastRead, read := pc.Last()
 	if !read && s.primeAllowed() {
 		// never read yet (just started or connected): once, paced
 		pctx, cancel := context.WithTimeout(ctx, 15*time.Second)
@@ -350,8 +352,12 @@ func (s *Server) PrimeStatus(ctx context.Context) api.PrimeStatus {
 		if !errors.Is(err, prime.ErrTooSoon) {
 			s.primeNote(err)
 		}
-		active, profiles, _, _ = pc.Last()
+		active, profiles, lastRead, _ = pc.Last()
 	}
+	if len(profiles) == 0 { // not read since a restart: what the connect saw
+		active, profiles = saved.Profile, saved.Profiles
+	}
+	st.Unmatched = s.primeUnmatched(ctx, lastRead)
 	s.pv.mu.Lock()
 	s.pv.active, s.pv.profiles = active, profiles
 	s.pv.mu.Unlock()
@@ -377,33 +383,31 @@ func friendlyPrime(err error) string {
 	return err.Error()
 }
 
-// UsePrimeProfile makes the named Prime profile the one Couchlog reads.
-func (s *Server) UsePrimeProfile(ctx context.Context, name string) error {
-	pc := s.primeClient()
-	if pc == nil {
-		return prime.ErrNotConnected
+// ConfirmPrimeProfile records that the profile Couchlog reads is the one
+// used on the TV. No request to Amazon.
+func (s *Server) ConfirmPrimeProfile() error {
+	return prime.Confirm(prime.SessionPath(s.DataDir))
+}
+
+// primeUnmatched counts Prime sessions on the TV that ended a while before
+// the last read of the history and are not in it: the TV likely uses
+// another profile than the one Couchlog reads. Only sessions with some
+// minutes played count (Prime lists a title a few minutes in).
+func (s *Server) primeUnmatched(ctx context.Context, lastRead time.Time) int {
+	if lastRead.IsZero() {
+		return 0
 	}
-	s.pv.mu.Lock()
-	already := s.pv.active == name
-	s.pv.mu.Unlock()
-	if already { // nothing to switch: do not ask Amazon
-		return prime.SetProfile(prime.SessionPath(s.DataDir), name)
+	pending, err := s.Store.Unidentified(ctx, prime.Apps, time.Now().AddDate(0, 0, -7))
+	if err != nil {
+		return 0
 	}
-	if !s.primeAllowed() {
-		return errors.New(friendlyPrime(s.pv.err))
+	n := 0
+	for _, p := range pending {
+		if p.EndedAt != nil && p.Played >= 5*time.Minute && p.LastPlayAt.Before(lastRead.Add(-10*time.Minute)) {
+			n++
+		}
 	}
-	pctx, cancel := context.WithTimeout(ctx, 40*time.Second)
-	defer cancel()
-	err := pc.UseProfile(pctx, name)
-	if errors.Is(err, prime.ErrSignedOut) || errors.Is(err, prime.ErrRefused) {
-		s.primeNote(err)
-	}
-	if err == nil {
-		s.pv.mu.Lock()
-		s.pv.active, s.pv.checked, s.pv.err = name, time.Now(), nil
-		s.pv.mu.Unlock()
-	}
-	return err
+	return n
 }
 
 // sessionPaused says whether the device playing a recorded session is

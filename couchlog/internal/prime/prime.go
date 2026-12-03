@@ -37,9 +37,13 @@ type Saved struct {
 	// ConnectedAt changes only when you connect again (SavedAt also moves
 	// with every renewal), so a running loop knows to start over.
 	ConnectedAt time.Time `json:"connected_at"`
-	// Profile is the Prime profile whose history Couchlog reads (the one
-	// used on the TV); "" = whichever the session opened.
-	Profile string `json:"profile,omitempty"`
+	// Profile is the Prime profile the session reads (Prime keeps one
+	// history per profile); Profiles are the account's.
+	Profile  string   `json:"profile,omitempty"`
+	Profiles []string `json:"profiles,omitempty"`
+	// Confirmed: you said Profile is the one used on the TV (or the
+	// account has only one). Until then the dashboard asks.
+	Confirmed bool `json:"profile_confirmed,omitempty"`
 }
 
 // SessionPath is where the saved session lives, in Couchlog's folder.
@@ -99,7 +103,13 @@ const historyPage = "https://www.primevideo.com/settings/watch-history"
 //     only looks at cookie names and times, closes the window once you are
 //     signed in and reads the session from the browser itself.
 //  3. If you close the window first, it reads the session right then.
-func Connect(ctx context.Context, profileDir, sessionPath string, status func(string)) error {
+//
+// pick opens the window even when signed in, for choosing the profile
+// used on the TV in Prime's own profile menu; it waits for you to close
+// the window, and the profile it then reads counts as confirmed. Switching
+// profiles is left to you in the window: Couchlog switching them itself
+// went through Amazon's sign-in each time and got refused (HTTP 503).
+func Connect(ctx context.Context, profileDir, sessionPath string, pick bool, status func(string)) error {
 	if status == nil {
 		status = func(string) {}
 	}
@@ -110,8 +120,10 @@ func Connect(ctx context.Context, profileDir, sessionPath string, status func(st
 	if err := os.MkdirAll(profileDir, 0o700); err != nil {
 		return err
 	}
-	if err := takeSession(ctx, bin, profileDir, sessionPath); err == nil {
-		return nil
+	if !pick {
+		if err := takeSession(ctx, bin, profileDir, sessionPath, false); err == nil {
+			return nil
+		}
 	}
 	start := time.Now()
 	win, err := chromium.Open(bin, profileDir, historyPage)
@@ -120,17 +132,23 @@ func Connect(ctx context.Context, profileDir, sessionPath string, status func(st
 	}
 	closed := make(chan struct{})
 	go func() { win.Wait(); close(closed) }()
-	status("Sign in to Prime Video in the window that opened; it closes by itself (up to half a minute)")
+	var signed <-chan struct{}
+	if pick {
+		status("In the window, open Prime's profile menu (top right) and choose the profile used on the TV; its watch history shows. Then close the window.")
+	} else {
+		status("Sign in to Prime Video in the window that opened; it closes by itself (up to half a minute)")
+		signed = signedIn(ctx, profileDir, start, closed)
+	}
 	select {
 	case <-closed:
 	case <-ctx.Done():
 		win.Process.Kill()
 		return ctx.Err()
-	case <-signedIn(ctx, profileDir, start, closed):
+	case <-signed:
 		chromium.Close(win, closed)
 	}
 	status("Reading the session…")
-	err = takeSession(ctx, bin, profileDir, sessionPath)
+	err = takeSession(ctx, bin, profileDir, sessionPath, pick)
 	if errors.Is(err, errNotSignedIn) {
 		return errors.New("prime: the window closed before signing in to Prime Video; try again")
 	}
@@ -141,7 +159,7 @@ var errNotSignedIn = errors.New("prime: not signed in")
 
 // takeSession reads the profile's session and keeps it if the watch
 // history opens with it.
-func takeSession(ctx context.Context, bin, profileDir, sessionPath string) error {
+func takeSession(ctx context.Context, bin, profileDir, sessionPath string, picked bool) error {
 	cookies, err := chromium.ReadCookies(ctx, bin, profileDir, "primevideo.com")
 	if err != nil {
 		return err
@@ -156,12 +174,23 @@ func takeSession(ctx context.Context, bin, profileDir, sessionPath string) error
 	if _, err := c.History(ctx); err != nil && !errors.Is(err, ErrRefused) {
 		return err
 	}
-	now := time.Now()
+	old, _ := LoadSaved(sessionPath)
+	return newSaved(cookies, c, old, picked, time.Now()).Save(sessionPath)
+}
+
+// newSaved is the session to keep: the profile it reads, and whether that
+// profile is confirmed as the TV's: you just chose it in the window, the
+// account has only one, or it is the one you confirmed before.
+func newSaved(cookies map[string]string, c *Client, old *Saved, picked bool, now time.Time) *Saved {
 	saved := &Saved{Cookies: cookies, SavedAt: now, ConnectedAt: now}
-	if old, err := LoadSaved(sessionPath); err == nil {
-		saved.Profile = old.Profile // keep your choice across reconnects
+	if active, profiles, _, ok := c.Last(); ok {
+		saved.Profile, saved.Profiles = active, profiles
+	} else if old != nil { // Amazon refused: keep what it last said
+		saved.Profile, saved.Profiles = old.Profile, old.Profiles
 	}
-	return saved.Save(sessionPath)
+	saved.Confirmed = picked || (len(saved.Profiles) <= 1 && saved.Profile != "") ||
+		(old != nil && old.Confirmed && old.Profile == saved.Profile)
+	return saved
 }
 
 // signedIn closes the channel when the profile's cookie store shows a
@@ -298,7 +327,6 @@ type Viewed struct {
 type Profile struct {
 	ID, Name string
 	Active   bool
-	switchTo string // the link that makes it the session's profile
 }
 
 // page is what the watch-history page says.
@@ -311,7 +339,7 @@ type page struct {
 // profile, newest first. It never switches profiles: every switch goes
 // through Amazon's sign-in and replaces the session's tokens, and doing it
 // every couple of minutes got the session signed out and the page refused
-// (HTTP 503). Pick the profile once with UseProfile.
+// (HTTP 503). You pick the profile in Couchlog's window (Connect, pick).
 func (c *Client) History(ctx context.Context) ([]Viewed, error) {
 	pg, err := c.page(ctx)
 	if err != nil {
@@ -320,54 +348,14 @@ func (c *Client) History(ctx context.Context) ([]Viewed, error) {
 	return pg.history, nil
 }
 
-// UseProfile makes the named profile the session's, once (Settings), and
-// saves the choice and the session's new tokens.
-func (c *Client) UseProfile(ctx context.Context, name string) error {
-	pg, err := c.page(ctx)
-	if err != nil {
-		return err
-	}
-	if !pg.active(name) {
-		var to *Profile
-		for i := range pg.profiles {
-			if pg.profiles[i].Name == name {
-				to = &pg.profiles[i]
-			}
-		}
-		if to == nil || to.switchTo == "" {
-			return fmt.Errorf("prime: the account has no profile %q", name)
-		}
-		if _, err := c.fetch(ctx, to.switchTo, false); err != nil {
-			return fmt.Errorf("prime: switching to profile %s: %w", name, err)
-		}
-		if pg, err = c.page(ctx); err != nil {
-			return err
-		}
-		if !pg.active(name) {
-			return fmt.Errorf("prime: the switch to profile %s did not take", name)
-		}
-	}
-	if c.SessionPath == "" {
-		return nil
-	}
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	s, err := LoadSaved(c.SessionPath)
-	if err != nil {
-		return err
-	}
-	s.Profile = name
-	return s.Save(c.SessionPath)
-}
-
-// SetProfile records the chosen profile in the saved session, with no
-// request: for when the session already reads it.
-func SetProfile(path, name string) error {
+// Confirm records that the profile the session reads is the one used on
+// the TV. No request to Amazon.
+func Confirm(path string) error {
 	s, err := LoadSaved(path)
 	if err != nil {
 		return err
 	}
-	s.Profile = name
+	s.Confirmed = true
 	return s.Save(path)
 }
 
@@ -621,19 +609,7 @@ func findProfiles(v any) []Profile {
 		if a, ok := x["activeProfile"].(map[string]any); ok {
 			out := []Profile{{ID: str(a["id"]), Name: str(a["name"]), Active: true}}
 			for _, o := range list(x["otherProfiles"]) {
-				p := Profile{ID: str(o["id"]), Name: str(o["name"])}
-				if sl, ok := o["switchLink"].(map[string]any); ok {
-					q := url.Values{}
-					if qm, ok := sl["query"].(map[string]any); ok {
-						for k, v := range qm {
-							q.Set(k, str(v))
-						}
-					}
-					if pu := str(sl["partialURL"]); strings.HasPrefix(pu, "/") {
-						p.switchTo = pu + "?" + q.Encode()
-					}
-				}
-				out = append(out, p)
+				out = append(out, Profile{ID: str(o["id"]), Name: str(o["name"])})
 			}
 			return out
 		}

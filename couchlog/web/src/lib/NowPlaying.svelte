@@ -78,7 +78,7 @@
             {#if waitKind === 'netflix' || waitKind === 'lookup'}<div class="ibar"><span></span></div>{/if}
             <p>
               {#if waitKind === 'netflix'}Netflix does not say on the TV what plays: Couchlog reads it from your Netflix activity, which Netflix fills in a few minutes after you start (usually 2–6 min).
-              {:else if waitKind === 'prime'}Prime Video does not say on the TV what plays: Couchlog reads it from your Prime Video watch history, which Prime fills in when you stop or finish.
+              {:else if waitKind === 'prime'}Prime Video does not say on the TV what plays: Couchlog reads it from your Prime Video watch history, which Prime fills in a few minutes after you start. It reads one profile's history: if this never shows, check in Settings that it is the profile used on the TV.
               {:else if waitKind === 'lookup'}Looking up “{session.hint?.title}”{session.hint?.subtitle ? ` · ${session.hint.subtitle}` : ''}.
               {:else if waitKind === 'unsure'}Couchlog is not sure what “{session.hint?.title}” is: pick it and it goes as usual.
               {:else}{session.app.name} does not say what plays: pick it and it goes as usual.{/if}

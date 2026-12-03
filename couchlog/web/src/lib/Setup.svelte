@@ -81,15 +81,14 @@
     clearTimeout(pvTimer)
     if (prime?.connecting) pvTimer = setTimeout(loadPrime, 2000)
   }
-  let pvSwitching = $state('')
-  async function usePrimeProfile(name: string) {
-    pvSwitching = name
-    try { prime = await api.primeProfile(name) } catch (e) { toast((e as Error).message) }
-    finally { pvSwitching = '' }
+  async function connectPrime(pick = false) {
+    try { prime = await api.connectPrime(pick); loadPrime() } catch (e) { toast((e as Error).message) }
   }
-  async function connectPrime() {
-    try { prime = await api.connectPrime(); loadPrime() } catch (e) { toast((e as Error).message) }
+  async function confirmPrime() {
+    try { prime = await api.confirmPrime() } catch (e) { toast((e as Error).message) }
   }
+  const pvProfile = $derived(prime?.reading || prime?.profile || '')
+  const pvMany = $derived((prime?.profiles?.length ?? 0) > 1)
 
   // ---- the assistant's own settings (language, keys, Plex, Netflix, Trakt/Simkl)
   const LANGS: [string, string][] = [['es-MX', 'Español (México)'], ['es-ES', 'Español (España)'], ['en-US', 'English (US)'],
@@ -339,23 +338,34 @@
       <h2><Logo slug="prime" size={26} /> Prime Video {#if prime?.works}<span class="check">✓</span>{/if}</h2>
       <p class="tip">Prime Video on a TV does not say what is playing either. Couchlog reads your account's watch history instead, with a window it opens to sign in. Your password never reaches Couchlog.</p>
       {#if prime}
-        {#if prime.works && !prime.connecting}
-          <p class="ok">✓ Connected{#if prime.reading} · reads the history of <b>{prime.reading}</b>{/if}</p>
-          {#if (prime.profiles?.length ?? 0) > 1}
-            <p class="tip">Each Prime profile has its own history: pick the one used on the TV.</p>
-            <div class="row">
-              {#each prime.profiles ?? [] as name}
-                <button class={name === prime.reading ? 'primary' : 'ghost'} disabled={!!pvSwitching || name === prime.reading} onclick={() => usePrimeProfile(name)}>{pvSwitching === name ? 'Switching…' : name}</button>
-              {/each}
+        {#if prime.connecting}
+          <p class="tip">{prime.message || 'Opening Prime Video…'}</p>
+        {:else if prime.saved}
+          {#if prime.works}<p class="ok">✓ Connected{#if pvProfile} · reads the history of <b>{pvProfile}</b>{/if}</p>
+          {:else if prime.error}<p class="warn">{prime.error}</p>{/if}
+          {#if pvMany && pvProfile && !prime.confirmed}
+            <div class="ask">
+              <p><b>Which Prime profile is used on the TV?</b> Each profile has its own history, and Couchlog reads one: now <b>{pvProfile}</b>. If the TV uses another, what you watch there is never found.</p>
+              <div class="row">
+                <button class="primary" onclick={confirmPrime}>Yes, the TV uses {pvProfile}</button>
+                <button class="ghost" onclick={() => connectPrime(true)}>Choose another profile</button>
+              </div>
             </div>
           {/if}
-        {:else if prime.connecting}
-          <p class="tip">{prime.message || 'Opening Prime Video…'}</p>
+          {#if prime.unmatched > 0 && pvProfile}
+            <p class="warn">{prime.unmatched === 1 ? 'A Prime viewing' : `${prime.unmatched} Prime viewings`} on the TV {prime.unmatched === 1 ? 'is' : 'are'} not in <b>{pvProfile}</b>'s history. If the TV uses another profile, choose it.</p>
+          {/if}
+          {#if pvMany}<p class="tip">Profiles on this account: {prime.profiles?.join(', ')}.</p>{/if}
         {:else if prime.error}
           <p class="warn">{prime.error}</p>
         {/if}
         <div class="row">
-          <button class="primary" onclick={connectPrime} disabled={prime.connecting}>{prime.works ? 'Connect again' : 'Connect Prime Video'}</button>
+          {#if !prime.saved}
+            <button class="primary" onclick={() => connectPrime()} disabled={prime.connecting}>Connect Prime Video</button>
+          {:else}
+            {#if pvMany && (prime.confirmed || prime.unmatched > 0)}<button class="ghost" onclick={() => connectPrime(true)} disabled={prime.connecting}>Choose another profile</button>{/if}
+            <button class="ghost" onclick={() => connectPrime()} disabled={prime.connecting}>Connect again</button>
+          {/if}
         </div>
       {/if}
     </div>
@@ -459,6 +469,8 @@
   .warn { margin: 0; color: var(--accent); font-size: 14px; }
   .note { padding: 14px 16px; border-radius: 12px; background: #1b1810; border: 1px solid #3a3018; font-size: 14px; color: #e6dcc2; line-height: 1.5; }
   .note p { margin: 0; } .note p + p { margin-top: 8px; }
+  .ask { display: flex; flex-direction: column; gap: 12px; padding: 14px 16px; border-radius: 12px; background: #1b1810; border: 1px solid #3a3018; }
+  .ask p { margin: 0; font-size: 14px; color: #e6dcc2; line-height: 1.5; }
   .row { display: flex; flex-wrap: wrap; gap: 10px; }
   .primary { min-height: 42px; padding: 0 18px; border-radius: 11px; border: 0; background: var(--accent); color: #0e0f12; font-weight: 700; font-size: 14px; }
   .primary:disabled { opacity: 0.55; cursor: default; }

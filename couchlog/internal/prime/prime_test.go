@@ -93,27 +93,65 @@ func TestHistoryReadsOnlyTheSessionsProfile(t *testing.T) {
 	}
 }
 
-// The switch replaces the session token: it must be saved, or the next
+// Amazon renews the session token: the renewal must be saved, or the next
 // start reads with a token Amazon has already dropped (signed out).
-func TestUseProfileSwitchesOnceAndKeepsTheNewToken(t *testing.T) {
-	srv, _, _ := fakeAmazon(t)
+func TestRenewedTokenIsSaved(t *testing.T) {
+	token := "x"
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if c, err := r.Cookie("at-main-av"); err != nil || c.Value != token {
+			http.Redirect(w, r, "/ap/signin", http.StatusFound)
+			return
+		}
+		if r.URL.Path == "/settings/watch-history" {
+			token = "y"
+			http.SetCookie(w, &http.Cookie{Name: "at-main-av", Value: token, Path: "/"})
+			w.Write([]byte(pageFor("Eduardo", "Patricia", eduardo)))
+		}
+	}))
+	defer srv.Close()
 	path := savedSession(t)
 	c := &Client{BaseURL: srv.URL, Cookies: SessionCookies(path), SessionPath: path}
-	if err := c.UseProfile(context.Background(), "Eduardo"); err != nil {
+	if _, err := c.History(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	s, err := LoadSaved(path)
-	if err != nil || s.Profile != "Eduardo" || s.Cookies["at-main-av"] != "y" {
-		t.Fatalf("%+v %v", s, err)
+	if s, _ := LoadSaved(path); s.Cookies["at-main-av"] != "y" {
+		t.Fatalf("renewal not saved: %+v", s)
 	}
-	// a fresh client (a restart) reads Eduardo's history with the saved token
 	c2 := &Client{BaseURL: srv.URL, Cookies: SessionCookies(path), SessionPath: path}
-	h, err := c2.History(context.Background())
-	if err != nil || len(h) != 1 || h[0].Profile != "Eduardo" {
-		t.Fatalf("%+v %v", h, err)
+	if h, err := c2.History(context.Background()); err != nil || len(h) != 1 || h[0].Profile != "Eduardo" {
+		t.Fatalf("after a restart: %+v %v", h, err)
 	}
-	if err := c2.UseProfile(context.Background(), "Nadie"); err == nil {
-		t.Error("an unknown profile")
+}
+
+// With several profiles nobody has confirmed, the dashboard asks which
+// one the TV uses; choosing it in the window, a lone profile or the same
+// one confirmed before count as confirmed.
+func TestWhenTheProfileIsConfirmed(t *testing.T) {
+	srv, _, _ := fakeAmazon(t)
+	read := func() *Client {
+		c := &Client{BaseURL: srv.URL, Cookies: func() (map[string]string, error) { return map[string]string{"at-main-av": "x"}, nil }}
+		if _, err := c.History(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		return c
+	}
+	now := time.Now()
+	s := newSaved(nil, read(), nil, false, now)
+	if s.Profile != "Patricia" || len(s.Profiles) != 2 || s.Confirmed {
+		t.Fatalf("two profiles, none chosen: %+v", s)
+	}
+	if s := newSaved(nil, read(), nil, true, now); !s.Confirmed {
+		t.Error("chosen in the window")
+	}
+	if s := newSaved(nil, read(), &Saved{Profile: "Patricia", Confirmed: true}, false, now); !s.Confirmed {
+		t.Error("reconnect on the profile you confirmed")
+	}
+	if s := newSaved(nil, read(), &Saved{Profile: "Eduardo", Confirmed: true}, false, now); s.Confirmed {
+		t.Error("reconnect landed on another profile: ask again")
+	}
+	refused := &Client{} // nothing read: keep what was known
+	if s := newSaved(nil, refused, &Saved{Profile: "Eduardo", Profiles: []string{"Eduardo", "Patricia"}, Confirmed: true}, false, now); s.Profile != "Eduardo" || !s.Confirmed {
+		t.Errorf("Amazon refused at connect: %+v", s)
 	}
 }
 
