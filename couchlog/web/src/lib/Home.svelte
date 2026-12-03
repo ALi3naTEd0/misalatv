@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import { api, type ForYou as Pick, type Insights, type News as Fresh, type UpNext as Next } from './api'
-  import { confirmGuess, identify, setHidden } from './actions'
+  import { confirmGuess, identify, notMine, setHidden } from './actions'
   import { clock } from './clock.svelte'
   import { serviceColor } from './colors'
   import { hrs, minutes, time, titleOf } from './format'
@@ -68,6 +68,8 @@
                 {#if s.items.some(i => i.guessed)}
                   {@const g = s.items.find(i => i.guessed)!}
                   {s.app.name} didn't say which episode: S{g.season} · E{g.episode} is a guess from your progress
+                {:else if s.not_in_profile}
+                  {time(s.started_at)} · {minutes(s.played_secs)} · not in your {s.not_in_profile} profile: probably someone else's
                 {:else if !s.items.length}
                   {s.app.name} · {time(s.started_at)} · {minutes(s.played_secs)} · not identified
                 {:else}
@@ -78,10 +80,13 @@
                 {#if s.items.some(i => i.guessed)}
                   <button class="yes" onclick={() => confirmGuess(s)}>Yes, send it</button>
                   <button class="no" onclick={() => identify(s)}>Change</button>
+                {:else if s.not_in_profile}
+                  <button class="yes" onclick={() => notMine(s)}>Not mine</button>
+                  <button class="no" onclick={() => identify(s)}>It was me</button>
                 {:else}
                   <button class="yes" onclick={() => identify(s)}>{s.items.length ? 'Change' : 'Identify'}</button>
                 {/if}
-                {#if !s.items.some(i => i.guessed)}<button class="no" onclick={() => setHidden(s, true)}>Hide</button>{/if}
+                {#if !s.items.some(i => i.guessed) && !s.not_in_profile}<button class="no" onclick={() => setHidden(s, true)}>Hide</button>{/if}
               </div>
             </div>
           {/each}

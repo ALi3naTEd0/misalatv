@@ -53,6 +53,8 @@ export interface Session {
   auto_next_from?: number
   /** Not recorded but read live from a source ("plex", id 0): cannot be identified or hidden. */
   live?: string
+  /** The service whose profile history was read after this ended without it: probably someone else's. */
+  not_in_profile?: string
   paused?: boolean
 }
 

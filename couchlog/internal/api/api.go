@@ -52,6 +52,12 @@ type API struct {
 	// "show:2"), from before Couchlog recorded; nil = none.
 	Seen func(ctx context.Context) map[string]bool
 
+	// ProfileRead says which profile history an app's sessions are matched
+	// against ("Netflix", "Prime Video") and when it was last read; "" =
+	// none. A session that ended well before that read and is still not
+	// identified is not in your profile: probably someone else's.
+	ProfileRead func(appID string) (service string, at time.Time)
+
 	fy forYouCache // suggestions, computed at most every few hours
 }
 

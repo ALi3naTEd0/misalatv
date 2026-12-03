@@ -37,6 +37,10 @@ type Session struct {
 	// source: "plex". It cannot be identified or hidden; the source knows it.
 	Live   string `json:"live,omitempty"`
 	Paused bool   `json:"paused,omitempty"`
+	// NotInProfile names the service whose profile history was read after
+	// this session ended without it showing up: probably someone else
+	// watched, on another profile.
+	NotInProfile string `json:"not_in_profile,omitempty"`
 }
 
 // App is the app that played it.
@@ -134,6 +138,9 @@ func (a *API) view(ctx context.Context, s *model.Session, devs map[int64]store.D
 		}
 		v.Items = append(v.Items, iv)
 	}
+	if len(items) == 0 && a.notInProfile(s) {
+		v.NotInProfile, _ = a.ProfileRead(s.App.ID)
+	}
 	// Progress and the end time follow the last item: on autoplay splits and
 	// multi-episode sessions, it is the one playing.
 	if n := len(v.Items); n > 0 && v.Items[n-1].RuntimeMin > 0 {
@@ -152,6 +159,22 @@ func (a *API) view(ctx context.Context, s *model.Session, devs map[int64]store.D
 		}
 	}
 	return v, nil
+}
+
+// notInProfile: a closed, unidentified session of some length, from the last
+// week, that a read of the profile's history well after it ended did not
+// match. (Netflix and Prime list a title a few minutes in.)
+func (a *API) notInProfile(s *model.Session) bool {
+	if a.ProfileRead == nil || s.ID == 0 || s.Open || s.Hidden != model.Shown || s.EndedAt == nil ||
+		s.Played < 5*time.Minute || a.now().Sub(*s.EndedAt) > 7*24*time.Hour {
+		return false
+	}
+	svc, at := a.ProfileRead(s.App.ID)
+	last := s.LastPlayAt
+	if last.IsZero() {
+		last = *s.EndedAt
+	}
+	return svc != "" && last.Before(at.Add(-15*time.Minute))
 }
 
 func secs(d *time.Duration) *int {

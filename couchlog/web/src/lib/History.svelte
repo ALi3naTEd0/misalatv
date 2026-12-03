@@ -59,6 +59,7 @@
     if (s.hidden === 'ignored') return { text: 'Hidden by you', tone: 'muted' }
     const g = s.items.find(i => i.guessed)
     if (g) return { text: `Guessed from your progress: confirm S${g.season} E${g.episode} (menu → Change) to send it`, tone: 'warn' }
+    if (s.not_in_profile) return { text: `Not in your ${s.not_in_profile} profile: probably someone else's (menu → Not mine)`, tone: 'warn' }
     if (!s.items.length && s.hint?.title) return { text: `The app said “${s.hint.title}”${s.hint.subtitle ? ` · ${s.hint.subtitle}` : ''}`, tone: 'warn' }
     if (!s.items.length) return { text: 'The app did not say what it was', tone: 'warn' }
     // why it was not sent, once per distinct reason ("Watched 46%…" is the same for Trakt and Simkl)

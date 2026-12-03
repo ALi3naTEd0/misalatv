@@ -56,6 +56,7 @@ type Server struct {
 	splitDone map[string]bool // Netflix splits already made (session/entry)
 	nfTried   map[int64]int   // closed Netflix sessions already looked up by bookmark
 	nf        *netflix.Client // the Netflix connection, when Netflix is on
+	nfRead    time.Time       // when the Netflix viewing activity was last read
 	trackers  []deviceTracker // one per TV or box, guarded by mu
 	runCtx    context.Context
 	wg        *sync.WaitGroup
@@ -573,6 +574,9 @@ func (s *Server) IdentifyNetflix(ctx context.Context, c *netflix.Client) (int, e
 	if err != nil {
 		return 0, err
 	}
+	s.mu.Lock()
+	s.nfRead = time.Now()
+	s.mu.Unlock()
 	n := s.splitNetflix(ctx, c, viewed)
 	used := map[int64]bool{}
 	identify := func(pairs []netflix.Pair, by string) error {
@@ -711,6 +715,34 @@ type primeState struct {
 	err       error
 	waitUntil time.Time // Amazon refused: no requests before this
 	refusals  int       // in a row: the wait grows 10, 20, 30 min
+	confirmed bool      // the profile read is the TV's (you said so, or the only one)
+}
+
+// profileRead is the profile history an app's sessions are matched against
+// and when it was last read. Prime counts only once its profile is known to
+// be the TV's: read from the wrong one, nothing would match, and the Prime
+// setup says so instead.
+func (s *Server) profileRead(appID string) (string, time.Time) {
+	switch {
+	case slices.Contains(netflix.Apps, appID):
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		if s.nf == nil || s.nfRead.IsZero() {
+			return "", time.Time{}
+		}
+		return "Netflix", s.nfRead
+	case slices.Contains(prime.Apps, appID):
+		s.pv.mu.Lock()
+		c, ok := s.pv.client, s.pv.confirmed
+		s.pv.mu.Unlock()
+		if c == nil || !ok {
+			return "", time.Time{}
+		}
+		if _, _, at, read := c.Last(); read {
+			return "Prime Video", at
+		}
+	}
+	return "", time.Time{}
 }
 
 // primeClient is the client for the saved session, made again when you
@@ -723,6 +755,7 @@ func (s *Server) primeClient() *prime.Client {
 	}
 	s.pv.mu.Lock()
 	defer s.pv.mu.Unlock()
+	s.pv.confirmed = saved.Confirmed
 	if s.pv.client == nil || !saved.ConnectedAt.Equal(s.pv.connected) {
 		s.pv.client = &prime.Client{Cookies: prime.SessionCookies(path), SessionPath: path}
 		// The wait after a refusal outlives a restart (connecting again saves
@@ -939,6 +972,7 @@ func (s *Server) serveHTTP(ctx context.Context, wg *sync.WaitGroup, addr string)
 		StartSignIn: s.StartSignIn, SignInStatus: s.SignInStatus, SignOut: s.SignOut}
 	a.Setup = api.SetupHooks{Needed: s.SetupNeeded, State: s.SetupState, Apply: s.ApplySetup}
 	a.LiveExtra = s.PlexSessions
+	a.ProfileRead = s.profileRead
 	if len(s.Config.Sinks) > 0 {
 		sinks, _ := deliver.Sinks(s.Config) // their errors are logged where they send
 		a.Seen = func(ctx context.Context) map[string]bool {
