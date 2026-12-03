@@ -82,3 +82,29 @@ func TestPaceOutlivesARestart(t *testing.T) {
 		t.Errorf("after a restart: %v, want ErrTooSoon", err)
 	}
 }
+
+// Connecting checks the session by reading the history, and Amazon rotates
+// the token in that answer: the session kept has the new one, and counts the
+// check as the last read.
+func TestConnectKeepsTheTokenOfItsCheck(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.SetCookie(w, &http.Cookie{Name: "session-token", Value: "after-check", Path: "/"})
+		w.Write([]byte(pageFor("Eduardo", "Patricia", eduardo)))
+	}))
+	defer srv.Close()
+	browser := map[string]string{"at-main-av": "x", "session-token": "before-check"}
+	c := &Client{BaseURL: srv.URL, Cookies: func() (map[string]string, error) { return browser, nil }}
+	if _, err := c.History(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	s := newSaved(c.current(browser), c, nil, false, time.Now())
+	if s.Cookies["session-token"] != "after-check" || s.Cookies["at-main-av"] != "x" {
+		t.Errorf("kept %v", s.Cookies)
+	}
+	if s.LastRead.IsZero() {
+		t.Error("the check is not counted as a read")
+	}
+	if browser["session-token"] != "before-check" {
+		t.Error("changed the browser's map")
+	}
+}

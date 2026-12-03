@@ -193,14 +193,34 @@ func takeSession(ctx context.Context, bin, profileDir, sessionPath string, picke
 		return err
 	}
 	old, _ := LoadSaved(sessionPath)
-	return newSaved(cookies, c, old, picked, time.Now()).Save(sessionPath)
+	return newSaved(c.current(cookies), c, old, picked, time.Now()).Save(sessionPath)
+}
+
+// current is cookies with what Amazon renewed or deleted in this client's
+// answers: the tokens it replaced must never be saved (it signs a session
+// out when an old one comes back).
+func (c *Client) current(cookies map[string]string) map[string]string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	out := make(map[string]string, len(cookies))
+	for k, v := range cookies {
+		out[k] = v
+	}
+	for k, v := range c.fresh {
+		out[k] = v
+	}
+	for k := range c.gone {
+		delete(out, k)
+	}
+	return out
 }
 
 // newSaved is the session to keep: the profile it reads, and whether that
 // profile is confirmed as the TV's: you just chose it in the window, the
 // account has only one, or it is the one you confirmed before.
 func newSaved(cookies map[string]string, c *Client, old *Saved, picked bool, now time.Time) *Saved {
-	saved := &Saved{Cookies: cookies, SavedAt: now, ConnectedAt: now}
+	// LastRead: the check just read the history, so the loop waits MinGap.
+	saved := &Saved{Cookies: cookies, SavedAt: now, ConnectedAt: now, LastRead: now}
 	if active, profiles, _, ok := c.Last(); ok {
 		saved.Profile, saved.Profiles = active, profiles
 	} else if old != nil { // Amazon refused: keep what it last said
@@ -211,9 +231,6 @@ func newSaved(cookies map[string]string, c *Client, old *Saved, picked bool, now
 	return saved
 }
 
-// signedIn closes the channel when the profile's cookie store shows a
-// sign-in made after start. Chrome writes cookies to disk in batches
-// (about every 30 s), so this can lag the sign-in a little.
 // signInCookie is a cookie Amazon sets when signing in: at-*-av, or
 // x-main*-av. Chrome keeps a cookie's creation time when it is overwritten,
 // so on 2026-12-03 a sign-in renewed at-main-av without a new creation time
@@ -222,6 +239,9 @@ func signInCookie(name string) bool {
 	return strings.HasSuffix(name, "-av") && (strings.HasPrefix(name, "at-") || strings.HasPrefix(name, "x-main"))
 }
 
+// signedIn closes the channel when the profile's cookie store shows a
+// sign-in made after start. Chrome writes cookies to disk in batches
+// (about every 30 s), so this can lag the sign-in a little.
 func signedIn(ctx context.Context, profileDir string, start time.Time, stop <-chan struct{}) <-chan struct{} {
 	done := make(chan struct{})
 	go func() {
