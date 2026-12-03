@@ -91,3 +91,42 @@ func TestProgressNeedsARealRuntimeAndPosition(t *testing.T) {
 		t.Fatal("no position, no progress")
 	}
 }
+
+// flakyLive is a destination whose first start fails, like Simkl's TLS
+// handshake timing out.
+type flakyLive struct {
+	fakeLive
+	name  string
+	fails int
+}
+
+func (f *flakyLive) Name() string { return f.name }
+func (f *flakyLive) Scrobble(ctx context.Context, action string, it model.Item, p float64) (bool, error) {
+	if action == "start" && f.fails > 0 {
+		f.fails--
+		f.calls = append(f.calls, "fail "+action)
+		return false, fmt.Errorf("TLS handshake timeout")
+	}
+	return f.fakeLive.Scrobble(ctx, action, it, p)
+}
+
+func TestScrobblerRetriesAFailedStart(t *testing.T) {
+	ctx := context.Background()
+	trakt := &fakeLive{}
+	simkl := &flakyLive{name: "simkl", fails: 1}
+	sc := &scrobbler{sinks: []sink.Live{trakt, simkl}, threshold: 80, log: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	t0 := time.Date(2026, 12, 2, 21, 0, 0, 0, time.UTC)
+	a := ep(1, "A")
+	tv := func(progress float64) []play {
+		return []play{{device: "tv:box", session: 121, item: a, state: model.StatePlaying, progress: progress}}
+	}
+	sc.update(ctx, tv(19), t0)
+	sc.update(ctx, tv(19.2), t0.Add(5*time.Second)) // retried for Simkl only
+	sc.update(ctx, tv(19.4), t0.Add(10*time.Second))
+	if got := strings.Join(trakt.calls, "|"); got != "start A 19" {
+		t.Errorf("trakt: %s", got)
+	}
+	if got := strings.Join(simkl.calls, "|"); got != "fail start|start A 19" {
+		t.Errorf("simkl: %s", got)
+	}
+}

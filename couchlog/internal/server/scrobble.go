@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"maps"
 	"math"
 	"slices"
 	"sync"
@@ -37,6 +38,9 @@ type livePlay struct {
 	progress float64 // percent
 	at       time.Time
 	started  bool // a start was sent: a stop is owed
+	// retry: destinations whose start failed (a network hiccup); it is
+	// sent to them again on the next pass while this keeps playing.
+	retry map[string]bool
 }
 
 // play is what one device is doing now.
@@ -82,6 +86,8 @@ func (sc *scrobbler) update(ctx context.Context, now []play, at time.Time) {
 	type call struct {
 		action string
 		p      livePlay
+		device string
+		only   map[string]bool // nil = every destination
 	}
 	var calls []call
 	var unfollow []int64 // after their stop is sent
@@ -91,7 +97,7 @@ func (sc *scrobbler) update(ctx context.Context, now []play, at time.Time) {
 		prev := sc.plays[p.device]
 		if prev != nil && prev.key != p.key() { // new content on that device
 			if prev.started {
-				calls = append(calls, call{"stop", *prev})
+				calls = append(calls, call{action: "stop", p: *prev, device: p.device})
 			}
 			unfollow = append(unfollow, prev.session)
 			prev = nil
@@ -104,7 +110,7 @@ func (sc *scrobbler) update(ctx context.Context, now []play, at time.Time) {
 			}
 			if p.state == model.StatePlaying {
 				prev.started = true
-				calls = append(calls, call{"start", *prev})
+				calls = append(calls, call{action: "start", p: *prev, device: p.device})
 			}
 			continue
 		}
@@ -118,10 +124,12 @@ func (sc *scrobbler) update(ctx context.Context, now []play, at time.Time) {
 		switch {
 		case p.state == model.StatePlaying && (was != model.StatePlaying || seek):
 			prev.started = true
-			calls = append(calls, call{"start", *prev})
+			calls = append(calls, call{action: "start", p: *prev, device: p.device})
 		case p.state == model.StatePaused && was == model.StatePlaying && p.progress < 80:
 			// past 80 % the services only take a stop: the pause waits
-			calls = append(calls, call{"pause", *prev})
+			calls = append(calls, call{action: "pause", p: *prev, device: p.device})
+		case p.state == model.StatePlaying && len(prev.retry) > 0:
+			calls = append(calls, call{action: "start", p: *prev, device: p.device, only: maps.Clone(prev.retry)})
 		}
 	}
 	for dev, prev := range sc.plays { // stopped, or the device went idle
@@ -129,7 +137,7 @@ func (sc *scrobbler) update(ctx context.Context, now []play, at time.Time) {
 			continue
 		}
 		if prev.started {
-			calls = append(calls, call{"stop", *prev})
+			calls = append(calls, call{action: "stop", p: *prev, device: dev})
 		}
 		unfollow = append(unfollow, prev.session)
 		delete(sc.plays, dev)
@@ -153,7 +161,13 @@ func (sc *scrobbler) update(ctx context.Context, now []play, at time.Time) {
 			progress = math.Min(progress, 79)
 		}
 		for _, sk := range sc.sinks {
+			if c.only != nil && !c.only[sk.Name()] {
+				continue
+			}
 			watched, err := sk.Scrobble(ctx, c.action, c.p.item, progress)
+			if c.action == "start" {
+				sc.noteStart(c.device, c.p.key, sk.Name(), err == nil)
+			}
 			switch {
 			case err != nil:
 				sc.log.Warn("scrobble", "to", sk.Name(), "action", c.action, "title", c.p.item.Title, "err", err)
@@ -168,6 +182,25 @@ func (sc *scrobbler) update(ctx context.Context, now []play, at time.Time) {
 			}
 		}
 	}
+}
+
+// noteStart remembers a destination whose start failed, to send it again,
+// and forgets it once one goes through.
+func (sc *scrobbler) noteStart(device, key, sinkName string, ok bool) {
+	sc.mu.Lock()
+	defer sc.mu.Unlock()
+	lp := sc.plays[device]
+	if lp == nil || lp.key != key {
+		return
+	}
+	if ok {
+		delete(lp.retry, sinkName)
+		return
+	}
+	if lp.retry == nil {
+		lp.retry = map[string]bool{}
+	}
+	lp.retry[sinkName] = true
 }
 
 // scrobbleLoop tells the live destinations what plays, every 5 seconds.
