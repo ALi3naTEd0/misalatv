@@ -63,6 +63,7 @@ type Server struct {
 	ConfigPath string
 	connect    connectState // Connect Netflix from the dashboard
 	primeConn  connectState // Connect Prime Video from the dashboard
+	pv         primeState   // the Prime Video session and what it last said
 	signIns    signIns      // Trakt / Simkl sign-ins from the dashboard
 	discord    *presence.Runner
 	// Restart makes Run return so the command starts again with the saved
@@ -586,18 +587,70 @@ func (s *Server) IdentifyNetflix(ctx context.Context, c *netflix.Client) (int, e
 	return n, nil
 }
 
+// primeState is the one Prime Video client Couchlog uses (its cookie
+// jar carries Amazon's renewals between requests) and what Amazon last
+// said, so the dashboard does not ask Amazon every time it looks.
+type primeState struct {
+	mu        sync.Mutex
+	client    *prime.Client
+	connected time.Time // the saved session's ConnectedAt the client was made for
+	checked   time.Time
+	active    string
+	profiles  []string
+	err       error
+	waitUntil time.Time // Amazon refused: no requests before this
+}
+
+// primeClient is the client for the saved session, made again when you
+// connect again; nil when Prime Video is not connected.
+func (s *Server) primeClient() *prime.Client {
+	path := prime.SessionPath(s.DataDir)
+	saved, err := prime.LoadSaved(path)
+	if err != nil {
+		return nil
+	}
+	s.pv.mu.Lock()
+	defer s.pv.mu.Unlock()
+	if s.pv.client == nil || !saved.ConnectedAt.Equal(s.pv.connected) {
+		s.pv.client = &prime.Client{Cookies: prime.SessionCookies(path), SessionPath: path}
+		s.pv.connected, s.pv.err, s.pv.checked, s.pv.waitUntil = saved.ConnectedAt, nil, time.Time{}, time.Time{}
+	}
+	return s.pv.client
+}
+
+// primeAllowed says whether asking Amazon now is wise: not after it signed
+// the session out (until you connect again), nor while it refuses.
+func (s *Server) primeAllowed() bool {
+	s.pv.mu.Lock()
+	defer s.pv.mu.Unlock()
+	return !errors.Is(s.pv.err, prime.ErrSignedOut) && time.Now().After(s.pv.waitUntil)
+}
+
+// primeNote keeps what a request to Amazon said.
+func (s *Server) primeNote(err error) {
+	s.pv.mu.Lock()
+	defer s.pv.mu.Unlock()
+	s.pv.err = err
+	if errors.Is(err, prime.ErrRefused) {
+		s.pv.waitUntil = time.Now().Add(30 * time.Minute)
+	}
+}
+
 // primeLoop identifies Prime Video sessions from the account's watch
 // history every two minutes, asking Amazon only while Prime Video is
-// connected and some session from the last week waits.
+// connected, some session from the last week waits and Amazon has not
+// refused or signed the session out.
 func (s *Server) primeLoop(ctx context.Context) {
-	path := prime.SessionPath(s.DataDir)
-	c := &prime.Client{Cookies: prime.SessionCookies(path), SessionPath: path}
 	for {
-		if _, err := prime.LoadSaved(path); err == nil {
-			if n, err := s.IdentifyPrime(ctx, c); err != nil {
+		if c := s.primeClient(); c != nil && s.primeAllowed() {
+			n, err := s.IdentifyPrime(ctx, c)
+			if err != nil {
 				s.Log.Warn("Prime Video", "err", err)
 			} else if n > 0 {
 				s.Log.Info("Prime Video sessions identified", "count", n)
+			}
+			if err == nil || errors.Is(err, prime.ErrSignedOut) || errors.Is(err, prime.ErrRefused) {
+				s.primeNote(err)
 			}
 		}
 		select {
@@ -618,10 +671,7 @@ func (s *Server) IdentifyPrime(ctx context.Context, c *prime.Client) (int, error
 	}
 	viewed, err := c.History(ctx)
 	if err != nil {
-		if len(viewed) == 0 {
-			return 0, err
-		}
-		s.Log.Warn("Prime Video", "err", err) // a profile could not be read; the rest still counts
+		return 0, err
 	}
 	n := 0
 	for _, p := range prime.Match(pending, viewed, time.Now()) {
@@ -730,7 +780,7 @@ func (s *Server) serveHTTP(ctx context.Context, wg *sync.WaitGroup, addr string)
 		Presence: s.Config.Presence, Log: s.Log.With("part", "api")}
 	a.Devices = api.DeviceHooks{States: s.DeviceStates, Scan: s.Scan, Add: s.AddDevice,
 		ConnectNetflix: s.ConnectNetflix, NetflixStatus: s.NetflixStatus,
-		ConnectPrime: s.ConnectPrime, PrimeStatus: s.PrimeStatus,
+		ConnectPrime: s.ConnectPrime, PrimeStatus: s.PrimeStatus, PrimeProfile: s.UsePrimeProfile,
 		StartSignIn: s.StartSignIn, SignInStatus: s.SignInStatus, SignOut: s.SignOut}
 	a.Setup = api.SetupHooks{Needed: s.SetupNeeded, State: s.SetupState, Apply: s.ApplySetup}
 	a.LiveExtra = s.PlexSessions

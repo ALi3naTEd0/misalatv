@@ -34,6 +34,12 @@ var Apps = []string{"com.amazon.amazonvideo.livingroom", "amazon", "primevideo"}
 type Saved struct {
 	Cookies map[string]string `json:"cookies"`
 	SavedAt time.Time         `json:"saved_at"`
+	// ConnectedAt changes only when you connect again (SavedAt also moves
+	// with every renewal), so a running loop knows to start over.
+	ConnectedAt time.Time `json:"connected_at"`
+	// Profile is the Prime profile whose history Couchlog reads (the one
+	// used on the TV); "" = whichever the session opened.
+	Profile string `json:"profile,omitempty"`
 }
 
 // SessionPath is where the saved session lives, in Couchlog's folder.
@@ -144,10 +150,18 @@ func takeSession(ctx context.Context, bin, profileDir, sessionPath string) error
 		return errNotSignedIn
 	}
 	c := &Client{Cookies: func() (map[string]string, error) { return cookies, nil }}
-	if _, err := c.History(ctx); err != nil {
+	// Signed in but Amazon refusing for now (HTTP 503): keep the session
+	// anyway; the loop asks again later. Opening the window again would
+	// not help.
+	if _, err := c.History(ctx); err != nil && !errors.Is(err, ErrRefused) {
 		return err
 	}
-	return (&Saved{Cookies: cookies, SavedAt: time.Now()}).Save(sessionPath)
+	now := time.Now()
+	saved := &Saved{Cookies: cookies, SavedAt: now, ConnectedAt: now}
+	if old, err := LoadSaved(sessionPath); err == nil {
+		saved.Profile = old.Profile // keep your choice across reconnects
+	}
+	return saved.Save(sessionPath)
 }
 
 // signedIn closes the channel when the profile's cookie store shows a
@@ -188,8 +202,36 @@ type Client struct {
 	BaseURL     string // "" = https://www.primevideo.com (tests override)
 	HTTP        *http.Client
 
-	mu  sync.Mutex
-	jar http.CookieJar
+	mu    sync.Mutex
+	jar   http.CookieJar
+	fresh map[string]string // every cookie Amazon set, on any of its hosts
+}
+
+// recordingJar is a cookie jar that also notes every cookie set on a
+// primevideo.com host. The profile switch goes through na.primevideo.com,
+// which issues the new tokens; a jar read back only for www would miss
+// them and save tokens Amazon has already replaced (signed out an hour
+// later).
+type recordingJar struct {
+	http.CookieJar
+	c *Client
+}
+
+func (j recordingJar) SetCookies(u *url.URL, cs []*http.Cookie) {
+	j.CookieJar.SetCookies(u, cs)
+	if b, _ := url.Parse(j.c.base()); !strings.HasSuffix(u.Hostname(), "primevideo.com") && u.Hostname() != b.Hostname() {
+		return
+	}
+	j.c.mu.Lock()
+	defer j.c.mu.Unlock()
+	if j.c.fresh == nil {
+		j.c.fresh = map[string]string{}
+	}
+	for _, k := range cs {
+		if k.Value != "" && k.Value != `""` && k.MaxAge >= 0 {
+			j.c.fresh[k.Name] = k.Value
+		}
+	}
 }
 
 // SessionCookies reads the cookies of the saved session.
@@ -208,6 +250,10 @@ var ErrNotConnected = errors.New("prime: Prime Video is not connected")
 
 // ErrSignedOut means Amazon no longer takes the saved session.
 var ErrSignedOut = errors.New("prime: the saved Prime Video session no longer works: connect again")
+
+// ErrRefused means Amazon turned the request away (too many, or it took it
+// for a robot): wait a good while before asking again.
+var ErrRefused = errors.New("prime: Amazon refused the request for now")
 
 // Viewed is one title of the watch history: a movie, or one episode.
 type Viewed struct {
@@ -233,37 +279,82 @@ type page struct {
 	profiles []Profile
 }
 
-// History reads the latest page of the watch history of every profile of
-// the account, newest first within each. Profiles are switched only in
-// Couchlog's own session: the TV and your browsers are not touched.
+// History reads the latest page of the watch history of the session's
+// profile, newest first. It never switches profiles: every switch goes
+// through Amazon's sign-in and replaces the session's tokens, and doing it
+// every couple of minutes got the session signed out and the page refused
+// (HTTP 503). Pick the profile once with UseProfile.
 func (c *Client) History(ctx context.Context) ([]Viewed, error) {
 	pg, err := c.page(ctx)
 	if err != nil {
 		return nil, err
 	}
-	out := pg.history
-	var errs []error
-	for _, p := range pg.profiles {
-		if p.Active || p.switchTo == "" {
-			continue
-		}
-		if _, err := c.fetch(ctx, p.switchTo, false); err != nil {
-			errs = append(errs, fmt.Errorf("prime: switching to profile %s: %w", p.Name, err))
-			continue
-		}
-		other, err := c.page(ctx)
-		if err != nil {
-			errs = append(errs, fmt.Errorf("prime: profile %s: %w", p.Name, err))
-			continue
-		}
-		if !other.active(p.Name) {
-			errs = append(errs, fmt.Errorf("prime: the switch to profile %s did not take", p.Name))
-			continue
-		}
-		out = append(out, other.history...)
+	return pg.history, nil
+}
+
+// UseProfile makes the named profile the session's, once (Settings), and
+// saves the choice and the session's new tokens.
+func (c *Client) UseProfile(ctx context.Context, name string) error {
+	pg, err := c.page(ctx)
+	if err != nil {
+		return err
 	}
-	// what was read is still good: the caller uses it and reports the rest
-	return out, errors.Join(errs...)
+	if !pg.active(name) {
+		var to *Profile
+		for i := range pg.profiles {
+			if pg.profiles[i].Name == name {
+				to = &pg.profiles[i]
+			}
+		}
+		if to == nil || to.switchTo == "" {
+			return fmt.Errorf("prime: the account has no profile %q", name)
+		}
+		if _, err := c.fetch(ctx, to.switchTo, false); err != nil {
+			return fmt.Errorf("prime: switching to profile %s: %w", name, err)
+		}
+		if pg, err = c.page(ctx); err != nil {
+			return err
+		}
+		if !pg.active(name) {
+			return fmt.Errorf("prime: the switch to profile %s did not take", name)
+		}
+	}
+	if c.SessionPath == "" {
+		return nil
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	s, err := LoadSaved(c.SessionPath)
+	if err != nil {
+		return err
+	}
+	s.Profile = name
+	return s.Save(c.SessionPath)
+}
+
+// SetProfile records the chosen profile in the saved session, with no
+// request: for when the session already reads it.
+func SetProfile(path, name string) error {
+	s, err := LoadSaved(path)
+	if err != nil {
+		return err
+	}
+	s.Profile = name
+	return s.Save(path)
+}
+
+// Active is the profile the session reads now.
+func (c *Client) Active(ctx context.Context) (string, []Profile, error) {
+	pg, err := c.page(ctx)
+	if err != nil {
+		return "", nil, err
+	}
+	for _, p := range pg.profiles {
+		if p.Active {
+			return p.Name, pg.profiles, nil
+		}
+	}
+	return "", pg.profiles, nil
 }
 
 // Profiles lists the account's profiles.
@@ -309,7 +400,7 @@ func (c *Client) base() string {
 // the cookies Amazon sets (renewals, the profile switch) land in it.
 func (c *Client) cookieJar() (http.CookieJar, error) {
 	c.mu.Lock()
-	defer c.mu.Unlock()
+	defer c.mu.Unlock() // seeding uses the plain jar, so this lock is not taken again
 	if c.jar != nil {
 		return c.jar, nil
 	}
@@ -332,8 +423,8 @@ func (c *Client) cookieJar() (http.CookieJar, error) {
 		}
 	}
 	jar.SetCookies(u, list)
-	c.jar = jar
-	return jar, nil
+	c.jar = recordingJar{jar, c}
+	return c.jar, nil
 }
 
 func (c *Client) get(ctx context.Context, path string) ([]byte, error) {
@@ -381,6 +472,9 @@ func (c *Client) fetch(ctx context.Context, path string, follow bool) ([]byte, e
 		c.keepSession()
 		return nil, nil
 	}
+	if resp.StatusCode == http.StatusServiceUnavailable || resp.StatusCode == http.StatusTooManyRequests {
+		return nil, fmt.Errorf("%w (HTTP %d)", ErrRefused, resp.StatusCode)
+	}
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("prime: HTTP %d on %s", resp.StatusCode, strings.SplitN(path, "?", 2)[0])
 	}
@@ -391,8 +485,8 @@ func (c *Client) fetch(ctx context.Context, path string, follow bool) ([]byte, e
 	return b, nil
 }
 
-// keepSession writes the jar's cookies back to the saved session, so
-// renewals last past a restart.
+// keepSession writes the cookies Amazon set back to the saved session, so
+// renewals (and a profile switch's new tokens) last past a restart.
 func (c *Client) keepSession() {
 	if c.SessionPath == "" {
 		return
@@ -403,11 +497,10 @@ func (c *Client) keepSession() {
 	if err != nil {
 		return
 	}
-	u, _ := url.Parse(c.base())
 	dirty := false
-	for _, k := range c.jar.Cookies(u) {
-		if k.Value != "" && s.Cookies[k.Name] != k.Value {
-			s.Cookies[k.Name], dirty = k.Value, true
+	for name, v := range c.fresh {
+		if s.Cookies[name] != v {
+			s.Cookies[name], dirty = v, true
 		}
 	}
 	if dirty {

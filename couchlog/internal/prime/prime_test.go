@@ -2,8 +2,10 @@ package prime
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -28,11 +30,14 @@ const patricia = `{"date":"November 24, 2026","titles":[{"gti":"s1","time":17955
 const eduardo = `{"date":"December 2, 2026","titles":[{"gti":"s2","time":1796264724000,"title":{"text":"Chasing a Killer: Gary Allen, Season 1"},"titleType":"season",` +
 	`"children":[{"gti":"g1","time":1796264724000,"title":{"text":"Episode 1: Episode 1"},"titleType":"episode"}]}]}`
 
-func TestHistoryReadsEveryProfile(t *testing.T) {
-	who := "Patricia"
+// fakeAmazon serves the watch history of the session's profile; the
+// profile switch goes through sign-in hops that replace the session token,
+// as Amazon's does, and the store front it ends on refuses scripts.
+func fakeAmazon(t *testing.T) (*httptest.Server, *string, *int) {
+	who, token, served := "Patricia", "x", 0
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if c, err := r.Cookie("at-main-av"); err != nil || c.Value != "x" {
-			http.Error(w, "no session", 403)
+		if c, err := r.Cookie("at-main-av"); err != nil || c.Value != token {
+			http.Redirect(w, r, "/ap/signin", http.StatusFound)
 			return
 		}
 		switch r.URL.Path {
@@ -41,14 +46,16 @@ func TestHistoryReadsEveryProfile(t *testing.T) {
 				http.Error(w, "csrf", 400)
 				return
 			}
-			// like Amazon: hops that set the profile, then the store front
 			http.Redirect(w, r, "/auth/return?tpid="+r.URL.Query().Get("pid"), http.StatusFound)
 		case "/auth/return":
 			who = strings.TrimPrefix(r.URL.Query().Get("tpid"), "p-")
+			token = "y" // a new token; the old one stops working
+			http.SetCookie(w, &http.Cookie{Name: "at-main-av", Value: token, Path: "/"})
 			http.Redirect(w, r, "/region/na/storefront?switchSuccess=1", http.StatusFound)
 		case "/region/na/storefront":
 			http.Error(w, "not for scripts", http.StatusServiceUnavailable)
 		case "/settings/watch-history":
+			served++
 			if who == "Patricia" {
 				w.Write([]byte(pageFor("Patricia", "Eduardo", patricia)))
 			} else {
@@ -56,14 +63,27 @@ func TestHistoryReadsEveryProfile(t *testing.T) {
 			}
 		}
 	}))
-	defer srv.Close()
+	t.Cleanup(srv.Close)
+	return srv, &who, &served
+}
+
+func savedSession(t *testing.T) string {
+	path := filepath.Join(t.TempDir(), "prime-session.json")
+	if err := (&Saved{Cookies: map[string]string{"at-main-av": "x"}}).Save(path); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func TestHistoryReadsOnlyTheSessionsProfile(t *testing.T) {
+	srv, who, served := fakeAmazon(t)
 	c := &Client{BaseURL: srv.URL, Cookies: func() (map[string]string, error) { return map[string]string{"at-main-av": "x"}, nil }}
 	h, err := c.History(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(h) != 4 {
-		t.Fatalf("got %d: %+v", len(h), h)
+	if len(h) != 3 || *who != "Patricia" || *served != 1 {
+		t.Fatalf("read %d, profile %s, %d pages: never switch while reading", len(h), *who, *served)
 	}
 	if h[0].Profile != "Patricia" || h[0].EpisodeTitle != "Episode 6: SIX" || h[0].Title != "Cathedrals" || h[0].Kind != "episode" {
 		t.Errorf("first: %+v", h[0])
@@ -71,8 +91,51 @@ func TestHistoryReadsEveryProfile(t *testing.T) {
 	if h[2].Kind != "movie" || h[2].Title != "The Odyssey (2026)" {
 		t.Errorf("movie: %+v", h[2])
 	}
-	if h[3].Profile != "Eduardo" || h[3].Title != "Chasing a Killer: Gary Allen, Season 1" {
-		t.Errorf("other profile: %+v", h[3])
+}
+
+// The switch replaces the session token: it must be saved, or the next
+// start reads with a token Amazon has already dropped (signed out).
+func TestUseProfileSwitchesOnceAndKeepsTheNewToken(t *testing.T) {
+	srv, _, _ := fakeAmazon(t)
+	path := savedSession(t)
+	c := &Client{BaseURL: srv.URL, Cookies: SessionCookies(path), SessionPath: path}
+	if err := c.UseProfile(context.Background(), "Eduardo"); err != nil {
+		t.Fatal(err)
+	}
+	s, err := LoadSaved(path)
+	if err != nil || s.Profile != "Eduardo" || s.Cookies["at-main-av"] != "y" {
+		t.Fatalf("%+v %v", s, err)
+	}
+	// a fresh client (a restart) reads Eduardo's history with the saved token
+	c2 := &Client{BaseURL: srv.URL, Cookies: SessionCookies(path), SessionPath: path}
+	h, err := c2.History(context.Background())
+	if err != nil || len(h) != 1 || h[0].Profile != "Eduardo" {
+		t.Fatalf("%+v %v", h, err)
+	}
+	if err := c2.UseProfile(context.Background(), "Nadie"); err == nil {
+		t.Error("an unknown profile")
+	}
+}
+
+func TestRefusedAndSignedOut(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("x") == "out" {
+			http.Redirect(w, r, "/ap/signin", http.StatusFound)
+			return
+		}
+		if r.URL.Path == "/ap/signin" {
+			w.Write([]byte("sign in"))
+			return
+		}
+		http.Error(w, "robot?", http.StatusServiceUnavailable)
+	}))
+	defer srv.Close()
+	c := &Client{BaseURL: srv.URL, Cookies: func() (map[string]string, error) { return map[string]string{"at-main-av": "x"}, nil }}
+	if _, err := c.History(context.Background()); !errors.Is(err, ErrRefused) {
+		t.Errorf("503: %v", err)
+	}
+	if _, err := c.get(context.Background(), "/settings/watch-history?x=out"); !errors.Is(err, ErrSignedOut) {
+		t.Errorf("sign-in page: %v", err)
 	}
 }
 

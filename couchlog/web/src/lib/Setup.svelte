@@ -81,6 +81,12 @@
     clearTimeout(pvTimer)
     if (prime?.connecting) pvTimer = setTimeout(loadPrime, 2000)
   }
+  let pvSwitching = $state('')
+  async function usePrimeProfile(name: string) {
+    pvSwitching = name
+    try { prime = await api.primeProfile(name) } catch (e) { toast((e as Error).message) }
+    finally { pvSwitching = '' }
+  }
   async function connectPrime() {
     try { prime = await api.connectPrime(); loadPrime() } catch (e) { toast((e as Error).message) }
   }
@@ -334,7 +340,15 @@
       <p class="tip">Prime Video on a TV does not say what is playing either. Couchlog reads your account's watch history instead, with a window it opens to sign in. Your password never reaches Couchlog.</p>
       {#if prime}
         {#if prime.works && !prime.connecting}
-          <p class="ok">✓ Connected{#if prime.profiles?.length} · reads the profiles <b>{prime.profiles.join(', ')}</b>{/if}</p>
+          <p class="ok">✓ Connected{#if prime.reading} · reads the history of <b>{prime.reading}</b>{/if}</p>
+          {#if (prime.profiles?.length ?? 0) > 1}
+            <p class="tip">Each Prime profile has its own history: pick the one used on the TV.</p>
+            <div class="row">
+              {#each prime.profiles ?? [] as name}
+                <button class={name === prime.reading ? 'primary' : 'ghost'} disabled={!!pvSwitching || name === prime.reading} onclick={() => usePrimeProfile(name)}>{pvSwitching === name ? 'Switching…' : name}</button>
+              {/each}
+            </div>
+          {/if}
         {:else if prime.connecting}
           <p class="tip">{prime.message || 'Opening Prime Video…'}</p>
         {:else if prime.error}

@@ -133,7 +133,7 @@ export interface SetupChange {
   watched_percent?: number
   done?: boolean
 }
-export interface PrimeStatus { saved: boolean; saved_at?: string; works: boolean; profiles?: string[]; connecting: boolean; message?: string; error?: string }
+export interface PrimeStatus { saved: boolean; saved_at?: string; works: boolean; profiles?: string[]; reading?: string; profile?: string; connecting: boolean; message?: string; error?: string }
 export interface NetflixStatus { enabled: boolean; saved: boolean; saved_at?: string; profile?: string; connecting: boolean; message?: string; error?: string }
 
 export interface ServiceInfo { key: string; name: string; free?: 'library' | 'free' | 'ads' }
@@ -214,5 +214,6 @@ export const api = {
   connectNetflix: () => call<NetflixStatus>('POST', '/api/v1/netflix/connect', {}),
   prime: () => get<PrimeStatus>('/api/v1/prime'),
   connectPrime: () => call<PrimeStatus>('POST', '/api/v1/prime/connect', {}),
+  primeProfile: (name: string) => call<PrimeStatus>('PUT', '/api/v1/prime/profile', { name }),
   setProfile: (key: string, value: string) => call<void>('PUT', `/api/v1/settings/profile:${encodeURIComponent(key)}`, { value }),
 }

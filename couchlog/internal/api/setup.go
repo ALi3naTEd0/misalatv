@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/ALi3naTEd0/couchlog/internal/discover"
@@ -18,6 +19,7 @@ type DeviceHooks struct {
 	NetflixStatus  func(ctx context.Context) NetflixStatus
 	ConnectPrime   func() error
 	PrimeStatus    func(ctx context.Context) PrimeStatus
+	PrimeProfile   func(ctx context.Context, name string) error
 	StartSignIn    func(ctx context.Context, service string) (SignIn, error)
 	SignInStatus   func(service string) SignIn
 	SignOut        func(ctx context.Context, service string) error
@@ -106,7 +108,9 @@ type PrimeStatus struct {
 	Saved      bool       `json:"saved"` // a session is saved
 	SavedAt    *time.Time `json:"saved_at,omitempty"`
 	Works      bool       `json:"works"`              // the watch history opens with it
-	Profiles   []string   `json:"profiles,omitempty"` // read, every one
+	Profiles   []string   `json:"profiles,omitempty"` // the account's
+	Reading    string     `json:"reading,omitempty"`  // the profile whose history is read
+	Profile    string     `json:"profile,omitempty"`  // the one you chose ("" = none yet)
 	Connecting bool       `json:"connecting"`
 	Message    string     `json:"message,omitempty"`
 	Error      string     `json:"error,omitempty"`
@@ -123,6 +127,28 @@ func (a *API) connectPrime(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := a.Devices.ConnectPrime(); err != nil {
 		a.fail(w, err)
+		return
+	}
+	a.primeStatus(w, r)
+}
+
+func (a *API) primeProfile(w http.ResponseWriter, r *http.Request) {
+	if a.Devices.PrimeProfile == nil {
+		http.Error(w, "not available", http.StatusServiceUnavailable)
+		return
+	}
+	var req struct {
+		Name string `json:"name"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	if strings.TrimSpace(req.Name) == "" {
+		badRequest(w, "name the profile")
+		return
+	}
+	if err := a.Devices.PrimeProfile(r.Context(), req.Name); err != nil {
+		badRequest(w, err.Error())
 		return
 	}
 	a.primeStatus(w, r)

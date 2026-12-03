@@ -325,30 +325,89 @@ func (s *Server) ConnectPrime() error {
 }
 
 // PrimeStatus says whether Prime Video is connected and how a connect goes.
+// It asks Amazon at most every 10 minutes (and not while it refuses or
+// after it signed the session out); otherwise it says what Amazon last said.
 func (s *Server) PrimeStatus(ctx context.Context) api.PrimeStatus {
 	c := &s.primeConn
 	c.mu.Lock()
 	st := api.PrimeStatus{Connecting: c.running, Message: c.message, Error: c.err}
 	c.mu.Unlock()
-	path := prime.SessionPath(s.DataDir)
-	if saved, err := prime.LoadSaved(path); err == nil {
-		st.Saved = true
-		st.SavedAt = &saved.SavedAt
+	saved, err := prime.LoadSaved(prime.SessionPath(s.DataDir))
+	if err != nil {
+		return st
 	}
-	if st.Saved && !st.Connecting {
+	st.Saved, st.SavedAt, st.Profile = true, &saved.SavedAt, saved.Profile
+	pc := s.primeClient()
+	if st.Connecting || pc == nil {
+		return st
+	}
+	s.pv.mu.Lock()
+	stale := time.Since(s.pv.checked) > 10*time.Minute
+	s.pv.mu.Unlock()
+	if stale && s.primeAllowed() {
 		pctx, cancel := context.WithTimeout(ctx, 15*time.Second)
-		defer cancel()
-		pc := &prime.Client{Cookies: prime.SessionCookies(path), SessionPath: path}
-		if ps, err := pc.Profiles(pctx); err == nil {
-			st.Works = true
+		active, ps, err := pc.Active(pctx)
+		cancel()
+		s.primeNote(err)
+		s.pv.mu.Lock()
+		s.pv.checked = time.Now()
+		if err == nil {
+			s.pv.active, s.pv.profiles = active, nil
 			for _, p := range ps {
-				st.Profiles = append(st.Profiles, p.Name)
+				s.pv.profiles = append(s.pv.profiles, p.Name)
 			}
-		} else if st.Error == "" {
-			st.Error = err.Error()
 		}
+		s.pv.mu.Unlock()
+	}
+	s.pv.mu.Lock()
+	defer s.pv.mu.Unlock()
+	st.Profiles, st.Reading = s.pv.profiles, s.pv.active
+	switch {
+	case s.pv.err == nil:
+		st.Works = !s.pv.checked.IsZero()
+	case st.Error == "":
+		st.Error = friendlyPrime(s.pv.err)
 	}
 	return st
+}
+
+func friendlyPrime(err error) string {
+	switch {
+	case errors.Is(err, prime.ErrSignedOut):
+		return "Amazon signed this session out: connect Prime Video again"
+	case errors.Is(err, prime.ErrRefused):
+		return "Amazon is refusing requests for now; Couchlog waits half an hour before asking again"
+	}
+	return err.Error()
+}
+
+// UsePrimeProfile makes the named Prime profile the one Couchlog reads.
+func (s *Server) UsePrimeProfile(ctx context.Context, name string) error {
+	pc := s.primeClient()
+	if pc == nil {
+		return prime.ErrNotConnected
+	}
+	s.pv.mu.Lock()
+	already := s.pv.active == name
+	s.pv.mu.Unlock()
+	if already { // nothing to switch: do not ask Amazon
+		return prime.SetProfile(prime.SessionPath(s.DataDir), name)
+	}
+	if !s.primeAllowed() {
+		return errors.New(friendlyPrime(s.pv.err))
+	}
+	pctx, cancel := context.WithTimeout(ctx, 40*time.Second)
+	defer cancel()
+	err := pc.UseProfile(pctx, name)
+	if errors.Is(err, prime.ErrSignedOut) || errors.Is(err, prime.ErrRefused) {
+		s.primeNote(err)
+	}
+	if err == nil {
+		s.pv.mu.Lock()
+		s.pv.active, s.pv.checked, s.pv.err = name, time.Now(), nil
+		s.pv.mu.Unlock()
+	}
+	return err
 }
 
 // sessionPaused says whether the device playing a recorded session is
