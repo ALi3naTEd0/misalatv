@@ -124,3 +124,10 @@ went back more than a minute.
   - If exactly one remains, it is identified.
 - `follow` retries Auto every 10 minutes of position, not just once per title, so the elimination fires during playback rather than in the hourly retry.
 - Tubi's "I Spit on Your Grave" (11/22, tvpresence session 75) was not the user's (someone else watching on the same TV): marked ignored in the old database, so replay leaves it out.
+
+## Tubi: autoplay doesn't publish a new playing state (2026-12-03)
+
+- When Tubi moves to the next episode, it updates only the media session title ("S03:E09 - Ashley"). The PlaybackState keeps the old one: `position=306000, updated=<when E08 started>`.
+- Extrapolating from that stamp makes E08's clock keep running through E09, which showed 58 min, 7 min in.
+- Fix (`reanchor` in the androidtv source): a title that changes on an unchanged stamp starts at 0 where it changed. Any new state Tubi publishes (pause, seek) clears the anchor.
+- Limit: after a Couchlog restart the reader has no memory of the change. The position reads as unsure (shown, but not counted) until Tubi publishes again; pausing and resuming fixes it on the spot.

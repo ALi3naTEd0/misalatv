@@ -233,6 +233,9 @@ type reader struct {
 	audioByApp map[string]string  // last audio decoder each app released (Opus, AAC): what it decodes itself
 	stamp      map[string]float64 // last position timestamp each app published
 	skew       map[string]float64 // how far behind the box's clock each app stamps (ms)
+	titleOf    map[string]string  // title each app published with its last stamp
+	titleStamp map[string]float64 // that stamp
+	anchor     map[string]float64 // where the title changed on an unchanged stamp (ms)
 }
 
 const stateCmd = "dumpsys power | grep -m1 mWakefulness=; echo @@; " +
@@ -411,6 +414,32 @@ func (r *reader) rebase(o *model.Observation, s *posSample) {
 	}
 	if k > 0 {
 		d := time.Duration(s.base+math.Max(0, s.at-s.updated-k)*s.speed) * time.Millisecond
+		o.Position = &d
+	}
+	r.reanchor(o, s)
+}
+
+// reanchor: Tubi autoplays the next episode publishing only the new title,
+// not a new playing state, so the old one's clock runs on: 5:06 stamped
+// when Intervention 3x8 started read as 58 min into 3x9 (2026-12-03). A
+// title that changes on an unchanged stamp starts at 0 where it changed.
+func (r *reader) reanchor(o *model.Observation, s *posSample) {
+	if r.titleOf == nil {
+		r.titleOf, r.titleStamp, r.anchor = map[string]string{}, map[string]float64{}, map[string]float64{}
+	}
+	app, title := o.App.ID, o.Hint.Title
+	last, seen := r.titleStamp[app]
+	if !seen || last != s.updated {
+		r.anchor[app] = 0 // a new state: its position is the title's own
+	} else if prev := r.titleOf[app]; title != "" && prev != "" && prev != title && o.Position != nil {
+		r.anchor[app] = float64(o.Position.Milliseconds())
+	}
+	r.titleStamp[app] = s.updated
+	if title != "" {
+		r.titleOf[app] = title
+	}
+	if a := r.anchor[app]; a > 0 && o.Position != nil {
+		d := max(0, *o.Position-time.Duration(a)*time.Millisecond)
 		o.Position = &d
 	}
 }

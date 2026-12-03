@@ -187,3 +187,32 @@ func TestAppNameIsNoTitle(t *testing.T) {
 		t.Fatal("isAppName")
 	}
 }
+
+// Tubi autoplays the next episode publishing the new title only: the old
+// state's clock must not run on into it (Intervention 3x8 → 3x9 read 58 min).
+func TestTitleChangeOnTheSameStamp(t *testing.T) {
+	r := &reader{}
+	read := func(title string, at, base, updated float64) time.Duration {
+		o := model.Observation{App: model.App{ID: "com.tubitv"}, Hint: model.Hint{Title: title}}
+		p := time.Duration(base+(at-updated)) * time.Millisecond
+		o.Position = &p
+		r.rebase(&o, &posSample{base: base, speed: 1, updated: updated, at: at, playing: true})
+		return *o.Position
+	}
+	const t0 = 1_000_000
+	if got := read("S03:E08 - Laney", t0+5_000, 306_000, t0); got != 311*time.Second {
+		t.Fatalf("E08: %v", got)
+	}
+	read("S03:E08 - Laney", t0+2_500_000, 306_000, t0)
+	// the title changes, the state does not
+	if got := read("S03:E09 - Ashley", t0+2_505_000, 306_000, t0); got != 0 {
+		t.Fatalf("E09 at its start: %v, want 0", got)
+	}
+	if got := read("S03:E09 - Ashley", t0+2_925_000, 306_000, t0); got != 420*time.Second {
+		t.Fatalf("E09 seven minutes in: %v", got)
+	}
+	// Tubi publishes again (a pause, a seek): its position is the title's own.
+	if got := read("S03:E09 - Ashley", t0+2_930_000, 425_000, t0+2_929_000); got != 426*time.Second {
+		t.Fatalf("after a new state: %v", got)
+	}
+}
