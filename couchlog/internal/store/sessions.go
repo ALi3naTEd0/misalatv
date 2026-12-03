@@ -485,21 +485,32 @@ func (s *Store) OpenIn(ctx context.Context, appIDs []string, before time.Time) (
 	return sess, err
 }
 
-// PreviousIn is the newest session on the device in one of these apps that
-// started before before and was not ignored or too short, or nil.
-func (s *Store) PreviousIn(ctx context.Context, deviceID int64, appIDs []string, before time.Time) (*model.Session, error) {
+// StoppedNear lists the user's identified sessions in these apps that
+// started between since and before and stopped (furthest position) within
+// slack of pos, newest first: the candidates for a title picked up again.
+func (s *Store) StoppedNear(ctx context.Context, userID int64, appIDs []string, pos, slack time.Duration, since, before time.Time) ([]*model.Session, error) {
 	if len(appIDs) == 0 {
 		return nil, nil
 	}
-	q := "SELECT " + sessionCols + " FROM sessions WHERE device_id = ? AND hidden = '' AND started_at < ? AND app_id IN (?" +
-		strings.Repeat(",?", len(appIDs)-1) + ") ORDER BY started_at DESC LIMIT 1"
-	args := []any{deviceID, ms(before)}
+	q := "SELECT " + sessionCols + " FROM sessions WHERE user_id = ? AND hidden <> 'ignored' AND started_at > ? AND started_at < ?" +
+		" AND position_ms BETWEEN ? AND ? AND app_id IN (?" + strings.Repeat(",?", len(appIDs)-1) + ")" +
+		" AND EXISTS (SELECT 1 FROM items WHERE session_id = sessions.id AND replaced_at IS NULL) ORDER BY started_at DESC"
+	args := []any{userID, ms(since), ms(before), (pos - slack).Milliseconds(), (pos + slack).Milliseconds()}
 	for _, a := range appIDs {
 		args = append(args, a)
 	}
-	sess, err := scanSession(s.db.QueryRowContext(ctx, q, args...))
-	if errors.Is(err, ErrNoSession) {
-		return nil, nil
+	rows, err := s.db.QueryContext(ctx, q, args...)
+	if err != nil {
+		return nil, fmt.Errorf("store: %w", err)
 	}
-	return sess, err
+	defer rows.Close()
+	var out []*model.Session
+	for rows.Next() {
+		sess, err := scanSession(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, sess)
+	}
+	return out, rows.Err()
 }

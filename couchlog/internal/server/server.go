@@ -588,36 +588,70 @@ func (s *Server) IdentifyNetflix(ctx context.Context, c *netflix.Client) (int, e
 	return n + m, err
 }
 
-// netflixResumes identifies sessions that pick a title up where the
-// previous Netflix session on the same TV stopped, with that session's item:
-// Netflix adds no entry for it, so nothing else can tell what it is.
+// netflixResumes identifies sessions that pick a title up where an earlier
+// Netflix session stopped, on any TV and up to ResumeLookback ago, even
+// with other titles watched in between: Netflix adds no entry for it, so
+// nothing else can tell what it is. Only when every session that stopped
+// there was the same title; two titles stopped at the same minute stay for
+// the picker.
 func (s *Server) netflixResumes(ctx context.Context, pending []*model.Session, matched []netflix.Pair, viewed []netflix.Viewed) (int, error) {
 	used := map[int64]bool{}
 	for _, p := range matched {
 		used[p.Session.ID] = true
 	}
+	now := time.Now()
 	n := 0
 	for _, sess := range pending {
 		if used[sess.ID] {
 			continue
 		}
-		prev, err := s.Store.PreviousIn(ctx, sess.DeviceID, netflix.Apps, sess.StartedAt)
-		if err != nil || !netflix.Resumed(sess, prev, viewed, time.Now()) {
+		start, ok := netflix.ResumeStart(sess, viewed, now)
+		if !ok {
 			continue
 		}
-		items, err := s.Store.Items(ctx, prev.ID)
-		if err != nil || len(items) != 1 || items[0].Guessed {
-			continue
-		}
-		it := items[0]
-		it.ID, it.SessionID, it.ReplacedAt = 0, 0, nil
-		if err := s.Store.Identify(ctx, sess.ID, []model.Item{it}, s.Config.Sinks, time.Now()); err != nil {
+		cands, err := s.Store.StoppedNear(ctx, sess.UserID, netflix.Apps, start, netflix.ResumeSlack, sess.StartedAt.Add(-ResumeLookback), sess.StartedAt)
+		if err != nil {
 			return n, err
 		}
-		s.Log.Info("identified", "session", sess.ID, "title", it.Title, "season", it.Season, "episode", it.Episode, "by", "netflix (resumed)", "from", prev.ID)
+		it, from := s.sameTitle(ctx, cands)
+		if it == nil {
+			continue
+		}
+		if err := s.Store.Identify(ctx, sess.ID, []model.Item{*it}, s.Config.Sinks, now); err != nil {
+			return n, err
+		}
+		s.Log.Info("identified", "session", sess.ID, "title", it.Title, "season", it.Season, "episode", it.Episode, "by", "netflix (resumed)", "from", from)
 		n++
 	}
 	return n, nil
+}
+
+// ResumeLookback is how long ago a title may have been left half-watched and
+// still be recognized when it is picked up again.
+const ResumeLookback = 120 * 24 * time.Hour
+
+// sameTitle is the one title all these sessions were (each a single,
+// confirmed item), ready to identify another session with, and the newest
+// of them; nil when there are none or they disagree.
+func (s *Server) sameTitle(ctx context.Context, sessions []*model.Session) (*model.Item, int64) {
+	var it *model.Item
+	var from int64
+	for _, c := range sessions {
+		items, err := s.Store.Items(ctx, c.ID)
+		if err != nil || len(items) != 1 || items[0].Guessed {
+			return nil, 0
+		}
+		if it == nil {
+			cp := items[0]
+			it, from = &cp, c.ID
+		} else if !it.Identity.SameTitle(items[0].Identity) {
+			return nil, 0
+		}
+	}
+	if it != nil {
+		it.ID, it.SessionID, it.ReplacedAt = 0, 0, nil
+	}
+	return it, from
 }
 
 // primeState is the one Prime Video client Couchlog uses (its cookie

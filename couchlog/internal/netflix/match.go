@@ -154,30 +154,28 @@ func Continuations(sessions []*model.Session, viewed []Viewed, matched []Pair, n
 }
 
 // ResumeSlack is how far a session's starting position may be from where
-// the previous one stopped and still be the same title picked up again.
+// an earlier session stopped and still be the same title picked up again.
 const ResumeSlack = 3 * time.Minute
 
-// Resumed says whether s is prev's title picked up where it stopped: s
-// starts mid-title (its furthest position minus what it played) within
-// ResumeSlack of prev's furthest position, it is ContinueAfter old, and
-// Netflix has no entry from around or after its start (resuming a title adds
-// none, and does not move its date, so a title resumed hours later is
-// invisible to Continuations).
-func Resumed(s, prev *model.Session, viewed []Viewed, now time.Time) bool {
-	if prev == nil || s.Position == nil || prev.Position == nil || now.Sub(s.StartedAt) < ContinueAfter {
-		return false
+// ResumeStart is where s started when it looks like a title picked up
+// mid-way that Netflix will not list: s starts at least ResumeSlack in (its
+// furthest position minus what it played), it is ContinueAfter old, and
+// Netflix has no entry from around or after its start. Resuming a title adds
+// no entry and does not move its date, so a title picked up hours, weeks or
+// months later is invisible to Match and Continuations; the caller finds
+// which earlier session stopped there.
+func ResumeStart(s *model.Session, viewed []Viewed, now time.Time) (time.Duration, bool) {
+	if s.Position == nil || now.Sub(s.StartedAt) < ContinueAfter {
+		return 0, false
 	}
 	start := *s.Position - s.Played
 	if start < ResumeSlack {
-		return false // started from the beginning: a new title or a rewatch
-	}
-	if d := start - *prev.Position; d < -ResumeSlack || d > ResumeSlack {
-		return false
+		return 0, false // from the beginning: a new title or a rewatch
 	}
 	for _, v := range viewed {
 		if v.Started().After(s.StartedAt.Add(-Window)) {
-			return false
+			return 0, false
 		}
 	}
-	return true
+	return start, true
 }
