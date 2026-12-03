@@ -97,3 +97,52 @@ func TestForYou(t *testing.T) {
 		t.Fatalf("hidden came back: %+v", out)
 	}
 }
+
+// schedCatalog says when episodes air.
+type schedCatalog struct {
+	fakeCatalog
+	air map[int][2]*identify.Airing // show → last, next
+}
+
+func (c *schedCatalog) Airing(_ context.Context, show int) (*identify.Airing, *identify.Airing, error) {
+	a := c.air[show]
+	return a[0], a[1], nil
+}
+
+func TestNews(t *testing.T) {
+	ctx := context.Background()
+	st, err := store.Open(ctx, filepath.Join(t.TempDir(), "c.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { st.Close() })
+	now := time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC)
+	dev, _ := st.EnsureDevice(ctx, store.LocalUserID, "androidtv", "Box", "")
+	watch := func(show, season, ep int, daysAgo int) {
+		at := now.AddDate(0, 0, -daysAgo)
+		s, _ := st.StartSession(ctx, dev, model.App{ID: "com.wbd.stream", Name: "HBO Max"}, "", at)
+		st.Touch(ctx, s.ID, at.Add(40*time.Minute), 40*time.Minute, true)
+		st.CloseSession(ctx, s.ID, time.Minute, 0)
+		it := model.Item{Identity: model.Identity{Kind: model.KindEpisode, TMDB: show, Title: fmt.Sprint("Show ", show), Season: season, Episode: ep}}
+		st.Identify(ctx, s.ID, []model.Item{it}, nil, now)
+	}
+	day := func(d int) time.Time { return time.Date(2026, 12, 3+d, 0, 0, 0, 0, time.UTC) }
+	watch(1, 2, 4, 6)  // caught up on show 1; E5 came out yesterday
+	watch(2, 1, 2, 6)  // behind on show 2: E8 is out, not news
+	watch(3, 1, 8, 20) // show 3's season 2 starts in 10 days
+	watch(4, 3, 9, 3)  // seen show 4's latest
+	cat := &schedCatalog{air: map[int][2]*identify.Airing{
+		1: {{Season: 2, Episode: 5, Name: "Five", AirDate: day(-1)}, {Season: 2, Episode: 6, AirDate: day(6)}},
+		2: {{Season: 1, Episode: 8, AirDate: day(-2)}, nil},
+		3: {{Season: 1, Episode: 8, AirDate: day(-30)}, {Season: 2, Episode: 1, Name: "Back", AirDate: day(10)}},
+		4: {{Season: 3, Episode: 9, AirDate: day(-4)}, nil},
+	}}
+	a := &API{Store: st, Ident: &identify.Identifier{Catalog: cat}, Now: func() time.Time { return now }}
+	rec := do(a, "GET", "/api/v1/news", "")
+	var out []News
+	json.Unmarshal(rec.Body.Bytes(), &out)
+	if len(out) != 2 || out[0].TMDB != 1 || out[0].Episode != 5 || out[0].Upcoming || out[0].Service.Key != "hbomax" ||
+		out[1].TMDB != 3 || !out[1].Upcoming || out[1].Season != 2 || out[1].AirDate != "2026-12-13" {
+		t.Fatalf("%+v", out)
+	}
+}

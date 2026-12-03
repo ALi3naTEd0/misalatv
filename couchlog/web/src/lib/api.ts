@@ -169,6 +169,18 @@ export interface UpNext {
   last_at: string
 }
 
+export interface News {
+  tmdb: number
+  title: string
+  poster?: string
+  season: number
+  episode: number
+  episode_title?: string
+  air_date: string
+  upcoming: boolean
+  service: ServiceInfo
+}
+
 export interface ForYou {
   kind: 'movie' | 'show'
   tmdb: number
@@ -204,6 +216,7 @@ export const api = {
   insights: (days: number) => get<Insights>(`/api/v1/insights?days=${days}`),
   upNext: () => get<UpNext[]>('/api/v1/upnext'),
   forYou: () => get<ForYou[]>('/api/v1/foryou'),
+  news: () => get<News[]>('/api/v1/news'),
   hideForYou: (kind: string, tmdb: number) => call<void>('POST', `/api/v1/foryou/${kind}/${tmdb}/hide`),
   services: () => get<Services>('/api/v1/services'),
   search: (q: string) => get<Result[]>(`/api/v1/search?q=${encodeURIComponent(q)}`),

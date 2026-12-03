@@ -366,6 +366,42 @@ func (c *TMDB) Recommendations(ctx context.Context, k Kind, id int) ([]Title, er
 	return out, nil
 }
 
+// Airing is an episode with its air date.
+type Airing struct {
+	Season, Episode int
+	Name            string
+	AirDate         time.Time
+}
+
+// Airing returns a show's latest aired episode and the next one announced
+// (nil when there is none).
+func (c *TMDB) Airing(ctx context.Context, show int) (last, next *Airing, err error) {
+	type ep struct {
+		Season  int    `json:"season_number"`
+		Episode int    `json:"episode_number"`
+		Name    string `json:"name"`
+		AirDate string `json:"air_date"`
+	}
+	var r struct {
+		Last *ep `json:"last_episode_to_air"`
+		Next *ep `json:"next_episode_to_air"`
+	}
+	if err := c.get(ctx, fmt.Sprintf("/tv/%d", show), nil, &r); err != nil {
+		return nil, nil, err
+	}
+	conv := func(e *ep) *Airing {
+		if e == nil {
+			return nil
+		}
+		d, err := time.Parse("2006-01-02", e.AirDate)
+		if err != nil {
+			return nil
+		}
+		return &Airing{Season: e.Season, Episode: e.Episode, Name: e.Name, AirDate: d}
+	}
+	return conv(r.Last), conv(r.Next), nil
+}
+
 // Season lists one season's episodes.
 func (c *TMDB) Season(ctx context.Context, show, season int) ([]Episode, error) {
 	var r struct {
