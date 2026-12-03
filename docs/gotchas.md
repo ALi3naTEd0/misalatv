@@ -123,4 +123,4 @@ went back more than a minute.
   - drop films shorter than what was already watched (a 9-minute short once you reach minute 10).
   - If exactly one remains, it is identified.
 - `follow` retries Auto every 10 minutes of position, not just once per title, so the elimination fires during playback rather than in the hourly retry.
-- Replay side effect: Tubi's "I Spit on Your Grave" (11/22) went from "ask" to the 2010 film, the only one with that exact name on Tubi (US/CA). The 1978 one ("Day of the Woman") has no data.
+- Tubi's "I Spit on Your Grave" (11/22, tvpresence session 75) was not the user's (someone else watching on the same TV): marked ignored in the old database, so replay leaves it out.
