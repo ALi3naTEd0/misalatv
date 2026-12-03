@@ -2,12 +2,14 @@
   import type { Item, Session } from './api'
   import { shareText, shareURL, targets } from './share'
 
-  let { session, item }: { session: Session; item?: Item } = $props()
+  // what plays (session, item), or any post (text, link)
+  let { session, item, post, link = '', label = 'Share what you are watching' }:
+    { session?: Session; item?: Item; post?: string; link?: string; label?: string } = $props()
 
   let dialog: HTMLDialogElement
   let copied = $state(false)
-  const text = $derived(shareText(session, item))
-  const url = $derived(shareURL(item))
+  const text = $derived(post ?? (session ? shareText(session, item) : ''))
+  const url = $derived(post !== undefined ? link : shareURL(item))
   const list = $derived(targets(text, url))
   const native = typeof navigator !== 'undefined' && 'share' in navigator
 
@@ -30,7 +32,7 @@
 </button>
 
 <!-- a modal dialog sits above every section (the hero clips and stacks its own content) -->
-<dialog bind:this={dialog} aria-label="Share what you are watching" onclick={(e) => e.target === dialog && dialog.close()}>
+<dialog bind:this={dialog} aria-label={label} onclick={(e) => e.target === dialog && dialog.close()}>
   <div class="menu">
     <p class="preview">{text}{#if url}<br /><span>{url}</span>{/if}</p>
     <div class="grid">

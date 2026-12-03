@@ -181,6 +181,23 @@ export interface News {
   service: ServiceInfo
 }
 
+export interface Recap {
+  year: number
+  from?: string
+  hours: number
+  days: number
+  movies: { n: number; hours: number }
+  episodes: { n: number; hours: number }
+  shows: number
+  top_shows: { tmdb: number; title: string; poster?: string; episodes: number; hours: number }[]
+  top_movies: { tmdb: number; title: string; year?: number; poster?: string; hours: number }[]
+  services: ServiceHours[]
+  busiest_day?: { date: string; hours: number; titles: number }
+  busiest_month?: { month: number; hours: number }
+  streak: number
+  peak_hour?: number
+}
+
 export interface ForYou {
   kind: 'movie' | 'show'
   tmdb: number
@@ -217,6 +234,7 @@ export const api = {
   upNext: () => get<UpNext[]>('/api/v1/upnext'),
   forYou: () => get<ForYou[]>('/api/v1/foryou'),
   news: () => get<News[]>('/api/v1/news'),
+  recap: (year: number) => get<Recap>(`/api/v1/recap?year=${year}`),
   hideForYou: (kind: string, tmdb: number) => call<void>('POST', `/api/v1/foryou/${kind}/${tmdb}/hide`),
   services: () => get<Services>('/api/v1/services'),
   search: (q: string) => get<Result[]>(`/api/v1/search?q=${encodeURIComponent(q)}`),

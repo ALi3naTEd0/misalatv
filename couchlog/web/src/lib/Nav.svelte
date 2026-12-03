@@ -29,7 +29,7 @@
   </a>
   <div class="links">
     {#each links as l (l.r)}
-      <a class="item" class:active={app.route === l.r} href={l.r === 'home' ? '#/' : `#/${l.r}`}
+      <a class="item" class:active={app.route === l.r || (l.r === 'insights' && app.route === 'recap')} href={l.r === 'home' ? '#/' : `#/${l.r}`}
         aria-current={app.route === l.r ? 'page' : undefined}>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={l.icon} /></svg>
         <span class="lbl">{l.label}</span>

@@ -37,3 +37,11 @@ export function targets(text: string, url: string): Target[] {
   if (url) t.push({ name: 'Facebook', href: `https://www.facebook.com/sharer/sharer.php?u=${e(url)}` })
   return t
 }
+
+/** "My 2026 on TV: 312 h, 48 movies, 230 episodes. Most watched: The Curse 📺 via Couchlog" */
+export function recapText(year: number, hours: number, movies: number, episodes: number, top?: string) {
+  const h = hours < 10 ? hours.toFixed(1) : String(Math.round(hours))
+  let t = `My ${year} on TV: ${h} h, ${movies} movie${movies === 1 ? '' : 's'}, ${episodes} episode${episodes === 1 ? '' : 's'}.`
+  if (top) t += ` Most watched: ${top}.`
+  return `${t} 📺 via ${BRAND}`
+}

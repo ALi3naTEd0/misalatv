@@ -31,7 +31,7 @@
   <header>
     <div>
       <h1>Insights</h1>
-      <div class="sub">What you actually watch, and whether each service is worth it.</div>
+      <div class="sub">What you actually watch, and whether each service is worth it. <a href="#/recap">Your {new Date().getFullYear()} →</a></div>
     </div>
     <div class="seg" role="group" aria-label="Period">
       {#each periods as [d, label] (d)}

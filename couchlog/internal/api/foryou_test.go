@@ -146,3 +146,44 @@ func TestNews(t *testing.T) {
 		t.Fatalf("%+v", out)
 	}
 }
+
+func TestRecap(t *testing.T) {
+	ctx := context.Background()
+	st, err := store.Open(ctx, filepath.Join(t.TempDir(), "c.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { st.Close() })
+	dev, _ := st.EnsureDevice(ctx, store.LocalUserID, "androidtv", "Box", "")
+	at := func(m time.Month, d, h int) time.Time { return time.Date(2026, m, d, h, 0, 0, 0, time.Local) }
+	watch := func(start time.Time, played time.Duration, it model.Item) {
+		s, _ := st.StartSession(ctx, dev, model.App{ID: "com.wbd.stream", Name: "HBO Max"}, "", start)
+		st.Touch(ctx, s.ID, start.Add(played), played, true)
+		st.CloseSession(ctx, s.ID, time.Minute, 0)
+		st.Identify(ctx, s.ID, []model.Item{it}, nil, start)
+	}
+	ep := func(n int) model.Item {
+		return model.Item{Identity: model.Identity{Kind: model.KindEpisode, TMDB: 7, Title: "Show", Season: 1, Episode: n}}
+	}
+	film := model.Item{Identity: model.Identity{Kind: model.KindMovie, TMDB: 9, Title: "Film", Year: 2020}}
+	watch(at(3, 1, 22), time.Hour, ep(1))
+	watch(at(3, 2, 1), time.Hour, ep(2)) // 1 am: still the night of March 1
+	watch(at(3, 2, 21), 2*time.Hour, film)
+	watch(at(3, 3, 22), time.Hour, ep(3))
+	watch(at(3, 3, 23), time.Hour, ep(3)) // the same episode again counts once
+	watch(at(6, 10, 22), time.Hour, ep(4))
+	watch(time.Date(2025, 12, 30, 22, 0, 0, 0, time.Local), time.Hour, ep(5)) // last year
+
+	a := &API{Store: st, Now: func() time.Time { return at(12, 3, 12) }}
+	rec := do(a, "GET", "/api/v1/recap?year=2026", "")
+	var rc Recap
+	json.Unmarshal(rec.Body.Bytes(), &rc)
+	if rc.Hours != 7 || rc.Episodes.N != 4 || rc.Movies.N != 1 || rc.Shows != 1 || rc.Days != 4 || rc.Streak != 3 {
+		t.Fatalf("%+v", rc)
+	}
+	if rc.BusiestDay == nil || rc.BusiestDay.Date != "2026-03-01" && rc.BusiestDay.Date != "2026-03-02" && rc.BusiestDay.Date != "2026-03-03" ||
+		rc.BusiestDay.Hours != 2 || rc.Month == nil || rc.Month.Month != 3 || rc.Month.Hours != 6 ||
+		len(rc.TopShows) != 1 || rc.TopShows[0].Episodes != 4 || len(rc.TopMovies) != 1 || rc.PeakHour == nil || *rc.PeakHour != 22 {
+		t.Fatalf("%+v %+v %+v", rc, rc.BusiestDay, rc.Month)
+	}
+}
