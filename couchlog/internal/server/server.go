@@ -719,7 +719,10 @@ func (s *Server) primeClient() *prime.Client {
 	defer s.pv.mu.Unlock()
 	if s.pv.client == nil || !saved.ConnectedAt.Equal(s.pv.connected) {
 		s.pv.client = &prime.Client{Cookies: prime.SessionCookies(path), SessionPath: path}
-		s.pv.connected, s.pv.err, s.pv.checked, s.pv.waitUntil = saved.ConnectedAt, nil, time.Time{}, time.Time{}
+		// The wait after a refusal outlives a restart (connecting again saves
+		// a session without one).
+		s.pv.connected, s.pv.err, s.pv.checked = saved.ConnectedAt, nil, time.Time{}
+		s.pv.waitUntil, s.pv.refusals = saved.WaitUntil, saved.Refusals
 	}
 	return s.pv.client
 }
@@ -742,8 +745,12 @@ func (s *Server) primeNote(err error) {
 		s.pv.refusals++
 		wait := time.Duration(min(s.pv.refusals, 3)) * 10 * time.Minute
 		s.pv.waitUntil = time.Now().Add(wait)
+		prime.SetWait(prime.SessionPath(s.DataDir), s.pv.waitUntil, s.pv.refusals)
 		s.Log.Info("Prime Video: Amazon refused, waiting", "minutes", wait.Minutes())
 	case err == nil:
+		if s.pv.refusals > 0 {
+			prime.SetWait(prime.SessionPath(s.DataDir), time.Time{}, 0)
+		}
 		s.pv.refusals, s.pv.checked = 0, time.Now()
 	}
 }

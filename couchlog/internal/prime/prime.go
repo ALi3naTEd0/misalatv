@@ -44,6 +44,24 @@ type Saved struct {
 	// Confirmed: you said Profile is the one used on the TV (or the
 	// account has only one). Until then the dashboard asks.
 	Confirmed bool `json:"profile_confirmed,omitempty"`
+	// LastRead is the last request to Amazon, and WaitUntil/Refusals the
+	// wait after it refused: kept here so a restart does not ask again
+	// right away (a burst of restarts got the session refused and then
+	// signed out on 2026-12-02).
+	LastRead  time.Time `json:"last_read,omitempty"`
+	WaitUntil time.Time `json:"wait_until,omitempty"`
+	Refusals  int       `json:"refusals,omitempty"`
+}
+
+// SetWait records the wait after Amazon refused (or clears it), for the
+// next run too.
+func SetWait(path string, until time.Time, refusals int) {
+	s, err := LoadSaved(path)
+	if err != nil {
+		return
+	}
+	s.WaitUntil, s.Refusals = until, refusals
+	s.Save(path)
 }
 
 // SessionPath is where the saved session lives, in Couchlog's folder.
@@ -242,6 +260,11 @@ type Client struct {
 	mu    sync.Mutex
 	jar   http.CookieJar
 	fresh map[string]string // every cookie Amazon set, on any of its hosts
+	gone  map[string]bool   // cookies Amazon deleted
+	// seen is the saved session's SavedAt the jar matches: when someone
+	// else saves it (connecting again), the jar is built again from it
+	// rather than going on with tokens Amazon has replaced.
+	seen time.Time
 	// what the last page said, so the dashboard need not ask Amazon
 	last   *page
 	lastAt time.Time
@@ -292,9 +315,17 @@ func (j recordingJar) SetCookies(u *url.URL, cs []*http.Cookie) {
 	if j.c.fresh == nil {
 		j.c.fresh = map[string]string{}
 	}
+	if j.c.gone == nil {
+		j.c.gone = map[string]bool{}
+	}
 	for _, k := range cs {
-		if k.Value != "" && k.Value != `""` && k.MaxAge >= 0 {
+		deleted := k.Value == "" || k.Value == `""` || k.MaxAge < 0 || (!k.Expires.IsZero() && k.Expires.Before(time.Now()))
+		if deleted {
+			delete(j.c.fresh, k.Name)
+			j.c.gone[k.Name] = true
+		} else {
 			j.c.fresh[k.Name] = k.Value
+			delete(j.c.gone, k.Name)
 		}
 	}
 }
@@ -415,6 +446,9 @@ func (c *Client) HistoryPaced(ctx context.Context) ([]Viewed, error) {
 	c.mu.Lock()
 	soon := c.last != nil && time.Since(c.lastAt) < MinGap
 	c.mu.Unlock()
+	if sv, err := LoadSaved(c.SessionPath); c.SessionPath != "" && err == nil && time.Since(sv.LastRead) < MinGap {
+		soon = true // another run (before a restart) asked just now
+	}
 	if soon {
 		return nil, ErrTooSoon
 	}
@@ -443,9 +477,16 @@ func (c *Client) base() string {
 func (c *Client) cookieJar() (http.CookieJar, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock() // seeding uses the plain jar, so this lock is not taken again
-	if c.jar != nil {
+	var savedAt time.Time
+	if c.SessionPath != "" {
+		if sv, err := LoadSaved(c.SessionPath); err == nil {
+			savedAt = sv.SavedAt
+		}
+	}
+	if c.jar != nil && savedAt.Equal(c.seen) {
 		return c.jar, nil
 	}
+	c.jar, c.fresh, c.gone, c.seen = nil, nil, nil, savedAt
 	if c.Cookies == nil {
 		return nil, ErrNotConnected
 	}
@@ -502,6 +543,9 @@ func (c *Client) fetch(ctx context.Context, path string, follow bool) ([]byte, e
 		}
 	}
 	resp, err := hc.Do(req)
+	// Whatever Amazon answered, the tokens it renewed (or deleted) are saved:
+	// going on after a restart with ones it replaced signs the session out.
+	defer c.keepSession()
 	if err != nil {
 		return nil, fmt.Errorf("prime: %w", err)
 	}
@@ -511,7 +555,6 @@ func (c *Client) fetch(ctx context.Context, path string, follow bool) ([]byte, e
 		return nil, err
 	}
 	if !follow && resp.StatusCode >= 300 && resp.StatusCode < 400 {
-		c.keepSession()
 		return nil, nil
 	}
 	if resp.StatusCode == http.StatusServiceUnavailable || resp.StatusCode == http.StatusTooManyRequests {
@@ -523,7 +566,6 @@ func (c *Client) fetch(ctx context.Context, path string, follow bool) ([]byte, e
 	if strings.Contains(resp.Request.URL.Path, "/ap/signin") {
 		return nil, ErrSignedOut
 	}
-	c.keepSession()
 	return b, nil
 }
 
@@ -539,15 +581,19 @@ func (c *Client) keepSession() {
 	if err != nil {
 		return
 	}
-	dirty := false
 	for name, v := range c.fresh {
-		if s.Cookies[name] != v {
-			s.Cookies[name], dirty = v, true
-		}
+		s.Cookies[name] = v
 	}
-	if dirty {
-		s.SavedAt = time.Now()
-		s.Save(c.SessionPath)
+	for name := range c.gone {
+		delete(s.Cookies, name)
+	}
+	if !signedInCookies(s.Cookies) {
+		return // Amazon took the sign-in away: keep what there was, to show it
+	}
+	s.LastRead = time.Now() // called once per request
+	s.SavedAt = s.LastRead
+	if s.Save(c.SessionPath) == nil {
+		c.seen = s.SavedAt
 	}
 }
 
