@@ -168,16 +168,27 @@ func devtools(ctx context.Context, bin, profileDir string, fn func(call func(met
 	if err := cmd.Start(); err != nil {
 		return err
 	}
+	exited := make(chan struct{})
+	go func() { cmd.Wait(); close(exited) }()
 	defer func() {
-		cmd.Process.Kill()
-		cmd.Wait()
+		// Browser.close writes the cookie store on the way out: let the
+		// browser finish (Windows and macOS lost the writes when it was
+		// killed right away), and kill it only if it hangs.
+		select {
+		case <-exited:
+		case <-time.After(15 * time.Second):
+			cmd.Process.Kill()
+			<-exited
+		}
 	}()
 	ws, err := debuggerURL(ctx, portFile)
 	if err != nil {
+		cmd.Process.Kill() // nothing written yet: no need to wait
 		return err
 	}
 	conn, _, err := websocket.Dial(ctx, ws, nil)
 	if err != nil {
+		cmd.Process.Kill()
 		return fmt.Errorf("opening the browser session: %w", err)
 	}
 	defer conn.CloseNow()
