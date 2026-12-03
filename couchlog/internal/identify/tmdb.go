@@ -352,6 +352,20 @@ func (c *TMDB) Get(ctx context.Context, k Kind, id int) (Title, error) {
 	return l.title(k), nil
 }
 
+// Recommendations are TMDB's titles for people who liked this one (first
+// page, about 20), the same kind as it.
+func (c *TMDB) Recommendations(ctx context.Context, k Kind, id int) ([]Title, error) {
+	var r struct{ Results []listing }
+	if err := c.get(ctx, fmt.Sprintf("/%s/%d/recommendations", k, id), nil, &r); err != nil {
+		return nil, err
+	}
+	out := make([]Title, 0, len(r.Results))
+	for _, l := range r.Results {
+		out = append(out, l.title(k))
+	}
+	return out, nil
+}
+
 // Season lists one season's episodes.
 func (c *TMDB) Season(ctx context.Context, show, season int) ([]Episode, error) {
 	var r struct {

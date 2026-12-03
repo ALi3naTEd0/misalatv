@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { api, type Insights, type UpNext as Next } from './api'
+  import { api, type ForYou as Pick, type Insights, type UpNext as Next } from './api'
   import { confirmGuess, identify, setHidden } from './actions'
   import { clock } from './clock.svelte'
   import { serviceColor } from './colors'
@@ -9,10 +9,12 @@
   import NowPlaying from './NowPlaying.svelte'
   import Today from './Today.svelte'
   import UpNext from './UpNext.svelte'
+  import ForYou from './ForYou.svelte'
   import { app, go, guesses, sendProblems, toIdentify } from './store.svelte'
 
   let next = $state<Next[]>([])
   let month = $state<Insights>()
+  let picks = $state<Pick[]>([])
 
   // The box over the LG over Plex, as the Discord status does: newest open
   // session that is identified first, then any.
@@ -30,6 +32,8 @@
       try { [next, month] = await Promise.all([api.upNext(), api.insights(30)]) } catch { /* the banner says offline */ }
     }
     load()
+    // suggestions take a while the first time (TMDB, then cached for hours): not in load's way
+    api.forYou().then(p => { picks = p }).catch(() => {})
     const t = setInterval(load, 5 * 60 * 1000)
     return () => clearInterval(t)
   })
@@ -44,6 +48,7 @@
     </a>
   {/if}
   <UpNext items={next} />
+  <ForYou bind:items={picks} />
   <div class="cols">
     <div class="main"><Today sessions={todays} /></div>
     <aside>

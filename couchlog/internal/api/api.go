@@ -47,6 +47,8 @@ type API struct {
 	// whether Discord is connected (nil: never).
 	Live        []string
 	DiscordLive func() bool
+
+	fy forYouCache // suggestions, computed at most every few hours
 }
 
 func (a *API) now() time.Time {
@@ -70,6 +72,8 @@ func (a *API) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/shows/{tmdb}/seasons/{n}", a.season)
 	mux.HandleFunc("GET /api/v1/insights", a.insights)
 	mux.HandleFunc("GET /api/v1/upnext", a.upNext)
+	mux.HandleFunc("GET /api/v1/foryou", a.forYou)
+	mux.HandleFunc("POST /api/v1/foryou/{kind}/{tmdb}/hide", a.hideForYou)
 	mux.HandleFunc("GET /api/v1/services", a.services)
 	mux.HandleFunc("PUT /api/v1/services/{key}", a.putService)
 	mux.HandleFunc("POST /api/v1/services", a.addService)

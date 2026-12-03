@@ -1,0 +1,99 @@
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/ALi3naTEd0/couchlog/internal/identify"
+	"github.com/ALi3naTEd0/couchlog/internal/model"
+	"github.com/ALi3naTEd0/couchlog/internal/store"
+)
+
+// recCatalog suggests titles and says where they stream.
+type recCatalog struct {
+	fakeCatalog
+	recs  map[string][]identify.Title // "movie:1" → suggestions
+	where map[string]map[string][]int // "movie:1" → region → provider ids
+	calls int
+}
+
+func (c *recCatalog) Recommendations(_ context.Context, k identify.Kind, id int) ([]identify.Title, error) {
+	c.calls++
+	return c.recs[fmt.Sprintf("%s:%d", k, id)], nil
+}
+
+func (c *recCatalog) Providers(_ context.Context, k identify.Kind, id int) (map[string][]int, error) {
+	return c.where[fmt.Sprintf("%s:%d", k, id)], nil
+}
+
+func TestForYou(t *testing.T) {
+	ctx := context.Background()
+	st, err := store.Open(ctx, filepath.Join(t.TempDir(), "c.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { st.Close() })
+	now := time.Now()
+	dev, _ := st.EnsureDevice(ctx, store.LocalUserID, "androidtv", "Box", "")
+	watch := func(tmdb int, title string, played time.Duration, daysAgo int) {
+		at := now.AddDate(0, 0, -daysAgo)
+		s, _ := st.StartSession(ctx, dev, model.App{ID: "com.netflix.ninja", Name: "Netflix"}, "", at)
+		st.Touch(ctx, s.ID, at.Add(played), played, true)
+		st.CloseSession(ctx, s.ID, time.Minute, 0)
+		it := model.Item{Identity: model.Identity{Kind: model.KindMovie, TMDB: tmdb, Title: title}, RuntimeMinutes: 100}
+		if err := st.Identify(ctx, s.ID, []model.Item{it}, nil, now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	watch(1, "Liked", 95*time.Minute, 3)    // finished
+	watch(2, "Dropped", 15*time.Minute, 10) // given up early
+	watch(3, "Seen", 100*time.Minute, 30)
+	st.SetSubscription(ctx, store.LocalUserID, "netflix", &store.Subscription{PriceCents: 100, Currency: "MXN", Period: "month"}, now)
+
+	x := identify.Title{Kind: identify.Movie, TMDB: 10, Title: "Like Liked"}
+	w := identify.Title{Kind: identify.Movie, TMDB: 11, Title: "Like Both"}
+	y := identify.Title{Kind: identify.Movie, TMDB: 12, Title: "On Prime"}
+	seen := identify.Title{Kind: identify.Movie, TMDB: 3, Title: "Seen"}
+	cat := &recCatalog{
+		recs: map[string][]identify.Title{"movie:1": {x, w, y, seen}, "movie:2": {w}},
+		where: map[string]map[string][]int{
+			"movie:10": {"MX": {8}}, "movie:11": {"MX": {8}}, "movie:12": {"MX": {119}}, "movie:3": {"MX": {8}},
+		},
+	}
+	a := &API{Store: st, Ident: &identify.Identifier{Catalog: cat, Region: "MX"}, Now: func() time.Time { return now }}
+
+	get := func() []ForYou {
+		rec := do(a, "GET", "/api/v1/foryou", "")
+		var out []ForYou
+		json.Unmarshal(rec.Body.Bytes(), &out)
+		return out
+	}
+	got := get()
+	if len(got) != 2 || got[0].TMDB != 10 || got[1].TMDB != 11 || got[0].Because != "Liked" ||
+		len(got[0].Services) != 1 || got[0].Services[0].Key != "netflix" {
+		t.Fatalf("%+v", got)
+	}
+	// cached: TMDB is not asked again
+	calls := cat.calls
+	get()
+	if cat.calls != calls {
+		t.Fatal("asked TMDB again within the cache time")
+	}
+	// not interested
+	if rec := do(a, "POST", "/api/v1/foryou/movie/10/hide", ""); rec.Code != 204 {
+		t.Fatalf("hide: %d %s", rec.Code, rec.Body)
+	}
+	if got := get(); len(got) != 1 || got[0].TMDB != 11 {
+		t.Fatalf("after hiding: %+v", got)
+	}
+	rec := do(a, "GET", "/api/v1/foryou?fresh=1", "")
+	var out []ForYou
+	json.Unmarshal(rec.Body.Bytes(), &out)
+	if len(out) != 1 || out[0].TMDB != 11 {
+		t.Fatalf("hidden came back: %+v", out)
+	}
+}

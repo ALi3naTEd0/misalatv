@@ -28,6 +28,7 @@ var providerIDs = []struct {
 	{"hbo", []int{1899, 384}},
 	{"amazon", []int{119, 9}},
 	{"primevideo", []int{119, 9}},
+	{"prime", []int{119, 9}}, // the dashboard's service key
 	{"appletv", []int{350, 2}},
 	{"paramount", []int{531, 582}},
 	{"crunchyroll", []int{283}},
