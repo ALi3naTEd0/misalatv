@@ -60,3 +60,26 @@ type Live interface {
 type Seer interface {
 	Seen(ctx context.Context) (map[string]bool, error)
 }
+
+// PlaybackForgetter is a destination that keeps where you stopped a title
+// ("continue watching") and can drop it: for a session that was not yours.
+type PlaybackForgetter interface {
+	Sink
+	ForgetPlayback(ctx context.Context, it model.Item) error
+}
+
+// Wanted is a title on a list of yours somewhere else (to watch).
+type Wanted struct {
+	Kind  string // movie | show
+	TMDB  int
+	IMDb  string
+	Title string
+	Year  int
+}
+
+// Lister is a service that keeps a list of titles you want to watch
+// (Trakt's watchlist, Simkl's "plan to watch", Plex's watchlist). Read only.
+type Lister interface {
+	Name() string
+	Watchlist(ctx context.Context) ([]Wanted, error)
+}

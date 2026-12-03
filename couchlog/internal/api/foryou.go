@@ -150,6 +150,13 @@ func (a *API) computeForYou(ctx context.Context, fresh bool) ([]ForYou, error) {
 	if err != nil {
 		return nil, err
 	}
+	own, err := a.Store.Watchlist(ctx, store.LocalUserID)
+	if err != nil {
+		return nil, err
+	}
+	for _, w := range own { // already on your list: it shows there
+		hidden[fmt.Sprintf("%s:%d", w.Kind, w.TMDB)] = true
+	}
 	have, err := a.yourServices(ctx)
 	if err != nil {
 		return nil, err

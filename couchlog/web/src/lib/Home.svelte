@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { api, type ForYou as Pick, type Insights, type News as Fresh, type UpNext as Next } from './api'
+  import { api, type ForYou as Pick, type ListItem, type Insights, type News as Fresh, type UpNext as Next } from './api'
   import { confirmGuess, identify, notMine, setHidden } from './actions'
   import { clock } from './clock.svelte'
   import { serviceColor } from './colors'
@@ -11,12 +11,14 @@
   import UpNext from './UpNext.svelte'
   import ForYou from './ForYou.svelte'
   import News from './News.svelte'
+  import Watchlist from './Watchlist.svelte'
   import { app, go, guesses, sendProblems, toIdentify } from './store.svelte'
 
   let next = $state<Next[]>([])
   let month = $state<Insights>()
   let picks = $state<Pick[]>([])
   let fresh = $state<Fresh[]>([])
+  let list = $state<ListItem[]>([])
   // what Up next already shows is not news
   const news = $derived(fresh.filter(f => !next.some(n => n.tmdb === f.tmdb && n.season === f.season && n.episode === f.episode)))
 
@@ -39,6 +41,7 @@
     // suggestions take a while the first time (TMDB, then cached for hours): not in load's way
     api.forYou().then(p => { picks = p }).catch(() => {})
     api.news().then(n => { fresh = n }).catch(() => {})
+    api.watchlist().then(l => { list = l }).catch(() => {})
     const t = setInterval(load, 5 * 60 * 1000)
     return () => clearInterval(t)
   })
@@ -54,7 +57,8 @@
   {/if}
   <News items={news} />
   <UpNext items={next} />
-  <ForYou bind:items={picks} />
+  <Watchlist bind:items={list} />
+  <ForYou bind:items={picks} onlist={() => api.watchlist().then(l => { list = l }).catch(() => {})} />
   <div class="cols">
     <div class="main"><Today sessions={todays} /></div>
     <aside>

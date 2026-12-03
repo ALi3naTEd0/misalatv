@@ -81,7 +81,8 @@ func (s *Store) SetSetting(ctx context.Context, userID int64, key, value string)
 }
 
 // SetHidden hides a session from the history ("ignored") or shows it again
-// (""). Hiding does not touch what was already sent.
+// (""). Hiding takes back out what reached Trakt or Simkl; showing sends
+// it again.
 func (s *Store) SetHidden(ctx context.Context, id int64, h model.Hidden, now time.Time) error {
 	if h != model.Shown && h != model.Ignored {
 		return fmt.Errorf("store: hidden %q", h)

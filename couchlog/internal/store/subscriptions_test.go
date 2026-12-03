@@ -187,3 +187,34 @@ func TestHideRetractsAndNotMineLearns(t *testing.T) {
 		t.Fatal("the show is still not yours")
 	}
 }
+
+// What a title was on from the first look is not news; a service that gets
+// it later is, and one that drops it and gets it again is news again.
+func TestArrivals(t *testing.T) {
+	ctx := context.Background()
+	s := openTemp(t)
+	t0 := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	got, _ := s.Arrivals(ctx, LocalUserID, "movie", 9, []string{"netflix"}, t0)
+	if got["netflix"].UnixMilli() != 0 {
+		t.Fatalf("there from the start: %v", got)
+	}
+	got, _ = s.Arrivals(ctx, LocalUserID, "movie", 9, []string{"netflix", "hbomax"}, t0.Add(24*time.Hour))
+	if !got["hbomax"].Equal(t0.Add(24*time.Hour)) || got["netflix"].UnixMilli() != 0 {
+		t.Fatalf("arrived: %v", got)
+	}
+	s.Arrivals(ctx, LocalUserID, "movie", 9, nil, t0.Add(48*time.Hour))
+	got, _ = s.Arrivals(ctx, LocalUserID, "movie", 9, []string{"netflix"}, t0.Add(72*time.Hour))
+	if !got["netflix"].Equal(t0.Add(72 * time.Hour)) {
+		t.Fatalf("back again: %v", got)
+	}
+	if err := s.AddWant(ctx, LocalUserID, Want{Kind: "show", TMDB: 5, Title: "X"}, t0); err != nil {
+		t.Fatal(err)
+	}
+	if w, _ := s.Watchlist(ctx, LocalUserID); len(w) != 1 || w[0].Title != "X" {
+		t.Fatalf("%+v", w)
+	}
+	s.RemoveWant(ctx, LocalUserID, "show", 5)
+	if w, _ := s.Watchlist(ctx, LocalUserID); len(w) != 0 {
+		t.Fatalf("%+v", w)
+	}
+}

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -83,16 +84,18 @@ func same(it model.Item, x ids) bool {
 		it.TVDB != 0 && fmt.Sprint(it.TVDB) == str(x.TVDB)
 }
 
+type listTitle struct {
+	Title string `json:"title"`
+	Year  int    `json:"year"`
+	IDs   ids    `json:"ids"`
+}
+
 type listEntry struct {
-	Status        string `json:"status"`
-	LastWatchedAt string `json:"last_watched_at"`
-	Movie         *struct {
-		IDs ids `json:"ids"`
-	} `json:"movie"`
-	Show *struct {
-		IDs ids `json:"ids"`
-	} `json:"show"`
-	Seasons []struct {
+	Status        string     `json:"status"`
+	LastWatchedAt string     `json:"last_watched_at"`
+	Movie         *listTitle `json:"movie"`
+	Show          *listTitle `json:"show"`
+	Seasons       []struct {
 		Number   int `json:"number"`
 		Episodes []struct {
 			Number int `json:"number"`
@@ -404,6 +407,30 @@ func (s *Simkl) Seen(ctx context.Context) (map[string]bool, error) {
 	for _, x := range l.shows {
 		if x.Show != nil && x.Status != "plantowatch" {
 			add("show", x.Show.IDs)
+		}
+	}
+	return out, nil
+}
+
+// Watchlist implements sink.Lister: your Simkl "plan to watch" (read only).
+func (s *Simkl) Watchlist(ctx context.Context) ([]sink.Wanted, error) {
+	l, err := s.all(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var out []sink.Wanted
+	add := func(kind string, t *listTitle) {
+		n, _ := strconv.Atoi(str(t.IDs.TMDB))
+		out = append(out, sink.Wanted{Kind: kind, TMDB: n, IMDb: t.IDs.IMDb, Title: t.Title, Year: t.Year})
+	}
+	for _, x := range l.movies {
+		if x.Movie != nil && x.Status == "plantowatch" {
+			add("movie", x.Movie)
+		}
+	}
+	for _, x := range l.shows {
+		if x.Show != nil && x.Status == "plantowatch" {
+			add("show", x.Show)
 		}
 	}
 	return out, nil

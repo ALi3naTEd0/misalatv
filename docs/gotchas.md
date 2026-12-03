@@ -139,3 +139,11 @@ went back more than a minute.
 - Live: `livePlays` skips sessions hidden in the database, and `scrobbler.forget` drops them without a stop. A stop at ≥80 % would mark the title watched. What was already in Trakt's playback progress (the start) stays there.
 - "Not mine" on an episode saves `notmine:show:<tmdb>`. `identifyTx` hides later episodes of that show automatically. Showing any of them again deletes the rule.
 - "Probably not yours": a Netflix or Prime session that is closed, ≥5 min, from the last week, and still unidentified after the profile's history was read ≥15 min after it ended gets `not_in_profile`. Needs a look offers Not mine / It was me. Prime counts only once its profile is confirmed as the TV's; otherwise every session would look foreign. The Netflix read time lives in memory, so after a restart nothing is flagged until the next read.
+
+## Your list and arrivals (2026-12-03)
+
+- The list is the one kept in Couchlog (table `watchlist`, + on For you) merged with Trakt's watchlist, Simkl's "plan to watch" and Plex's watchlist (discover.provider.plex.tv, IDs from Plex's metadata provider). All of them are read only; nothing is written back to those services.
+- Plex items carry an IMDb id at times and no TMDB one: they are resolved with TMDB /find. Watched titles (Couchlog + Trakt/Simkl Seen) are left out whatever the list says.
+- "Arrived": the table `availability` keeps since when each of your services has a title. The first look at a title stores 0 (what was there from the start is not news); a service that drops it loses its row, so it can arrive again. New = arrived ≤14 days ago.
+- The first computation looks up ~190 titles on TMDB (~90 s on 2026-12-03); later reads come from TMDB's cache (~1.5 s). The result is cached for 1 h.
+- "Not mine"/Hide also drops Trakt's playback progress for the items (GET/DELETE /sync/playback), 10 s later so a Live update in flight does not put it back.

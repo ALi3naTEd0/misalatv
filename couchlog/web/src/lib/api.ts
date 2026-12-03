@@ -211,6 +211,21 @@ export interface ForYou {
   because: string
 }
 
+export interface ListItem {
+  kind: 'movie' | 'show'
+  tmdb: number
+  title: string
+  year?: number
+  poster?: string
+  overview?: string
+  /** Where it is on your lists: couchlog, trakt, simkl, plex. */
+  from: string[]
+  services: ServiceInfo[]
+  /** When one of your services got it, if after Couchlog first looked. */
+  arrived?: string
+  new_on?: string
+}
+
 export interface Result { kind: 'movie' | 'tv'; tmdb: number; title: string; original_title?: string; year?: number; poster?: string; overview?: string }
 export interface Show { tmdb: number; title: string; year?: number; poster?: string; seasons: { number: number; episodes: number }[] }
 export interface Episode { number: number; name?: string; runtime_min?: number; air_date?: string; watched?: boolean }
@@ -238,6 +253,9 @@ export const api = {
   news: () => get<News[]>('/api/v1/news'),
   recap: (year: number) => get<Recap>(`/api/v1/recap?year=${year}`),
   hideForYou: (kind: string, tmdb: number) => call<void>('POST', `/api/v1/foryou/${kind}/${tmdb}/hide`),
+  watchlist: () => get<ListItem[]>('/api/v1/watchlist'),
+  addToList: (kind: string, tmdb: number) => call<void>('POST', '/api/v1/watchlist', { kind, tmdb }),
+  removeFromList: (kind: string, tmdb: number) => call<void>('DELETE', `/api/v1/watchlist/${kind}/${tmdb}`),
   services: () => get<Services>('/api/v1/services'),
   search: (q: string) => get<Result[]>(`/api/v1/search?q=${encodeURIComponent(q)}`),
   show: (tmdb: number) => get<Show>(`/api/v1/shows/${tmdb}`),

@@ -1,7 +1,17 @@
 <script lang="ts">
   import { api, type ForYou } from './api'
   import Logo from './Logo.svelte'
-  let { items = $bindable() }: { items: ForYou[] } = $props()
+  import { toast } from './store.svelte'
+  let { items = $bindable(), onlist }: { items: ForYou[]; onlist?: () => void } = $props()
+
+  async function save(f: ForYou) {
+    items = items.filter(x => !(x.kind === f.kind && x.tmdb === f.tmdb))
+    try {
+      await api.addToList(f.kind, f.tmdb)
+      toast(`On your list: ${f.title}`)
+      onlist?.()
+    } catch (e) { toast(`Not added: ${(e as Error).message}`) }
+  }
 
   async function hide(f: ForYou) {
     items = items.filter(x => !(x.kind === f.kind && x.tmdb === f.tmdb))
@@ -26,6 +36,7 @@
             </span>
           </a>
           <button class="x" type="button" aria-label="Not interested in {f.title}" title="Not interested" onclick={() => hide(f)}>×</button>
+          <button class="x add" type="button" aria-label="Add {f.title} to your list" title="Add to your list" onclick={() => save(f)}>+</button>
           <div class="t">{f.title}{f.year ? ` (${f.year})` : ''}</div>
           <div class="why">Because you watched {f.because}</div>
           <div class="where">{f.kind === 'show' ? 'Series' : 'Movie'} · {f.services.map(s => s.name).join(', ')}</div>
@@ -48,6 +59,7 @@
   .logos { position: absolute; top: 10px; left: 10px; display: flex; gap: 6px; filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.5)); }
   .x { position: absolute; top: 8px; right: 8px; width: 28px; height: 28px; border-radius: 50%; border: 0; cursor: pointer;
     background: rgba(0, 0, 0, 0.55); color: #fff; font-size: 18px; line-height: 1; opacity: 0; transition: opacity 0.15s; }
+  .add { right: 42px; }
   article:hover .x, .x:focus-visible { opacity: 1; }
   @media (hover: none) { .x { opacity: 0.8; } }
   .t { margin-top: 10px; font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

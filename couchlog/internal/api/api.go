@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/ALi3naTEd0/couchlog/internal/sink"
 	"log/slog"
 	"net/http"
 	"sort"
@@ -58,7 +59,16 @@ type API struct {
 	// identified is not in your profile: probably someone else's.
 	ProfileRead func(appID string) (service string, at time.Time)
 
-	fy forYouCache // suggestions, computed at most every few hours
+	// ForgetPlayback drops the "continue watching" progress a destination
+	// keeps for items of a session hidden as not yours; nil = none.
+	ForgetPlayback func(items []model.Item)
+
+	// Lists are your lists elsewhere (Trakt, Simkl, Plex), read for "your
+	// list"; nil = only the one kept in Couchlog.
+	Lists func() []sink.Lister
+
+	fy forYouCache
+	wl listCache // suggestions, computed at most every few hours
 }
 
 func (a *API) now() time.Time {
@@ -84,6 +94,9 @@ func (a *API) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/upnext", a.upNext)
 	mux.HandleFunc("GET /api/v1/foryou", a.forYou)
 	mux.HandleFunc("GET /api/v1/news", a.news)
+	mux.HandleFunc("GET /api/v1/watchlist", a.watchlist)
+	mux.HandleFunc("POST /api/v1/watchlist", a.addToList)
+	mux.HandleFunc("DELETE /api/v1/watchlist/{kind}/{tmdb}", a.removeFromList)
 	mux.HandleFunc("GET /api/v1/recap", a.recap)
 	mux.HandleFunc("POST /api/v1/foryou/{kind}/{tmdb}/hide", a.hideForYou)
 	mux.HandleFunc("GET /api/v1/services", a.services)

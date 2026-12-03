@@ -718,6 +718,31 @@ type primeState struct {
 	confirmed bool      // the profile read is the TV's (you said so, or the only one)
 }
 
+// forgetPlayback drops the progress Trakt (or another destination) keeps
+// for a hidden session's items. It waits a little first: a Live update sent
+// just before the scrobbler saw the session hidden would put it back.
+func (s *Server) forgetPlayback(sinks []sink.Sink, items []model.Item) {
+	time.Sleep(10 * time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	for _, sk := range sinks {
+		f, ok := sk.(sink.PlaybackForgetter)
+		if !ok {
+			continue
+		}
+		for _, it := range items {
+			if it.TMDB == 0 && it.IMDb == "" {
+				continue
+			}
+			if err := f.ForgetPlayback(ctx, it); err != nil {
+				s.Log.Warn("progress of a hidden session", "destination", sk.Name(), "title", it.Title, "err", err)
+			} else {
+				s.Log.Info("progress of a hidden session removed", "destination", sk.Name(), "title", it.Title)
+			}
+		}
+	}
+}
+
 // profileRead is the profile history an app's sessions are matched against
 // and when it was last read. Prime counts only once its profile is known to
 // be the TV's: read from the wrong one, nothing would match, and the Prime
@@ -973,8 +998,25 @@ func (s *Server) serveHTTP(ctx context.Context, wg *sync.WaitGroup, addr string)
 	a.Setup = api.SetupHooks{Needed: s.SetupNeeded, State: s.SetupState, Apply: s.ApplySetup}
 	a.LiveExtra = s.PlexSessions
 	a.ProfileRead = s.profileRead
+	listSinks, _ := deliver.Sinks(s.Config)
+	a.Lists = func() []sink.Lister {
+		var out []sink.Lister
+		for _, sk := range listSinks {
+			if l, ok := sk.(sink.Lister); ok {
+				out = append(out, l)
+			}
+		}
+		s.mu.Lock()
+		px := s.plex
+		s.mu.Unlock()
+		if px != nil {
+			out = append(out, px)
+		}
+		return out
+	}
 	if len(s.Config.Sinks) > 0 {
 		sinks, _ := deliver.Sinks(s.Config) // their errors are logged where they send
+		a.ForgetPlayback = func(items []model.Item) { go s.forgetPlayback(sinks, items) }
 		a.Seen = func(ctx context.Context) map[string]bool {
 			out := map[string]bool{}
 			for _, sk := range sinks {

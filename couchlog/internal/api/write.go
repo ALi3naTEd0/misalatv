@@ -268,6 +268,11 @@ func (a *API) hideSession(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, err)
 		return
 	}
+	if req.Hidden && a.ForgetPlayback != nil {
+		if items, err := a.Store.Items(r.Context(), sess.ID); err == nil && len(items) > 0 {
+			a.ForgetPlayback(items)
+		}
+	}
 	a.writeOne(w, r, sess.ID)
 }
 

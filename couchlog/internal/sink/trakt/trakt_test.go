@@ -187,3 +187,30 @@ func TestSeen(t *testing.T) {
 		t.Fatalf("%v %v", seen, err)
 	}
 }
+
+// Only the episode that was not yours loses its progress.
+func TestForgetPlayback(t *testing.T) {
+	var deleted []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.Method == "GET" && r.URL.Path == "/sync/playback/episodes":
+			w.Write([]byte(`[{"id":7,"progress":40,"episode":{"season":1,"number":2},"show":{"ids":{"tmdb":55}}},
+				{"id":8,"progress":30,"episode":{"season":1,"number":3},"show":{"ids":{"tmdb":55}}},
+				{"id":9,"progress":10,"episode":{"season":1,"number":2},"show":{"ids":{"tmdb":66}}}]`))
+		case r.Method == "DELETE":
+			deleted = append(deleted, r.URL.Path)
+			w.WriteHeader(http.StatusNoContent)
+		default:
+			t.Errorf("unexpected %s %s", r.Method, r.URL)
+		}
+	}))
+	defer srv.Close()
+	tr := &Trakt{ClientID: "cid", BaseURL: srv.URL, Token: func(context.Context) (string, error) { return "tok", nil }}
+	it := model.Item{Identity: model.Identity{Kind: model.KindEpisode, TMDB: 55, Season: 1, Episode: 2}}
+	if err := tr.ForgetPlayback(context.Background(), it); err != nil {
+		t.Fatal(err)
+	}
+	if len(deleted) != 1 || deleted[0] != "/sync/playback/7" {
+		t.Fatalf("deleted %v", deleted)
+	}
+}

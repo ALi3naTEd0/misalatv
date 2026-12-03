@@ -385,3 +385,72 @@ func (t *Trakt) Seen(ctx context.Context) (map[string]bool, error) {
 	}
 	return out, nil
 }
+
+// ForgetPlayback implements sink.PlaybackForgetter: the paused-at progress
+// Trakt keeps for the item (GET /sync/playback, DELETE /sync/playback/{id}).
+// Only that item's entries go; other titles' progress stays.
+func (t *Trakt) ForgetPlayback(ctx context.Context, it model.Item) error {
+	h, err := t.headers(ctx, true)
+	if err != nil {
+		return err
+	}
+	kind := "movies"
+	if it.Kind == model.KindEpisode {
+		kind = "episodes"
+	}
+	var list []play
+	if err := t.Do(ctx, "GET", t.base()+"/sync/playback/"+kind, h, nil, &list, false); err != nil {
+		return fmt.Errorf("trakt: reading your progress: %w", err)
+	}
+	want := idsOf(it)
+	for _, p := range list {
+		var match bool
+		switch {
+		case it.Kind == model.KindMovie && p.Movie != nil:
+			match = want.same(p.Movie.IDs)
+		case it.Kind == model.KindEpisode && p.Show != nil && p.Episode != nil:
+			match = want.same(p.Show.IDs) && p.Episode.Season == it.Season && p.Episode.Number == it.Episode
+		}
+		if !match {
+			continue
+		}
+		err := t.Do(ctx, "DELETE", t.base()+"/sync/playback/"+fmt.Sprint(p.ID), h, nil, nil, true)
+		var st *sink.Status
+		if err != nil && !(errors.As(err, &st) && st.Code == 404) { // gone already
+			return fmt.Errorf("trakt: removing your progress: %w", err)
+		}
+	}
+	return nil
+}
+
+// Watchlist implements sink.Lister: your Trakt watchlist (read only).
+func (t *Trakt) Watchlist(ctx context.Context) ([]sink.Wanted, error) {
+	h, err := t.headers(ctx, true)
+	if err != nil {
+		return nil, err
+	}
+	type title struct {
+		Title string `json:"title"`
+		Year  int    `json:"year"`
+		IDs   ids    `json:"ids"`
+	}
+	var out []sink.Wanted
+	for _, kind := range []string{"movies", "shows"} {
+		var list []struct {
+			Movie *title `json:"movie"`
+			Show  *title `json:"show"`
+		}
+		if err := t.Do(ctx, "GET", t.base()+"/sync/watchlist/"+kind, h, nil, &list, false); err != nil {
+			return nil, fmt.Errorf("trakt: reading your watchlist: %w", err)
+		}
+		for _, x := range list {
+			switch {
+			case x.Movie != nil:
+				out = append(out, sink.Wanted{Kind: "movie", TMDB: x.Movie.IDs.TMDB, IMDb: x.Movie.IDs.IMDb, Title: x.Movie.Title, Year: x.Movie.Year})
+			case x.Show != nil:
+				out = append(out, sink.Wanted{Kind: "show", TMDB: x.Show.IDs.TMDB, IMDb: x.Show.IDs.IMDb, Title: x.Show.Title, Year: x.Show.Year})
+			}
+		}
+	}
+	return out, nil
+}
