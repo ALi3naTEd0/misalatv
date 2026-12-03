@@ -276,7 +276,8 @@ type ServiceRow struct {
 	// "netflix"); other services do not say, so you type it ("you").
 	Profile     string `json:"profile,omitempty"`
 	ProfileFrom string `json:"profile_from,omitempty"`
-	Added       bool   `json:"added,omitempty"` // you added it by hand: you can remove it
+	Added       bool   `json:"added,omitempty"`  // you added it by hand: you can remove it
+	Shared      bool   `json:"shared,omitempty"` // someone else pays; yours at no cost
 }
 
 // Services is the Services screen: every service seen plus every one with a price.
@@ -346,7 +347,25 @@ func (a *API) services(w http.ResponseWriter, r *http.Request) {
 		if !ok {
 			info = ServiceInfo{Key: key, Name: name}
 		}
+		have[key] = len(out.Services)
 		out.Services = append(out.Services, ServiceRow{ServiceInfo: info, Devices: []string{}, Added: true})
+	}
+	shared, err := a.Store.SettingsWithPrefix(r.Context(), store.LocalUserID, "shared:")
+	if err != nil {
+		a.fail(w, err)
+		return
+	}
+	for key := range shared { // shared with you but not watched yet
+		if _, ok := have[key]; ok {
+			continue
+		}
+		if info, ok := knownInfo(key); ok {
+			have[key] = len(out.Services)
+			out.Services = append(out.Services, ServiceRow{ServiceInfo: info, Devices: []string{}})
+		}
+	}
+	for i := range out.Services {
+		out.Services[i].Shared = shared[out.Services[i].Key] != "" && out.Services[i].Price == nil
 	}
 	if err := a.fillProfiles(r.Context(), out.Services); err != nil {
 		a.fail(w, err)

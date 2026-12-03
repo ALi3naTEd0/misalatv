@@ -319,6 +319,9 @@ type SubscriptionRequest struct {
 	Price    float64 `json:"price"`
 	Currency string  `json:"currency"`
 	Period   string  `json:"period"` // month | year
+	// Shared: someone else pays and lets you use it (a relative's account
+	// with your profile). It counts as yours, at no cost.
+	Shared bool `json:"shared,omitempty"`
 }
 
 func (a *API) putService(w http.ResponseWriter, r *http.Request) {
@@ -332,6 +335,26 @@ func (a *API) putService(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var sub *store.Subscription
+	if req.Shared {
+		req.Price = 0
+	}
+	shared := "shared:" + key
+	if req.Shared {
+		err := a.Store.SetSetting(r.Context(), store.LocalUserID, shared, "1")
+		if err != nil {
+			a.fail(w, err)
+			return
+		}
+	} else if err := a.Store.DeleteSetting(r.Context(), store.LocalUserID, shared); err != nil {
+		a.fail(w, err)
+		return
+	}
+	a.fy.mu.Lock()
+	a.fy.out = nil // your services changed: suggestions and your list too
+	a.fy.mu.Unlock()
+	a.wl.mu.Lock()
+	a.wl.out = nil
+	a.wl.mu.Unlock()
 	if req.Price > 0 {
 		if req.Period == "" {
 			req.Period = "month"

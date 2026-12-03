@@ -35,6 +35,13 @@
       toast(price ? `Saved: ${s.name} ${money(price, d.currency)} a ${d.period}` : `${s.name}: price removed`)
     } catch (e) { toast(`Not saved: ${(e as Error).message}`) }
   }
+  async function setShared(s: ServiceRow, shared: boolean) {
+    try {
+      apply(await api.setShared(s.key, shared))
+      if (!shared) drafts[s.key].open = true
+      toast(shared ? `${s.name}: shared with you, no cost` : `${s.name}: set what you pay`)
+    } catch (e) { toast(`Not saved: ${(e as Error).message}`) }
+  }
   async function saveProfile(s: ServiceRow) {
     const v = (profiles[s.key] ?? '').trim()
     if (v === (s.profile ?? '')) return
@@ -128,7 +135,8 @@
             <div class="si">
               <div class="sn">{s.name}</div>
               <div class="sd">{s.devices.length ? `On ${s.devices.join(', ')}` : 'Added by you'}
-                {#if s.added && !s.devices.length}· <button class="link rm" onclick={() => remove(s)}>Remove</button>{/if}</div>
+                {#if s.added && !s.devices.length}· <button class="link rm" onclick={() => remove(s)}>Remove</button>{/if}
+                {#if !s.free && !s.shared}· <button class="link" title="Someone else pays and you use it with your own profile" onclick={() => setShared(s, true)}>Shared with me</button>{/if}</div>
               <label class="prof" title={s.profile_from === 'netflix' ? 'Read from your Netflix connection. Type another name to change it.' : 'Which profile you use on this service'}>
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
                 <input aria-label="{s.name} profile" placeholder="Your profile" bind:value={profiles[s.key]}
@@ -137,7 +145,10 @@
               </label>
             </div>
           </div>
-          {#if s.free && !s.price && !d?.open}
+          {#if s.shared && !d?.open}
+            <span class="free">Shared with you · no cost · <button class="link" onclick={() => setShared(s, false)}>I pay for it</button></span>
+            <span></span><span></span>
+          {:else if s.free && !s.price && !d?.open}
             <span class="free">{freeLabel[s.free]}{#if s.free !== 'library'} · <button class="link" onclick={() => (d.open = true)}>I pay for it</button>{/if}</span>
             <span></span><span></span>
           {:else if d}
@@ -151,7 +162,7 @@
           {/if}
           <span class="h">{hrs(s.hours)}</span>
           <span class="per" class:muted={s.per_hour === undefined}>
-            {#if s.per_hour !== undefined && s.price}{money(s.per_hour, s.price.currency)}{:else if s.price}not watched{:else if s.free && !d?.open}—{:else}set a price{/if}
+            {#if s.per_hour !== undefined && s.price}{money(s.per_hour, s.price.currency)}{:else if s.price}not watched{:else if (s.free || s.shared) && !d?.open}—{:else}set a price{/if}
           </span>
         </div>
       {/each}

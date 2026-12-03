@@ -5,6 +5,7 @@
   import IdentifyDialog from './lib/IdentifyDialog.svelte'
   import Insights from './lib/Insights.svelte'
   import Recap from './lib/Recap.svelte'
+  import List from './lib/List.svelte'
   import Nav from './lib/Nav.svelte'
   import Services from './lib/Services.svelte'
   import About from './lib/About.svelte'
@@ -21,7 +22,7 @@
   $effect(() => {
     if (!sentToSetup && app.status) { sentToSetup = true; if (app.status.setup_needed && app.route === 'home') go('setup') }
   })
-  const titles = { home: 'Couchlog', history: 'History · Couchlog', insights: 'Insights · Couchlog', recap: 'Your year · Couchlog', services: 'Your services · Couchlog', about: 'About · Couchlog', setup: 'Settings · Couchlog' }
+  const titles = { home: 'Couchlog', history: 'History · Couchlog', list: 'Your list · Couchlog', insights: 'Insights · Couchlog', recap: 'Your year · Couchlog', services: 'Your services · Couchlog', about: 'About · Couchlog', setup: 'Settings · Couchlog' }
   $effect(() => { document.title = titles[app.route] })
 </script>
 
@@ -32,6 +33,7 @@
     {#if app.route === 'history'}<History />
     {:else if app.route === 'insights'}<Insights />
     {:else if app.route === 'recap'}<Recap />
+    {:else if app.route === 'list'}<List />
     {:else if app.route === 'services'}<Services />
     {:else if app.route === 'about'}<About />
     {:else if app.route === 'setup'}<Setup />

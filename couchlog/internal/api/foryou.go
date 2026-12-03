@@ -257,8 +257,9 @@ type yourService struct {
 	ids  []int
 }
 
-// yourServices are the ones you pay for (a price in Services) and the free
-// ones with ads you already watch (Tubi, Pluto TV).
+// yourServices are the ones you pay for (a price in Services), the ones
+// someone shares with you, and the free ones with ads you already watch
+// (Tubi, Pluto TV).
 func (a *API) yourServices(ctx context.Context) ([]yourService, error) {
 	subs, err := a.Store.Subscriptions(ctx, store.LocalUserID)
 	if err != nil {
@@ -268,8 +269,15 @@ func (a *API) yourServices(ctx context.Context) ([]yourService, error) {
 	if err != nil {
 		return nil, err
 	}
+	shared, err := a.Store.SettingsWithPrefix(ctx, store.LocalUserID, "shared:")
+	if err != nil {
+		return nil, err
+	}
 	keys := map[string]bool{}
 	for k := range subs {
+		keys[k] = true
+	}
+	for k := range shared { // someone else pays: still yours to watch
 		keys[k] = true
 	}
 	for appID := range devs {

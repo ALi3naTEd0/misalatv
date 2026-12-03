@@ -157,7 +157,7 @@ export interface Insights {
   currency: string
 }
 
-export interface ServiceRow extends ServiceHours { devices: string[]; profile?: string; profile_from?: 'you' | 'netflix'; added?: boolean }
+export interface ServiceRow extends ServiceHours { devices: string[]; profile?: string; profile_from?: 'you' | 'netflix'; added?: boolean; shared?: boolean }
 export interface Services { currency: string; services: ServiceRow[] }
 
 export interface UpNext {
@@ -254,6 +254,7 @@ export const api = {
   recap: (year: number) => get<Recap>(`/api/v1/recap?year=${year}`),
   hideForYou: (kind: string, tmdb: number) => call<void>('POST', `/api/v1/foryou/${kind}/${tmdb}/hide`),
   watchlist: () => get<ListItem[]>('/api/v1/watchlist'),
+  watchlistFresh: () => get<ListItem[]>('/api/v1/watchlist?fresh=1'),
   addToList: (kind: string, tmdb: number) => call<void>('POST', '/api/v1/watchlist', { kind, tmdb }),
   removeFromList: (kind: string, tmdb: number) => call<void>('DELETE', `/api/v1/watchlist/${kind}/${tmdb}`),
   services: () => get<Services>('/api/v1/services'),
@@ -264,6 +265,7 @@ export const api = {
   setHidden: (id: number, hidden: boolean, notMine = false) => call<Session>('POST', `/api/v1/sessions/${id}/hidden`, { hidden, not_mine: notMine }),
   setPrice: (key: string, price: number, currency: string, period: string) =>
     call<Services>('PUT', `/api/v1/services/${encodeURIComponent(key)}`, { price, currency, period }),
+  setShared: (key: string, shared: boolean) => call<Services>('PUT', `/api/v1/services/${encodeURIComponent(key)}`, { price: 0, shared }),
   addService: (name: string) => call<Services>('POST', '/api/v1/services', { name }),
   removeService: (key: string) => call<Services>('DELETE', `/api/v1/services/${encodeURIComponent(key)}`),
   setCurrency: (value: string) => call<void>('PUT', '/api/v1/settings/currency', { value }),

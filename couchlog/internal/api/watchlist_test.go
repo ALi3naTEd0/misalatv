@@ -80,3 +80,39 @@ func TestWatchlist(t *testing.T) {
 		}
 	}
 }
+
+// A service someone shares with you counts as yours, with no price.
+func TestSharedServiceIsYours(t *testing.T) {
+	ctx := context.Background()
+	st, err := store.Open(ctx, filepath.Join(t.TempDir(), "c.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { st.Close() })
+	now := time.Date(2026, 12, 3, 20, 0, 0, 0, time.UTC)
+	a := &API{Store: st, Now: func() time.Time { return now }}
+	st.SetSubscription(ctx, store.LocalUserID, "prime", &store.Subscription{PriceCents: 12900, Currency: "MXN", Period: "month"}, now)
+	if rec := do(a, "PUT", "/api/v1/services/prime", `{"price":0,"shared":true}`); rec.Code != 200 {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	var out Services
+	json.Unmarshal(do(a, "GET", "/api/v1/services", "").Body.Bytes(), &out)
+	found := false
+	for _, s := range out.Services {
+		if s.Key == "prime" {
+			found = s.Shared && s.Price == nil
+		}
+	}
+	if !found {
+		t.Fatalf("not shared: %+v", out.Services)
+	}
+	have, _ := a.yourServices(ctx)
+	if len(have) != 1 || have[0].info.Key != "prime" {
+		t.Fatalf("yours: %+v", have)
+	}
+	// you pay for it after all
+	do(a, "PUT", "/api/v1/services/prime", `{"price":129,"currency":"MXN"}`)
+	if v, _ := st.Setting(ctx, store.LocalUserID, "shared:prime", ""); v != "" {
+		t.Fatal("still shared")
+	}
+}

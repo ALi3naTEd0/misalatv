@@ -26,7 +26,7 @@
   <section aria-labelledby="list-h">
     <div class="head">
       <h2 id="list-h">From your list</h2>
-      <span>On services you have now{elsewhere ? ` · ${elsewhere} more on your list are not on them yet` : ''}</span>
+      <span>On services you have now{elsewhere ? ` · ${elsewhere} more are not on them yet` : ''} · <a href="#/list">See all →</a></span>
     </div>
     <div class="grid">
       {#each watchable.slice(0, 8) as it (it.kind + it.tmdb)}

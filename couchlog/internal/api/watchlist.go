@@ -38,9 +38,10 @@ const (
 )
 
 type listCache struct {
-	mu  sync.Mutex
-	at  time.Time
-	out []ListItem
+	mu   sync.Mutex
+	at   time.Time
+	out  []ListItem
+	last map[string][]sink.Wanted // each list's last good read, for when it fails
 }
 
 func (a *API) watchlist(w http.ResponseWriter, r *http.Request) {
@@ -169,7 +170,12 @@ func (a *API) computeList(ctx context.Context, fresh bool) ([]ListItem, error) {
 				if a.Log != nil {
 					a.Log.Warn("your list", "from", l.Name(), "err", err)
 				}
-				continue
+				list = a.wl.last[l.Name()] // a network hiccup is not an empty list
+			} else {
+				if a.wl.last == nil {
+					a.wl.last = map[string][]sink.Wanted{}
+				}
+				a.wl.last[l.Name()] = list
 			}
 			for _, x := range list {
 				if x.TMDB != 0 || x.IMDb != "" {

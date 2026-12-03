@@ -147,3 +147,5 @@ went back more than a minute.
 - "Arrived": the table `availability` keeps since when each of your services has a title. The first look at a title stores 0 (what was there from the start is not news); a service that drops it loses its row, so it can arrive again. New = arrived ≤14 days ago.
 - The first computation looks up ~190 titles on TMDB (~90 s on 2026-12-03); later reads come from TMDB's cache (~1.5 s). The result is cached for 1 h.
 - "Not mine"/Hide also drops Trakt's playback progress for the items (GET/DELETE /sync/playback), 10 s later so a Live update in flight does not put it back.
+- A list that fails to read (Trakt timed out on 2026-12-03, "TLS handshake timeout" / truncated JSON) uses its last good read instead of dropping out for the hour the list is cached. After a restart there is no last read yet, so that list is missing until it answers.
+- "Shared with me" in Services (setting `shared:<service>`): someone else pays (a relative's Prime with your own profile). It counts as yours for For you and your list, with no price or cost per hour. Setting a price removes it.
