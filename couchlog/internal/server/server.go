@@ -584,6 +584,39 @@ func (s *Server) IdentifyNetflix(ctx context.Context, c *netflix.Client) (int, e
 		s.Log.Info("identified", "session", p.Session.ID, "title", it.Title, "season", it.Season, "episode", it.Episode, "by", "netflix")
 		n++
 	}
+	m, err := s.netflixResumes(ctx, pending, pairs, viewed)
+	return n + m, err
+}
+
+// netflixResumes identifies sessions that pick a title up where the
+// previous Netflix session on the same TV stopped, with that session's item:
+// Netflix adds no entry for it, so nothing else can tell what it is.
+func (s *Server) netflixResumes(ctx context.Context, pending []*model.Session, matched []netflix.Pair, viewed []netflix.Viewed) (int, error) {
+	used := map[int64]bool{}
+	for _, p := range matched {
+		used[p.Session.ID] = true
+	}
+	n := 0
+	for _, sess := range pending {
+		if used[sess.ID] {
+			continue
+		}
+		prev, err := s.Store.PreviousIn(ctx, sess.DeviceID, netflix.Apps, sess.StartedAt)
+		if err != nil || !netflix.Resumed(sess, prev, viewed, time.Now()) {
+			continue
+		}
+		items, err := s.Store.Items(ctx, prev.ID)
+		if err != nil || len(items) != 1 || items[0].Guessed {
+			continue
+		}
+		it := items[0]
+		it.ID, it.SessionID, it.ReplacedAt = 0, 0, nil
+		if err := s.Store.Identify(ctx, sess.ID, []model.Item{it}, s.Config.Sinks, time.Now()); err != nil {
+			return n, err
+		}
+		s.Log.Info("identified", "session", sess.ID, "title", it.Title, "season", it.Season, "episode", it.Episode, "by", "netflix (resumed)", "from", prev.ID)
+		n++
+	}
 	return n, nil
 }
 

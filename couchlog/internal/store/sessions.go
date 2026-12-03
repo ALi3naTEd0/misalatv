@@ -484,3 +484,22 @@ func (s *Store) OpenIn(ctx context.Context, appIDs []string, before time.Time) (
 	}
 	return sess, err
 }
+
+// PreviousIn is the newest session on the device in one of these apps that
+// started before before and was not ignored or too short, or nil.
+func (s *Store) PreviousIn(ctx context.Context, deviceID int64, appIDs []string, before time.Time) (*model.Session, error) {
+	if len(appIDs) == 0 {
+		return nil, nil
+	}
+	q := "SELECT " + sessionCols + " FROM sessions WHERE device_id = ? AND hidden = '' AND started_at < ? AND app_id IN (?" +
+		strings.Repeat(",?", len(appIDs)-1) + ") ORDER BY started_at DESC LIMIT 1"
+	args := []any{deviceID, ms(before)}
+	for _, a := range appIDs {
+		args = append(args, a)
+	}
+	sess, err := scanSession(s.db.QueryRowContext(ctx, q, args...))
+	if errors.Is(err, ErrNoSession) {
+		return nil, nil
+	}
+	return sess, err
+}
