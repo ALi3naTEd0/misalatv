@@ -1,0 +1,40 @@
+package chromium
+
+import (
+	"context"
+	"testing"
+	"time"
+)
+
+// Handing a session back to a profile replaces its cookies for the domain:
+// the new values are there and the ones not handed back are gone. Needs a
+// Chrome-family browser; skipped without one or with -short.
+func TestWriteThenReadCookies(t *testing.T) {
+	bin, err := Find()
+	if err != nil || testing.Short() {
+		t.Skip("no browser")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	dir := t.TempDir()
+	if err := WriteCookies(ctx, bin, dir, "example.test", map[string]string{"a": "1", "old": "x"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := WriteCookies(ctx, bin, dir, "example.test", map[string]string{"a": "2", "b": "3"}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := ReadCookies(ctx, bin, dir, "example.test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got["a"] != "2" || got["b"] != "3" {
+		t.Errorf("cookies %v", got)
+	}
+	if _, ok := got["old"]; ok {
+		t.Error("a cookie not handed back stayed")
+	}
+	times, err := CookieTimes(dir, "example.test")
+	if err != nil || len(times) != 2 {
+		t.Errorf("times %v %v", times, err)
+	}
+}

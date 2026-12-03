@@ -8,6 +8,7 @@ package chromium
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -93,8 +94,10 @@ func Find() (string, error) {
 	return "", ErrNoBrowser
 }
 
-// CookieTime is when a cookie was created and last used.
-type CookieTime struct{ Created, Accessed time.Time }
+// CookieTime is when a cookie was created, last used and last changed
+// (Updated: Chrome keeps Created when a cookie is overwritten; zero where
+// the store has no such column).
+type CookieTime struct{ Created, Accessed, Updated time.Time }
 
 // CookieTimes reads the names and times of the profile's cookies whose
 // host ends in domain from a snapshot of Chrome's cookie store.
@@ -126,7 +129,10 @@ func CookieTimes(profileDir, domain string) (map[string]CookieTime, error) {
 		return nil, err
 	}
 	defer db.Close()
-	rows, err := db.Query("SELECT name, creation_utc, last_access_utc FROM cookies WHERE host_key LIKE ?", "%"+domain)
+	rows, err := db.Query("SELECT name, creation_utc, last_access_utc, last_update_utc FROM cookies WHERE host_key LIKE ?", "%"+domain)
+	if err != nil {
+		rows, err = db.Query("SELECT name, creation_utc, last_access_utc, 0 FROM cookies WHERE host_key LIKE ?", "%"+domain)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -134,9 +140,13 @@ func CookieTimes(profileDir, domain string) (map[string]CookieTime, error) {
 	out := map[string]CookieTime{}
 	for rows.Next() {
 		var name string
-		var created, accessed int64
-		if rows.Scan(&name, &created, &accessed) == nil {
-			out[name] = CookieTime{chromeTime(created), chromeTime(accessed)}
+		var created, accessed, updated int64
+		if rows.Scan(&name, &created, &accessed, &updated) == nil {
+			t := CookieTime{Created: chromeTime(created), Accessed: chromeTime(accessed)}
+			if updated > 0 {
+				t.Updated = chromeTime(updated)
+			}
+			out[name] = t
 		}
 	}
 	return out, rows.Err()
@@ -148,16 +158,15 @@ func chromeTime(us int64) time.Time {
 	return time.Unix(us/1e6-epochDiff, (us%1e6)*1e3)
 }
 
-// ReadCookies opens the profile with no window and no page, asks the
-// browser for its cookies whose domain ends in domain over its debugging protocol and
-// closes it.
-func ReadCookies(ctx context.Context, bin, profileDir, domain string) (map[string]string, error) {
+// devtools opens the profile with no window and no page and runs fn with a
+// call to the browser's debugging protocol, then closes it.
+func devtools(ctx context.Context, bin, profileDir string, fn func(call func(method string, params any, result any) error) error) error {
 	portFile := filepath.Join(profileDir, "DevToolsActivePort")
 	os.Remove(portFile)
 	cmd := exec.Command(bin, "--headless=new", "--user-data-dir="+profileDir, "--remote-debugging-port=0",
 		"--remote-debugging-address=127.0.0.1", "--no-first-run", "--no-default-browser-check", "about:blank")
 	if err := cmd.Start(); err != nil {
-		return nil, err
+		return err
 	}
 	defer func() {
 		cmd.Process.Kill()
@@ -165,43 +174,122 @@ func ReadCookies(ctx context.Context, bin, profileDir, domain string) (map[strin
 	}()
 	ws, err := debuggerURL(ctx, portFile)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	conn, _, err := websocket.Dial(ctx, ws, nil)
 	if err != nil {
-		return nil, fmt.Errorf("reading the browser session: %w", err)
+		return fmt.Errorf("opening the browser session: %w", err)
 	}
 	defer conn.CloseNow()
 	conn.SetReadLimit(8 << 20)
-	if err := wsjson.Write(ctx, conn, map[string]any{"id": 1, "method": "Storage.getCookies"}); err != nil {
+	id := 0
+	call := func(method string, params any, result any) error {
+		id++
+		msg := map[string]any{"id": id, "method": method}
+		if params != nil {
+			msg["params"] = params
+		}
+		if err := wsjson.Write(ctx, conn, msg); err != nil {
+			return err
+		}
+		for {
+			var m struct {
+				ID     int             `json:"id"`
+				Result json.RawMessage `json:"result"`
+				Error  *struct {
+					Message string `json:"message"`
+				} `json:"error"`
+			}
+			if err := wsjson.Read(ctx, conn, &m); err != nil {
+				return fmt.Errorf("browser session: %w", err)
+			}
+			if m.ID != id {
+				continue
+			}
+			if m.Error != nil {
+				return fmt.Errorf("browser session: %s: %s", method, m.Error.Message)
+			}
+			if result != nil {
+				return json.Unmarshal(m.Result, result)
+			}
+			return nil
+		}
+	}
+	err = fn(call)
+	call("Browser.close", nil, nil) // the store is written on the way out
+	return err
+}
+
+type devCookie struct {
+	Name   string `json:"name"`
+	Value  string `json:"value"`
+	Domain string `json:"domain"`
+	Path   string `json:"path"`
+}
+
+func cookiesIn(call func(string, any, any) error, domain string) ([]devCookie, error) {
+	var r struct {
+		Cookies []devCookie `json:"cookies"`
+	}
+	if err := call("Storage.getCookies", nil, &r); err != nil {
 		return nil, err
 	}
-	for {
-		var m struct {
-			ID     int `json:"id"`
-			Result struct {
-				Cookies []struct {
-					Name   string `json:"name"`
-					Value  string `json:"value"`
-					Domain string `json:"domain"`
-				} `json:"cookies"`
-			} `json:"result"`
+	var out []devCookie
+	for _, c := range r.Cookies {
+		if strings.HasSuffix(c.Domain, domain) {
+			out = append(out, c)
 		}
-		if err := wsjson.Read(ctx, conn, &m); err != nil {
-			return nil, fmt.Errorf("reading the browser session: %w", err)
+	}
+	return out, nil
+}
+
+// ReadCookies opens the profile with no window and no page, asks the
+// browser for its cookies whose domain ends in domain over its debugging
+// protocol and returns them by name.
+func ReadCookies(ctx context.Context, bin, profileDir, domain string) (map[string]string, error) {
+	out := map[string]string{}
+	err := devtools(ctx, bin, profileDir, func(call func(string, any, any) error) error {
+		cs, err := cookiesIn(call, domain)
+		for _, c := range cs {
+			out[c.Name] = c.Value
 		}
-		if m.ID != 1 {
-			continue
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// WriteCookies makes the profile's cookies for domain exactly these: the
+// ones it had are deleted, these set on .domain (secure, a year).
+// It hands a session kept elsewhere back to the browser.
+func WriteCookies(ctx context.Context, bin, profileDir, domain string, cookies map[string]string) error {
+	return devtools(ctx, bin, profileDir, func(call func(string, any, any) error) error {
+		have, err := cookiesIn(call, domain)
+		if err != nil {
+			return err
 		}
-		out := map[string]string{}
-		for _, c := range m.Result.Cookies {
-			if strings.HasSuffix(c.Domain, domain) {
-				out[c.Name] = c.Value
+		// All of them go, kept names too: one left on another host (www.)
+		// would be sent along with the new value.
+		// (The browser target has no Network.deleteCookies: an expiry in
+		// the past deletes.)
+		var gone []map[string]any
+		for _, c := range have {
+			gone = append(gone, map[string]any{"name": c.Name, "value": "", "domain": c.Domain, "path": c.Path, "expires": 1})
+		}
+		if len(gone) > 0 {
+			if err := call("Storage.setCookies", map[string]any{"cookies": gone}, nil); err != nil {
+				return err
 			}
 		}
-		wsjson.Write(ctx, conn, map[string]any{"id": 2, "method": "Browser.close"})
-		return out, nil
-	}
+		exp := time.Now().AddDate(1, 0, 0).Unix()
+		var set []map[string]any
+		for k, v := range cookies {
+			set = append(set, map[string]any{"name": k, "value": v, "domain": "." + domain, "path": "/", "secure": true, "expires": exp})
+		}
+		return call("Storage.setCookies", map[string]any{"cookies": set}, nil)
+	})
 }
 
 // debuggerURL waits for the browser to write its debugging port.

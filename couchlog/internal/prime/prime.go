@@ -138,6 +138,7 @@ func Connect(ctx context.Context, profileDir, sessionPath string, pick bool, sta
 	if err := os.MkdirAll(profileDir, 0o700); err != nil {
 		return err
 	}
+	handBack(ctx, bin, profileDir, sessionPath)
 	if !pick {
 		if err := takeSession(ctx, bin, profileDir, sessionPath, false); err == nil {
 			return nil
@@ -174,6 +175,32 @@ func Connect(ctx context.Context, profileDir, sessionPath string, pick bool, sta
 }
 
 var errNotSignedIn = errors.New("prime: not signed in")
+
+// handBack gives the window's profile the session Couchlog kept, when it
+// is newer than the profile's own: every read since connecting renewed
+// Couchlog's tokens, so the profile's are ones Amazon replaced, and a
+// window sending them would get the session signed out. A sign-in in the
+// window newer than Couchlog's session is left alone.
+func handBack(ctx context.Context, bin, profileDir, sessionPath string) {
+	saved, err := LoadSaved(sessionPath)
+	if err != nil {
+		return
+	}
+	var newest time.Time
+	if times, err := chromium.CookieTimes(profileDir, "primevideo.com"); err == nil {
+		for _, t := range times {
+			for _, at := range []time.Time{t.Created, t.Updated} {
+				if at.After(newest) {
+					newest = at
+				}
+			}
+		}
+	}
+	if !saved.SavedAt.After(newest) {
+		return
+	}
+	chromium.WriteCookies(ctx, bin, profileDir, "primevideo.com", saved.Cookies)
+}
 
 // takeSession reads the profile's session and keeps it if the watch
 // history opens with it.

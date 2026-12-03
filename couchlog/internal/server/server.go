@@ -730,6 +730,14 @@ func (s *Server) primeClient() *prime.Client {
 // primeAllowed says whether asking Amazon now is wise: not after it signed
 // the session out (until you connect again), nor while it refuses.
 func (s *Server) primeAllowed() bool {
+	// Not while the Prime window is open: it uses the same session and
+	// renews its tokens; Couchlog takes them over when it closes.
+	s.primeConn.mu.Lock()
+	connecting := s.primeConn.running
+	s.primeConn.mu.Unlock()
+	if connecting {
+		return false
+	}
 	s.pv.mu.Lock()
 	defer s.pv.mu.Unlock()
 	return !errors.Is(s.pv.err, prime.ErrSignedOut) && time.Now().After(s.pv.waitUntil)
