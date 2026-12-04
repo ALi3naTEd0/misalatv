@@ -1,0 +1,218 @@
+package androidtv
+
+import (
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/ALi3naTEd0/misalatv/internal/model"
+)
+
+// A box playing Netflix, with YouTube paused in the background: shaped
+// like `dumpsys media_session` on Android TV 9.
+const mediaSessions = `MEDIA SESSION SERVICE (dumpsys media_session)
+  Sessions Stack - have 2 sessions:
+    YouTube com.google.android.youtube.tv/YouTube (userId=0)
+      ownerPid=2211, ownerUid=10061, userId=0
+      package=com.google.android.youtube.tv
+      active=true
+      state=PlaybackState {state=2, position=50000, buffered position=0, speed=0.0, updated=4000000, actions=0, custom actions=[], active item id=-1, error=null}
+      metadata:size=3, description=Some video, Some channel, null
+    Netflix com.netflix.ninja/Netflix (userId=0)
+      ownerPid=1234, ownerUid=10050, userId=0
+      package=com.netflix.ninja
+      active=true
+      state=PlaybackState {state=3, position=1200000, buffered position=0, speed=1.0, updated=5000000, actions=1590, custom actions=[], active item id=-1, error=null}
+      metadata:size=5, description=Ozark, Season 1: Episode 2, null
+`
+
+func stateOut(wake, resumed, uptime, sessions string) string {
+	return wake + "\n@@\n" + resumed + "\n@@\n" + uptime + "\n@@\n" + sessions
+}
+
+const awake = "  mWakefulness=Awake"
+
+func TestParseStatePlaying(t *testing.T) {
+	var o model.Observation
+	// uptime 5010 s: 10 s after Netflix sampled its position
+	parseState(stateOut(awake, "    mResumedActivity: ActivityRecord{abc u0 com.netflix.ninja/.MainActivity t12}", "5010.00 9000.00", mediaSessions), &o)
+	if o.State != model.StatePlaying || o.App.ID != "com.netflix.ninja" || o.App.Name != "Netflix" {
+		t.Fatalf("observation %+v", o)
+	}
+	if o.Hint.Title != "Ozark" || o.Hint.Subtitle != "Season 1: Episode 2" || o.MediaID != "Ozark" {
+		t.Errorf("hint %+v media %q", o.Hint, o.MediaID)
+	}
+	if o.Position == nil || *o.Position != 1210*time.Second {
+		t.Errorf("position %v, want 1210 s (advanced to now)", o.Position)
+	}
+}
+
+func TestParseStatePausedDoesNotAdvance(t *testing.T) {
+	var o model.Observation
+	parseState(stateOut(awake, " mResumedActivity: ActivityRecord{x u0 com.google.android.youtube.tv/.Main t3}", "5010.0 1", mediaSessions), &o)
+	if o.State != model.StatePaused || o.Position == nil || *o.Position != 50*time.Second || o.Hint.Subtitle != "Some channel" {
+		t.Errorf("observation %+v pos %v", o, o.Position)
+	}
+}
+
+func TestParseStateOffAndSystem(t *testing.T) {
+	var o model.Observation
+	parseState(stateOut("  mWakefulness=Asleep", "", "1 1", ""), &o)
+	if o.State != model.StateOff {
+		t.Errorf("asleep: %+v", o)
+	}
+	o = model.Observation{}
+	parseState(stateOut(awake, " mResumedActivity: ActivityRecord{x u0 com.google.android.tvlauncher/.Main t1}", "1 1", mediaSessions), &o)
+	if o.State != model.StateIdle || o.App.ID != "" {
+		t.Errorf("launcher: %+v", o)
+	}
+	// An unknown app with no media session is not a player.
+	o = model.Observation{}
+	parseState(stateOut(awake, " mResumedActivity: ActivityRecord{x u0 com.example.weather/.Main t1}", "1 1", mediaSessions), &o)
+	if o.App.ID != "" {
+		t.Errorf("unknown app reported: %+v", o)
+	}
+	// A known app open in its menu, no session: idle in that app.
+	o = model.Observation{}
+	parseState(stateOut(awake, " mResumedActivity: ActivityRecord{x u0 com.disney.disneyplus/.Main t1}", "1 1", mediaSessions), &o)
+	if o.State != model.StateIdle || o.App.Name != "Disney+" || o.MediaID != "" {
+		t.Errorf("app menu: %+v", o)
+	}
+}
+
+func TestParseStateUnknownPlayer(t *testing.T) {
+	s := strings.ReplaceAll(mediaSessions, "com.netflix.ninja", "org.some.player")
+	var o model.Observation
+	parseState(stateOut(awake, " mResumedActivity: ActivityRecord{x u0 org.some.player/.Main t1}", "5000 1", s), &o)
+	if o.App.Name != "Player" || o.State != model.StatePlaying {
+		t.Errorf("unknown player: %+v", o)
+	}
+}
+
+func TestParseDecoders(t *testing.T) {
+	out := `   12: { (com.netflix.ninja, 1234, 10050) android.media.mediacodec.codec=c2.amlogic.hevc.decoder,android.media.mediacodec.mime=video/hevc,android.media.mediacodec.width=3840,android.media.mediacodec.height=2160,android.media.mediacodec.encoder=0 }
+   13: { (com.example.cam, 1, 1) android.media.mediacodec.mime=video/avc,android.media.mediacodec.width=1280,android.media.mediacodec.height=720,android.media.mediacodec.encoder=1 }`
+	seen := map[string]bool{}
+	if got := parseDecoders(out, seen, true); len(got) != 0 {
+		t.Errorf("first read reported %+v; it should only mark", got)
+	}
+	out += "\n   14: { (com.wbd.stream, 9, 9) android.media.mediacodec.mime=video/av01,android.media.mediacodec.width=1920,android.media.mediacodec.height=1080 }"
+	got := parseDecoders(out, seen, false)
+	if len(got) != 1 || got[0].app != "com.wbd.stream" || got[0].codec != "AV1" || got[0].width != 1920 || got[0].height != 1080 {
+		t.Errorf("decoders %+v", got)
+	}
+}
+
+func TestParseHDR(t *testing.T) {
+	out := `1764100000.123 kernel: [  10.1] DV: [1, 2, 10, HDR10, 0]
+1764100500.500 kernel: [  20.2] DV: [1, 2, 8, sdr, 0]`
+	evs, last := parseHDR(out, 0)
+	if len(evs) != 2 || evs[1].format != "SDR" || last != 1764100500.5 {
+		t.Fatalf("events %+v last %v", evs, last)
+	}
+	if evs, _ := parseHDR(out, last); len(evs) != 0 {
+		t.Errorf("old events reported again: %+v", evs)
+	}
+}
+
+// YouTube stamps its position with a clock that skips the box's sleep:
+// "0:00 at updated" read as 76 min into a film five minutes in.
+func TestRebaseYouTubeClockSkew(t *testing.T) {
+	const skew = 4_281_000 // the box slept ~71 min
+	yt := func(state, pos, updated int) string {
+		return `MEDIA SESSION SERVICE (dumpsys media_session)
+  Sessions Stack - have 1 sessions:
+    YouTube com.google.android.youtube.tv/YouTube (userId=0)
+      package=com.google.android.youtube.tv
+      active=true
+      state=PlaybackState {state=` + strconv.Itoa(state) + `, position=` + strconv.Itoa(pos) + `, buffered position=0, speed=1.0, updated=` + strconv.Itoa(updated) + `, actions=382, custom actions=[], active item id=-1, error=null}
+      metadata: size=5, description=Meet Me Where I Am, Películas y TV de YouTube, null
+`
+	}
+	const front = " mResumedActivity: ActivityRecord{x u0 com.google.android.youtube.tv/.Main t3}"
+	r := &reader{}
+	read := func(uptimeMS, state, pos, updated int) time.Duration {
+		var o model.Observation
+		r.rebase(&o, parseState(stateOut(awake, front, strconv.FormatFloat(float64(uptimeMS)/1000, 'f', 3, 64)+" 1", yt(state, pos, updated)), &o))
+		if o.Position == nil {
+			t.Fatal("no position")
+		}
+		return *o.Position
+	}
+	// After a restart, mid-video: nothing to learn from yet, and a stamp
+	// that old may be skewed: shown, but unsure.
+	var o model.Observation
+	r.rebase(&o, parseState(stateOut(awake, front, "80000.000 1", yt(3, 600_000, 80_000_000-skew-60_000)), &o))
+	if !o.PositionUnsure {
+		t.Fatal("old stamp after a restart not marked unsure")
+	}
+	// A new video starts at uptime 82,018 s, stamped 71 min behind.
+	start := 82_018_000
+	o = model.Observation{}
+	r.rebase(&o, parseState(stateOut(awake, front, "82021.000 1", yt(3, 476, start-skew)), &o))
+	if o.PositionUnsure {
+		t.Fatal("still unsure after the stamp changed")
+	}
+	if got := read(start+3_000, 3, 476, start-skew); got > 5*time.Second {
+		t.Fatalf("at the start: %v, want ~3s", got)
+	}
+	if got := read(start+300_000, 3, 476, start-skew); got < 295*time.Second || got > 302*time.Second { // off by the polling delay at most
+		t.Fatalf("5 min in: %v, want ~5m", got)
+	}
+	// Paused and played again at 4:04: still right.
+	read(start+310_000, 2, 244_663, start+305_000-skew)
+	if got := read(start+400_000, 3, 244_663, start+395_000-skew); got < 240*time.Second || got > 250*time.Second {
+		t.Fatalf("after play: %v, want ~4m09s", got)
+	}
+}
+
+// An app on the right clock is left alone, even with a slow first read.
+func TestRebaseRightClock(t *testing.T) {
+	r := &reader{}
+	o := model.Observation{App: model.App{ID: "com.netflix.ninja"}}
+	r.rebase(&o, &posSample{base: 1000, speed: 1, updated: 5_000_000, at: 5_010_000, playing: true})
+	r.rebase(&o, &posSample{base: 2000, speed: 1, updated: 5_020_000, at: 5_022_000, playing: true})
+	if o.Position != nil {
+		t.Fatalf("rebased: %v", *o.Position)
+	}
+	// A first read with a fresh stamp is sure: a skew could not hide in it.
+	if o.PositionUnsure {
+		t.Fatal("fresh stamp marked unsure")
+	}
+}
+
+func TestAppNameIsNoTitle(t *testing.T) {
+	if !isAppName("PrimeVideo") || !isAppName("Prime Video") || isAppName("Reacher") || isAppName("") {
+		t.Fatal("isAppName")
+	}
+}
+
+// Tubi autoplays the next episode publishing the new title only: the old
+// state's clock must not run on into it (Intervention 3x8 → 3x9 read 58 min).
+func TestTitleChangeOnTheSameStamp(t *testing.T) {
+	r := &reader{}
+	read := func(title string, at, base, updated float64) time.Duration {
+		o := model.Observation{App: model.App{ID: "com.tubitv"}, Hint: model.Hint{Title: title}}
+		p := time.Duration(base+(at-updated)) * time.Millisecond
+		o.Position = &p
+		r.rebase(&o, &posSample{base: base, speed: 1, updated: updated, at: at, playing: true})
+		return *o.Position
+	}
+	const t0 = 1_000_000
+	if got := read("S03:E08 - Laney", t0+5_000, 306_000, t0); got != 311*time.Second {
+		t.Fatalf("E08: %v", got)
+	}
+	read("S03:E08 - Laney", t0+2_500_000, 306_000, t0)
+	// the title changes, the state does not
+	if got := read("S03:E09 - Ashley", t0+2_505_000, 306_000, t0); got != 0 {
+		t.Fatalf("E09 at its start: %v, want 0", got)
+	}
+	if got := read("S03:E09 - Ashley", t0+2_925_000, 306_000, t0); got != 420*time.Second {
+		t.Fatalf("E09 seven minutes in: %v", got)
+	}
+	// Tubi publishes again (a pause, a seek): its position is the title's own.
+	if got := read("S03:E09 - Ashley", t0+2_930_000, 425_000, t0+2_929_000); got != 426*time.Second {
+		t.Fatalf("after a new state: %v", got)
+	}
+}

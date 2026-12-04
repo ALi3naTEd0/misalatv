@@ -1,6 +1,6 @@
-# Couchlog in Go: design
+# MiSalaTV in Go: design
 
-> **Status (2026-11-27):** the Go version is the live system on the author's machine: it sends to Trakt and Simkl and shows the Discord status; the Python `tvpresence` and `tvhistory` services are retired, and their code left the repo on 2026-11-28 (it stays at the `python-final` tag). The parallel run ended with `couchlog compare` at 22 matching sessions and 2 that differed only by corrections made by hand in Python.
+> **Status (2026-11-27):** the Go version is the live system on the author's machine: it sends to Trakt and Simkl and shows the Discord status; the Python `tvpresence` and `tvhistory` services are retired, and their code left the repo on 2026-11-28 (it stays at the `python-final` tag). The parallel run ended with `misalatv compare` at 22 matching sessions and 2 that differed only by corrections made by hand in Python.
 
 Status: written at stage 2 (Design); see the note above for where it stands.
 
@@ -9,7 +9,7 @@ Status: written at stage 2 (Design); see the note above for where it stands.
 1. **Installs in one step, anywhere.** One static binary for Linux, Windows and
    macOS on amd64 and arm64, a multi-arch Docker image and an AUR package. No
    Python, no venv, no trakt-scrobbler, no hand-made API keys.
-2. **Your own history first, useful with no accounts.** Couchlog records what
+2. **Your own history first, useful with no accounts.** MiSalaTV records what
    you watch on any TV or player and works with zero sign-ins. Trakt, Simkl,
    Letterboxd (CSV export) and Discord are optional *outputs*, never required.
 3. **Server anywhere, presence on the desktop.** The history can live on a
@@ -19,7 +19,7 @@ Status: written at stage 2 (Design); see the note above for where it stands.
 
 ## Product direction
 
-Couchlog is not another scrobbler and not another title database. It uses
+MiSalaTV is not another scrobbler and not another title database. It uses
 what already exists (TMDB, TVDB, where-to-watch data) to organize a history
 that is captured automatically, for any user, passive or hardcore. The value
 is what the history makes possible: time and cost per service, what's next
@@ -32,12 +32,12 @@ see the project note.
 ## One binary, two modes
 
 ```
-couchlog server    24/7: sources, session engine, identification, sync, dashboard
-couchlog agent     on the PC with Discord: shows what the server says is playing
-couchlog import    one-off: brings an existing tvpresence history.db in
+misalatv server    24/7: sources, session engine, identification, sync, dashboard
+misalatv agent     on the PC with Discord: shows what the server says is playing
+misalatv import    one-off: brings an existing tvpresence history.db in
 ```
 
-Running `couchlog server --with-agent` on a single PC gives today's setup.
+Running `misalatv server --with-agent` on a single PC gives today's setup.
 
 ```
  LG webOS ──SSAP──┐
@@ -55,7 +55,7 @@ Running `couchlog server --with-agent` on a single PC gives today's setup.
 
 | Package | Job |
 |---|---|
-| `cmd/couchlog` | subcommands, flags, signals, wiring |
+| `cmd/misalatv` | subcommands, flags, signals, wiring |
 | `internal/model` | the shared types: `Observation`, `Session`, `Item`, `Delivery`, `Device` |
 | `internal/source` | the `Source` interface and one subpackage per device kind (`webos`, `androidtv`, `plex`, later `jellyfin`, `kodi`, `roku`) |
 | `internal/engine` | turns a stream of observations per device into sessions, with today's rules |
@@ -63,7 +63,7 @@ Running `couchlog server --with-agent` on a single PC gives today's setup.
 | `internal/identify` | TMDB + IMDb + TVmaze search and ID resolution |
 | `internal/sink` | the `Sink` interface, `Live` for scrobbling; `trakt`, `simkl` |
 | `internal/deliver` | the send at the end: eligibility (watched %, re-watches), Check before Push, corrections; waits for the live scrobbler |
-| `internal/auth` | Couchlog's own sign-in to Trakt, Simkl and Plex with a code (device / PIN flows), token renewal, `tokens/*.json` |
+| `internal/auth` | MiSalaTV's own sign-in to Trakt, Simkl and Plex with a code (device / PIN flows), token renewal, `tokens/*.json` |
 | `internal/server` | runs everything: sources, trackers, identification, the scrobbler (`scrobble.go`), deliveries, Plex import, sign-ins (`signin.go`), Settings (`setup.go`) |
 | `internal/discover` | finds TVs and boxes on the LAN (SSDP, DIAL, ADB scan), also to follow a device to a new address |
 | `internal/web` | the built dashboard, embedded; `Build()` names it so open pages reload after an update |
@@ -127,7 +127,7 @@ optional interface (`Importer`).
   `store.AddPlay` stores each as a closed, identified session. `NowPlaying`
   lists this account's current sessions with the file's format (Plex writes
   Dolby Vision as "DoVi") and the selected audio stream: codec, channels,
-  bitrate, and "Atmos" when its title says so. When Plex's own database is readable (Couchlog on
+  bitrate, and "Atmos" when its title says so. When Plex's own database is readable (MiSalaTV on
   the Plex machine), plays come from its views table instead: it keeps each
   viewing's GUID after the file is deleted (watch-then-delete is the common
   case), resolved through Plex's metadata provider, or the IDs the library
@@ -165,7 +165,7 @@ time back when it was the same episode from the start.
 ## Identification
 
 `internal/identify` uses what already exists, TMDB, instead of a catalog of
-its own. One key per Couchlog build (the v4 read token or a v3 key), responses
+its own. One key per MiSalaTV build (the v4 read token or a v3 key), responses
 cached 6 h.
 
 - **Search** (the picker): a pasted IMDb id, TMDB link / `tmdb:movie:123` or
@@ -191,9 +191,9 @@ unofficial endpoint) and TVmaze as a fallback for episodes TMDB has not added.
 
 trakt-scrobbler needs `remap_rules.toml` because it sends *titles* and lets
 Trakt's search pick the item, which picks wrong for foreign titles,
-remakes and same-name films. Couchlog sends **IDs** (TMDB / IMDb / TVDB), so
+remakes and same-name films. MiSalaTV sends **IDs** (TMDB / IMDb / TVDB), so
 that whole class of error does not happen: the films in the current remap
-file that also went through Couchlog are in Trakt and Simkl correctly with no
+file that also went through MiSalaTV are in Trakt and Simkl correctly with no
 rule at all.
 
 What can still be wrong is the identification itself: Plex matched the wrong
@@ -278,8 +278,8 @@ default (70–95 % configurable).
 
 **Read-only** (`read_only = true`): only Check, never Push or Remove. The
 parallel run uses it with the credentials tvpresence already has
-(trakt-scrobbler's token, your Simkl folder), and `couchlog check` lists
-what Trakt and Simkl have for what Couchlog identified. Sending is on since
+(trakt-scrobbler's token, your Simkl folder), and `misalatv check` lists
+what Trakt and Simkl have for what MiSalaTV identified. Sending is on since
 the switch-over (2026-11-27); where the credentials come from is in
 [Accounts and keys](#accounts-and-keys).
 
@@ -291,12 +291,12 @@ what tvpresence shows: an identified title with its poster, the episode
 line or "Movie", and a progress bar when the device knows the real
 position and the runtime is not an estimate; what the app published
 (YouTube's title and channel); or just "Watching Netflix". It runs inside
-`couchlog server` when the server is on the computer with Discord
+`misalatv server` when the server is on the computer with Discord
 (`presence = "on"`); the separate agent for a server elsewhere comes with
 the API. Order: the LG's own app, then the box (minus Plex and music),
 then Plex on any player. A status is sent only when it changes or after a
 seek. `presence = "dry-run"` logs it instead (the parallel run, while
-tvpresence owns the status). Couchlog's Discord application id, like its
+tvpresence owns the status). MiSalaTV's Discord application id, like its
 TMDB key, goes into release builds at compile time from CI secrets
 (`-ldflags -X …presence.DefaultClientID`, `…identify.DefaultKey`), so
 nobody installing it sets either. Settings → Where it sends has a Discord
@@ -309,7 +309,7 @@ and the sidebar marks Discord "live" while it is connected.
 Netflix publishes nothing on the TV (no media session metadata on Android
 TV, an opaque media id on webOS), but the account keeps the viewing activity
 with the exact start time of each title (only the latest viewing per title).
-Couchlog reads it with the user's Netflix session through Netflix's internal
+MiSalaTV reads it with the user's Netflix session through Netflix's internal
 web API (as Universal Trakt Scrobbler does), matches each title to the TV
 session that started within 5 min (a session with no entry of its own,
 6+ minutes in, is the newest entry's title when that entry is from the
@@ -324,12 +324,12 @@ password, no separate app):
 1. **Automatic:** a readable browser on the same machine already has it
    (Firefox family: plain cookie store; Chromium on Linux/macOS; not
    Chrome/Edge on Windows, which use App-Bound Encryption).
-2. **Connect Netflix** (`couchlog connect netflix`, also a dashboard
+2. **Connect Netflix** (`misalatv connect netflix`, also a dashboard
    button): an installed Chrome, Edge, Brave or Chromium opens with an
-   empty profile of Couchlog's own, as a plain window with nothing
+   empty profile of MiSalaTV's own, as a plain window with nothing
    watching or driving it. If that profile is still signed in, no window
    opens at all. Chrome keeps cookie names and times unencrypted on disk,
-   so Couchlog sees the sign-in (NetflixId) and the profile choice
+   so MiSalaTV sees the sign-in (NetflixId) and the profile choice
    (profilesNewSession) and closes the window itself (where the store is
    locked, as on Windows, closing it yourself continues). Then the same
    profile is opened again with no window and no page,
@@ -338,7 +338,7 @@ password, no separate app):
    encrypted (Windows). Watching the sign-in through the debugging port
    does not work: the browser then reports itself as automated and
    Netflix refuses the sign-in, and hiding that would be evading its bot
-   detection, which Couchlog does not do. The session is saved (0600)
+   detection, which MiSalaTV does not do. The session is saved (0600)
    next to the database, renewed cookies are written back, and it is the
    first source from then on.
 
@@ -404,20 +404,20 @@ and then requires HTTPS or a reverse proxy.
 
 Users never edit files or paste tokens:
 
-| Service | How Couchlog gets in |
+| Service | How MiSalaTV gets in |
 |---|---|
-| Trakt | Couchlog's own Trakt app, **device code**: code on screen, approve on trakt.tv. New Trakt apps (since 2026-10) have **no client secret** (PKCE / client ID only); an older app's secret is optional (`COUCHLOG_TRAKT_APP_SECRET`) |
-| Simkl | Couchlog's own Simkl app (an **OAuth 2.0** app): standard device flow (RFC 8628, `POST /oauth2/device`, `/oauth2/token`), code on simkl.com/pin with a link that has it filled in; no secret. It must ask for `scope=media:read media:write` (without it Simkl grants read only, and sending and scrobbling get 403 `insufficient_scope`); every request, search included, carries the user's token (`401 user_token_required` otherwise). Access tokens last 7 days and are renewed with the refresh token (180 days, sliding). A sign-in without write shows "Connect again" in Settings. Older Simkl apps get the PIN flow (`/oauth/pin`) as a fallback |
-| Plex | **plex.tv/link** PIN (`POST plex.tv/api/v2/pins strong=false`, poll `/api/v2/pins/{id}` for `authToken`), with Plex's own QR image; no registered app — the client identifier is this copy's `install_id` (store setting), so Plex lists Couchlog under authorized devices. The server is the one on this computer if it answers, else your owned server from `clients.plex.tv/api/v2/resources` (local connections first). The token is saved as `COUCHLOG_PLEX_TOKEN` in the settings' `.env`, as before. Fallbacks: read Plex's own `Preferences.xml` when readable (not on Arch: it is the `plex` user's, mode 600), or paste a token |
-| TMDB | Couchlog's own API key, with the attribution TMDB requires in the UI; the setup step shows only in a copy with no key at all |
-| Discord | Couchlog's own application id (public by design) |
+| Trakt | MiSalaTV's own Trakt app, **device code**: code on screen, approve on trakt.tv. New Trakt apps (since 2026-10) have **no client secret** (PKCE / client ID only); an older app's secret is optional (`MISALATV_TRAKT_APP_SECRET`) |
+| Simkl | MiSalaTV's own Simkl app (an **OAuth 2.0** app): standard device flow (RFC 8628, `POST /oauth2/device`, `/oauth2/token`), code on simkl.com/pin with a link that has it filled in; no secret. It must ask for `scope=media:read media:write` (without it Simkl grants read only, and sending and scrobbling get 403 `insufficient_scope`); every request, search included, carries the user's token (`401 user_token_required` otherwise). Access tokens last 7 days and are renewed with the refresh token (180 days, sliding). A sign-in without write shows "Connect again" in Settings. Older Simkl apps get the PIN flow (`/oauth/pin`) as a fallback |
+| Plex | **plex.tv/link** PIN (`POST plex.tv/api/v2/pins strong=false`, poll `/api/v2/pins/{id}` for `authToken`), with Plex's own QR image; no registered app — the client identifier is this copy's `install_id` (store setting), so Plex lists MiSalaTV under authorized devices. The server is the one on this computer if it answers, else your owned server from `clients.plex.tv/api/v2/resources` (local connections first). The token is saved as `MISALATV_PLEX_TOKEN` in the settings' `.env`, as before. Fallbacks: read Plex's own `Preferences.xml` when readable (not on Arch: it is the `plex` user's, mode 600), or paste a token |
+| TMDB | MiSalaTV's own API key, with the attribution TMDB requires in the UI; the setup step shows only in a copy with no key at all |
+| Discord | MiSalaTV's own application id (public by design) |
 
 The client IDs are public (every request carries them, and any build
 contains them), so they are **committed in the source**, not CI secrets:
 a copy built by anyone signs in the same way. Only what grants access is
 secret (the TMDB key, tokens). They live as `auth.TraktClientID`, `auth.SimklClientID` and
 `presence.DefaultClientID`; release builds may set them with `-ldflags -X`.
-`COUCHLOG_TRAKT_APP_ID` / `COUCHLOG_SIMKL_APP_ID` (environment or an env
+`MISALATV_TRAKT_APP_ID` / `MISALATV_SIMKL_APP_ID` (environment or an env
 file) override them for a build of your own.
 
 ### Sign-in flow
@@ -438,7 +438,7 @@ Settings → Connect ──POST /api/v1/signin/{service}──▶ auth.Provider.
 
 Plex uses the same endpoints and dialog (`service = plex`): on the code,
 the server finds the Plex server and runs ApplySetup({plex: url, token}).
-`couchlog connect trakt|simkl` does the same in a terminal (a server
+`misalatv connect trakt|simkl` does the same in a terminal (a server
 without a screen). Sign out (`DELETE /api/v1/signin/{service}`, the Sign
 out button) deletes the token file and turns the service off.
 
@@ -453,11 +453,11 @@ saved at once.
 
 `deliver.Sinks`, per destination in `sinks`:
 
-1. **Couchlog's own sign-in** (`tokens/{service}.json`) — always wins.
+1. **MiSalaTV's own sign-in** (`tokens/{service}.json`) — always wins.
 2. **Borrowed** (until you connect): Trakt from trakt-scrobbler's token
-   (`[trakt] client_id` + `token_file`; when it expires Couchlog runs
+   (`[trakt] client_id` + `token_file`; when it expires MiSalaTV runs
    `trakts auth` so trakt-scrobbler renews it, since its refresh token is
-   not Couchlog's to spend); Simkl from your Simkl folder (`token.json` +
+   not MiSalaTV's to spend); Simkl from your Simkl folder (`token.json` +
    `SIMKL_CLIENT_ID`).
 3. Neither: the destination is left out with a warning in the log.
 
@@ -476,12 +476,12 @@ saved at once.
 **Status (2026-12-01):** done on the owner's setup for Trakt (`edfortuny`)
 and Simkl (`Eduardo`, after a second Connect: the first token was read-only,
 see `docs/gotchas.md` → Simkl), and Plex connected with a code. Discord uses
-Couchlog's own application; the borrowed DRPP id was removed. Both
+MiSalaTV's own application; the borrowed DRPP id was removed. Both
 destinations run Live, watched at 80 %.
 
 ## Migration from tvpresence
 
-`couchlog import ~/.local/share/tvpresence/history.db` (also offered by the
+`misalatv import ~/.local/share/tvpresence/history.db` (also offered by the
 setup wizard when it finds one):
 
 - one device per old `source` (`tv` → LG webOS, `androidtv`, `plex`)
@@ -491,16 +491,16 @@ setup wizard when it finds one):
   (`source_key` and a stable mapping of old ids)
 
 Parallel run: both versions record the same TVs for a week, each in its own
-database, Couchlog sending nothing (no sinks):
+database, MiSalaTV sending nothing (no sinks):
 
 ```
-couchlog init --from-tvpresence     # same TV, box, keys and Plex; no new pairing
-systemctl --user enable --now couchlog
-couchlog compare -since 24h -diff   # Go vs tvpresence, session by session
+misalatv init --from-tvpresence     # same TV, box, keys and Plex; no new pairing
+systemctl --user enable --now misalatv
+misalatv compare -since 24h -diff   # Go vs tvpresence, session by session
 ```
 
 `compare` matches TV sessions by device, app and a start within 2 min (only
-from when Couchlog started listening) and Plex plays by source key, and flags
+from when MiSalaTV started listening) and Plex plays by source key, and flags
 played time off by more than 30 s (2 min for Plex runtimes), hidden-as-short,
 open/closed and identification differences.
 
@@ -508,7 +508,7 @@ open/closed and identification differences.
 
 GoReleaser on a tag: binaries for linux/windows/darwin × amd64/arm64, a
 multi-arch image on GHCR, AUR package, systemd/launchd/Windows service
-install via `couchlog service install`. Self-hosting templates (Unraid,
+install via `misalatv service install`. Self-hosting templates (Unraid,
 CasaOS, Umbrel, Home Assistant add-on) come after the first release. CI
 copies CatchMe's: tests with race and leak checks on three systems, and an
 install-and-run smoke test of every package.

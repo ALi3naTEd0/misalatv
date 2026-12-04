@@ -1,0 +1,48 @@
+# MiSalaTV settings: ~/.config/misalatv/config.toml (Linux), the OS config dir elsewhere.
+# No secrets here: the TMDB key and the Plex token come from the environment
+# (MISALATV_TMDB_KEY, MISALATV_PLEX_TOKEN) or from the env_files below.
+
+language = "es-MX"            # TMDB language; also gives your country ("MX") unless region is set
+region = ""                   # ISO country for "where does this stream"; "" = from language, else the time zone
+listen = ""                   # "" = 127.0.0.1:7791 (this computer only); "off" = no dashboard
+# allowed_hosts = ["misalatv.home.lan"]  # more names the dashboard answers to, besides localhost,
+#                                          # IP addresses, this computer's name and Tailscale *.ts.net
+sinks = ["trakt", "simkl"]    # where identified titles go; [] = only record
+live = []                     # of those, which follow playback live (scrobble, "watching now"); the rest get each title at the end
+watched_percent = 80          # how much of the runtime counts as watched: 80 (Trakt, Simkl), 85 or 90 (Plex)
+presence = "on"               # Discord status: "on", "off", "dry-run"
+discord_client_id = ""        # "" = MiSalaTV's own Discord application
+netflix = false               # identify Netflix from your account's activity (`misalatv connect netflix`)
+env_files = ["~/.config/misalatv/.env"]   # KEY=value lines: MISALATV_TMDB_KEY, MISALATV_PLEX_TOKEN, SIMKL_CLIENT_ID
+
+# One block per TV or box. The pairing key is written on first connection.
+[[device]]
+  kind = "webos"              # LG TV: accept "Allow this device to connect?" once
+  name = "LG TV"
+  host = "192.168.1.220"
+  key_file = "~/.config/misalatv/lg.key"
+
+[[device]]
+  kind = "androidtv"          # Android TV / Google TV box over ADB (port 5555): tick "Always allow" once
+  name = "Android TV"
+  host = "192.168.1.117"
+  key_file = "~/.config/misalatv/adbkey"
+  # id = "…"                  # written by MiSalaTV: the box's serial (a webOS TV's UUID), to find it at a new address
+
+# Plex, Trakt and Simkl are best connected from Settings → Connect (a code on
+# plex.tv/link, trakt.tv/activate, simkl.com/pin). MiSalaTV's own Trakt and
+# Simkl sign-ins live in ~/.config/misalatv/tokens/ and win over the blocks
+# below, which only describe the older, borrowed sign-ins.
+[plex]
+  url = "http://127.0.0.1:32400"
+  account = 1                 # 1 = the server owner
+  import_days = 7             # look-back on the first import
+
+# Borrowed Trakt sign-in (before Connect): trakt-scrobbler's token, renewed by
+# running `trakts auth`. The client id is trakt-scrobbler's public API key.
+[trakt]
+  client_id = ""
+  token_file = "~/.local/share/trakt-scrobbler/trakt_token.json"
+
+[simkl]                        # borrowed Simkl sign-in (before Connect)
+  token_file = "~/.config/simkl/token.json"   # client id: SIMKL_CLIENT_ID in an env file

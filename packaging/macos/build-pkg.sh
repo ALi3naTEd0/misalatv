@@ -1,11 +1,12 @@
 #!/bin/sh
-# Build Couchlog's macOS installer (.pkg) from the two darwin builds.
+# Build MiSalaTV's macOS installer (.pkg) from the two darwin builds.
 #
 #   build-pkg.sh VERSION ARM64_BINARY AMD64_BINARY OUT.pkg
 #
-# One universal binary goes to /usr/local/bin/couchlog. The postinstall
+# One universal binary goes to /usr/local/bin/misalatv. The postinstall
 # script starts it for the signed-in user as a LaunchAgent (at every login,
-# restarted if it crashes) and opens the dashboard. The package is not
+# restarted if it crashes) and opens the dashboard; MiSalaTV.app in
+# Applications opens it again later. The package is not
 # signed: the first time, macOS asks to allow it in Privacy & Security.
 set -eu
 
@@ -15,15 +16,35 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
 mkdir -p "$work/root/usr/local/bin" "$work/scripts"
-lipo -create -output "$work/root/usr/local/bin/couchlog" "$arm" "$amd"
+lipo -create -output "$work/root/usr/local/bin/misalatv" "$arm" "$amd"
 # Apple silicon refuses to run code with no signature at all: an ad-hoc one
 # is enough for a binary installed by a package (it carries no quarantine).
-codesign --force --sign - "$work/root/usr/local/bin/couchlog"
-install -m 755 "$here/uninstall.sh" "$work/root/usr/local/bin/couchlog-uninstall"
+codesign --force --sign - "$work/root/usr/local/bin/misalatv"
+install -m 755 "$here/uninstall.sh" "$work/root/usr/local/bin/misalatv-uninstall"
 install -m 755 "$here/postinstall" "$work/scripts/postinstall"
-chmod 755 "$work/root/usr/local/bin/couchlog"
+chmod 755 "$work/root/usr/local/bin/misalatv"
+
+# MiSalaTV.app in Applications: MiSalaTV has no window, so the app opens its
+# dashboard (and starts it if it is not running).
+app="$work/root/Applications/MiSalaTV.app/Contents"
+mkdir -p "$app/MacOS" "$app/Resources"
+install -m 755 "$here/app/MiSalaTV" "$app/MacOS/MiSalaTV"
+sed "s/VERSION/${ver%%-*}/" "$here/app/Info.plist" > "$app/Info.plist"
+set="$work/AppIcon.iconset"
+mkdir -p "$set"
+for px in 16 32 128 256 512; do
+  sips -z $px $px "$here/app/AppIcon.png" --out "$set/icon_${px}x${px}.png" >/dev/null
+  sips -z $((px * 2)) $((px * 2)) "$here/app/AppIcon.png" --out "$set/icon_${px}x${px}@2x.png" >/dev/null
+done
+iconutil -c icns "$set" -o "$app/Resources/AppIcon.icns"
+codesign --force --sign - "$work/root/Applications/MiSalaTV.app"
+
+# Install the app where it says, even if a copy exists somewhere else.
+pkgbuild --analyze --root "$work/root" "$work/components.plist"
+plutil -replace 0.BundleIsRelocatable -bool NO "$work/components.plist"
 
 pkgbuild --root "$work/root" --scripts "$work/scripts" \
-  --identifier io.github.ali3nated0.couchlog --version "$ver" \
+  --component-plist "$work/components.plist" \
+  --identifier io.github.ali3nated0.misalatv --version "$ver" \
   --install-location / "$out"
 echo "built $out"

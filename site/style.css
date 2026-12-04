@@ -192,7 +192,7 @@ h1 { font-size: clamp(42px, 6vw, 72px); font-weight: 700; }
 
 /* how */
 .how { text-align: center; padding-top: 40px; padding-bottom: 110px; }
-/* flow diagram: apps -> screens -> Couchlog -> destinations */
+/* flow diagram: apps -> screens -> MiSalaTV -> destinations */
 .flow { margin: 44px auto 0; max-width: 1120px; }
 .flow-svg { display: block; width: 100%; height: auto; font-family: 'Inter', system-ui, sans-serif; }
 .flow-svg.narrow { display: none; max-width: 420px; margin: 0 auto; }

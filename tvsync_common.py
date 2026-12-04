@@ -1,6 +1,6 @@
 """Helpers tvsync_reconcile.py needs: config, credentials, Trakt/Simkl/TMDB
 HTTP and Plex GUID resolution. Taken unchanged from the retired Python
-dashboard (tvhistory_dashboard.py / tvhistory_db.py) when Couchlog moved to Go.
+dashboard (tvhistory_dashboard.py / tvhistory_db.py) when MiSalaTV moved to Go.
 It reads the same config as before: ~/.config/tvpresence/config.toml [history].
 """
 from __future__ import annotations

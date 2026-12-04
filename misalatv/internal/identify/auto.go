@@ -1,0 +1,680 @@
+package identify
+
+import (
+	"context"
+	"errors"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+	"unicode"
+
+	"golang.org/x/text/unicode/norm"
+
+	"github.com/ALi3naTEd0/misalatv/internal/model"
+	"github.com/ALi3naTEd0/misalatv/internal/store"
+)
+
+// History is what Auto needs to know about what you watched before.
+// *store.Store is one.
+type History interface {
+	// LastEpisode is the furthest episode of a show (by TMDB id) you watched.
+	LastEpisode(ctx context.Context, userID int64, tmdb int) (season, episode int, ok bool, err error)
+	// RecentShow is the show of the latest identified episode in an app since a time.
+	RecentShow(ctx context.Context, userID int64, appID string, since time.Time) (*model.Identity, error)
+}
+
+// YouTubeMovieChannels are the names YouTube gives its own film and series
+// store: a video there is a real film, so it is identified like any app.
+var YouTubeMovieChannels = map[string]bool{
+	"películas y series de youtube": true,
+	"películas y tv de youtube":     true,
+	"películas de youtube":          true,
+	"youtube movies":                true,
+	"youtube movies & tv":           true,
+	"youtube movies and tv":         true,
+	"filmes e séries do youtube":    true,
+}
+
+// Season and episode words, by language. A word may start with a letter
+// RE2's \b does not see (é, ö), so a reference starts after the beginning or
+// any character that is not a letter or digit.
+const (
+	seasonWords  = `season|temporada|saison|staffel|stagione|sezon|seizoen|säsong|sæson|sesong|kausi|évad|sezóna|сезон|σεζόν|σαιζόν`
+	episodeWords = `episode|episodio|episódio|épisode|capítulo|cap\.?|ep\.?|folge|puntata|bölüm|aflevering|avsnitt|afsnit|jakso|` +
+		`odcinek|epizod|epizód|rész|díl|серия|эпизод|серія|епізод|επεισόδιο`
+	nb = `(?:^|[^\pL\pN])` // not inside a word
+)
+
+var (
+	// Everywhere a season and an episode are written down: "S02:E21 - Lauren",
+	// "S1 E2", "S01E02", "T1:E2", "S1 É5", "1x02", "Season 1: Episode 2" and
+	// its kin in Spanish, Portuguese, French, German, Italian, Turkish, Dutch,
+	// Nordic, Polish, Hungarian, Czech, Russian, Ukrainian and Greek ("1 сезон
+	// 2 серия" too), Chinese and Japanese ("第2季 第5集", "シーズン1 第3話"),
+	// Korean ("시즌 2 4화"), Arabic ("الموسم 2 الحلقة 3"), Hebrew ("עונה 1 פרק 2"),
+	// Thai ("ซีซั่น 1 ตอนที่ 2") and Hindi ("सीज़न 1 एपिसोड 2"). The text is
+	// folded first (foldText): full-width and other digits are 0-9.
+	reEpisodeRef = regexp.MustCompile(`(?i)(?:` + strings.Join([]string{
+		nb + `[st](\d{1,2})\s*[:.\-]?\s*[eé](?:p|pisode|pisodio|pisódio)?\.?\s*(\d{1,3})\b`,
+		nb + `(?:` + seasonWords + `)\s*(\d{1,2})\s*[:,.\-]?\s*(?:` + episodeWords + `)\s*(\d{1,3})\b`,
+		nb + `(\d{1,2})\s*(?:` + seasonWords + `)\s*[:,.\-]?\s*(\d{1,3})\s*(?:` + episodeWords + `)`,
+		`\b(\d{1,2})x(\d{2,3})\b`,
+		`第\s*(\d{1,2})\s*[季期部]\s*[:,.\-]?\s*第?\s*(\d{1,3})\s*[集話话回]`,
+		`シーズン\s*(\d{1,2})\s*[:,.\-]?\s*(?:第\s*(\d{1,3})\s*[話回]|エピソード\s*(\d{1,3}))`,
+		`시즌\s*(\d{1,2})\s*[:,.\-]?\s*(?:에피소드\s*(\d{1,3})|(\d{1,3})\s*[화회])`,
+		`الموسم\s*(\d{1,2})\s*[:,.\-،]?\s*الحلقة\s*(\d{1,3})`,
+		`עונה\s*(\d{1,2})\s*[:,.\-]?\s*פרק\s*(\d{1,3})`,
+		`ซีซั่น\s*(\d{1,2})\s*[:,.\-]?\s*ตอนที่\s*(\d{1,3})`,
+		`(?:सीज\x{093C}?न|सीजन)\s*(\d{1,2})\s*[:,.\-]?\s*(?:एपिसोड|भाग)\s*(\d{1,3})`,
+	}, "|") + `)`)
+	// "Episode 1" and its kin: a name TMDB (or the app) gives before the real
+	// one is known. In the languages above, plus "第3話" / "第3集", "3화" and
+	// Hungarian / Czech "3. rész" / "3. díl".
+	rePlaceholder = regexp.MustCompile(`(?i)^\s*(?:` + strings.Join([]string{
+		`(?:` + episodeWords + `|capitolo|chapitre|chapter|الحلقة|פרק|ตอนที่|एपिसोड|에피소드|エピソード)\s*\d+`,
+		`第\s*\d+\s*[集話话回]`,
+		`\d+\s*[화회]`,
+		`\d+\.\s*(?:rész|díl|bölüm|epizód)`,
+		`(?:tba|tbd)?`,
+	}, "|") + `)\s*$`)
+)
+
+// foldText makes what apps publish readable to the patterns: full-width
+// letters and digits (Japanese and Chinese TVs) become plain ones, and any
+// script's digits become 0-9 ("الحلقة ٣" → "الحلقة 3").
+func foldText(s string) string {
+	s = norm.NFKC.String(s)
+	return strings.Map(func(r rune) rune {
+		if r > '9' && unicode.IsDigit(r) {
+			// Unicode keeps each script's digits in runs of ten from its zero.
+			for z := r; z >= r-9; z-- {
+				if !unicode.IsDigit(z) {
+					return '0' + (r - z - 1)
+				}
+			}
+		}
+		return r
+	}, s)
+}
+
+// isPlaceholder: the name is "Episode 3" or its kin, not a real name.
+func isPlaceholder(name string) bool { return rePlaceholder.MatchString(foldText(name)) }
+
+// parseEpisodeRef finds a season/episode reference and returns the text
+// around it (the episode's name, or the show's) with separators trimmed.
+func parseEpisodeRef(s string) (season, episode int, rest string, ok bool) {
+	season, episode, before, after, ok := splitEpisodeRef(s)
+	if !ok {
+		return 0, 0, s, false
+	}
+	return season, episode, strings.TrimSpace(before + " " + after), true
+}
+
+// splitEpisodeRef is parseEpisodeRef keeping apart the text before the
+// reference (the show's name: "Ozark S01E02") and after it (the episode's:
+// "S02:E21 - Lauren").
+func splitEpisodeRef(s string) (season, episode int, before, after string, ok bool) {
+	s = foldText(s)
+	m := reEpisodeRef.FindStringSubmatchIndex(s)
+	if m == nil {
+		return 0, 0, "", "", false
+	}
+	// Each way of writing it has its own groups; the two that matched are
+	// the season and the episode, in that order.
+	var nums []int
+	for i := 1; i < len(m)/2 && len(nums) < 2; i++ {
+		if m[2*i] >= 0 {
+			n, _ := strconv.Atoi(s[m[2*i]:m[2*i+1]])
+			nums = append(nums, n)
+		}
+	}
+	if len(nums) != 2 {
+		return 0, 0, "", "", false
+	}
+	trim := func(x string) string { return strings.Join(strings.Fields(strings.Trim(x, " -–—:|·,.、")), " ") }
+	return nums[0], nums[1], trim(s[:m[0]]), trim(s[m[1]:]), true
+}
+
+// Auto identifies a session from what its device published, when that is
+// certain enough to send without asking. In order:
+//
+//  1. an alias you made for that name;
+//  2. a season/episode in the text ("S02:E21 - Lauren", "Season 1: Episode
+//     2"): the show is the other text, or, with no show name (Tubi), the show
+//     you were watching in that app if that episode's name matches;
+//  3. no episode: a film whose name is the title, the only one with it;
+//  4. or a show whose name is the subtitle and whose episode has the title
+//     as its name (HBO publishes "episode name / show"). When the show's
+//     episodes have no names yet (new series: "Episode 1"), the episode
+//     after your last one is a guess, ByProgress, not to be sent unconfirmed.
+//
+// Anything less certain is left for the user: a wrong guess reaches Trakt.
+// YouTube titles are video names, so there only aliases and YouTube's own
+// film store count.
+func (id *Identifier) Auto(ctx context.Context, userID int64, s *model.Session) (*model.Item, Method, error) {
+	first, firstHow, err := id.auto(ctx, userID, s)
+	if err != nil || (first != nil && first.Kind == model.KindEpisode) {
+		return first, firstHow, err
+	}
+	// The box prints "title, subtitle" unquoted, so a comma in either name
+	// leaves the split unsure: try the others ("Love, Death & Robots"). A
+	// film found by a piece of the text gives way to a show and episode that
+	// both match another split.
+	for _, h := range otherSplits(s.Hint) {
+		alt := *s
+		alt.Hint = h
+		it, how, err := id.auto(ctx, userID, &alt)
+		if err != nil {
+			return nil, "", err
+		}
+		// only show + episode name, both matching: a piece of a name alone
+		// could be some film's title
+		if it != nil && it.Kind == model.KindEpisode && how == ByMatch {
+			return it, how, nil
+		}
+	}
+	return first, firstHow, nil
+}
+
+// otherSplits are the other ways "title, subtitle" divides at ", ".
+func otherSplits(h model.Hint) []model.Hint {
+	if h.Subtitle == "" || !strings.Contains(h.Title+h.Subtitle, ", ") {
+		return nil
+	}
+	whole := h.Title + ", " + h.Subtitle
+	var out []model.Hint
+	for i := 0; ; {
+		j := strings.Index(whole[i:], ", ")
+		if j < 0 {
+			break
+		}
+		cut := i + j
+		if t := whole[:cut]; t != h.Title {
+			alt := h
+			alt.Title, alt.Subtitle = t, whole[cut+2:]
+			out = append(out, alt)
+		}
+		i = cut + 2
+	}
+	return out
+}
+
+func (id *Identifier) auto(ctx context.Context, userID int64, s *model.Session) (*model.Item, Method, error) {
+	h := s.Hint
+	title, sub := strings.TrimSpace(h.Title), strings.TrimSpace(h.Subtitle)
+	if title == "" {
+		return nil, "", nil
+	}
+	// Names are also asked in the language of the text's alphabet.
+	ctx = WithHint(ctx, title+" "+sub)
+	season, episode := h.Season, h.Episode
+	hasEp := season > 0 || episode > 0
+	name, epName := title, ""
+	if !hasEp {
+		if se, ep, before, after, ok := splitEpisodeRef(title); ok {
+			// "Show S01E02 - Name": the show before, the episode's name after;
+			// "S02:E21 - Lauren" (Tubi): only the episode's name.
+			season, episode, hasEp, epName, name = se, ep, true, after, before
+		} else if se, ep, rest, ok := parseEpisodeRef(sub); ok {
+			season, episode, hasEp, epName, sub = se, ep, true, title, rest
+			name = ""
+		}
+	}
+
+	// 1. Aliases, for every name the device gave.
+	if id.Aliases != nil {
+		for _, n := range []string{title, sub, name} {
+			if n == "" {
+				continue
+			}
+			a, err := id.Aliases.FindAlias(ctx, userID, s.App.ID, n, 0)
+			if err != nil {
+				return nil, "", err
+			}
+			if a == nil || a.TMDB == 0 {
+				continue
+			}
+			if a.Kind == model.KindMovie {
+				it, err := id.Item(ctx, Movie, a.TMDB, 0, 0)
+				if err != nil {
+					return nil, "", err
+				}
+				return &it, ByAlias, nil
+			}
+			if !hasEp && sub == "" && n == title {
+				// The app published only the show's name (Disney+): which
+				// episode is unknown, so the one after your last is a guess
+				// you confirm.
+				return id.guessNext(ctx, userID, a.TMDB)
+			}
+			return id.episodeOf(ctx, userID, a.TMDB, season, episode, epName, title, ByAlias)
+		}
+	}
+
+	noGuess := id.NoGuessApps
+	if noGuess == nil {
+		noGuess = DefaultNoGuessApps
+	}
+	if noGuess[s.App.ID] {
+		if !YouTubeMovieChannels[strings.ToLower(sub)] {
+			return nil, "", nil
+		}
+		hasEp, sub = false, "" // YouTube's film store: the title is a film
+	}
+
+	// 2. Season and episode known.
+	if hasEp {
+		for _, n := range []string{name, sub} {
+			if n == "" {
+				continue
+			}
+			show, err := id.Unique(ctx, n, Show, 0)
+			if err != nil || show == nil {
+				if err != nil {
+					return nil, "", err
+				}
+				continue
+			}
+			return id.episodeOf(ctx, userID, show.TMDB, season, episode, epName, "", ByMatch)
+		}
+		// No show name (Tubi): the show you were watching in this app.
+		if id.History != nil && epName != "" {
+			prev, err := id.History.RecentShow(ctx, userID, s.App.ID, time.Now().AddDate(0, 0, -30))
+			if err != nil {
+				return nil, "", err
+			}
+			if prev != nil && prev.TMDB != 0 {
+				se, ep, ok, err := id.numberOrName(ctx, prev.TMDB, season, episode, epName, true)
+				if err != nil {
+					return nil, "", err
+				}
+				if ok {
+					it, err := id.Item(ctx, Show, prev.TMDB, se, ep)
+					if err == nil {
+						return &it, ByContinuation, nil
+					}
+				}
+			}
+		}
+		return nil, "", nil
+	}
+
+	// 3. A film by its exact name.
+	// A subtitle that names a show means the title is an episode's name.
+	mv, err := id.Unique(ctx, title, Movie, 0)
+	if err != nil {
+		return nil, "", err
+	}
+	// "Episode 1" over a show's name is a new series' unnamed episode, never
+	// the film that happens to be called that.
+	if mv != nil && (sub == "" || (!isPlaceholder(title) && id.unknownShow(ctx, sub))) {
+		it, err := id.Item(ctx, Movie, mv.TMDB, 0, 0)
+		if err != nil {
+			return nil, "", err
+		}
+		return &it, ByMatch, nil
+	}
+
+	// 4. "Episode name / show".
+	if sub != "" {
+		show, err := id.Unique(ctx, sub, Show, 0)
+		if err != nil {
+			return nil, "", err
+		}
+		if show != nil {
+			return id.episodeOf(ctx, userID, show.TMDB, 0, 0, title, title, ByMatch)
+		}
+		// Two shows with that name ("Stalked", 2018 and 2026): the one
+		// that has an episode by that name, when only one has.
+		if it, err := id.episodeOfNamesake(ctx, sub, title); err != nil || it != nil {
+			return it, ByMatch, err
+		}
+	}
+
+	// 5. The one title with those words on the app's own service in your
+	// country (localized names TMDB does not list).
+	for _, n := range []string{sub, title} {
+		if n == "" {
+			continue
+		}
+		t, err := id.onService(ctx, s, n)
+		if err != nil {
+			return nil, "", err
+		}
+		if t == nil {
+			continue
+		}
+		if t.Kind == Movie {
+			it, err := id.Item(ctx, Movie, t.TMDB, 0, 0)
+			if err != nil {
+				return nil, "", err
+			}
+			return &it, ByService, nil
+		}
+		if n == sub && title != "" {
+			return id.episodeOf(ctx, userID, t.TMDB, 0, 0, title, title, ByService)
+		}
+		// only the show's name: the next episode in order, a guess until
+		// you watch it from the start (see deliver's promotion)
+		return id.guessNext(ctx, userID, t.TMDB)
+	}
+	return nil, "", nil
+}
+
+// episodeOfNamesake is, among the shows called name, the episode called
+// epName of the only one that has it; nil when none or several do.
+func (id *Identifier) episodeOfNamesake(ctx context.Context, name, epName string) (*model.Item, error) {
+	shows, err := id.named(ctx, name, Show)
+	if err != nil {
+		return nil, err
+	}
+	var hit *model.Item
+	for _, t := range shows {
+		s, e, ok, _, err := id.byName(ctx, t.TMDB, epName)
+		if err != nil {
+			return nil, err
+		}
+		if !ok {
+			continue
+		}
+		if hit != nil {
+			return nil, nil // both have it: ask
+		}
+		it, err := id.Item(ctx, Show, t.TMDB, s, e)
+		if err != nil {
+			return nil, err
+		}
+		hit = &it
+	}
+	return hit, nil
+}
+
+// unknownShow reports that a subtitle names no show at all (so a title that
+// is also a film's name is that film, not an episode called like it). Two
+// shows with that name still name a show: it is not unknown, only ambiguous.
+func (id *Identifier) unknownShow(ctx context.Context, sub string) bool {
+	hits, err := id.named(ctx, sub, Show)
+	return err == nil && len(hits) == 0
+}
+
+// named are the TMDB titles of that kind called n, by any of their names.
+// When the search finds titles but none by those names (TMDB has no
+// translation in that language: Breaking Bad in Arabic is "Breaking Bad"),
+// the first few are checked by their alternative titles and translations,
+// where "بريكنغ باد" is.
+func (id *Identifier) named(ctx context.Context, n string, k Kind) ([]*Title, error) {
+	found, err := id.Catalog.Search(ctx, n)
+	if err != nil {
+		return nil, err
+	}
+	want := store.NormalizeTitle(n)
+	var hits []*Title
+	for i, t := range found {
+		if t.Kind == k && t.Named(want) {
+			hits = append(hits, &found[i])
+		}
+	}
+	ac, ok := id.Catalog.(AltTitleCatalog)
+	if len(hits) > 0 || !ok {
+		return hits, nil
+	}
+	checked := 0
+	for i, t := range found {
+		if t.Kind != k || checked == 3 {
+			continue
+		}
+		checked++
+		alt, err := ac.AltTitles(ctx, k, t.TMDB)
+		if err != nil {
+			continue
+		}
+		found[i].AltNames = addNames(found[i].AltNames, alt...)
+		if found[i].Named(want) {
+			hits = append(hits, &found[i])
+		}
+	}
+	return hits, nil
+}
+
+// Unique is the only TMDB title of that kind called n (by any of its names;
+// see named), and, when several share it, whose year is year; nil when
+// there is none or still more than one.
+func (id *Identifier) Unique(ctx context.Context, n string, k Kind, year int) (*Title, error) {
+	hits, err := id.named(ctx, n, k)
+	if err != nil {
+		return nil, err
+	}
+	if len(hits) > 1 && year != 0 {
+		var same []*Title
+		for _, h := range hits {
+			if h.Year == year {
+				same = append(same, h)
+			}
+		}
+		hits = same
+	}
+	if len(hits) != 1 {
+		return nil, nil // none, or a remake / two shows with that name: ask
+	}
+	return hits[0], nil
+}
+
+// episodeOf builds the episode of a known show: by number when the device
+// gave one (checked against the episode's name when it gave that too), else
+// by the episode's name, else (names not listed yet) the episode after your
+// last one, as a guess.
+func (id *Identifier) episodeOf(ctx context.Context, userID int64, show, season, episode int, epName, fallbackName string, how Method) (*model.Item, Method, error) {
+	if episode > 0 {
+		s, e, ok, err := id.numberOrName(ctx, show, season, episode, epName, false)
+		if err != nil || !ok {
+			return nil, "", err
+		}
+		it, err := id.Item(ctx, Show, show, s, e)
+		if err != nil {
+			return nil, "", err
+		}
+		return &it, how, nil
+	}
+	if epName == "" {
+		epName = fallbackName
+	}
+	s, e, found, placeholders, err := id.byName(ctx, show, epName)
+	if err != nil {
+		return nil, "", err
+	}
+	if found {
+		it, err := id.Item(ctx, Show, show, s, e)
+		if err != nil {
+			return nil, "", err
+		}
+		return &it, how, nil
+	}
+	if !placeholders {
+		return nil, "", nil // the name is ambiguous, or not this show's
+	}
+	// The show lists no episode names yet: guess the one after your last.
+	return id.guessNext(ctx, userID, show)
+}
+
+// guessNext is the episode after your last one of show (S1E1 if none), as
+// a guess (ByProgress) that waits for you to confirm it.
+func (id *Identifier) guessNext(ctx context.Context, userID int64, show int) (*model.Item, Method, error) {
+	var err error
+	next := model.Item{Identity: model.Identity{Kind: model.KindEpisode, TMDB: show, Season: 1, Episode: 0}}
+	if id.History != nil {
+		if s, e, ok, err := id.History.LastEpisode(ctx, userID, show); err != nil {
+			return nil, "", err
+		} else if ok {
+			next.Season, next.Episode = s, e
+		}
+	}
+	var it model.Item
+	if next.Episode == 0 {
+		it, err = id.Item(ctx, Show, show, 1, 1)
+	} else {
+		it, err = id.Next(ctx, next)
+	}
+	if err != nil {
+		return nil, "", nil
+	}
+	return &it, ByProgress, nil
+}
+
+// numberOrName resolves what an app published as "S03:E02 - Kim". Apps
+// number episodes their own way (Tubi's S3E2 "Kim" is S3E3 on TMDB), so the
+// name wins when it names one episode: in the app's season first (common
+// names like "Ryan" repeat across seasons), then in the whole show. The
+// number is trusted alone only with no name to check, or while the show
+// lists no names yet. needName: the show itself is a guess (the one last
+// watched in the app), so the name must match.
+func (id *Identifier) numberOrName(ctx context.Context, show, season, episode int, epName string, needName bool) (int, int, bool, error) {
+	want := store.NormalizeTitle(epName)
+	if want == "" {
+		return season, episode, !needName, nil
+	}
+	eps, err := id.Catalog.Season(ctx, show, season)
+	if err != nil && !errors.Is(err, ErrNotFound) {
+		return 0, 0, false, err
+	}
+	var hits []int
+	for _, e := range eps {
+		if e.Named(want) {
+			hits = append(hits, e.Number)
+		}
+	}
+	if len(hits) == 1 {
+		return season, hits[0], true, nil
+	}
+	s, e, found, placeholders, err := id.byName(ctx, show, epName)
+	switch {
+	case err != nil:
+		return 0, 0, false, err
+	case found:
+		return s, e, true, nil
+	case placeholders && !needName:
+		return season, episode, true, nil
+	}
+	return 0, 0, false, nil
+}
+
+// byName finds the one episode of a show called name: exactly, or clearly
+// closest when apps and TMDB word it differently ("In Your Own Time" / "In
+// Your Time"). placeholders: the show lists no episode names yet.
+func (id *Identifier) byName(ctx context.Context, show int, name string) (season, episode int, found, placeholders bool, err error) {
+	t, err := id.Catalog.Get(ctx, Show, show)
+	if err != nil {
+		return 0, 0, false, false, err
+	}
+	want := store.NormalizeTitle(name)
+	type ref struct{ s, e int }
+	type cand struct {
+		ref
+		name string
+	}
+	var named []ref
+	var all []cand
+	placeholders = true
+	for _, se := range t.Seasons {
+		if se.Episodes == 0 {
+			continue
+		}
+		eps, err := id.Catalog.Season(ctx, show, se.Number)
+		if err != nil && !errors.Is(err, ErrNotFound) {
+			return 0, 0, false, false, err
+		}
+		for _, e := range eps {
+			for _, n := range e.names() {
+				if !isPlaceholder(n) {
+					placeholders = false
+					all = append(all, cand{ref{se.Number, e.Number}, store.NormalizeTitle(n)})
+				}
+			}
+			if want != "" && e.Named(want) {
+				named = append(named, ref{se.Number, e.Number})
+			}
+		}
+	}
+	if len(named) == 0 && want != "" && !placeholders {
+		// best per episode first: its two names (yours, English) are one
+		// candidate, not two competing ones
+		score := map[ref]float64{}
+		for _, c := range all {
+			if r := titleSimilarity(want, c.name); r > score[c.ref] {
+				score[c.ref] = r
+			}
+		}
+		best, second, at := 0.0, 0.0, ref{}
+		for rf, r := range score {
+			if r > best {
+				best, second, at = r, best, rf
+			} else if r > second {
+				second = r
+			}
+		}
+		if best >= 0.8 && second < best-0.1 {
+			named = append(named, at)
+		}
+	}
+	if len(named) == 1 {
+		return named[0].s, named[0].e, true, false, nil
+	}
+	return 0, 0, false, placeholders, nil
+}
+
+// titleSimilarity is 1 for equal normalized titles, 0.85 when one title's
+// words (two or more) are all in the other, else 1 - edit distance / length.
+func titleSimilarity(a, b string) float64 {
+	if a == b {
+		return 1
+	}
+	wa, wb := strings.Fields(a), strings.Fields(b)
+	if len(wa) >= 2 && len(wb) >= 2 && (subsetWords(wa, wb) || subsetWords(wb, wa)) {
+		return 0.85
+	}
+	ra, rb := []rune(a), []rune(b)
+	n := max(len(ra), len(rb))
+	if n == 0 {
+		return 0
+	}
+	prev := make([]int, len(rb)+1)
+	for j := range prev {
+		prev[j] = j
+	}
+	for i := 1; i <= len(ra); i++ {
+		cur := make([]int, len(rb)+1)
+		cur[0] = i
+		for j := 1; j <= len(rb); j++ {
+			cost := 1
+			if ra[i-1] == rb[j-1] {
+				cost = 0
+			}
+			cur[j] = min(prev[j]+1, cur[j-1]+1, prev[j-1]+cost)
+		}
+		prev = cur
+	}
+	return 1 - float64(prev[len(rb)])/float64(n)
+}
+
+func subsetWords(small, big []string) bool {
+	have := map[string]bool{}
+	for _, w := range big {
+		have[w] = true
+	}
+	for _, w := range small {
+		if !have[w] {
+			return false
+		}
+	}
+	return true
+}
+
+// EpisodeByNumberOrName is numberOrName for other packages: a service's
+// "season 1, episode 6: SIX" checked against TMDB's names for the show.
+// Placeholder names ("Episode 6") are left out, so the number decides.
+func (id *Identifier) EpisodeByNumberOrName(ctx context.Context, show, season, episode int, epName string) (int, int, bool, error) {
+	if isPlaceholder(epName) {
+		epName = ""
+	}
+	return id.numberOrName(ctx, show, season, episode, epName, false)
+}

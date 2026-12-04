@@ -1,0 +1,320 @@
+// Types and calls for MiSalaTV's /api/v1 (internal/api in the Go module).
+
+export interface Quality {
+  resolution?: string
+  uhd?: boolean
+  codec?: string
+  hdr?: string
+  width?: number
+  height?: number
+  label: string
+  /** "Dolby Digital+ 5.1 · 640 kbps" */
+  audio?: string
+}
+
+export interface Link { site: 'imdb' | 'tmdb' | 'trakt'; name: string; url: string }
+
+export interface Delivery { status: string; error?: string; updated_at: string }
+
+export interface Item {
+  id: number
+  kind: 'movie' | 'episode'
+  title: string
+  year?: number
+  season?: number
+  episode?: number
+  episode_title?: string
+  poster?: string
+  runtime_min?: number
+  runtime_estimated?: boolean
+  guessed?: boolean
+  ids: { tmdb?: number; tvdb?: number; imdb?: string }
+  links: Link[]
+  deliveries: Record<string, Delivery>
+}
+
+export interface Session {
+  id: number
+  device: { id: number; kind: string; name: string }
+  app: { id: string; name: string }
+  started_at: string
+  ended_at?: string
+  last_seen_at: string
+  open: boolean
+  hidden?: string
+  played_secs: number
+  position_secs?: number
+  live_position_secs?: number
+  hint?: { title?: string; subtitle?: string; season?: number; episode?: number }
+  quality?: Quality
+  items: Item[]
+  progress?: number
+  ends_at?: string
+  auto_next_from?: number
+  /** Not recorded but read live from a source ("plex", id 0): cannot be identified or hidden. */
+  live?: string
+  /** The service whose profile history was read after this ended without it: probably someone else's. */
+  not_in_profile?: string
+  paused?: boolean
+}
+
+export interface Sessions { server_time: string; sessions: Session[] }
+
+export interface Status {
+  version: string
+  server_time: string
+  sinks: string[]
+  read_only: boolean
+  devices: DeviceInfo[]
+  identify: boolean
+  discord: 'on' | 'dry-run' | 'off'
+  setup_needed?: boolean
+  /** The dashboard build the server has: another one than this page's means an update. */
+  /** Destinations that follow playback live (scrobble). */
+  live?: string[]
+  /** The Discord app is open and showing your status. */
+  discord_live?: boolean
+  ui?: string
+}
+
+export interface DeviceState { state: 'playing' | 'paused' | 'idle' | 'off' | 'waiting'; since?: string; app?: string; model?: string }
+export interface DeviceInfo { id: number; kind: string; name: string; state?: DeviceState }
+export interface FoundDevice { kind: 'webos' | 'androidtv'; name: string; host: string; model?: string; adb: boolean; added_as?: string }
+export interface SinkSetup {
+  on: boolean; available: boolean; via?: string; note?: string
+  /** MiSalaTV has its own app there: Connect signs in with a code. */
+  can_sign_in?: boolean
+  /** Signed in from MiSalaTV (not borrowed from another app). */
+  own?: boolean
+  account?: string
+  /** Follows playback as it happens (scrobble); else each title goes when you finish it. */
+  live?: boolean
+  /** Signed in without leave to send: Connect again. */
+  reconnect?: boolean
+}
+
+export interface SignIn {
+  service: string
+  state: 'idle' | 'waiting' | 'connected' | 'expired' | 'error'
+  user_code?: string
+  url?: string
+  /** The same page with the code already filled in. */
+  direct?: string
+  /** An image of a QR code that opens the page (Plex). */
+  qr?: string
+  expires_at?: string
+  account?: string
+  error?: string
+}
+export interface SetupState {
+  needed: boolean
+  language: string
+  region: string
+  country: string
+  tmdb: { set: boolean; built_in: boolean }
+  plex: { on: boolean; url: string; found: boolean; error?: string }
+  netflix: boolean
+  trakt: SinkSetup
+  simkl: SinkSetup
+  /** Your Discord status: on, and whether the Discord app is open and showing it. */
+  discord: { on: boolean; connected: boolean }
+  /** How much of the runtime counts as watched: 80, 85 or 90. */
+  watched_percent: number
+}
+export interface SetupChange {
+  language?: string
+  region?: string
+  tmdb_key?: string
+  plex?: { url?: string; token?: string; detect?: boolean; off?: boolean }
+  netflix?: boolean
+  trakt?: boolean
+  simkl?: boolean
+  discord?: boolean
+  live_trakt?: boolean
+  live_simkl?: boolean
+  watched_percent?: number
+  done?: boolean
+}
+export interface PrimeStatus { saved: boolean; saved_at?: string; works: boolean; profiles?: string[]; reading?: string; profile?: string; confirmed: boolean; unmatched: number; picking: boolean; connecting: boolean; message?: string; error?: string }
+export interface NetflixStatus { enabled: boolean; saved: boolean; saved_at?: string; profile?: string; connecting: boolean; message?: string; error?: string }
+
+export interface ServiceInfo { key: string; name: string; free?: 'library' | 'free' | 'ads' }
+export interface Price { amount: number; currency: string; period: 'month' | 'year'; monthly: number }
+export interface ServiceHours extends ServiceInfo { hours: number; price?: Price; per_hour?: number }
+
+/** A service you pay for that the last 30 days say may not be worth it. */
+export interface Review extends ServiceInfo {
+  verdict: 'unused' | 'little' | 'pricey'
+  hours: number
+  price: Price
+  per_hour?: number
+  last_used?: string
+  than?: ServiceInfo
+  times?: number
+}
+
+export interface Insights {
+  days: number
+  from: string
+  first_seen?: string
+  hours: number
+  sessions: number
+  movies: { n: number; hours: number }
+  episodes: { n: number; hours: number }
+  sent: number
+  services: ServiceHours[]
+  weeks: { start: string; hours: number }[]
+  top_shows: { tmdb: number; title: string; poster?: string; episodes: number; hours: number }[]
+  currency: string
+  review?: Review[]
+}
+
+export interface ServiceRow extends ServiceHours { devices: string[]; profile?: string; profile_from?: 'you' | 'netflix'; added?: boolean; shared?: boolean }
+export interface Services { currency: string; services: ServiceRow[] }
+
+export interface UpNext {
+  tmdb: number
+  title: string
+  poster?: string
+  season: number
+  episode: number
+  episode_title?: string
+  service: ServiceInfo
+  last_at: string
+}
+
+export interface News {
+  tmdb: number
+  title: string
+  poster?: string
+  season: number
+  episode: number
+  episode_title?: string
+  air_date: string
+  upcoming: boolean
+  service: ServiceInfo
+}
+
+export interface Recap {
+  year: number
+  from?: string
+  hours: number
+  days: number
+  movies: { n: number; hours: number }
+  episodes: { n: number; hours: number }
+  shows: number
+  top_shows: { tmdb: number; title: string; poster?: string; episodes: number; hours: number }[]
+  top_movies: { tmdb: number; title: string; year?: number; poster?: string; hours: number }[]
+  services: ServiceHours[]
+  busiest_day?: { date: string; hours: number; titles: number }
+  busiest_month?: { month: number; hours: number }
+  streak: number
+  peak_hour?: number
+}
+
+export interface ForYou {
+  kind: 'movie' | 'show'
+  tmdb: number
+  title: string
+  year?: number
+  poster?: string
+  overview?: string
+  services: ServiceInfo[]
+  because: string
+}
+
+export interface ListItem {
+  kind: 'movie' | 'show'
+  tmdb: number
+  title: string
+  year?: number
+  poster?: string
+  overview?: string
+  /** Where it is on your lists: misalatv, trakt, simkl, plex. */
+  from: string[]
+  services: ServiceInfo[]
+  /** When one of your services got it, if after MiSalaTV first looked. */
+  arrived?: string
+  new_on?: string
+}
+
+export interface WhereRow { provider: number; name: string; logo?: string; yours?: boolean; stream?: string[]; free?: string[]; buy?: string[] }
+export interface WhereTo { region?: string; rows: WhereRow[]; links?: Record<string, string> }
+export interface Result { kind: 'movie' | 'tv'; tmdb: number; title: string; original_title?: string; year?: number; poster?: string; overview?: string }
+export interface Show { tmdb: number; title: string; year?: number; poster?: string; seasons: { number: number; episodes: number }[] }
+export interface Episode { number: number; name?: string; runtime_min?: number; air_date?: string; watched?: boolean }
+
+export interface IdentifyRequest { kind: 'movie' | 'tv'; tmdb: number; season?: number; episodes?: number[]; remember?: boolean }
+
+export interface RatingView { rating: number; source?: string }
+export interface Ratings { ratings: Record<string, RatingView>; send: string[]; can_send: string[] }
+export interface ImportCount { source: string; movies: number; shows: number; episodes: number; ratings: number }
+export interface ImportJob { source: string; state: 'matching' | 'done' | 'failed'; titles: number; done: number; watched: number; ratings: number; missed?: string[]; missed_count: number; error?: string; finished?: string }
+export interface ImportState { job?: ImportJob; imports: ImportCount[] }
+
+async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const r = await fetch(path, {
+    method,
+    headers: body === undefined ? { Accept: 'application/json' } : { Accept: 'application/json', 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
+  if (!r.ok) throw new Error((await r.text()).trim() || `${path}: ${r.status}`)
+  return r.status === 204 ? (undefined as T) : r.json()
+}
+const get = <T>(path: string) => call<T>('GET', path)
+
+export const api = {
+  status: () => get<Status>('/api/v1/status'),
+  now: () => get<Sessions>('/api/v1/now'),
+  history: (days: number) => get<Sessions>(`/api/v1/history?days=${days}`),
+  insights: (days: number) => get<Insights>(`/api/v1/insights?days=${days}`),
+  upNext: () => get<UpNext[]>('/api/v1/upnext'),
+  forYou: () => get<ForYou[]>('/api/v1/foryou'),
+  news: () => get<News[]>('/api/v1/news'),
+  recap: (year: number) => get<Recap>(`/api/v1/recap?year=${year}`),
+  hideForYou: (kind: string, tmdb: number) => call<void>('POST', `/api/v1/foryou/${kind}/${tmdb}/hide`),
+  watchlist: () => get<ListItem[]>('/api/v1/watchlist'),
+  where: (kind: string, tmdb: number) => get<WhereTo>(`/api/v1/where/${kind}/${tmdb}`),
+  watchlistFresh: () => get<ListItem[]>('/api/v1/watchlist?fresh=1'),
+  addToList: (kind: string, tmdb: number) => call<void>('POST', '/api/v1/watchlist', { kind, tmdb }),
+  removeFromList: (kind: string, tmdb: number) => call<void>('DELETE', `/api/v1/watchlist/${kind}/${tmdb}`),
+  services: () => get<Services>('/api/v1/services'),
+  search: (q: string) => get<Result[]>(`/api/v1/search?q=${encodeURIComponent(q)}`),
+  show: (tmdb: number) => get<Show>(`/api/v1/shows/${tmdb}`),
+  season: (tmdb: number, n: number) => get<Episode[]>(`/api/v1/shows/${tmdb}/seasons/${n}`),
+  identify: (id: number, req: IdentifyRequest) => call<Session>('POST', `/api/v1/sessions/${id}/identify`, req),
+  setHidden: (id: number, hidden: boolean, notMine = false) => call<Session>('POST', `/api/v1/sessions/${id}/hidden`, { hidden, not_mine: notMine }),
+  setPrice: (key: string, price: number, currency: string, period: string) =>
+    call<Services>('PUT', `/api/v1/services/${encodeURIComponent(key)}`, { price, currency, period }),
+  setShared: (key: string, shared: boolean) => call<Services>('PUT', `/api/v1/services/${encodeURIComponent(key)}`, { price: 0, shared }),
+  addService: (name: string) => call<Services>('POST', '/api/v1/services', { name }),
+  removeService: (key: string) => call<Services>('DELETE', `/api/v1/services/${encodeURIComponent(key)}`),
+  setCurrency: (value: string) => call<void>('PUT', '/api/v1/settings/currency', { value }),
+  setup: () => get<SetupState>('/api/v1/setup'),
+  applySetup: (ch: SetupChange) => call<SetupState>('PUT', '/api/v1/setup', ch),
+  scan: () => get<FoundDevice[]>('/api/v1/setup/scan'),
+  addDevice: (kind: string, host: string, name: string) => call<{ id: number }>('POST', '/api/v1/setup/devices', { kind, host, name }),
+  netflix: () => get<NetflixStatus>('/api/v1/netflix'),
+  startSignIn: (service: string) => call<SignIn>('POST', `/api/v1/signin/${service}`, {}),
+  signInStatus: (service: string) => get<SignIn>(`/api/v1/signin/${service}`),
+  signOut: (service: string) => call<SignIn>('DELETE', `/api/v1/signin/${service}`),
+  connectNetflix: () => call<NetflixStatus>('POST', '/api/v1/netflix/connect', {}),
+  prime: () => get<PrimeStatus>('/api/v1/prime'),
+  connectPrime: (pick = false) => call<PrimeStatus>('POST', '/api/v1/prime/connect', { pick }),
+  confirmPrime: () => call<PrimeStatus>('POST', '/api/v1/prime/confirm', {}),
+  ratings: () => get<Ratings>('/api/v1/ratings'),
+  rate: (kind: string, tmdb: number, rating: number, title: string, year?: number) =>
+    call<void>('PUT', `/api/v1/ratings/${kind}/${tmdb}`, { rating, title, year: year ?? 0 }),
+  unrate: (kind: string, tmdb: number) => call<void>('DELETE', `/api/v1/ratings/${kind}/${tmdb}`),
+  setSetting: (key: string, value: string) => call<void>('PUT', `/api/v1/settings/${encodeURIComponent(key)}`, { value }),
+  importState: () => get<ImportState>('/api/v1/import'),
+  startImport: async (file: File) => {
+    const fd = new FormData()
+    fd.append('file', file)
+    const r = await fetch('/api/v1/import', { method: 'POST', body: fd })
+    if (!r.ok) throw new Error((await r.text()).trim() || `import: ${r.status}`)
+    return r.json() as Promise<{ source: string; rows: number }>
+  },
+  removeImport: (source: string) => call<void>('DELETE', `/api/v1/import/${source}`),
+  setProfile: (key: string, value: string) => call<void>('PUT', `/api/v1/settings/profile:${encodeURIComponent(key)}`, { value }),
+}

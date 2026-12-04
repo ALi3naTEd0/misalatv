@@ -1,0 +1,12 @@
+[Unit]
+Description=MiSalaTV (TV watch history; Go version)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=%h/.local/bin/misalatv server
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target

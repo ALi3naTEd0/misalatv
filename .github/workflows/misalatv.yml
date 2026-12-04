@@ -1,0 +1,76 @@
+name: misalatv
+
+on:
+  push:
+    branches: [main, go-rewrite]
+    paths: ["misalatv/**", ".github/workflows/misalatv.yml"]
+  pull_request:
+    paths: ["misalatv/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: misalatv
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: misalatv/go.mod
+          cache-dependency-path: misalatv/go.sum
+      - run: go vet ./...
+      - run: go test -race ./...
+        if: runner.os == 'Linux'
+      - run: go test ./...
+        if: runner.os != 'Linux'
+
+  # The dashboard is built into internal/web/dist and embedded in the binary,
+  # so plain `go build` needs no Node. This checks the committed build matches
+  # the source.
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: misalatv/web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: misalatv/web/package-lock.json
+      - run: npm ci
+      - run: npm run check
+      - run: npm run build
+      - name: Committed build is up to date
+        run: git diff --exit-code --stat -- ../internal/web/dist && test -z "$(git status --porcelain -- ../internal/web/dist)"
+
+  # MiSalaTV's own TMDB key, from the repository secret: the same one release
+  # builds get at compile time. Skipped where secrets are not available
+  # (pull requests from forks).
+  tmdb-live:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: misalatv
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: misalatv/go.mod
+          cache-dependency-path: misalatv/go.sum
+      - name: TMDB with the built-in key
+        env:
+          MISALATV_TMDB_KEY: ${{ secrets.TMDB_API_KEY }}
+        run: |
+          if [ -z "$MISALATV_TMDB_KEY" ]; then echo "No TMDB_API_KEY secret here: skipped"; exit 0; fi
+          go test ./internal/identify -run Live -v -count=1

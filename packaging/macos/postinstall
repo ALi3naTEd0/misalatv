@@ -1,22 +1,38 @@
 #!/bin/sh
-# Runs as root after the package is installed: start Couchlog for the user
+# Runs as root after the package is installed: start MiSalaTV for the user
 # who is signed in, as a LaunchAgent in their session (so it can open the
 # browser window that signs in to Netflix and Prime Video, and reach
 # Discord), and open the dashboard. Installing again restarts it on the
 # new version; settings and history are kept.
-label=io.github.ali3nated0.couchlog
+label=io.github.ali3nated0.misalatv
+
+# MiSalaTV runs on macOS 12 (Monterey) or newer: say so instead of
+# installing something that never starts.
+if ! /usr/local/bin/misalatv version >/dev/null 2>&1; then
+  echo "MiSalaTV needs macOS 12 (Monterey) or newer; this Mac has $(sw_vers -productVersion)."
+  rm -rf /usr/local/bin/misalatv /usr/local/bin/misalatv-uninstall "/Applications/MiSalaTV.app"
+  exit 1
+fi
 
 user=$(stat -f %Su /dev/console)
 case "$user" in
   ""|root|loginwindow)
-    echo "Couchlog installed, but nobody is signed in to start it for: open the installer again once signed in."
+    echo "MiSalaTV installed, but nobody is signed in to start it for: open the installer again once signed in."
     exit 0 ;;
 esac
 uid=$(id -u "$user")
 home=$(dscl . -read "/Users/$user" NFSHomeDirectory | awk '{print $2}')
 agents="$home/Library/LaunchAgents"
-logs="$home/Library/Logs/Couchlog"
+logs="$home/Library/Logs/MiSalaTV"
 plist="$agents/$label.plist"
+
+# MiSalaTV was Couchlog: stop Couchlog and remove its files. Its settings
+# and history move to MiSalaTV's folder on the first start.
+old=io.github.ali3nated0.couchlog
+launchctl bootout "gui/$uid/$old" 2>/dev/null
+rm -f "$agents/$old.plist" /usr/local/bin/couchlog /usr/local/bin/couchlog-uninstall
+rm -rf "$home/Library/Logs/Couchlog"
+pkgutil --forget "$old" >/dev/null 2>&1
 
 mkdir -p "$agents" "$logs"
 cat > "$plist" <<EOF
@@ -26,13 +42,13 @@ cat > "$plist" <<EOF
 <dict>
   <key>Label</key><string>$label</string>
   <key>ProgramArguments</key>
-  <array><string>/usr/local/bin/couchlog</string><string>server</string></array>
+  <array><string>/usr/local/bin/misalatv</string><string>server</string></array>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>
   <key>ThrottleInterval</key><integer>10</integer>
   <key>LimitLoadToSessionType</key><string>Aqua</string>
-  <key>StandardOutPath</key><string>$logs/couchlog.log</string>
-  <key>StandardErrorPath</key><string>$logs/couchlog.log</string>
+  <key>StandardOutPath</key><string>$logs/misalatv.log</string>
+  <key>StandardErrorPath</key><string>$logs/misalatv.log</string>
 </dict>
 </plist>
 EOF

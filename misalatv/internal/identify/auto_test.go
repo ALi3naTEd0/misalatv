@@ -1,0 +1,308 @@
+package identify
+
+import (
+	"context"
+	"path/filepath"
+	"strconv"
+	"testing"
+	"time"
+
+	"github.com/ALi3naTEd0/misalatv/internal/model"
+	"github.com/ALi3naTEd0/misalatv/internal/store"
+)
+
+func TestParseEpisodeRef(t *testing.T) {
+	for in, want := range map[string]struct {
+		s, e int
+		rest string
+	}{
+		"S02:E21 - Lauren":        {2, 21, "Lauren"},
+		"S1 E2":                   {1, 2, ""},
+		"Ozark S01E02":            {1, 2, "Ozark"},
+		"T1:E2 La caída":          {1, 2, "La caída"},
+		"Season 1: Episode 2":     {1, 2, ""},
+		"Temporada 3 Episodio 10": {3, 10, ""},
+		"1x02 - Pilot":            {1, 2, "Pilot"},
+		"Season 2, Ep. 4 · Heist": {2, 4, "Heist"},
+		"Temporada 2 Episódio 3":  {2, 3, ""}, // Portuguese
+		"Saison 1 Épisode 4":      {1, 4, ""}, // French
+		"S1 É5 - Le départ":       {1, 5, "Le départ"},
+		"Staffel 3 Folge 7":       {3, 7, ""}, // German
+		"Stagione 2 Episodio 1":   {2, 1, ""}, // Italian
+	} {
+		s, e, rest, ok := parseEpisodeRef(in)
+		if !ok || s != want.s || e != want.e || rest != want.rest {
+			t.Errorf("%q → S%dE%d %q %v", in, s, e, rest, ok)
+		}
+	}
+	for _, in := range []string{"The Rise of Top G", "Polyester King", "RESUMEN: PSG 2-2 AS ROMA", "Studio 54"} {
+		if _, _, _, ok := parseEpisodeRef(in); ok {
+			t.Errorf("%q parsed as an episode", in)
+		}
+	}
+}
+
+// autoCatalog holds the shows from your real sessions.
+func autoCatalog() *fakeCatalog {
+	c := catalog()
+	unseamly := Title{Kind: Show, TMDB: 300100, Title: "Unseamly: The Investigation of Peter Nygård", Seasons: []Season{{Number: 1, Episodes: 4}}}
+	short := Title{Kind: Show, TMDB: 300101, Title: "Unseamly: The Investigation of Pete", Seasons: []Season{{Number: 1, Episodes: 4}}}
+	tate := Title{Kind: Show, TMDB: 343245, Title: "Andrew Tate: Toxic Empire", Year: 2026, Seasons: []Season{{Number: 1, Episodes: 4}}}
+	intervention := Title{Kind: Show, TMDB: 1435, Title: "Intervention", Seasons: []Season{{Number: 1, Episodes: 12}, {Number: 2, Episodes: 26}, {Number: 3, Episodes: 15}}}
+	fire := Title{Kind: Movie, TMDB: 555, Title: "Missing from Fire Trail Road", Year: 2025}
+	for _, x := range []Title{unseamly, short, tate, intervention, fire} {
+		c.titles[string(x.Kind)+":"+itoa(x.TMDB)] = x
+	}
+	c.seasons["300101:1"] = []Episode{{Number: 1, Name: "Polyester King"}, {Number: 2, Name: "Devil in His Eyes"}}
+	c.seasons["343245:1"] = []Episode{{Number: 1, Name: "Episode 1"}, {Number: 2, Name: "Episode 2"}}
+	c.seasons["1435:2"] = []Episode{{Number: 20, Name: "Laurie & Jessie"}, {Number: 21, Name: "Lauren"}, {Number: 22, Name: "Ryan"}}
+	// as TMDB lists it: Tubi calls "Kim" S3E2
+	c.seasons["1435:3"] = []Episode{{Number: 1, Name: "Ryan"}, {Number: 2, Name: "Jacob"}, {Number: 3, Name: "Kim"}}
+	c.searches["Unseamly: The Investigation of Pete"] = []Title{short}
+	c.searches["Andrew Tate: Toxic Empire"] = []Title{tate}
+	c.searches["Missing From Fire Trail Road"] = []Title{fire}
+	return c
+}
+
+func itoa(n int) string { return strconv.Itoa(n) }
+
+func autoRig(t *testing.T) (*Identifier, *store.Store) {
+	st, err := store.Open(context.Background(), filepath.Join(t.TempDir(), "c.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { st.Close() })
+	return &Identifier{Catalog: autoCatalog(), Aliases: st, History: st}, st
+}
+
+func hbo(title, sub string) *model.Session {
+	return &model.Session{App: model.App{ID: "com.wbd.stream"}, Hint: model.Hint{Title: title, Subtitle: sub}}
+}
+
+func TestAutoHBOEpisodeByName(t *testing.T) {
+	id, _ := autoRig(t)
+	it, how, err := id.Auto(context.Background(), store.LocalUserID, hbo("Devil in His Eyes", "Unseamly: The Investigation of Pete"))
+	if err != nil || it == nil || it.TMDB != 300101 || it.Season != 1 || it.Episode != 2 || how != ByMatch {
+		t.Fatalf("%+v %q %v", it, how, err)
+	}
+}
+
+func TestAutoNewSeriesGuessesNextEpisode(t *testing.T) {
+	id, st := autoRig(t)
+	ctx := context.Background()
+	it, how, err := id.Auto(ctx, store.LocalUserID, hbo("The Rise of Top G", "Andrew Tate: Toxic Empire"))
+	if err != nil || it == nil || it.Episode != 1 || how != ByProgress || !how.Guessed() {
+		t.Fatalf("first: %+v %q %v", it, how, err)
+	}
+	// After E1 is in the history, the next unnamed episode is E2.
+	dev, _ := st.EnsureDevice(ctx, store.LocalUserID, "androidtv", "Box", "")
+	sess, _ := st.StartSession(ctx, dev, model.App{ID: "com.wbd.stream"}, "", time.Now())
+	st.Identify(ctx, sess.ID, []model.Item{*it}, nil, time.Now())
+	it, how, _ = id.Auto(ctx, store.LocalUserID, hbo("Episode Two Name", "Andrew Tate: Toxic Empire"))
+	if it == nil || it.Episode != 2 || how != ByProgress {
+		t.Errorf("second: %+v %q", it, how)
+	}
+	// TMDB lists two episodes so far; after E2 the guess goes on to E3 anyway.
+	sess2, _ := st.StartSession(ctx, dev, model.App{ID: "com.wbd.stream"}, "", time.Now().Add(time.Minute))
+	st.Identify(ctx, sess2.ID, []model.Item{*it}, nil, time.Now())
+	it, how, _ = id.Auto(ctx, store.LocalUserID, hbo("Third", "Andrew Tate: Toxic Empire"))
+	if it == nil || it.Season != 1 || it.Episode != 3 || how != ByProgress {
+		t.Errorf("beyond what TMDB lists: %+v %q", it, how)
+	}
+}
+
+func TestAutoNamedEpisodesButNoMatchAsks(t *testing.T) {
+	id, _ := autoRig(t)
+	if it, _, _ := id.Auto(context.Background(), store.LocalUserID, hbo("Some Other Name", "Unseamly: The Investigation of Pete")); it != nil {
+		t.Errorf("guessed %+v although the show's episodes have names", it)
+	}
+}
+
+func TestAutoTubiContinuesTheShow(t *testing.T) {
+	id, st := autoRig(t)
+	ctx := context.Background()
+	tubi := func(title string) *model.Session {
+		return &model.Session{App: model.App{ID: "com.tubitv"}, Hint: model.Hint{Title: title}}
+	}
+	if it, _, _ := id.Auto(ctx, store.LocalUserID, tubi("S02:E21 - Lauren")); it != nil {
+		t.Errorf("no history yet, still identified %+v", it)
+	}
+	dev, _ := st.EnsureDevice(ctx, store.LocalUserID, "androidtv", "Box", "")
+	sess, _ := st.StartSession(ctx, dev, model.App{ID: "com.tubitv"}, "", time.Now().Add(-time.Hour))
+	st.Identify(ctx, sess.ID, []model.Item{{Identity: model.Identity{Kind: model.KindEpisode, Title: "Intervention", TMDB: 1435, Season: 2, Episode: 20}}}, nil, time.Now())
+	it, how, err := id.Auto(ctx, store.LocalUserID, tubi("S02:E21 - Lauren"))
+	if err != nil || it == nil || it.TMDB != 1435 || it.Episode != 21 || how != ByContinuation {
+		t.Fatalf("continuation: %+v %q %v", it, how, err)
+	}
+	// Tubi numbers "Kim" S3E2; TMDB has it as E3: the name wins.
+	if it, _, _ := id.Auto(ctx, store.LocalUserID, tubi("S03:E02 - Kim")); it == nil || it.Season != 3 || it.Episode != 3 {
+		t.Errorf("Kim: %+v", it)
+	}
+	// "Ryan" is in seasons 2 and 3: the app's season decides.
+	if it, _, _ := id.Auto(ctx, store.LocalUserID, tubi("S03:E01 - Ryan")); it == nil || it.Season != 3 || it.Episode != 1 {
+		t.Errorf("Ryan: %+v", it)
+	}
+	// The name must match: a different show's episode is left alone.
+	if it, _, _ := id.Auto(ctx, store.LocalUserID, tubi("S02:E21 - Somebody Else")); it != nil {
+		t.Errorf("name mismatch identified %+v", it)
+	}
+}
+
+func TestAutoYouTubeFilmStore(t *testing.T) {
+	id, _ := autoRig(t)
+	ctx := context.Background()
+	yt := func(title, sub string) *model.Session {
+		return &model.Session{App: model.App{ID: "com.google.android.youtube.tv"}, Hint: model.Hint{Title: title, Subtitle: sub}}
+	}
+	it, how, err := id.Auto(ctx, store.LocalUserID, yt("Missing From Fire Trail Road", "Películas y series de YouTube"))
+	if err != nil || it == nil || it.TMDB != 555 || how != ByMatch {
+		t.Fatalf("film store: %+v %q %v", it, how, err)
+	}
+	// Mexico's store name (2026-12: "Películas y TV de YouTube").
+	if it, _, _ := id.Auto(ctx, store.LocalUserID, yt("Missing From Fire Trail Road", "Películas y TV de YouTube")); it == nil || it.TMDB != 555 {
+		t.Errorf("store named 'y TV' not identified: %+v", it)
+	}
+	if it, _, _ := id.Auto(ctx, store.LocalUserID, yt("Missing From Fire Trail Road", "Some channel")); it != nil {
+		t.Errorf("a regular YouTube video identified: %+v", it)
+	}
+}
+
+func TestAutoHBOEpisodeNameWordedDifferently(t *testing.T) {
+	id, _ := autoRig(t)
+	it, how, err := id.Auto(context.Background(), store.LocalUserID, hbo("Devil in His Own Eyes", "Unseamly: The Investigation of Pete"))
+	if err != nil || it == nil || it.Season != 1 || it.Episode != 2 || how != ByMatch {
+		t.Fatalf("%+v %q %v", it, how, err)
+	}
+}
+
+func TestTitleSimilarity(t *testing.T) {
+	if r := titleSimilarity("in your own time", "in your time"); r < 0.8 {
+		t.Errorf("subset: %v", r)
+	}
+	if r := titleSimilarity("fire and water", "mental evidence"); r >= 0.8 {
+		t.Errorf("unrelated: %v", r)
+	}
+}
+
+func TestAutoAliasForAShowNameGuessesTheEpisode(t *testing.T) {
+	id, st := autoRig(t)
+	ctx := context.Background()
+	disney := &model.Session{App: model.App{ID: "com.disney.disneyplus"}, Hint: model.Hint{Title: "Looksmaxxing extremo"}}
+	if it, _, _ := id.Auto(ctx, store.LocalUserID, disney); it != nil {
+		t.Fatalf("identified before any alias: %+v", it)
+	}
+	// you identified it once as the show and asked to remember
+	st.SaveAlias(ctx, model.Alias{UserID: store.LocalUserID, AppID: "com.disney.disneyplus", MatchTitle: "Looksmaxxing extremo",
+		Identity: model.Identity{Kind: model.KindEpisode, Title: "Unseamly", TMDB: 300101}}, time.Now())
+	dev, _ := st.EnsureDevice(ctx, store.LocalUserID, "androidtv", "Box", "")
+	sess, _ := st.StartSession(ctx, dev, model.App{ID: "com.disney.disneyplus"}, "", time.Now().Add(-time.Hour))
+	st.Identify(ctx, sess.ID, []model.Item{{Identity: model.Identity{Kind: model.KindEpisode, Title: "Unseamly", TMDB: 300101, Season: 1, Episode: 1}}}, nil, time.Now())
+	it, how, err := id.Auto(ctx, store.LocalUserID, disney)
+	if err != nil || it == nil || it.TMDB != 300101 || it.Episode != 2 || how != ByProgress {
+		t.Errorf("%+v %q %v", it, how, err)
+	}
+}
+
+// HBO publishes a new series' unnamed episode as "Episode 1 / Stalked". A
+// film called "Episode 1" is not it, and neither is one when two shows are
+// called "Stalked" (ambiguous is not unknown).
+func TestAutoPlaceholderEpisodeIsNotAFilm(t *testing.T) {
+	film := Title{Kind: Movie, TMDB: 497784, Title: "Episode 1", Year: 2003}
+	stalkedFilm := Title{Kind: Movie, TMDB: 291625, Title: "Stalked", Year: 1994}
+	a := Title{Kind: Show, TMDB: 321615, Title: "Stalked", Year: 2026}
+	b := Title{Kind: Show, TMDB: 154808, Title: "Stalked", Year: 2018}
+	a.Seasons, b.Seasons = []Season{{1, 3}}, []Season{{1, 2}}
+	cat := &fakeCatalog{titles: map[string]Title{"movie:497784": film, "tv:321615": a, "tv:154808": b},
+		seasons: map[string][]Episode{
+			"321615:1": {{Number: 1, Name: "Episode 1"}, {Number: 2, Name: "Episode 2"}, {Number: 3, Name: "Episode 3"}},
+			"154808:1": {{Number: 1, Name: "Let's Go Camping!"}, {Number: 2, Name: "The Call"}},
+		}, searches: map[string][]Title{
+			"Episode 1": {film}, "Stalked": {a, stalkedFilm, b},
+		}}
+	id := &Identifier{Catalog: cat}
+	ctx := context.Background()
+	// Of the two "Stalked", only the 2026 one has an episode called that.
+	if it, how, err := id.Auto(ctx, store.LocalUserID, hbo("Episode 1", "Stalked")); err != nil || it == nil ||
+		it.TMDB != 321615 || it.Season != 1 || it.Episode != 1 || how != ByMatch {
+		t.Fatalf("want Stalked (2026) S1E1, got %+v %q %v", it, how, err)
+	}
+	// An episode name both have, or neither: ask.
+	cat.seasons["154808:1"] = append(cat.seasons["154808:1"], Episode{Number: 3, Name: "Episode 2"})
+	if it, _, _ := id.Auto(ctx, store.LocalUserID, hbo("Episode 2", "Stalked")); it != nil {
+		t.Fatalf("both shows have it, still picked %+v", it)
+	}
+	if it, _, _ := id.Auto(ctx, store.LocalUserID, hbo("Nowhere", "Stalked")); it != nil {
+		t.Fatalf("neither has it, still picked %+v", it)
+	}
+	// Not a placeholder, but the subtitle names two shows: still not the film.
+	cat.searches["Pilot Night"] = []Title{{Kind: Movie, TMDB: 497784, Title: "Pilot Night"}}
+	if it, _, _ := id.Auto(ctx, store.LocalUserID, hbo("Pilot Night", "Stalked")); it != nil {
+		t.Fatalf("ambiguous show treated as no show: %+v", it)
+	}
+	// With no show by that name, the film is still found.
+	if it, how, _ := id.Auto(ctx, store.LocalUserID, hbo("Episode 1", "")); it == nil || it.TMDB != 497784 || how != ByMatch {
+		t.Fatalf("a film alone by its name: %+v %q", it, how)
+	}
+}
+
+func TestPlaceholderNamesInOtherLanguages(t *testing.T) {
+	for _, n := range []string{"Episode 1", "Episodio 2", "Episódio 3", "Épisode 4", "Folge 5", "Capitolo 6", "Chapitre 7"} {
+		if !rePlaceholder.MatchString(n) {
+			t.Errorf("%q is a placeholder", n)
+		}
+	}
+	for _, n := range []string{"Folgen", "The Episode", "Chapitre premier"} {
+		if rePlaceholder.MatchString(n) {
+			t.Errorf("%q is a real name", n)
+		}
+	}
+}
+
+// Your language is Spanish, the app publishes English (HBO Max in Mexico)
+// and the show is Korean: TMDB names it in Spanish and Korean, and its
+// English name is what matches. Its episode names too.
+func TestAutoEnglishNamesWhenYourLanguageIsAnother(t *testing.T) {
+	show := Title{Kind: Show, TMDB: 93405, Title: "El juego del calamar", OriginalTitle: "오징어 게임", AltNames: []string{"Squid Game"},
+		Seasons: []Season{{1, 2}}}
+	cat := &fakeCatalog{
+		titles:   map[string]Title{"tv:93405": show},
+		searches: map[string][]Title{"Squid Game": {show}, "Red Light, Green Light": nil},
+		seasons: map[string][]Episode{"93405:1": {
+			{Number: 1, Name: "Luz roja, luz verde", AltNames: []string{"Red Light, Green Light"}},
+			{Number: 2, Name: "Infierno", AltNames: []string{"Hell"}}}},
+	}
+	id := &Identifier{Catalog: cat}
+	it, how, err := id.Auto(context.Background(), store.LocalUserID, hbo("Red Light, Green Light", "Squid Game"))
+	if err != nil || it == nil || it.TMDB != 93405 || it.Season != 1 || it.Episode != 1 || how != ByMatch {
+		t.Fatalf("want Squid Game S1E1 by its English names, got %+v %q %v", it, how, err)
+	}
+	// The Spanish names still match.
+	cat.searches["El juego del calamar"] = []Title{show}
+	it, _, _ = id.Auto(context.Background(), store.LocalUserID, hbo("Infierno", "El juego del calamar"))
+	if it == nil || it.Episode != 2 {
+		t.Fatalf("Spanish names: %+v", it)
+	}
+	// An episode name close to one in either language, but only one episode.
+	it, _, _ = id.Auto(context.Background(), store.LocalUserID, hbo("Red Light Green Light!", "Squid Game"))
+	if it == nil || it.Episode != 1 {
+		t.Fatalf("close English name: %+v", it)
+	}
+}
+
+func TestAutoCommaInTheEpisodeName(t *testing.T) {
+	id, _ := autoRig(t)
+	c := id.Catalog.(*fakeCatalog)
+	evil := Title{Kind: Show, TMDB: 315837, Title: "Evil Lives Here: My Child the Killer", Seasons: []Season{{Number: 1, Episodes: 8}}}
+	c.titles["tv:315837"] = evil
+	c.searches["Evil Lives Here: My Child the Killer"] = []Title{evil}
+	c.seasons["315837:1"] = []Episode{{Number: 6, Name: "Drive To Kill"}, {Number: 7, Name: "One Child in Heaven, One in Jail"}}
+	c.searches["One Child in Heaven"] = []Title{{Kind: Movie, TMDB: 9001, Title: "One Child in Heaven"}}
+	c.titles["movie:9001"] = Title{Kind: Movie, TMDB: 9001, Title: "One Child in Heaven"}
+
+	// what the old reader made of it: the show's name lost after the comma
+	// is not there at all, so this one must not turn into the film
+	it, _, err := id.Auto(context.Background(), store.LocalUserID, hbo("One Child in Heaven", "One in Jail, Evil Lives Here: My Child the Killer"))
+	if err != nil || it == nil || it.TMDB != 315837 || it.Episode != 7 {
+		t.Fatalf("another split finds the episode: %+v %v", it, err)
+	}
+}

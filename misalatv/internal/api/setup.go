@@ -1,0 +1,221 @@
+package api
+
+import (
+	"context"
+	"net/http"
+	"time"
+
+	"github.com/ALi3naTEd0/misalatv/internal/discover"
+)
+
+// DeviceHooks are what the setup screen needs from the running server;
+// any may be nil (tests, or a server without devices).
+type DeviceHooks struct {
+	States         func() map[int64]DeviceState
+	Scan           func(ctx context.Context) ([]FoundDevice, error)
+	Add            func(ctx context.Context, kind, host, name string) (int64, error)
+	ConnectNetflix func() error
+	NetflixStatus  func(ctx context.Context) NetflixStatus
+	ConnectPrime   func(pick bool) error // pick: choose the profile in the window
+	PrimeStatus    func(ctx context.Context) PrimeStatus
+	ConfirmPrime   func() error
+	StartSignIn    func(ctx context.Context, service string) (SignIn, error)
+	SignInStatus   func(service string) SignIn
+	SignOut        func(ctx context.Context, service string) error
+}
+
+// SignIn is a Trakt or Simkl sign-in with a code.
+type SignIn struct {
+	Service string `json:"service"`
+	// State: idle | waiting (for you to type the code) | connected |
+	// expired | error.
+	State     string    `json:"state"`
+	UserCode  string    `json:"user_code,omitempty"`
+	URL       string    `json:"url,omitempty"`    // where to type it
+	Direct    string    `json:"direct,omitempty"` // the same page with the code already in
+	QR        string    `json:"qr,omitempty"`     // a QR image that opens it (Plex)
+	ExpiresAt time.Time `json:"expires_at,omitzero"`
+	Account   string    `json:"account,omitempty"`
+	Error     string    `json:"error,omitempty"`
+}
+
+func (a *API) startSignIn(w http.ResponseWriter, r *http.Request) {
+	if a.Devices.StartSignIn == nil {
+		http.Error(w, "not available", http.StatusServiceUnavailable)
+		return
+	}
+	var req struct{}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	st, err := a.Devices.StartSignIn(r.Context(), r.PathValue("service"))
+	if err != nil {
+		a.fail(w, err)
+		return
+	}
+	writeJSON(w, st)
+}
+
+func (a *API) signInStatus(w http.ResponseWriter, r *http.Request) {
+	if a.Devices.SignInStatus == nil {
+		writeJSON(w, SignIn{Service: r.PathValue("service"), State: "idle"})
+		return
+	}
+	writeJSON(w, a.Devices.SignInStatus(r.PathValue("service")))
+}
+
+func (a *API) signOut(w http.ResponseWriter, r *http.Request) {
+	if a.Devices.SignOut == nil {
+		http.Error(w, "not available", http.StatusServiceUnavailable)
+		return
+	}
+	if err := a.Devices.SignOut(r.Context(), r.PathValue("service")); err != nil {
+		a.fail(w, err)
+		return
+	}
+	writeJSON(w, SignIn{Service: r.PathValue("service"), State: "idle"})
+}
+
+// DeviceState is what a device is doing now.
+type DeviceState struct {
+	// State: playing | paused | idle | off, or "waiting" before the first
+	// answer (a new TV waiting for you to accept the connection on it).
+	State string    `json:"state"`
+	Since time.Time `json:"since,omitzero"`
+	App   string    `json:"app,omitempty"`
+	// Model is what the TV or box says it is ("OLED65C1PUB", "Xiaomi MIBOX4").
+	Model string `json:"model,omitempty"`
+}
+
+// FoundDevice is a TV or box seen on the network.
+type FoundDevice struct {
+	discover.Found
+	AddedAs string `json:"added_as,omitempty"` // the name it has in MiSalaTV, when already added
+}
+
+// NetflixStatus is the Netflix connection.
+type NetflixStatus struct {
+	Enabled    bool       `json:"enabled"` // Netflix identification is on in the settings
+	Saved      bool       `json:"saved"`   // a session is saved
+	SavedAt    *time.Time `json:"saved_at,omitempty"`
+	Profile    string     `json:"profile,omitempty"` // read with the saved session: it works
+	Connecting bool       `json:"connecting"`
+	Message    string     `json:"message,omitempty"`
+	Error      string     `json:"error,omitempty"`
+}
+
+// PrimeStatus is the Prime Video connection.
+type PrimeStatus struct {
+	Saved      bool       `json:"saved"` // a session is saved
+	SavedAt    *time.Time `json:"saved_at,omitempty"`
+	Works      bool       `json:"works"`              // the watch history opens with it
+	Profiles   []string   `json:"profiles,omitempty"` // the account's
+	Reading    string     `json:"reading,omitempty"`  // the profile whose history is read
+	Profile    string     `json:"profile,omitempty"`  // the profile the saved session reads
+	Confirmed  bool       `json:"confirmed"`          // you said it is the TV's (or there is only one)
+	Unmatched  int        `json:"unmatched"`          // TV sessions not in its history: another profile?
+	Picking    bool       `json:"picking"`            // the window is open to choose the profile
+	Connecting bool       `json:"connecting"`
+	Message    string     `json:"message,omitempty"`
+	Error      string     `json:"error,omitempty"`
+}
+
+func (a *API) connectPrime(w http.ResponseWriter, r *http.Request) {
+	if a.Devices.ConnectPrime == nil {
+		http.Error(w, "not available", http.StatusServiceUnavailable)
+		return
+	}
+	var req struct {
+		Pick bool `json:"pick"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	if err := a.Devices.ConnectPrime(req.Pick); err != nil {
+		a.fail(w, err)
+		return
+	}
+	a.primeStatus(w, r)
+}
+
+func (a *API) confirmPrime(w http.ResponseWriter, r *http.Request) {
+	if a.Devices.ConfirmPrime == nil {
+		http.Error(w, "not available", http.StatusServiceUnavailable)
+		return
+	}
+	var req struct{}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	if err := a.Devices.ConfirmPrime(); err != nil {
+		a.fail(w, err)
+		return
+	}
+	a.primeStatus(w, r)
+}
+
+func (a *API) primeStatus(w http.ResponseWriter, r *http.Request) {
+	if a.Devices.PrimeStatus == nil {
+		writeJSON(w, PrimeStatus{})
+		return
+	}
+	writeJSON(w, a.Devices.PrimeStatus(r.Context()))
+}
+
+func (a *API) scan(w http.ResponseWriter, r *http.Request) {
+	if a.Devices.Scan == nil {
+		http.Error(w, "not available", http.StatusServiceUnavailable)
+		return
+	}
+	found, err := a.Devices.Scan(r.Context())
+	if err != nil {
+		a.fail(w, err)
+		return
+	}
+	writeJSON(w, found)
+}
+
+func (a *API) addDevice(w http.ResponseWriter, r *http.Request) {
+	if a.Devices.Add == nil {
+		http.Error(w, "not available", http.StatusServiceUnavailable)
+		return
+	}
+	var req struct {
+		Kind string `json:"kind"`
+		Host string `json:"host"`
+		Name string `json:"name"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	id, err := a.Devices.Add(r.Context(), req.Kind, req.Host, req.Name)
+	if err != nil {
+		badRequest(w, err.Error())
+		return
+	}
+	writeJSON(w, map[string]int64{"id": id})
+}
+
+func (a *API) connectNetflix(w http.ResponseWriter, r *http.Request) {
+	if a.Devices.ConnectNetflix == nil {
+		http.Error(w, "not available", http.StatusServiceUnavailable)
+		return
+	}
+	var req struct{}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	if err := a.Devices.ConnectNetflix(); err != nil {
+		a.fail(w, err)
+		return
+	}
+	a.netflixStatus(w, r)
+}
+
+func (a *API) netflixStatus(w http.ResponseWriter, r *http.Request) {
+	if a.Devices.NetflixStatus == nil {
+		writeJSON(w, NetflixStatus{})
+		return
+	}
+	writeJSON(w, a.Devices.NetflixStatus(r.Context()))
+}

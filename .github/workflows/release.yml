@@ -1,7 +1,7 @@
 name: release
 
-# A tag like v0.1.0-beta.1 builds Couchlog for Linux, macOS and Windows with
-# Couchlog's own TMDB key inside (from the TMDB_API_KEY secret, so nobody
+# A tag like v0.1.0-beta.1 builds MiSalaTV for Linux, macOS and Windows with
+# MiSalaTV's own TMDB key inside (from the TMDB_API_KEY secret, so nobody
 # installing it needs one) and publishes the archives as a GitHub release.
 # A tag with a "-" (beta, rc) is marked as a pre-release.
 
@@ -28,13 +28,13 @@ jobs:
           - { goos: windows, goarch: amd64 }
     defaults:
       run:
-        working-directory: couchlog
+        working-directory: misalatv
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
         with:
-          go-version-file: couchlog/go.mod
-          cache-dependency-path: couchlog/go.sum
+          go-version-file: misalatv/go.mod
+          cache-dependency-path: misalatv/go.sum
       - name: Build
         env:
           GOOS: ${{ matrix.goos }}
@@ -45,23 +45,23 @@ jobs:
           if [ -z "$TMDB_KEY" ]; then echo "TMDB_API_KEY secret missing: a release without it cannot identify anything"; exit 1; fi
           ver="${GITHUB_REF_NAME#v}"
           case "$GITHUB_REF" in refs/tags/*) ;; *) ver="0.0.0-dryrun.${GITHUB_SHA::7}";; esac
-          name="couchlog_${ver}_${GOOS}_${GOARCH}"
+          name="misalatv_${ver}_${GOOS}_${GOARCH}"
           ext=""; [ "$GOOS" = windows ] && ext=".exe"
           mkdir -p "dist/$name"
-          go build -trimpath -ldflags "-s -w -X main.version=$ver -X github.com/ALi3naTEd0/couchlog/internal/identify.DefaultKey=$TMDB_KEY" \
-            -o "dist/$name/couchlog$ext" ./cmd/couchlog
+          go build -trimpath -ldflags "-s -w -X main.version=$ver -X github.com/ALi3naTEd0/misalatv/internal/identify.DefaultKey=$TMDB_KEY" \
+            -o "dist/$name/misalatv$ext" ./cmd/misalatv
           cp ../LICENSE ../README.md config.example.toml "dist/$name/"
-          if [ "$GOOS" = linux ]; then cp ../systemd/couchlog.service "dist/$name/"; fi
+          if [ "$GOOS" = linux ]; then cp ../systemd/misalatv.service "dist/$name/"; fi
           cd dist
           if [ "$GOOS" = windows ]; then zip -qr "$name.zip" "$name"; else tar czf "$name.tar.gz" "$name"; fi
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.goos }}-${{ matrix.goarch }}
-          path: couchlog/dist/*.*z*
+          path: misalatv/dist/*.*z*
           retention-days: 3
 
   # The macOS installer: one .pkg with a universal binary that starts
-  # Couchlog at login. Built from the two darwin builds above, then
+  # MiSalaTV at login. Built from the two darwin builds above, then
   # installed and started for real on the runner before it is published.
   pkg:
     needs: build
@@ -78,30 +78,39 @@ jobs:
           ver="${GITHUB_REF_NAME#v}"
           case "$GITHUB_REF" in refs/tags/*) ;; *) ver="0.0.0-dryrun.${GITHUB_SHA::7}";; esac
           cd dist
-          for a in arm64 amd64; do tar xzf couchlog_${ver}_darwin_${a}.tar.gz; done
-          ../packaging/macos/build-pkg.sh "$ver" "couchlog_${ver}_darwin_arm64/couchlog" "couchlog_${ver}_darwin_amd64/couchlog" "couchlog_${ver}_macos.pkg"
+          for a in arm64 amd64; do tar xzf misalatv_${ver}_darwin_${a}.tar.gz; done
+          ../packaging/macos/build-pkg.sh "$ver" "misalatv_${ver}_darwin_arm64/misalatv" "misalatv_${ver}_darwin_amd64/misalatv" "misalatv_${ver}_macos.pkg"
       - name: Install it and check it runs
         run: |
           pkg=$(ls dist/*.pkg)
           sudo installer -pkg "$pkg" -target /
-          lipo -archs /usr/local/bin/couchlog
-          /usr/local/bin/couchlog version
+          lipo -archs /usr/local/bin/misalatv
+          /usr/local/bin/misalatv version
           for i in $(seq 1 30); do curl -fs http://127.0.0.1:7791/api/v1/status && break; sleep 1; done
           echo
-          launchctl print "gui/$(id -u)/io.github.ali3nated0.couchlog" | grep -E "state|pid" | head -3
+          launchctl print "gui/$(id -u)/io.github.ali3nated0.misalatv" | grep -E "state|pid" | head -3
           curl -fs http://127.0.0.1:7791/api/v1/status | grep -q '"setup_needed":true'
-          sudo couchlog-uninstall
-          test ! -e /usr/local/bin/couchlog
+          # the app in Applications starts MiSalaTV again when it is stopped
+          test -x /Applications/MiSalaTV.app/Contents/MacOS/MiSalaTV
+          test -f /Applications/MiSalaTV.app/Contents/Resources/AppIcon.icns
+          launchctl bootout "gui/$(id -u)/io.github.ali3nated0.misalatv"
+          sleep 2
+          ! curl -fs http://127.0.0.1:7791/api/v1/status
+          /Applications/MiSalaTV.app/Contents/MacOS/MiSalaTV
+          curl -fs http://127.0.0.1:7791/api/v1/status
+          sudo misalatv-uninstall
+          test ! -e /usr/local/bin/misalatv
+          test ! -e /Applications/MiSalaTV.app
           ! curl -fs http://127.0.0.1:7791/api/v1/status
       - if: failure()
-        run: cat ~/Library/Logs/Couchlog/couchlog.log || true
+        run: cat ~/Library/Logs/MiSalaTV/misalatv.log || true
       - uses: actions/upload-artifact@v7
         with:
           name: macos-pkg
           path: dist/*.pkg
           retention-days: 3
 
-  # The Windows installer: Couchlog built without a console window, packed
+  # The Windows installer: MiSalaTV built without a console window, packed
   # with Inno Setup, then installed, started and uninstalled on the runner.
   winsetup:
     runs-on: windows-latest
@@ -109,11 +118,11 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
         with:
-          go-version-file: couchlog/go.mod
-          cache-dependency-path: couchlog/go.sum
+          go-version-file: misalatv/go.mod
+          cache-dependency-path: misalatv/go.sum
       - name: Build without a console
         shell: bash
-        working-directory: couchlog
+        working-directory: misalatv
         env:
           CGO_ENABLED: "0"
           TMDB_KEY: ${{ secrets.TMDB_API_KEY }}
@@ -122,40 +131,40 @@ jobs:
           ver="${GITHUB_REF_NAME#v}"
           case "$GITHUB_REF" in refs/tags/*) ;; *) ver="0.0.0-dryrun.${GITHUB_SHA::7}";; esac
           echo "VER=$ver" >> "$GITHUB_ENV"
-          go build -trimpath -ldflags "-s -w -H windowsgui -X main.version=$ver -X github.com/ALi3naTEd0/couchlog/internal/identify.DefaultKey=$TMDB_KEY" \
-            -o ../dist/couchlog.exe ./cmd/couchlog
+          go build -trimpath -ldflags "-s -w -H windowsgui -X main.version=$ver -X github.com/ALi3naTEd0/misalatv/internal/identify.DefaultKey=$TMDB_KEY" \
+            -o ../dist/misalatv.exe ./cmd/misalatv
       - name: Pack with Inno Setup
         shell: pwsh
         run: |
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
-          & $iscc /Q "/DAppVersion=$env:VER" "/DExe=$PWD\dist\couchlog.exe" "/DOut=$PWD\dist" packaging\windows\couchlog.iss
+          & $iscc /Q "/DAppVersion=$env:VER" "/DExe=$PWD\dist\misalatv.exe" "/DOut=$PWD\dist" packaging\windows\misalatv.iss
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          Remove-Item dist\couchlog.exe
+          Remove-Item dist\misalatv.exe
           Get-ChildItem dist
       - name: Install it and check it runs
         shell: pwsh
         run: |
           $setup = (Get-ChildItem dist\*_windows_setup.exe).FullName
-          # -Wait would also wait for Couchlog itself, which the installer leaves running
+          # -Wait would also wait for MiSalaTV itself, which the installer leaves running
           (Start-Process $setup -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -PassThru).WaitForExit()
-          $exe = "$env:LOCALAPPDATA\Programs\Couchlog\couchlog.exe"
+          $exe = "$env:LOCALAPPDATA\Programs\MiSalaTV\misalatv.exe"
           if (-not (Test-Path $exe)) { throw "not installed" }
-          $run = (Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Run).Couchlog
+          $run = (Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Run).MiSalaTV
           "Run key: $run"
-          if ($run -notlike "*couchlog.exe*server*") { throw "no start at sign-in" }
+          if ($run -notlike "*misalatv.exe*server*") { throw "no start at sign-in" }
           $ok = $false
           foreach ($i in 1..30) { try { $s = Invoke-RestMethod http://127.0.0.1:7791/api/v1/status; $ok = $true; break } catch { Start-Sleep 1 } }
-          if (-not $ok) { Get-Content "$env:LOCALAPPDATA\Couchlog\Logs\couchlog.log" -ErrorAction SilentlyContinue; throw "dashboard did not answer" }
+          if (-not $ok) { Get-Content "$env:LOCALAPPDATA\MiSalaTV\Logs\misalatv.log" -ErrorAction SilentlyContinue; throw "dashboard did not answer" }
           "version $($s.version), setup_needed $($s.setup_needed)"
           if (-not $s.setup_needed) { throw "expected the setup screen" }
-          Get-Content "$env:LOCALAPPDATA\Couchlog\Logs\couchlog.log" -TotalCount 2
-          (Start-Process "$env:LOCALAPPDATA\Programs\Couchlog\unins000.exe" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES' -PassThru).WaitForExit()
+          Get-Content "$env:LOCALAPPDATA\MiSalaTV\Logs\misalatv.log" -TotalCount 2
+          (Start-Process "$env:LOCALAPPDATA\Programs\MiSalaTV\unins000.exe" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES' -PassThru).WaitForExit()
           # the uninstaller relaunches itself from a temporary copy: give it time
-          foreach ($i in 1..20) { if (-not (Test-Path $exe) -and -not (Get-Process couchlog -ErrorAction SilentlyContinue)) { break }; Start-Sleep 1 }
-          if (Get-Process couchlog -ErrorAction SilentlyContinue) { throw "still running after uninstall" }
+          foreach ($i in 1..20) { if (-not (Test-Path $exe) -and -not (Get-Process misalatv -ErrorAction SilentlyContinue)) { break }; Start-Sleep 1 }
+          if (Get-Process misalatv -ErrorAction SilentlyContinue) { throw "still running after uninstall" }
           if (Test-Path $exe) { throw "still installed" }
-          if ((Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Run).Couchlog) { throw "Run key left behind" }
+          if ((Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Run).MiSalaTV) { throw "Run key left behind" }
           "uninstalled cleanly"
       - uses: actions/upload-artifact@v7
         with:
@@ -179,4 +188,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           pre=""; case "$GITHUB_REF_NAME" in *-*) pre="--prerelease";; esac
-          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "Couchlog ${GITHUB_REF_NAME#v}" --generate-notes $pre
+          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "MiSalaTV ${GITHUB_REF_NAME#v}" --generate-notes $pre

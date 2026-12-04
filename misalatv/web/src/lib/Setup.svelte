@@ -1,0 +1,508 @@
+<script lang="ts">
+  import { onMount } from 'svelte'
+  import { api, type FoundDevice, type NetflixStatus, type PrimeStatus, type SetupChange, type SetupState } from './api'
+  import Logo from './Logo.svelte'
+  import ImportPanel from './ImportPanel.svelte'
+  import SignInDialog from './SignInDialog.svelte'
+  import { app, go, loadStatus, toast } from './store.svelte'
+
+  const KIND: Record<string, string> = { webos: 'LG webOS TV', androidtv: 'Android TV / Google TV', plex: 'Plex server' }
+
+  let found = $state<FoundDevice[]>()
+  let scanning = $state(false)
+  let names = $state<Record<string, string>>({})
+  let adding = $state<string>()
+  let manual = $state({ kind: 'webos', host: '', name: '' })
+  let showManual = $state(false)
+  let netflix = $state<NetflixStatus>()
+  let prime = $state<PrimeStatus>()
+  let signingIn = $state<{ key: string; name: string }>()
+  async function signedIn(name: string, ok: boolean) {
+    signingIn = undefined
+    if (!ok) return
+    for (let i = 0; i < 30; i++) {
+      try { setup = await api.setup(); break } catch { await new Promise(r => setTimeout(r, 500)) }
+    }
+    await loadStatus()
+    toast(name === 'Plex' ? 'Connected to Plex: what you watch there is imported from now on' : `Connected to ${name}: identified titles go there from now on`)
+  }
+  async function signOut(key: string, name: string) {
+    if (!confirm(`Sign MiSalaTV out of ${name}? It stops sending there until you connect again.`)) return
+    saving = key
+    try {
+      await api.signOut(key)
+      for (let i = 0; i < 30; i++) {
+        await new Promise(r => setTimeout(r, 600))
+        try { setup = await api.setup(); break } catch { /* restarting */ }
+      }
+      toast(`Signed out of ${name}`)
+    } catch (e) { toast((e as Error).message) } finally { saving = undefined }
+  }
+  let autoScanned = false
+  // a first run: look for TVs right away (once the status says there are none)
+  $effect(() => { if (app.status && !autoScanned && !tvs.length) { autoScanned = true; scan() } })
+
+  const tvs = $derived(app.status?.devices.filter(d => d.kind !== 'plex') ?? [])
+  const waiting = $derived(tvs.filter(d => d.state?.state === 'waiting'))
+
+  async function scan() {
+    scanning = true
+    try {
+      found = await api.scan()
+      for (const f of found) names[f.host] ??= f.name
+    } catch (e) { toast(`Could not look: ${(e as Error).message}`) }
+    finally { scanning = false }
+  }
+  async function add(kind: string, host: string, name: string) {
+    adding = host
+    try {
+      await api.addDevice(kind, host, name)
+      toast(`Added ${name || KIND[kind]}. ${kind === 'webos' ? 'Accept the prompt on the TV.' : 'Allow the connection on the TV.'}`)
+      await loadStatus()
+      if (found) found = found.map(f => (f.host === host ? { ...f, added_as: name } : f))
+      showManual = false
+      manual = { kind: 'webos', host: '', name: '' }
+    } catch (e) { toast((e as Error).message) }
+    finally { adding = undefined }
+  }
+
+  let nfTimer: ReturnType<typeof setTimeout>
+  async function loadNetflix() {
+    try { netflix = await api.netflix() } catch { /* offline banner */ }
+    clearTimeout(nfTimer)
+    if (netflix?.connecting) nfTimer = setTimeout(loadNetflix, 2000)
+  }
+  async function connect() {
+    try { netflix = await api.connectNetflix(); loadNetflix() } catch (e) { toast((e as Error).message) }
+  }
+
+  let pvTimer: ReturnType<typeof setTimeout>
+  async function loadPrime() {
+    try { prime = await api.prime() } catch { /* offline banner */ }
+    clearTimeout(pvTimer)
+    if (prime?.connecting) pvTimer = setTimeout(loadPrime, 2000)
+  }
+  async function connectPrime(pick = false) {
+    try { prime = await api.connectPrime(pick); loadPrime() } catch (e) { toast((e as Error).message) }
+  }
+  async function confirmPrime() {
+    try { prime = await api.confirmPrime() } catch (e) { toast((e as Error).message) }
+  }
+  const pvProfile = $derived(prime?.reading || prime?.profile || '')
+  const pvMany = $derived((prime?.profiles?.length ?? 0) > 1)
+
+  // ---- the assistant's own settings (language, keys, Plex, Netflix, Trakt/Simkl)
+  const LANGS: [string, string][] = [['es-MX', 'Español (México)'], ['es-ES', 'Español (España)'], ['en-US', 'English (US)'],
+    ['en-GB', 'English (UK)'], ['pt-BR', 'Português (Brasil)'], ['fr-FR', 'Français'], ['de-DE', 'Deutsch'], ['it-IT', 'Italiano']]
+  let setup = $state<SetupState>()
+  let saving = $state<string>()
+  let lang = $state('')
+  let country = $state('')
+  let tmdbKey = $state('')
+  let plexUrl = $state('')
+  let plexToken = $state('')
+  let plexAsk = $state(false) // detection could not read the token: ask for it
+
+  function browserLang() {
+    const n = navigator.language || 'en-US'
+    return LANGS.find(([k]) => k === n)?.[0] ?? LANGS.find(([k]) => k.startsWith(n.slice(0, 2) + '-'))?.[0] ?? 'en-US'
+  }
+  async function loadSetup() {
+    try {
+      setup = await api.setup()
+      lang ||= setup.language || browserLang()
+      country ||= setup.country
+      plexUrl ||= setup.plex.url
+    } catch { /* offline banner */ }
+  }
+  // Saving restarts MiSalaTV to use the change; wait until it answers again.
+  async function save(step: string, ch: SetupChange, done?: string) {
+    saving = step
+    try {
+      setup = await api.applySetup(ch)
+      await new Promise(r => setTimeout(r, 900))
+      for (let i = 0; i < 30; i++) {
+        try { setup = await api.setup(); break } catch { await new Promise(r => setTimeout(r, 500)) }
+      }
+      await loadStatus()
+      if (done) toast(done)
+      return true
+    } catch (e) { toast((e as Error).message); return false }
+    finally { saving = undefined }
+  }
+  const langSaved = $derived(!!setup?.language)
+  async function saveLang() { await save('lang', { language: lang, region: country.trim().toUpperCase() }, 'Saved') }
+  async function saveKey() { if (await save('tmdb', { tmdb_key: tmdbKey.trim() }, 'TMDB key works')) tmdbKey = '' }
+  async function connectPlex(detect: boolean) {
+    const ok = await save('plex', { plex: { url: plexUrl.trim(), token: plexToken.trim(), detect } }, 'Plex connected')
+    if (ok) { plexToken = ''; plexAsk = false } else if (detect) plexAsk = true
+  }
+  async function finish() { if (await save('done', { done: true })) go('home') }
+
+  onMount(() => {
+    loadSetup()
+    loadNetflix()
+    loadPrime()
+    const t = setInterval(loadStatus, 3000) // see a new TV connect as soon as you accept it
+    return () => { clearInterval(t); clearTimeout(nfTimer); clearTimeout(pvTimer) }
+  })
+</script>
+
+<div class="page">
+  <header>
+    {#if setup?.needed}
+      <h1>Welcome to MiSalaTV</h1>
+      <p>A few steps, each optional and each saved as you go. MiSalaTV starts recording as soon as one TV is connected.</p>
+    {:else}
+      <h1>Set up MiSalaTV</h1>
+      <p>Change anything here at any time. MiSalaTV restarts by itself to use it.</p>
+    {/if}
+  </header>
+
+  {#if setup}
+  <section class="step">
+    <div class="num"></div>
+    <div class="body">
+      <h2>Language and country {#if langSaved}<span class="check">✓</span>{/if}</h2>
+      <p class="tip">Titles, episode names and posters come in this language. The country decides which catalog each app has, so MiSalaTV can recognize a title from the app it plays on.</p>
+      <form class="manual" onsubmit={(e) => { e.preventDefault(); saveLang() }}>
+        <select bind:value={lang} aria-label="Language">
+          {#each LANGS as [k, name] (k)}<option value={k}>{name}</option>{/each}
+        </select>
+        <input class="short" bind:value={country} maxlength="2" placeholder="MX" aria-label="Country (two letters)" />
+        <button class="primary" type="submit" disabled={saving === 'lang'}>{saving === 'lang' ? 'Saving…' : 'Save'}</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- Looking titles up uses MiSalaTV's own TMDB key: the step shows only
+       in a copy built without one, until a key is given. -->
+  {#if !setup.tmdb.built_in && !setup.tmdb.set}
+  <section class="step">
+    <div class="num"></div>
+    <div class="body">
+      <h2>TMDB key</h2>
+        <p class="tip">MiSalaTV looks titles up on <a href="https://www.themoviedb.org" target="_blank" rel="noreferrer">TMDB</a>. Without a key it still records, but cannot recognize anything. A key is free:
+          sign in at TMDB, open <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noreferrer">Settings → API</a>, and copy the <b>API Key</b>.</p>
+        <form class="manual" onsubmit={(e) => { e.preventDefault(); saveKey() }}>
+          <input bind:value={tmdbKey} placeholder="Paste your TMDB API key" aria-label="TMDB API key" autocomplete="off" required />
+          <button class="primary" type="submit" disabled={!tmdbKey.trim() || saving === 'tmdb'}>{saving === 'tmdb' ? 'Checking…' : 'Check and save'}</button>
+        </form>
+    </div>
+  </section>
+  {/if}
+  {/if}
+
+  <section class="step">
+    <div class="num"></div>
+    <div class="body">
+      <h2>Your TVs and boxes</h2>
+      <p class="tip">MiSalaTV listens to LG webOS TVs and Android TV / Google TV boxes on your network. Nothing to install on them.</p>
+
+      {#if tvs.length}
+        <ul class="devs">
+          {#each tvs as d (d.id)}
+            <li>
+              <span class="dot {d.state?.state ?? ''}"></span>
+              <div class="dn"><b>{d.name}</b><span>{KIND[d.kind] ?? d.kind}{d.state?.model ? ` · ${d.state.model}` : ''}</span></div>
+              <span class="ds">
+                {#if !d.state}—
+                {:else if d.state.state === 'waiting'}Waiting for you to accept on the TV
+                {:else if d.state.state === 'off'}Off or unreachable
+                {:else if d.state.state === 'playing' || d.state.state === 'paused'}Connected · {d.state.app ?? d.state.state}
+                {:else}Connected{/if}
+              </span>
+            </li>
+          {/each}
+        </ul>
+      {/if}
+
+      {#if waiting.length}
+        <div class="note">
+          {#each waiting as d (d.id)}
+            <p><b>{d.name}:</b>
+              {#if d.kind === 'webos'}a message appears on the TV asking to allow MiSalaTV. Choose <b>Allow</b> with the remote.
+              {:else}the TV asks <b>“Allow network debugging?”</b>. Tick <b>Always allow from this computer</b> and choose <b>Allow</b>.{/if}
+            </p>
+          {/each}
+        </div>
+      {/if}
+
+      <div class="row">
+        <button class="primary" onclick={scan} disabled={scanning}>{scanning ? 'Looking on your network…' : found ? 'Look again' : 'Look for TVs'}</button>
+        <button class="ghost" onclick={() => (showManual = !showManual)}>Add by IP address</button>
+      </div>
+
+      {#if found}
+        {#if found.length}
+          <ul class="found">
+            {#each found as f (f.host)}
+              <li>
+                <div class="fl">
+                  <Logo slug={undefined} size={34} fallback={f.kind === 'webos' ? 'L' : 'A'} />
+                  <div class="dn"><b>{f.name}</b><span>{KIND[f.kind]} · {f.host}{f.model ? ` · ${f.model}` : ''}</span></div>
+                </div>
+                {#if f.added_as}
+                  <span class="added">✓ Added as {f.added_as}</span>
+                {:else if f.kind === 'androidtv' && !f.adb}
+                  <span class="warn">Network debugging is off on this TV: see below</span>
+                {:else}
+                  <div class="fa">
+                    <input aria-label="Name for {f.host}" bind:value={names[f.host]} />
+                    <button class="primary" disabled={adding === f.host} onclick={() => add(f.kind, f.host, names[f.host])}>{adding === f.host ? 'Adding…' : 'Add'}</button>
+                  </div>
+                {/if}
+              </li>
+            {/each}
+          </ul>
+        {:else}
+          <p class="tip">No TVs answered. Make sure they are on and on the same network as this computer, or add one by its IP address.</p>
+        {/if}
+        {#if found.some(f => f.kind === 'androidtv' && !f.adb)}
+          <div class="note">
+            <p><b>Turning on network debugging on Android TV / Google TV:</b> Settings → System → About → select <b>Android TV OS build</b> seven times.
+              Then Settings → System → Developer options → turn on <b>USB debugging</b> (and <b>Network debugging</b> if the TV lists it). Look again afterwards.</p>
+          </div>
+        {/if}
+      {/if}
+
+      {#if showManual}
+        <form class="manual" onsubmit={(e) => { e.preventDefault(); add(manual.kind, manual.host, manual.name) }}>
+          <select bind:value={manual.kind} aria-label="Kind of device">
+            <option value="webos">LG webOS TV</option>
+            <option value="androidtv">Android TV / Google TV</option>
+          </select>
+          <input bind:value={manual.host} placeholder="IP address, like 192.168.1.20" aria-label="IP address" required />
+          <input bind:value={manual.name} placeholder="Name (Living room TV)" aria-label="Name" />
+          <button class="primary" type="submit" disabled={!manual.host.trim() || !!adding}>Add</button>
+        </form>
+      {/if}
+    </div>
+  </section>
+
+  {#if setup}
+  <section class="step">
+    <div class="num"></div>
+    <div class="body">
+      <h2><Logo slug="plex" size={26} /> Plex {#if setup.plex.on}<span class="check">✓</span>{/if}</h2>
+      {#if setup.plex.on}
+        <p class="ok">✓ Importing what you watch on Plex, on any device.</p>
+        <p class="tip">No webhook and no Plex Pass: MiSalaTV asks Plex itself, with your Plex token. Every few seconds it reads what is playing
+          (the <b>Now playing</b> card and your Discord status), and every 5 minutes it brings in what Plex recorded as watched, from Plex's own
+          database on this computer. Those go to Trakt and Simkl as they are, because Plex already marked them as watched.</p>
+        <div class="row"><button class="ghost" disabled={saving === 'plex'} onclick={() => save('plex', { plex: { off: true } }, 'Plex disconnected')}>Disconnect</button></div>
+      {:else}
+        <p class="tip">{setup.plex.found ? 'MiSalaTV found a Plex server on this computer.' : 'If you have a Plex server, MiSalaTV imports what you watch on it, on any device, with the exact title.'}
+          Connect signs in with a code on plex.tv/link, like a Plex app on a TV: no password, no token to look for, no webhook or Plex Pass.</p>
+        <div class="row">
+          <button class="primary" onclick={() => (signingIn = { key: 'plex', name: 'Plex' })}>Connect Plex</button>
+          {#if !plexAsk}<button class="ghost" onclick={() => (plexAsk = true)}>Use a token instead</button>{/if}
+        </div>
+        {#if plexAsk}
+          <form class="manual" onsubmit={(e) => { e.preventDefault(); connectPlex(false) }}>
+            <input bind:value={plexUrl} placeholder="http://127.0.0.1:32400" aria-label="Plex address" />
+            <input bind:value={plexToken} placeholder="Plex token" aria-label="Plex token" autocomplete="off" required />
+            <button class="primary" type="submit" disabled={!plexToken.trim() || saving === 'plex'}>{saving === 'plex' ? 'Checking…' : 'Connect'}</button>
+          </form>
+          <p class="tip small">Your token: open Plex Web, pick any movie, ⋯ → Get Info → View XML. It is the <code>X-Plex-Token</code> at the end of the address that opens.</p>
+        {/if}
+      {/if}
+    </div>
+  </section>
+
+  <section class="step">
+    <div class="num"></div>
+    <div class="body">
+      <h2><Logo slug="netflix" size={26} /> Netflix {#if netflix?.profile}<span class="check">✓</span>{/if}</h2>
+      <p class="tip">Netflix on a TV does not say what is playing. MiSalaTV reads your account's viewing activity instead, with a window it opens to sign in. Your password never reaches MiSalaTV.</p>
+      {#if !setup.netflix}
+        <div class="row"><button class="primary" disabled={saving === 'netflix'} onclick={async () => { if (await save('netflix', { netflix: true })) loadNetflix() }}>{saving === 'netflix' ? 'Turning on…' : 'Use Netflix'}</button></div>
+      {:else if netflix}
+        {#if netflix.profile && !netflix.connecting}
+          <p class="ok">✓ Connected as <b>{netflix.profile}</b></p>
+        {:else if netflix.connecting}
+          <p class="tip">{netflix.message || 'Opening Netflix…'} Sign in in the window that opened; it closes by itself.</p>
+        {:else if netflix.error}
+          <p class="warn">{netflix.error}</p>
+        {/if}
+        <div class="row">
+          <button class="primary" onclick={connect} disabled={netflix.connecting}>{netflix.profile ? 'Connect again' : 'Connect Netflix'}</button>
+          <button class="ghost" disabled={saving === 'netflix'} onclick={() => save('netflix', { netflix: false }, 'Netflix turned off')}>Turn off</button>
+        </div>
+      {/if}
+    </div>
+  </section>
+
+  <section class="step">
+    <div class="num"></div>
+    <div class="body">
+      <h2><Logo slug="prime" size={26} /> Prime Video {#if prime?.works}<span class="check">✓</span>{/if}</h2>
+      <p class="tip">Prime Video on a TV does not say what is playing either. MiSalaTV reads your account's watch history instead, with a window it opens to sign in. Your password never reaches MiSalaTV.</p>
+      {#if prime}
+        {#if prime.connecting}
+          <p class="tip">{prime.message || 'Opening Prime Video…'}</p>
+        {:else if prime.saved}
+          {#if prime.works}<p class="ok">✓ Connected{#if pvProfile} · reads the history of <b>{pvProfile}</b>{/if}</p>
+          {:else if prime.error}<p class="warn">{prime.error}</p>{/if}
+          {#if pvMany && pvProfile && !prime.confirmed}
+            <div class="ask">
+              <p><b>Which Prime profile is used on the TV?</b> Each profile has its own history, and MiSalaTV reads one: now <b>{pvProfile}</b>. If the TV uses another, what you watch there is never found.</p>
+              <div class="row">
+                <button class="primary" onclick={confirmPrime}>Yes, the TV uses {pvProfile}</button>
+                <button class="ghost" onclick={() => connectPrime(true)}>Choose another profile</button>
+              </div>
+            </div>
+          {/if}
+          {#if prime.unmatched > 0 && pvProfile}
+            <p class="warn">{prime.unmatched === 1 ? 'A Prime viewing' : `${prime.unmatched} Prime viewings`} on the TV {prime.unmatched === 1 ? 'is' : 'are'} not in <b>{pvProfile}</b>'s history. If the TV uses another profile, choose it.</p>
+          {/if}
+          {#if pvMany}<p class="tip">Profiles on this account: {prime.profiles?.join(', ')}.</p>{/if}
+        {:else if prime.error}
+          <p class="warn">{prime.error}</p>
+        {/if}
+        <div class="row">
+          {#if !prime.saved}
+            <button class="primary" onclick={() => connectPrime()} disabled={prime.connecting}>Connect Prime Video</button>
+          {:else}
+            {#if pvMany && (prime.confirmed || prime.unmatched > 0)}<button class="ghost" onclick={() => connectPrime(true)} disabled={prime.connecting}>Choose another profile</button>{/if}
+            <button class="ghost" onclick={() => connectPrime()} disabled={prime.connecting}>Connect again</button>
+          {/if}
+        </div>
+      {/if}
+    </div>
+  </section>
+
+  <section class="step">
+    <div class="num"></div>
+    <div class="body">
+      <h2>Where it sends</h2>
+      <p class="tip">Identified titles go to Trakt and Simkl by ID, once you watched most of them. MiSalaTV keeps your own history either way.</p>
+      {#each [['trakt', 'Trakt', setup.trakt], ['simkl', 'Simkl', setup.simkl]] as const as [key, name, sk] (key)}
+        <div class="sink">
+          <Logo slug={key} size={30} />
+          <div class="dn"><b>{name}</b>
+            <span class:warn={sk.reconnect}>{sk.reconnect ? `Signed in${sk.account ? ` as ${sk.account}` : ''}, but read only: connect again to send` : sk.own ? `${sk.on ? 'On' : 'Off'} · signed in${sk.account ? ` as ${sk.account}` : ''}`
+              : sk.on ? `On${sk.via ? ` · signed in through ${sk.via}` : ''}` : sk.available ? `Ready · signed in through ${sk.via}` : sk.can_sign_in ? 'Not connected' : (sk.note || 'Sign-in from MiSalaTV is coming')}</span>
+          </div>
+          {#if sk.can_sign_in && (!sk.own || sk.reconnect)}
+            <button class="primary" onclick={() => (signingIn = { key, name })}>{sk.reconnect ? 'Connect again' : 'Connect'}</button>
+          {/if}
+          {#if sk.on}
+            <button class="ghost" disabled={saving === key} onclick={() => save(key, { [key]: false }, `${name} turned off`)}>Turn off</button>
+          {:else if sk.available}
+            <button class={sk.can_sign_in && !sk.own ? 'ghost' : 'primary'} disabled={saving === key} onclick={() => save(key, { [key]: true }, `Sending to ${name}`)}>{saving === key ? 'Turning on…' : 'Send here'}</button>
+          {/if}
+          {#if sk.own}
+            <button class="ghost" disabled={saving === key} onclick={() => signOut(key, name)}>Sign out</button>
+          {/if}
+          {#if sk.on}
+            <label class="live" title={sk.live ? `${name} shows what you watch while it plays` : `Each title goes to ${name} when you finish it`}>
+              <input type="checkbox" role="switch" checked={sk.live} disabled={saving === `live-${key}`}
+                onchange={(e) => save(`live-${key}`, { [`live_${key}`]: e.currentTarget.checked }, e.currentTarget.checked ? `${name}: live, shows "watching now"` : `${name}: sent when you finish`)} />
+              <span>Live</span>
+            </label>
+          {/if}
+        </div>
+      {/each}
+      <div class="sink">
+        <Logo slug="discord" size={30} />
+        <div class="dn"><b>Discord</b>
+          <span>{setup.discord.on ? (setup.discord.connected ? 'On · your status shows what you watch' : 'On · open Discord on this computer to show it') : 'Off · what you watch is not shown'}</span>
+        </div>
+        <label class="live" title="What you watch as your Discord status, with the poster and time">
+          <input type="checkbox" role="switch" checked={setup.discord.on} disabled={saving === 'discord'}
+            onchange={(e) => save('discord', { discord: e.currentTarget.checked }, e.currentTarget.checked ? 'Discord status on' : 'Discord status off')} />
+          <span>Status</span>
+        </label>
+      </div>
+      <p class="tip"><b>Live</b> shows what you watch on your profile while it plays ("watching now"), from the box and Plex once the title is identified.
+        Off, each title goes when you finish it. Either way it reaches your history once, only when you watched enough of it:</p>
+      <div class="pct" role="radiogroup" aria-label="Counts as watched at">
+        {#each [80, 85, 90] as p (p)}
+          <button role="radio" aria-checked={setup.watched_percent === p} class:on={setup.watched_percent === p} disabled={saving === 'pct'}
+            onclick={() => save('pct', { watched_percent: p }, `Counts as watched at ${p} %`)}>{p} %{p === 80 ? ' · Trakt & Simkl' : p === 90 ? ' · Plex' : ''}</button>
+        {/each}
+      </div>
+    </div>
+  </section>
+
+  <section class="step">
+    <div class="num"></div>
+    <div class="body">
+      <h2>What you pay</h2>
+      <p class="tip">Add each subscription's price to see what every hour you watch really costs. Services show up by themselves as MiSalaTV sees them.</p>
+      <div class="row"><button class="ghost" onclick={() => go('services')}>Set prices →</button></div>
+    </div>
+  </section>
+
+  <ImportPanel />
+
+  {#if signingIn}
+    <SignInDialog service={signingIn.key} name={signingIn.name} onclose={(ok) => signedIn(signingIn?.name ?? '', ok)} />
+  {/if}
+
+  {#if setup.needed}
+    <div class="finish">
+      <p>You can come back to any of this from <b>Settings</b> in the menu.</p>
+      <button class="primary" disabled={saving === 'done'} onclick={finish}>Done, show my history</button>
+    </div>
+  {/if}
+  {/if}
+</div>
+
+<style>
+  .page { counter-reset: step; padding: 32px 40px 56px; max-width: 900px; width: 100%; margin: 0 auto; box-sizing: border-box; display: flex; flex-direction: column; gap: 18px; }
+  h1 { margin: 0; font-size: 34px; }
+  header p { margin: 6px 0 0; color: var(--muted); font-size: 14px; }
+  .step { display: flex; gap: 18px; padding: 22px 24px; border-radius: 18px; background: #16181d; border: 1px solid #23262e; }
+  .num { flex: 0 0 34px; height: 34px; border-radius: 17px; background: var(--accent-soft); color: var(--accent);
+    font-family: var(--display); font-weight: 700; display: flex; align-items: center; justify-content: center; }
+  .num::before { counter-increment: step; content: counter(step); }
+  .check { color: var(--ok); font-size: 18px; }
+  .small { font-size: 13px; }
+  .tip a { color: var(--text); }
+  .short { width: 70px; flex: 0 0 70px !important; text-transform: uppercase; }
+  .sink { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; background: #0e0f12; border: 1px solid #23262e; }
+  .finish { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 24px; border-radius: 18px; background: var(--accent-soft); }
+  .finish p { margin: 0; font-size: 14px; color: var(--text-2); }
+  .body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+  h2 { margin: 4px 0 0; font-size: 20px; display: flex; align-items: center; gap: 10px; }
+  .tip { margin: 0; color: var(--text-2); font-size: 14px; line-height: 1.5; }
+  .ok { margin: 0; color: var(--ok); font-size: 15px; }
+  .warn { margin: 0; color: var(--accent); font-size: 14px; }
+  .note { padding: 14px 16px; border-radius: 12px; background: #0d1b19; border: 1px solid #17403a; font-size: 14px; color: #cdeae5; line-height: 1.5; }
+  .note p { margin: 0; } .note p + p { margin-top: 8px; }
+  .ask { display: flex; flex-direction: column; gap: 12px; padding: 14px 16px; border-radius: 12px; background: #0d1b19; border: 1px solid #17403a; }
+  .ask p { margin: 0; font-size: 14px; color: #cdeae5; line-height: 1.5; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; }
+  .primary { min-height: 42px; padding: 0 18px; border-radius: 11px; border: 0; background: var(--accent); color: #0e0f12; font-weight: 700; font-size: 14px; }
+  .primary:disabled { opacity: 0.55; cursor: default; }
+  .ghost { min-height: 42px; padding: 0 16px; border-radius: 11px; border: 1px solid #2e323b; background: none; color: var(--text-2); font-weight: 600; font-size: 14px; }
+  ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  .devs li, .found li { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; background: #0e0f12; border: 1px solid #23262e; }
+  .dot { width: 10px; height: 10px; border-radius: 5px; background: #4b505a; flex: 0 0 auto; }
+  .dot.playing, .dot.paused { background: var(--ok); } .dot.idle { background: #6ea8fe; } .dot.waiting { background: var(--accent); }
+  .live { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }
+  .live input { appearance: none; flex: none; width: 38px; height: 22px; min-width: 0; min-height: 0; padding: 0; border: 0;
+    border-radius: 11px; background: #2a2d35; position: relative; cursor: pointer; transition: background 0.15s; margin: 0; }
+  .live input::after { content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 8px; background: #cdd;
+    transition: transform 0.15s; }
+  .live input:checked { background: var(--ok); }
+  .live input:checked::after { transform: translateX(16px); background: #fff; }
+  .pct { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pct button { min-height: 36px; padding: 0 12px; border-radius: 10px; border: 1px solid #2a2d35; background: transparent; color: var(--text);
+    font-size: 13px; font-weight: 600; }
+  .pct button.on { background: var(--text); color: #0b0c0f; border-color: var(--text); }
+  .dn { flex: 1; min-width: 160px; display: flex; flex-direction: column; }
+  .dn span { font-size: 12px; color: var(--muted); }
+  .ds { font-size: 13px; color: var(--text-2); }
+  .fl { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 220px; }
+  .fa { display: flex; gap: 8px; }
+  .added { font-size: 13px; color: var(--sent-fg); }
+  input, select { min-height: 42px; padding: 0 12px; border-radius: 10px; background: #0e0f12; border: 1px solid #2e323b; color: var(--text); font: inherit; font-size: 14px; min-width: 0; }
+  .fa input { width: 180px; }
+  .manual { display: flex; flex-wrap: wrap; gap: 8px; }
+  .manual input { flex: 1 1 180px; }
+  code { font-size: 13px; color: var(--text); }
+  @media (max-width: 640px) { .page { padding: 24px 16px 40px; } .step { padding: 18px 16px; gap: 12px; } }
+</style>
