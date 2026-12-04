@@ -83,6 +83,8 @@ jobs:
       - name: Install it and check it runs
         run: |
           pkg=$(ls dist/*.pkg)
+          pkgutil --expand "$pkg" "$RUNNER_TEMP/pkg"
+          grep -q "checkMac" "$RUNNER_TEMP/pkg/Distribution"
           sudo installer -pkg "$pkg" -target /
           lipo -archs /usr/local/bin/misalatv
           /usr/local/bin/misalatv version

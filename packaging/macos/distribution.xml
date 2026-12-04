@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The installer around MiSalaTV's package: it checks the Mac before
+     installing anything. build-pkg.sh fills in VERSION. -->
+<installer-gui-script minSpecVersion="2">
+  <title>MiSalaTV</title>
+  <options customize="never" require-scripts="false" hostArchitectures="x86_64,arm64"/>
+  <domains enable_localSystem="true"/>
+  <installation-check script="checkMac()"/>
+  <script><![CDATA[
+  // MiSalaTV is built with Go, which runs on macOS 12 (Monterey) or newer.
+  function checkMac() {
+    var v = system.version.ProductVersion;
+    if (system.compareVersions(v, '12.0') < 0) {
+      my.result.type = 'Fatal';
+      my.result.title = 'MiSalaTV needs macOS 12 (Monterey) or newer · MiSalaTV necesita macOS 12 (Monterey) o posterior';
+      my.result.message = 'This Mac has macOS ' + v + '. Update macOS in System Preferences → Software Update, or run MiSalaTV on another computer at home and open its dashboard from this Mac.\n\nEsta Mac tiene macOS ' + v + '. Actualiza macOS en Preferencias del Sistema → Actualización de software, o corre MiSalaTV en otra computadora de tu casa y abre su dashboard desde esta Mac.';
+      return false;
+    }
+    return true;
+  }
+  ]]></script>
+  <choices-outline>
+    <line choice="misalatv"/>
+  </choices-outline>
+  <choice id="misalatv" visible="false">
+    <pkg-ref id="io.github.ali3nated0.misalatv"/>
+  </choice>
+  <pkg-ref id="io.github.ali3nated0.misalatv" version="VERSION" onConclusion="none">misalatv-component.pkg</pkg-ref>
+</installer-gui-script>

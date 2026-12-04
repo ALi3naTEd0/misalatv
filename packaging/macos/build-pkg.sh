@@ -46,5 +46,10 @@ plutil -replace 0.BundleIsRelocatable -bool NO "$work/components.plist"
 pkgbuild --root "$work/root" --scripts "$work/scripts" \
   --component-plist "$work/components.plist" \
   --identifier io.github.ali3nated0.misalatv --version "$ver" \
-  --install-location / "$out"
+  --install-location / "$work/misalatv-component.pkg"
+
+# The installer people open: refuses, with a clear message, a Mac whose
+# macOS is too old, before installing anything.
+sed "s/VERSION/$ver/" "$here/distribution.xml" > "$work/distribution.xml"
+productbuild --distribution "$work/distribution.xml" --package-path "$work" "$out"
 echo "built $out"
