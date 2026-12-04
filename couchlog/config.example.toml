@@ -29,6 +29,18 @@ env_files = ["~/.config/couchlog/.env"]   # KEY=value lines: COUCHLOG_TMDB_KEY, 
   key_file = "~/.config/couchlog/adbkey"
   # id = "…"                  # written by Couchlog: the box's serial (a webOS TV's UUID), to find it at a new address
 
+# The ad blocker: a DNS sinkhole for the TVs, with a switch per service in
+# the dashboard's Ads screen. Point the TV's DNS (Settings → Network) or the
+# router's DHCP at this computer. Port 53 needs permission once:
+#   sudo setcap cap_net_bind_service=+ep ~/.local/bin/couchlog
+# Only apps that fetch ads from separate ad servers can be helped; where the
+# ad is inside the video (Netflix, Disney+, Prime Video), only tracking goes.
+# [ads]
+#   enabled = true
+#   listen = ":53"              # "" = :53 on every interface
+#   upstream = []               # [] = this computer's resolvers
+#   services = ["tubi", "youtube"]
+
 # Plex, Trakt and Simkl are best connected from Settings → Connect (a code on
 # plex.tv/link, trakt.tv/activate, simkl.com/pin). Couchlog's own Trakt and
 # Simkl sign-ins live in ~/.config/couchlog/tokens/ and win over the blocks

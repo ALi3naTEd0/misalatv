@@ -9,6 +9,7 @@
   import Where from './lib/Where.svelte'
   import Nav from './lib/Nav.svelte'
   import Services from './lib/Services.svelte'
+  import Ads from './lib/Ads.svelte'
   import About from './lib/About.svelte'
   import Setup from './lib/Setup.svelte'
   import { app, go, loadHistory, loadNow, loadRatings, loadStatus } from './lib/store.svelte'
@@ -23,7 +24,7 @@
   $effect(() => {
     if (!sentToSetup && app.status) { sentToSetup = true; if (app.status.setup_needed && app.route === 'home') go('setup') }
   })
-  const titles = { home: 'Couchlog', history: 'History · Couchlog', list: 'Your list · Couchlog', where: 'Where to watch · Couchlog', insights: 'Insights · Couchlog', recap: 'Your year · Couchlog', services: 'Your services · Couchlog', about: 'About · Couchlog', setup: 'Settings · Couchlog' }
+  const titles = { home: 'Couchlog', history: 'History · Couchlog', list: 'Your list · Couchlog', where: 'Where to watch · Couchlog', insights: 'Insights · Couchlog', recap: 'Your year · Couchlog', services: 'Your services · Couchlog', ads: 'Ads · Couchlog', about: 'About · Couchlog', setup: 'Settings · Couchlog' }
   $effect(() => { document.title = titles[app.route] })
 </script>
 
@@ -37,6 +38,7 @@
     {:else if app.route === 'list'}<List />
     {:else if app.route === 'where'}<Where />
     {:else if app.route === 'services'}<Services />
+    {:else if app.route === 'ads'}<Ads />
     {:else if app.route === 'about'}<About />
     {:else if app.route === 'setup'}<Setup />
     {:else}<Home />{/if}
