@@ -190,7 +190,7 @@
   .cur select { width: auto; background: #16181d; }
   .sum { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
   .k { padding: 20px; border-radius: 16px; background: #16181d; border: 1px solid #23262e; }
-  .k.warn { background: #1b1810; border-color: #3a3018; }
+  .k.warn { background: #0d1b19; border-color: #17403a; }
   .kl { font-size: 13px; color: var(--muted); }
   .kv { margin-top: 6px; font-family: var(--display); font-size: 30px; font-weight: 700; }
   .kv.gold { color: var(--accent); }

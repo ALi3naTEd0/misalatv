@@ -204,7 +204,7 @@
           {#each tvs as d (d.id)}
             <li>
               <span class="dot {d.state?.state ?? ''}"></span>
-              <div class="dn"><b>{d.name}</b><span>{KIND[d.kind] ?? d.kind}</span></div>
+              <div class="dn"><b>{d.name}</b><span>{KIND[d.kind] ?? d.kind}{d.state?.model ? ` · ${d.state.model}` : ''}</span></div>
               <span class="ds">
                 {#if !d.state}—
                 {:else if d.state.state === 'waiting'}Waiting for you to accept on the TV
@@ -470,10 +470,10 @@
   .tip { margin: 0; color: var(--text-2); font-size: 14px; line-height: 1.5; }
   .ok { margin: 0; color: var(--ok); font-size: 15px; }
   .warn { margin: 0; color: var(--accent); font-size: 14px; }
-  .note { padding: 14px 16px; border-radius: 12px; background: #1b1810; border: 1px solid #3a3018; font-size: 14px; color: #e6dcc2; line-height: 1.5; }
+  .note { padding: 14px 16px; border-radius: 12px; background: #0d1b19; border: 1px solid #17403a; font-size: 14px; color: #cdeae5; line-height: 1.5; }
   .note p { margin: 0; } .note p + p { margin-top: 8px; }
-  .ask { display: flex; flex-direction: column; gap: 12px; padding: 14px 16px; border-radius: 12px; background: #1b1810; border: 1px solid #3a3018; }
-  .ask p { margin: 0; font-size: 14px; color: #e6dcc2; line-height: 1.5; }
+  .ask { display: flex; flex-direction: column; gap: 12px; padding: 14px 16px; border-radius: 12px; background: #0d1b19; border: 1px solid #17403a; }
+  .ask p { margin: 0; font-size: 14px; color: #cdeae5; line-height: 1.5; }
   .row { display: flex; flex-wrap: wrap; gap: 10px; }
   .primary { min-height: 42px; padding: 0 18px; border-radius: 11px; border: 0; background: var(--accent); color: #0e0f12; font-weight: 700; font-size: 14px; }
   .primary:disabled { opacity: 0.55; cursor: default; }

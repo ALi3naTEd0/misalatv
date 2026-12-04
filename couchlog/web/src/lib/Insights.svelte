@@ -136,11 +136,11 @@
 </div>
 
 <style>
-  .review { display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 14px; background: #1a160d; border: 1px solid #3a3018; }
+  .review { display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 14px; background: #0c1a18; border: 1px solid #17403a; }
   .review h3 { margin: 0; font-size: 15px; color: var(--accent); }
   .rv { display: flex; gap: 12px; align-items: flex-start; font-size: 14px; }
   .rl { color: var(--text-2); font-size: 13px; margin-top: 2px; }
-  .vd { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 6px; margin-left: 6px; background: #3a3018; color: var(--accent); }
+  .vd { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 6px; margin-left: 6px; background: #17403a; color: var(--accent); }
   .vd.unused { background: #3a1d1f; color: #ffb4b8; }
   .rn { font-size: 12px; color: var(--muted); }
   .page { padding: 32px 40px 56px; max-width: 1200px; width: 100%; margin: 0 auto; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px; }
@@ -170,8 +170,8 @@
   .sc { font-size: 14px; color: var(--muted); text-align: right; }
   .sc.hot { color: var(--accent); font-weight: 600; }
   .link { background: none; border: 0; color: var(--accent); padding: 0; font-size: 14px; }
-  .callout { padding: 16px; border-radius: 12px; background: #1b1810; border: 1px solid #3a3018; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
-  .callout div { flex: 1 1 240px; font-size: 14px; color: #e6dcc2; }
+  .callout { padding: 16px; border-radius: 12px; background: #0d1b19; border: 1px solid #17403a; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+  .callout div { flex: 1 1 240px; font-size: 14px; color: #cdeae5; }
   .callout b { color: var(--accent); }
   .callout button { min-height: 40px; padding: 0 14px; border-radius: 10px; border: 0; background: var(--accent); color: #0e0f12; font-size: 13px; font-weight: 700; }
   .weeks { display: flex; align-items: flex-end; gap: 12px; height: 190px; padding-top: 10px; }

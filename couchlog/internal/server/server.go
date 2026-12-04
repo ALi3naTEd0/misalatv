@@ -52,6 +52,7 @@ type Server struct {
 	Version string
 
 	mu        sync.Mutex
+	models    map[string]string // a TV's model by its host, as the network says it
 	plex      *plex.Client // set by Run when Plex is configured
 	plexNow   plexNow
 	splitDone map[string]bool // Netflix splits already made (session/entry)
@@ -138,6 +139,9 @@ func (s *Server) Run(ctx context.Context) error {
 	devices := append([]config.Device(nil), s.Config.Devices...)
 	s.mu.Unlock()
 	go s.fillAccounts(ctx)
+	if len(devices) > 0 {
+		go s.learnModels(ctx)
+	}
 	for _, d := range devices {
 		if err := s.startDevice(ctx, &wg, d); err != nil {
 			return err
@@ -275,6 +279,7 @@ func (s *Server) Run(ctx context.Context) error {
 
 type deviceTracker struct {
 	id      int64
+	host    string
 	kind    string
 	name    string
 	keyFile string

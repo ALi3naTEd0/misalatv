@@ -83,6 +83,8 @@ type DeviceState struct {
 	State string    `json:"state"`
 	Since time.Time `json:"since,omitzero"`
 	App   string    `json:"app,omitempty"`
+	// Model is what the TV or box says it is ("OLED65C1PUB", "Xiaomi MIBOX4").
+	Model string `json:"model,omitempty"`
 }
 
 // FoundDevice is a TV or box seen on the network.

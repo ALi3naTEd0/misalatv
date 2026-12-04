@@ -125,7 +125,7 @@
       {#each day.rows as s (s.id)}
         {@const it = current(s)}
         {@const n = note(s)}
-        <article class:dim={!!s.hidden}>
+        <article class:dim={!!s.hidden} style:--bgp={it?.poster ? `url("${it.poster}")` : 'none'}>
           <div class="thumb">{#if it?.poster}<img src={it.poster} alt="" loading="lazy" />{:else}<Logo slug={slugFor(s.app.id, s.app.name)} size={30} fallback={s.app.name} />{/if}</div>
           <div class="text">
             <div class="title">{titleOf(s)}</div>
@@ -201,25 +201,32 @@
   .devs { font-size: 13px; color: var(--muted); }
   section { display: flex; flex-direction: column; gap: 10px; }
   h2 { margin: 10px 0 0; font-family: var(--font); font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
-  article { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; padding: 14px 18px; border-radius: 16px; background: #16181d; border: 1px solid #23262e; }
-  article.dim { opacity: 0.6; }
-  .thumb { flex: 0 0 48px; height: 72px; border-radius: 8px; overflow: hidden; background: #22252c; display: flex; align-items: center; justify-content: center; }
+  article { position: relative; isolation: isolate; overflow: visible; display: flex; flex-wrap: wrap; align-items: center; gap: 22px;
+    padding: 16px 22px 16px 16px; border-radius: 20px; background: linear-gradient(100deg, #17191f 0%, #14161b 60%);
+    border: 1px solid #23262e; transition: border-color 0.15s, transform 0.15s, box-shadow 0.15s; }
+  article::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
+    background: var(--bgp) left center / 55% auto no-repeat; filter: blur(38px) saturate(1.3); opacity: 0.16; }
+  article:hover { border-color: #33373f; transform: translateY(-1px); box-shadow: 0 18px 40px -24px rgba(0, 0, 0, 0.8); }
+  article.dim { opacity: 0.55; }
+  article:has(.menu) { z-index: 3; }
+  .thumb { flex: 0 0 76px; height: 114px; border-radius: 12px; overflow: hidden; background: #22252c; display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 10px 24px -10px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(255, 255, 255, 0.06); }
   .thumb img { width: 100%; height: 100%; object-fit: cover; }
-  .text { flex: 1 1 240px; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-  .title { font-weight: 600; font-size: 16px; }
-  .line { font-size: 14px; color: var(--text-2); }
+  .text { flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+  .title { font-family: var(--display); font-weight: 700; font-size: 20px; letter-spacing: -0.015em; line-height: 1.2; }
+  .line { font-size: 15px; color: var(--text-2); }
   .meta { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--muted); flex-wrap: wrap; }
   .note { margin-top: 3px; font-size: 13px; }
   .note.info { color: var(--sent-fg); }
   .note.warn { color: var(--accent); }
-  .note.muted { color: #9a937f; }
+  .note.muted { color: #7fa39d; }
   .right { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
   .fmt { display: flex; flex-wrap: wrap; gap: 6px; }
   .fmt span { padding: 4px 8px; border-radius: 6px; background: #1e2128; font-size: 12px; font-weight: 600; color: var(--text-2); }
   .del { display: flex; gap: 6px; }
   .del span { padding: 5px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #1e2128; color: var(--muted); white-space: nowrap; }
   .del span.ok { background: #16243a; color: var(--sent-fg); }
-  .del span.bad { background: #2a2312; color: var(--accent); }
+  .del span.bad { background: #0f302b; color: var(--accent); }
   .more { position: relative; }
   .more > button { width: 44px; height: 44px; border-radius: 10px; border: 1px solid #2e323b; background: none; color: var(--text-2);
     display: flex; align-items: center; justify-content: center; }
@@ -229,5 +236,6 @@
     text-align: left; font-size: 14px; text-decoration: none; display: flex; align-items: center; }
   .menu button:hover, .menu a:hover { background: #262932; }
   .empty { color: var(--muted); }
-  @media (max-width: 760px) { .page { padding: 24px 16px 40px; } article { gap: 12px; flex-wrap: wrap; } .right { align-items: flex-start; } }
+  @media (max-width: 760px) { .page { padding: 24px 16px 40px; } article { gap: 14px; flex-wrap: wrap; padding: 14px; } .thumb { flex-basis: 64px; height: 96px; }
+    .title { font-size: 18px; } .right { align-items: flex-start; } }
 </style>

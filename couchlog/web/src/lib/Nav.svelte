@@ -48,15 +48,23 @@
 
   {#if app.status}
     <div class="side">
-      <div class="label">Devices</div>
-      {#each app.status.devices as d (d.id)}
+      <div class="label">TVs</div>
+      {#each app.status.devices.filter(d => d.kind !== 'plex') as d (d.id)}
         <div class="dev">
           <span class="dot {dotClass(d.id)}"></span>
-          <span class="grow">{d.name}</span>
+          <span class="grow nm">{d.name}{#if d.state?.model}<small title="What the TV says it is">{d.state.model}</small>{/if}</span>
           <span class="state">{deviceState(d.id)}</span>
         </div>
       {/each}
       <a class="add" href="#/setup">+ Add a TV or box</a>
+      {#if app.status.devices.some(d => d.kind === 'plex')}
+        <div class="label">Library</div>
+        <a class="dev link" href="#/setup" title="What plays on Plex, on any device, comes from your Plex server">
+          <Logo slug="plex" size={24} fallback="Plex" />
+          <span class="grow">Plex</span>
+          <span class="state">{app.now.some(x => x.device.kind === 'plex') ? 'Playing' : 'Connected'}</span>
+        </a>
+      {/if}
       {#if app.status.sinks.length || app.status.discord !== 'off'}
         <div class="label">Sends to</div>
         {#each app.status.sinks as k (k)}
@@ -102,6 +110,8 @@
     text-transform: uppercase; color: var(--muted); }
   .dev { display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 0 12px; font-size: 14px; color: var(--text-2); }
   .grow { flex: 1; }
+  .nm { display: flex; flex-direction: column; line-height: 1.25; min-width: 0; }
+  .nm small { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .dot { width: 8px; height: 8px; border-radius: 4px; background: #4b505a; }
   .dot.playing, .dot.paused { background: var(--ok); }
   .dot.idle { background: #6ea8fe; }

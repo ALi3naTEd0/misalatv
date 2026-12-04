@@ -243,7 +243,7 @@
   .results { flex: 1 1 360px; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
   .results button { display: flex; align-items: flex-start; gap: 14px; padding: 12px; border-radius: 14px; border: 1px solid #23262e;
     background: #16181d; color: inherit; text-align: left; }
-  .results button.on { background: #1b1810; border-color: var(--accent); }
+  .results button.on { background: #0d1b19; border-color: var(--accent); }
   .th { flex: 0 0 46px; height: 69px; border-radius: 8px; overflow: hidden; background: #2a2d35; }
   .th img { width: 100%; height: 100%; object-fit: cover; }
   .rt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }

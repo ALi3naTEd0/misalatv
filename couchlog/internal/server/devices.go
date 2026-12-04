@@ -38,7 +38,7 @@ func (s *Server) startDevice(ctx context.Context, wg *sync.WaitGroup, d config.D
 		tr.Next = s.Ident.Next
 	}
 	s.mu.Lock()
-	s.trackers = append(s.trackers, deviceTracker{id: id, kind: d.Kind, name: d.Name, keyFile: d.KeyFile, tr: tr})
+	s.trackers = append(s.trackers, deviceTracker{id: id, host: hostOnly(d.Host), kind: d.Kind, name: d.Name, keyFile: d.KeyFile, tr: tr})
 	s.mu.Unlock()
 	src := s.source(d, id)
 	wg.Add(1)
@@ -190,6 +190,7 @@ func (s *Server) DeviceStates() map[int64]api.DeviceState {
 				st.App = o.App.Name
 			}
 		}
+		st.Model = s.modelOf(d.host)
 		out[d.id] = st
 	}
 	return out
@@ -419,4 +420,44 @@ func (s *Server) sessionPaused(sessionID int64) bool {
 		}
 	}
 	return false
+}
+
+func hostOnly(h string) string {
+	if hh, _, err := net.SplitHostPort(h); err == nil {
+		return hh
+	}
+	return h
+}
+
+func (s *Server) modelOf(host string) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.models[host]
+}
+
+// learnModels asks the network what each TV is (LG's and Android TV's own
+// answers: "OLED65C1PUB", "Xiaomi MIBOX4"), now and every few hours, so two
+// TVs of the same brand can be told apart.
+func (s *Server) learnModels(ctx context.Context) {
+	for {
+		found, err := discover.Scan(ctx, 0)
+		if err == nil {
+			s.mu.Lock()
+			if s.models == nil {
+				s.models = map[string]string{}
+			}
+			for _, f := range found {
+				// LG adds its region code: "65UA7510PSC.BWMYLKR"
+				if m, _, _ := strings.Cut(strings.TrimSpace(f.Model), "."); m != "" {
+					s.models[f.Host] = m
+				}
+			}
+			s.mu.Unlock()
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(6 * time.Hour):
+		}
+	}
 }

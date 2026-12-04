@@ -3,6 +3,7 @@
   import { current, episodeLine, minutes, time, titleOf } from './format'
   import { slugFor } from './logos'
   import Logo from './Logo.svelte'
+  import Stars from './Stars.svelte'
 
   let { sessions }: { sessions: Session[] } = $props()
 
@@ -35,6 +36,9 @@
               {s.app.name} · {time(s.started_at)} · {minutes(s.played_secs)}
               {#if s.quality?.label}<span class="q">· {s.quality.label}</span>{/if}
             </div>
+            {#if it?.ids.tmdb && !it.guessed && !s.open}
+              <Stars kind={it.kind === 'movie' ? 'movie' : 'show'} tmdb={it.ids.tmdb} title={it.title} year={it.year} size={15} />
+            {/if}
           </div>
           <span class="badge {b.kind}">{b.text}</span>
         </div>

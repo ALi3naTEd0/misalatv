@@ -133,14 +133,14 @@
   .rv { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; }
   .rl { color: var(--text-2); font-size: 13px; margin-top: 2px; }
   .content { padding: 36px 40px 56px; max-width: 1200px; width: 100%; margin: 0 auto; box-sizing: border-box; display: flex; flex-direction: column; gap: 36px; }
-  .setup { display: flex; flex-direction: column; gap: 4px; padding: 20px 22px; border-radius: 16px; background: #1b1810;
-    border: 1px solid #3a3018; text-decoration: none; color: #e6dcc2; font-size: 14px; }
+  .setup { display: flex; flex-direction: column; gap: 4px; padding: 20px 22px; border-radius: 16px; background: #0d1b19;
+    border: 1px solid #17403a; text-decoration: none; color: #cdeae5; font-size: 14px; }
   .setup b { color: var(--accent); font-size: 18px; font-family: var(--display); }
   .cols { display: flex; flex-wrap: wrap; gap: 28px; }
   .main { flex: 999 1 460px; min-width: 0; }
   aside { flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 24px; }
   h2 { margin: 0; font-size: 18px; }
-  .needs { padding: 20px; border-radius: 18px; background: #1a160d; border: 1px solid #3a3018; display: flex; flex-direction: column; gap: 12px; }
+  .needs { padding: 20px; border-radius: 18px; background: #0c1a18; border: 1px solid #17403a; display: flex; flex-direction: column; gap: 12px; }
   .needs h2 { color: var(--accent); }
   .q { display: flex; flex-direction: column; gap: 6px; padding-top: 10px; border-top: 1px solid #2e2715; }
   .qt { font-size: 14px; font-weight: 600; }
@@ -148,7 +148,7 @@
   .btns { display: flex; gap: 8px; margin-top: 2px; }
   .btns button { min-height: 36px; padding: 0 12px; border-radius: 9px; font-size: 13px; }
   .yes { border: 0; background: var(--accent); color: #0e0f12; font-weight: 700; }
-  .no { border: 1px solid #3a3018; background: transparent; color: #e6dcc2; font-weight: 600; }
+  .no { border: 1px solid #17403a; background: transparent; color: #cdeae5; font-weight: 600; }
   .card { padding: 20px; border-radius: 18px; background: var(--panel); border: 1px solid var(--panel-line); display: flex; flex-direction: column; gap: 14px; }
   .ch { display: flex; align-items: baseline; justify-content: space-between; }
   .ch a { font-size: 13px; font-weight: 600; text-decoration: none; }
