@@ -142,6 +142,17 @@ export interface ServiceInfo { key: string; name: string; free?: 'library' | 'fr
 export interface Price { amount: number; currency: string; period: 'month' | 'year'; monthly: number }
 export interface ServiceHours extends ServiceInfo { hours: number; price?: Price; per_hour?: number }
 
+/** A service you pay for that the last 30 days say may not be worth it. */
+export interface Review extends ServiceInfo {
+  verdict: 'unused' | 'little' | 'pricey'
+  hours: number
+  price: Price
+  per_hour?: number
+  last_used?: string
+  than?: ServiceInfo
+  times?: number
+}
+
 export interface Insights {
   days: number
   from: string
@@ -155,6 +166,7 @@ export interface Insights {
   weeks: { start: string; hours: number }[]
   top_shows: { tmdb: number; title: string; poster?: string; episodes: number; hours: number }[]
   currency: string
+  review?: Review[]
 }
 
 export interface ServiceRow extends ServiceHours { devices: string[]; profile?: string; profile_from?: 'you' | 'netflix'; added?: boolean; shared?: boolean }

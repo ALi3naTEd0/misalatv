@@ -76,3 +76,16 @@ export function deliveryWord(status: string) {
     default: return 'waiting'
   }
 }
+
+/** Why a service you pay for may not be worth it, in a line. */
+export function reviewLine(r: import('./api').Review) {
+  const pay = `you pay ${money(r.price.monthly, r.price.currency)} a month`
+  if (r.verdict === 'unused') {
+    if (!r.last_used) return `Not watched since Couchlog started · ${pay}`
+    const d = Math.floor((Date.now() - Date.parse(r.last_used)) / 86400000)
+    return `Not watched in 30 days · last time ${d} days ago · ${pay}`
+  }
+  if (r.verdict === 'little') return `Only ${hrs(r.hours)} in 30 days · ${pay}`
+  const per = r.per_hour !== undefined ? `${money(r.per_hour, r.price.currency)} an hour, ` : ''
+  return `${per}${r.times?.toFixed(1)}× what an hour of ${r.than?.name} costs you`
+}

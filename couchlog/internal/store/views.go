@@ -129,6 +129,27 @@ func (s *Store) FirstSession(ctx context.Context, userID int64) (*time.Time, err
 	return &t, nil
 }
 
+// LastUsed returns, per app id, when a session you did not hide last
+// started on it.
+func (s *Store) LastUsed(ctx context.Context, userID int64) (map[string]time.Time, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT app_id, MAX(started_at) FROM sessions
+		WHERE user_id = ? AND hidden = '' GROUP BY app_id`, userID)
+	if err != nil {
+		return nil, fmt.Errorf("store: %w", err)
+	}
+	defer rows.Close()
+	out := map[string]time.Time{}
+	for rows.Next() {
+		var app string
+		var at int64
+		if err := rows.Scan(&app, &at); err != nil {
+			return nil, fmt.Errorf("store: %w", err)
+		}
+		out[app] = fromMS(at)
+	}
+	return out, rows.Err()
+}
+
 // ServiceDevices returns, per app id, the devices it was watched on.
 func (s *Store) ServiceDevices(ctx context.Context, userID int64) (map[string][]string, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT DISTINCT s.app_id, d.name FROM sessions s

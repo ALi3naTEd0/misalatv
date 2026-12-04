@@ -34,6 +34,18 @@ var known = []struct {
 	{[]string{"mubi"}, ServiceInfo{Key: "mubi", Name: "MUBI"}},
 }
 
+// notAService says whether an app is not one you watch on: JustWatch, the
+// launcher, settings, the app store. Its time is not a service's.
+func notAService(appID string) bool {
+	a := strings.ToLower(appID)
+	for _, m := range []string{"justwatch", "tvlauncher", "leanbacklauncher", "launcherx", "tv.settings", "com.android.settings", "com.android.vending"} {
+		if strings.Contains(a, m) {
+			return true
+		}
+	}
+	return false
+}
+
 // ServiceOf names the service behind an app id / name on any device.
 func ServiceOf(appID, appName string) ServiceInfo {
 	s := strings.ToLower(appID + " " + appName)

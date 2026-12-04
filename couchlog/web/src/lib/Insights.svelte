@@ -1,7 +1,7 @@
 <script lang="ts">
   import { api, type Insights } from './api'
   import { serviceColor } from './colors'
-  import { hrs, money, shortDate } from './format'
+  import { hrs, money, reviewLine, shortDate } from './format'
   import Logo from './Logo.svelte'
   import { go } from './store.svelte'
 
@@ -65,7 +65,18 @@
             </div>
           </div>
         {/each}
-        {#if barely?.price && barely.per_hour !== undefined}
+        {#if data.review?.length}
+          <div class="review" aria-label="Is it worth what you pay?">
+            <h3>Is it worth what you pay?</h3>
+            {#each data.review as r (r.key)}
+              <div class="rv">
+                <Logo slug={r.key} size={26} fallback={r.name} />
+                <div><b>{r.name}</b> <span class="vd {r.verdict}">{r.verdict === 'unused' ? 'unused' : r.verdict === 'little' ? 'barely used' : 'costly per hour'}</span><div class="rl">{reviewLine(r)}</div></div>
+              </div>
+            {/each}
+            <div class="rn">Cancel or pause it at the service; Couchlog only tells you. Shared accounts don't count here.</div>
+          </div>
+        {:else if barely?.price && barely.per_hour !== undefined}
           <div class="callout">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
             <div>{barely.name}: {hrs(barely.hours)} in {period}. At {money(barely.price.monthly, barely.price.currency)} a month, each hour cost you <b>{money(barely.per_hour, barely.price.currency)}</b>.</div>
@@ -125,6 +136,13 @@
 </div>
 
 <style>
+  .review { display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 14px; background: #1a160d; border: 1px solid #3a3018; }
+  .review h3 { margin: 0; font-size: 15px; color: var(--accent); }
+  .rv { display: flex; gap: 12px; align-items: flex-start; font-size: 14px; }
+  .rl { color: var(--text-2); font-size: 13px; margin-top: 2px; }
+  .vd { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 6px; margin-left: 6px; background: #3a3018; color: var(--accent); }
+  .vd.unused { background: #3a1d1f; color: #ffb4b8; }
+  .rn { font-size: 12px; color: var(--muted); }
   .page { padding: 32px 40px 56px; max-width: 1200px; width: 100%; margin: 0 auto; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px; }
   header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; }
   h1 { margin: 0; font-size: 34px; }

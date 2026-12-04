@@ -4,7 +4,7 @@
   import { confirmGuess, identify, notMine, setHidden } from './actions'
   import { clock } from './clock.svelte'
   import { serviceColor } from './colors'
-  import { hrs, minutes, time, titleOf } from './format'
+  import { hrs, minutes, reviewLine, time, titleOf } from './format'
   import Logo from './Logo.svelte'
   import NowPlaying from './NowPlaying.svelte'
   import Today from './Today.svelte'
@@ -96,6 +96,17 @@
           {/each}
         </section>
       {/if}
+      {#if month?.review?.length}
+        <section class="needs" aria-labelledby="worth-h">
+          <div class="ch">
+            <h2 id="worth-h">Worth what you pay?</h2>
+            <a href="#/insights" onclick={(e) => { e.preventDefault(); go('insights') }}>Insights →</a>
+          </div>
+          {#each month.review as r (r.key)}
+            <div class="rv"><Logo slug={r.key} size={24} fallback={r.name} /><div><b>{r.name}</b><div class="rl">{reviewLine(r)}</div></div></div>
+          {/each}
+        </section>
+      {/if}
       {#if month}
         <section class="card" aria-labelledby="month-h">
           <div class="ch">
@@ -119,6 +130,8 @@
 </div>
 
 <style>
+  .rv { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; }
+  .rl { color: var(--text-2); font-size: 13px; margin-top: 2px; }
   .content { padding: 36px 40px 56px; max-width: 1200px; width: 100%; margin: 0 auto; box-sizing: border-box; display: flex; flex-direction: column; gap: 36px; }
   .setup { display: flex; flex-direction: column; gap: 4px; padding: 20px 22px; border-radius: 16px; background: #1b1810;
     border: 1px solid #3a3018; text-decoration: none; color: #e6dcc2; font-size: 14px; }

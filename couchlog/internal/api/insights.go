@@ -14,19 +14,91 @@ import (
 
 // Insights is what the period's history adds up to.
 type Insights struct {
-	Days       int              `json:"days"`
-	From       time.Time        `json:"from"`
-	FirstSeen  *time.Time       `json:"first_seen,omitempty"` // the oldest session in Couchlog
-	Hours      float64          `json:"hours"`
-	Sessions   int              `json:"sessions"`
-	Movies     Count            `json:"movies"`
-	Episodes   Count            `json:"episodes"`
-	Sent       int              `json:"sent"` // items in every destination's history
-	Services   []ServiceHours   `json:"services"`
-	Weeks      []Week           `json:"weeks"`
-	TopShows   []ShowHours      `json:"top_shows"`
-	Currency   string           `json:"currency"` // the user's own, for new prices
+	Days      int            `json:"days"`
+	From      time.Time      `json:"from"`
+	FirstSeen *time.Time     `json:"first_seen,omitempty"` // the oldest session in Couchlog
+	Hours     float64        `json:"hours"`
+	Sessions  int            `json:"sessions"`
+	Movies    Count          `json:"movies"`
+	Episodes  Count          `json:"episodes"`
+	Sent      int            `json:"sent"` // items in every destination's history
+	Services  []ServiceHours `json:"services"`
+	Weeks     []Week         `json:"weeks"`
+	TopShows  []ShowHours    `json:"top_shows"`
+	Currency  string         `json:"currency"` // the user's own, for new prices
+	// Review is "is it worth what you pay?": the subscriptions you barely
+	// use, over the last 30 days (only in a 30-day Insights).
+	Review     []Review         `json:"review,omitempty"`
 	Subscribed map[string]Price `json:"-"`
+}
+
+// Review is a subscription you pay for and barely use.
+type Review struct {
+	ServiceInfo
+	Verdict  string     `json:"verdict"` // unused | little | pricey
+	Hours    float64    `json:"hours"`   // last 30 days
+	Price    Price      `json:"price"`
+	PerHour  *float64   `json:"per_hour,omitempty"`
+	LastUsed *time.Time `json:"last_used,omitempty"` // the last time you watched it, ever
+	// Than is the service you pay for and use whose hour costs least, and
+	// Times how many of its hours one of this service's costs ("pricey").
+	Than  *ServiceInfo `json:"than,omitempty"`
+	Times float64      `json:"times,omitempty"`
+}
+
+const (
+	reviewMinDays = 14  // Couchlog must have been recording this long to judge
+	reviewLittle  = 3.0 // hours a month under which a service is barely used
+	reviewPricey  = 2.5 // times the cheapest hour you pay for
+)
+
+// review picks, from a 30-day Insights, the subscriptions not worth their
+// price: not watched at all, barely watched, or each hour costing far more
+// than the cheapest one you pay for. Shared and free services have no
+// price, so they never show.
+func review(in *Insights, lastUsed map[string]time.Time, now time.Time) []Review {
+	if in.Days != 30 || in.FirstSeen == nil || now.Sub(*in.FirstSeen) < reviewMinDays*24*time.Hour {
+		return nil
+	}
+	var cheapest *ServiceHours
+	for i := range in.Services {
+		s := &in.Services[i]
+		if s.PerHour != nil && s.Hours >= reviewLittle && (cheapest == nil || *s.PerHour < *cheapest.PerHour) {
+			cheapest = s
+		}
+	}
+	var out []Review
+	for _, s := range in.Services {
+		if s.Price == nil || s.Price.Monthly <= 0 {
+			continue
+		}
+		r := Review{ServiceInfo: s.ServiceInfo, Hours: s.Hours, Price: *s.Price, PerHour: s.PerHour}
+		if t, ok := lastUsed[s.Key]; ok {
+			r.LastUsed = &t
+		}
+		switch {
+		case s.Hours == 0:
+			r.Verdict = "unused"
+		case s.Hours < reviewLittle:
+			r.Verdict = "little"
+		case cheapest != nil && cheapest.Key != s.Key && s.PerHour != nil && *s.PerHour >= reviewPricey**cheapest.PerHour:
+			r.Verdict = "pricey"
+			info := cheapest.ServiceInfo
+			r.Than, r.Times = &info, float64(int(*s.PerHour / *cheapest.PerHour * 10 + 0.5))/10
+		default:
+			continue
+		}
+		out = append(out, r)
+	}
+	// what you pay most for and use least first
+	rank := map[string]int{"unused": 0, "little": 1, "pricey": 2}
+	sort.Slice(out, func(i, j int) bool {
+		if rank[out[i].Verdict] != rank[out[j].Verdict] {
+			return rank[out[i].Verdict] < rank[out[j].Verdict]
+		}
+		return out[i].Price.Monthly > out[j].Price.Monthly
+	})
+	return out
 }
 
 // Count is a number of titles and the hours they took.
@@ -161,6 +233,9 @@ func (a *API) computeInsights(ctx context.Context, days int) (*Insights, error) 
 		total += d
 		in.Sessions++
 		info := ServiceOf(p.sess.App.ID, p.sess.App.Name)
+		if notAService(p.sess.App.ID) {
+			continue
+		}
 		if svc[info.Key] == nil {
 			svc[info.Key] = &ServiceHours{ServiceInfo: info}
 		}
@@ -245,6 +320,20 @@ func (a *API) computeInsights(ctx context.Context, days int) (*Insights, error) 
 	if len(in.TopShows) > 6 {
 		in.TopShows = in.TopShows[:6]
 	}
+	if days == 30 {
+		apps, err := a.Store.LastUsed(ctx, store.LocalUserID)
+		if err != nil {
+			return nil, err
+		}
+		last := map[string]time.Time{} // by service: an app id per device
+		for app, t := range apps {
+			k := ServiceOf(app, "").Key
+			if t.After(last[k]) {
+				last[k] = t
+			}
+		}
+		in.Review = review(in, last, now)
+	}
 	return in, nil
 }
 
@@ -303,6 +392,9 @@ func (a *API) services(w http.ResponseWriter, r *http.Request) {
 	}
 	byKey := map[string][]string{}
 	for appID, names := range devs {
+		if notAService(appID) {
+			continue
+		}
 		k := ServiceOf(appID, "").Key
 		for _, n := range names {
 			if !contains(byKey[k], n) {
