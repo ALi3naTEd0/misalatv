@@ -98,6 +98,7 @@ func (a *API) Handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/watchlist", a.addToList)
 	mux.HandleFunc("DELETE /api/v1/watchlist/{kind}/{tmdb}", a.removeFromList)
 	mux.HandleFunc("GET /api/v1/recap", a.recap)
+	mux.HandleFunc("GET /api/v1/where/{kind}/{tmdb}", a.where)
 	mux.HandleFunc("POST /api/v1/foryou/{kind}/{tmdb}/hide", a.hideForYou)
 	mux.HandleFunc("GET /api/v1/services", a.services)
 	mux.HandleFunc("PUT /api/v1/services/{key}", a.putService)

@@ -124,6 +124,15 @@ func (c *Cache) Providers(ctx context.Context, k identify.Kind, id int) (map[str
 	return through(c, ctx, fmt.Sprintf("providers:%s:%d", k, id), func() (map[string][]int, error) { return pc.Providers(ctx, k, id) })
 }
 
+// Availability passes through when the catalog has it (TMDB does).
+func (c *Cache) Availability(ctx context.Context, k identify.Kind, id int) (map[string]identify.Where, error) {
+	ac, ok := c.Inner.(identify.AvailabilityCatalog)
+	if !ok {
+		return nil, identify.ErrNotFound
+	}
+	return through(c, ctx, fmt.Sprintf("where:%s:%d", k, id), func() (map[string]identify.Where, error) { return ac.Availability(ctx, k, id) })
+}
+
 // AltTitles passes through when the catalog has them (TMDB does).
 func (c *Cache) AltTitles(ctx context.Context, k identify.Kind, id int) ([]string, error) {
 	ac, ok := c.Inner.(identify.AltTitleCatalog)

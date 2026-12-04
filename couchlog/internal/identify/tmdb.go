@@ -537,6 +537,67 @@ func (c *TMDB) Providers(ctx context.Context, k Kind, id int) (map[string][]int,
 	return out, nil
 }
 
+// Offer is one way to watch a title in one country.
+type Offer struct {
+	Provider int    `json:"provider"`
+	Name     string `json:"name"`
+	Logo     string `json:"logo,omitempty"`
+	How      string `json:"how"` // stream | free | ads | rent | buy
+}
+
+// Where is how a title is offered in one country, and TMDB's page for it.
+type Where struct {
+	Link   string  `json:"link,omitempty"`
+	Offers []Offer `json:"offers"`
+}
+
+// AvailabilityCatalog is a catalog that knows every way a title is
+// offered, in every country (*TMDB).
+type AvailabilityCatalog interface {
+	Availability(ctx context.Context, k Kind, id int) (map[string]Where, error)
+}
+
+// Availability is Providers with everything: names and logos, and rentals
+// and purchases too, by country.
+func (c *TMDB) Availability(ctx context.Context, k Kind, id int) (map[string]Where, error) {
+	type prov struct {
+		ID   int    `json:"provider_id"`
+		Name string `json:"provider_name"`
+		Logo string `json:"logo_path"`
+	}
+	var r struct {
+		Results map[string]struct {
+			Link     string `json:"link"`
+			Flatrate []prov `json:"flatrate"`
+			Free     []prov `json:"free"`
+			Ads      []prov `json:"ads"`
+			Rent     []prov `json:"rent"`
+			Buy      []prov `json:"buy"`
+		} `json:"results"`
+	}
+	if err := c.get(ctx, fmt.Sprintf("/%s/%d/watch/providers", k, id), nil, &r); err != nil {
+		return nil, err
+	}
+	out := map[string]Where{}
+	for region, v := range r.Results {
+		w := Where{Link: v.Link}
+		for _, g := range []struct {
+			how string
+			ps  []prov
+		}{{"stream", v.Flatrate}, {"free", v.Free}, {"ads", v.Ads}, {"rent", v.Rent}, {"buy", v.Buy}} {
+			for _, p := range g.ps {
+				o := Offer{Provider: p.ID, Name: p.Name, How: g.how}
+				if p.Logo != "" {
+					o.Logo = "https://image.tmdb.org/t/p/w92" + p.Logo
+				}
+				w.Offers = append(w.Offers, o)
+			}
+		}
+		out[region] = w
+	}
+	return out, nil
+}
+
 // Check asks TMDB whether the key works (ErrBadKey when it is refused).
 func (c *TMDB) Check(ctx context.Context) error {
 	var out struct {

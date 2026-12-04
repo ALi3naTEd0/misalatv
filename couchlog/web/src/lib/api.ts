@@ -226,6 +226,8 @@ export interface ListItem {
   new_on?: string
 }
 
+export interface WhereRow { provider: number; name: string; logo?: string; yours?: boolean; stream?: string[]; free?: string[]; buy?: string[] }
+export interface WhereTo { region?: string; rows: WhereRow[]; links?: Record<string, string> }
 export interface Result { kind: 'movie' | 'tv'; tmdb: number; title: string; original_title?: string; year?: number; poster?: string; overview?: string }
 export interface Show { tmdb: number; title: string; year?: number; poster?: string; seasons: { number: number; episodes: number }[] }
 export interface Episode { number: number; name?: string; runtime_min?: number; air_date?: string; watched?: boolean }
@@ -254,6 +256,7 @@ export const api = {
   recap: (year: number) => get<Recap>(`/api/v1/recap?year=${year}`),
   hideForYou: (kind: string, tmdb: number) => call<void>('POST', `/api/v1/foryou/${kind}/${tmdb}/hide`),
   watchlist: () => get<ListItem[]>('/api/v1/watchlist'),
+  where: (kind: string, tmdb: number) => get<WhereTo>(`/api/v1/where/${kind}/${tmdb}`),
   watchlistFresh: () => get<ListItem[]>('/api/v1/watchlist?fresh=1'),
   addToList: (kind: string, tmdb: number) => call<void>('POST', '/api/v1/watchlist', { kind, tmdb }),
   removeFromList: (kind: string, tmdb: number) => call<void>('DELETE', `/api/v1/watchlist/${kind}/${tmdb}`),

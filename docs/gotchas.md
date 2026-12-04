@@ -149,3 +149,7 @@ went back more than a minute.
 - "Not mine"/Hide also drops Trakt's playback progress for the items (GET/DELETE /sync/playback), 10 s later so a Live update in flight does not put it back.
 - A list that fails to read (Trakt timed out on 2026-12-03, "TLS handshake timeout" / truncated JSON) uses its last good read instead of dropping out for the hour the list is cached. After a restart there is no last read yet, so that list is missing until it answers.
 - "Shared with me" in Services (setting `shared:<service>`): someone else pays (a relative's Prime with your own profile). It counts as yours for For you and your list, with no price or cost per hour. Setting a price removes it.
+
+## Where to watch (every country)
+
+- `GET /api/v1/where/{movie|show}/{tmdb}` reads TMDB's watch/providers (JustWatch data) for every country at once, rentals and purchases included; the #/where screen groups it by service. Services are merged by name, because TMDB lists Prime Video under two ids (9 and 119). "You have it · with a VPN" means a service you pay for or someone shares, but not in your country's catalog for that title.
