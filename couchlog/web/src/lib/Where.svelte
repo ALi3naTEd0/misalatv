@@ -101,7 +101,7 @@
     <div class="results">
       {#each results as r (r.kind + r.tmdb)}
         <button class:on={picked?.tmdb === r.tmdb && picked?.kind === r.kind} onclick={() => pick(r)}>
-          {#if r.poster}<img src={r.poster} alt="" loading="lazy" />{:else}<span class="ph"></span>{/if}
+          {#if r.poster}<img src={r.poster} alt="" loading="lazy" />{:else}<span class="ph">{r.title}</span>{/if}
           <span class="rt">{r.title}<small>{r.year ?? ''} · {r.kind === 'tv' ? 'Series' : 'Movie'}</small></span>
         </button>
       {/each}
@@ -151,49 +151,54 @@
 <style>
   .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
   .page { padding: 32px 40px 56px; max-width: 1100px; width: 100%; margin: 0 auto; box-sizing: border-box; display: flex; flex-direction: column; gap: 18px; }
-  h1 { margin: 0; font-size: 34px; }
-  .sub { margin-top: 6px; font-size: 14px; color: var(--muted); }
-  .search { display: flex; align-items: center; gap: 10px; min-height: 50px; padding: 0 16px; border-radius: 14px; background: var(--panel);
+  h1 { margin: 0; font-size: 38px; }
+  .sub { margin-top: 6px; font-size: 15px; color: var(--muted); }
+  .search { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 0 20px; border-radius: 16px; background: var(--panel);
     border: 1px solid #2e323b; color: var(--muted); }
-  .search input { flex: 1; min-width: 0; background: none; border: 0; outline: none; color: var(--text); font: inherit; font-size: 16px; }
+  .search input { flex: 1; min-width: 0; background: none; border: 0; outline: none; color: var(--text); font: inherit; font-size: 18px; }
   .spin { width: 16px; height: 16px; border-radius: 50%; border: 2px solid #3a3f4a; border-top-color: var(--text); animation: s 0.8s linear infinite; }
   @keyframes s { to { transform: rotate(360deg); } }
-  .results { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
-  .results button { display: flex; align-items: center; gap: 10px; padding: 6px; border: 1px solid transparent; border-radius: 10px; background: var(--panel);
+  .results { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 18px 16px; }
+  .results button { display: flex; flex-direction: column; gap: 10px; padding: 0; border: 0; border-radius: 12px; background: none;
     color: var(--text); font: inherit; text-align: left; cursor: pointer; min-width: 0; }
-  .results button:hover { background: rgba(255, 255, 255, 0.06); }
-  .results button.on { border-color: var(--text); }
-  .results img, .results .ph { width: 36px; height: 54px; border-radius: 4px; object-fit: cover; background: #2a2d35; flex: none; }
-  .rt { display: flex; flex-direction: column; font-size: 14px; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  .rt small { font-weight: 400; color: var(--muted); font-size: 12px; }
-  .empty { color: var(--muted); }
-  .detail { display: flex; flex-direction: column; gap: 10px; margin-top: 6px; }
-  .head { display: flex; gap: 18px; align-items: flex-start; }
-  .head .poster { width: 110px; border-radius: 10px; flex: none; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4); }
-  h2 { margin: 0; font-size: 24px; }
-  .orig { color: var(--muted); font-size: 14px; }
-  .ov { font-size: 14px; color: var(--text-2); max-width: 720px; margin: 8px 0 12px; }
+  .results button:hover img, .results button:hover .ph { transform: translateY(-4px); box-shadow: 0 16px 30px rgba(0, 0, 0, 0.55); }
+  .results button.on img, .results button.on .ph { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .results img, .results .ph { width: 100%; aspect-ratio: 2 / 3; border-radius: 12px; object-fit: cover; background: #1d2027; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+    transition: transform 0.15s, box-shadow 0.15s; }
+  .results .ph { display: grid; place-items: center; padding: 12px; box-sizing: border-box; text-align: center; color: var(--muted); font-size: 14px; }
+  .rt { display: flex; flex-direction: column; gap: 2px; font-size: 16px; font-weight: 600; line-height: 1.3; min-width: 0; }
+  .rt small { font-weight: 400; color: var(--muted); font-size: 13px; }
+  .empty { color: var(--muted); font-size: 15px; }
+  .detail { display: flex; flex-direction: column; gap: 12px; margin-top: 10px; }
+  .head { display: flex; gap: 26px; align-items: flex-start; }
+  .head .poster { width: 170px; border-radius: 14px; flex: none; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5); }
+  h2 { margin: 0; font-size: 32px; line-height: 1.15; }
+  .orig { color: var(--muted); font-size: 15px; margin-top: 4px; }
+  .ov { font-size: 16px; line-height: 1.6; color: var(--text-2); max-width: 720px; margin: 12px 0 16px; }
   .btn { min-height: 38px; padding: 0 14px; border-radius: 999px; border: 1px solid #2e323b; background: transparent; color: var(--text); font: inherit; font-size: 14px; cursor: pointer; }
   .btn:hover { background: rgba(255, 255, 255, 0.06); }
-  h3 { margin: 14px 0 0; font-size: 15px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
-  .row { display: grid; grid-template-columns: 220px 1fr; gap: 16px; padding: 12px; border-radius: 12px; background: var(--panel); }
+  h3 { margin: 18px 0 2px; font-size: 14px; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; }
+  .row { display: grid; grid-template-columns: 250px 1fr; gap: 20px; padding: 18px 20px; border-radius: 16px; background: var(--panel); }
   .row.yours { box-shadow: inset 0 0 0 1px #2fbf71; }
-  .who { display: flex; align-items: center; gap: 10px; min-width: 0; }
-  .who img, .who .ph { width: 40px; height: 40px; border-radius: 9px; flex: none; background: #2a2d35; }
-  .name { font-weight: 600; font-size: 14px; }
-  .tag { display: inline-block; margin-top: 3px; padding: 2px 7px; border-radius: 999px; background: #2fbf71; color: #06130b; font-size: 11px; font-weight: 700; }
-  .hows { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .who { display: flex; align-items: center; gap: 14px; min-width: 0; }
+  .who img, .who .ph { width: 54px; height: 54px; border-radius: 12px; flex: none; background: #2a2d35; }
+  .name { font-weight: 700; font-size: 18px; }
+  .tag { display: inline-block; margin-top: 5px; padding: 3px 9px; border-radius: 999px; background: #2fbf71; color: #06130b; font-size: 12px; font-weight: 700; }
+  .hows { display: flex; flex-direction: column; gap: 10px; min-width: 0; justify-content: center; }
   .how { display: flex; gap: 10px; align-items: baseline; }
-  .lbl { flex: none; width: 118px; font-size: 12px; color: var(--muted); }
+  .lbl { flex: none; width: 130px; font-size: 14px; color: var(--muted); }
   .lbl small { opacity: 0.7; }
-  .chips { display: flex; flex-wrap: wrap; gap: 5px; }
-  .chip { padding: 2px 8px; border-radius: 999px; background: #23262d; color: var(--text-2); font-size: 12px; text-decoration: none; border: 0; font-family: inherit; cursor: pointer; }
+  .chips { display: flex; flex-wrap: wrap; gap: 7px; }
+  .chip { padding: 5px 11px; border-radius: 999px; background: #23262d; color: var(--text-2); font-size: 14px; text-decoration: none; border: 0; font-family: inherit; cursor: pointer; }
   .chip:hover { background: #2e323b; color: var(--text); }
   .chip.mine { background: var(--text); color: #0e0f12; font-weight: 700; }
   .chip.more { color: var(--muted); }
   @media (max-width: 760px) {
     .page { padding: 20px 16px 40px; }
-    .row { grid-template-columns: 1fr; }
+    .row { grid-template-columns: 1fr; padding: 14px; }
+    .results { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 14px 12px; }
+    .head .poster { width: 110px; }
+    h2 { font-size: 24px; }
     .how { flex-direction: column; gap: 4px; }
   }
 </style>
