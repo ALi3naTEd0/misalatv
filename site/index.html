@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Couchlog · Everything you watch, logged by itself</title>
+<meta name="description" content="Couchlog listens to the TVs in your home and keeps your watch history by itself: Netflix, Prime Video, HBO Max, Plex and more. It sends it to Trakt and Simkl, finds where anything streams in every country, and tells you which subscriptions are worth it. Free, open source, runs at home.">
+<meta property="og:title" content="Couchlog · Everything you watch, logged by itself">
+<meta property="og:description" content="Your TV history, kept automatically and at home. Trakt and Simkl, where to watch in every country, and what each subscription really costs.">
+<meta name="theme-color" content="#0b0c0f">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="nav">
+  <a class="brand" href="#top" aria-label="Couchlog home"><img src="favicon.svg" alt="" width="30" height="30"><span>Couchlog</span></a>
+  <nav aria-label="Sections">
+    <a href="#features">Features</a>
+    <a href="#how">How it works</a>
+    <a href="#privacy">Privacy</a>
+    <a href="#faq">FAQ</a>
+  </nav>
+  <a class="btn small" href="#install">Get the beta</a>
+</header>
+
+<main id="main">
+
+<!-- HERO -->
+<section class="hero" id="top">
+  <div class="hero-copy">
+    <p class="eyebrow"><span class="dot live"></span> Free · open source · beta</p>
+    <h1>Everything you watch,<br><span class="hl">logged by itself.</span></h1>
+    <p class="lead">Couchlog listens to the TVs in your home and keeps your history on its own: Netflix, Prime Video, HBO Max, Plex and everything else. No tapping, no checking in, nothing to remember.</p>
+    <div class="ctas">
+      <a class="btn" href="#install">Get the beta</a>
+      <a class="btn ghost" href="#how">See how it works</a>
+    </div>
+    <ul class="ticks">
+      <li>Every TV in the house</li>
+      <li>Sends to Trakt and Simkl</li>
+      <li>Lives on your computer, not in a cloud</li>
+    </ul>
+  </div>
+
+  <div class="hero-demo" aria-label="Demo: a show plays on the TV and Couchlog records it">
+    <div class="tv">
+      <div class="screen">
+        <div class="scene"></div>
+        <div class="scene-title">The Quiet Harbor<small>S2 · E4</small></div>
+        <div class="scene-bar"><div></div></div>
+      </div>
+      <div class="stand"></div>
+    </div>
+    <div class="card now">
+      <div class="row-between"><span class="label"><span class="dot live"></span> Now playing · Living room</span><span class="chips"><span>4K</span><span>HDR10</span></span></div>
+      <div class="now-body">
+        <div class="poster p1"></div>
+        <div>
+          <b>The Quiet Harbor</b>
+          <div class="muted">Season 2 · Episode 4 · “Low Tide”</div>
+          <div class="muted small"><span class="svc n">N</span> Netflix on LG TV</div>
+          <div class="progress"><div id="hero-progress"></div></div>
+          <div class="muted small" id="hero-time">31:12 / 52:00</div>
+        </div>
+      </div>
+    </div>
+    <div class="card sent" id="hero-sent">
+      <span class="badge">Trakt ✓</span><span class="badge">Simkl ✓</span><span class="muted small">by ID, once, after 80 %</span>
+    </div>
+    <div class="card discord">
+      <div class="disc-avatar"></div>
+      <div><b>Watching The Quiet Harbor</b><div class="muted small">S2 · E4 on Netflix · 21 min left</div></div>
+    </div>
+  </div>
+</section>
+
+<section class="works" aria-label="Works with">
+  <p>Works with</p>
+  <ul>
+    <li>LG webOS TVs</li><li>Android TV &amp; Google TV</li><li>Plex</li><li>Netflix</li><li>Prime Video</li><li>HBO Max</li><li>Disney+</li><li>Apple TV+</li><li>YouTube</li><li>Trakt</li><li>Simkl</li><li>Discord</li>
+  </ul>
+</section>
+
+<!-- FEATURES -->
+<section id="features" class="features">
+
+  <article class="feature reveal">
+    <div class="copy">
+      <p class="kicker">History</p>
+      <h2>Nothing slips through.</h2>
+      <p>The living room, the bedroom, your mom's TV: Couchlog watches every TV and box you add, and writes down what played, for how long, and in what quality. Netflix and Prime Video are matched against your own profile's history, so it knows the exact episode, not a guess.</p>
+      <ul class="list">
+        <li>Movies and episodes, with the minute you stopped</li>
+        <li>4K, HDR and Dolby Vision as they really played</li>
+        <li>Someone else watched? Mark it “not mine” and it's gone</li>
+      </ul>
+    </div>
+    <div class="mock">
+      <div class="card list-card">
+        <div class="day">Today · Thu</div>
+        <div class="hrow"><div class="poster p2"></div><div class="grow"><b>Glass Orchard</b><div class="muted small">2025 · HBO Max on Android TV · 1 h 52</div></div><div class="chips"><span>4K</span><span>DV</span></div><span class="badge ok">Sent</span></div>
+        <div class="hrow"><div class="poster p1"></div><div class="grow"><b>The Quiet Harbor</b><div class="muted small">S2 · E3 · Netflix on LG TV · 49 min</div></div><div class="chips"><span>4K</span></div><span class="badge ok">Sent</span></div>
+        <div class="day">Yesterday · Wed</div>
+        <div class="hrow"><div class="poster p3"></div><div class="grow"><b>Night Shift</b><div class="muted small">S1 · E7–E9 · Prime Video on Bedroom TV · 2 h 31</div></div><div class="chips"><span>HD</span></div><span class="badge ok">Sent</span></div>
+        <div class="hrow"><div class="poster p4"></div><div class="grow"><b>Salt &amp; Iron</b><div class="muted small">2023 · Plex · 1 h 38</div></div><div class="chips"><span>4K</span><span>HDR10</span></div><span class="badge ok">Sent</span></div>
+      </div>
+    </div>
+  </article>
+
+  <article class="feature reverse reveal">
+    <div class="copy">
+      <p class="kicker">Trakt &amp; Simkl</p>
+      <h2>Your profiles, done right.</h2>
+      <p>Each title goes to Trakt and Simkl by its ID, never by a guessed name. Only once you actually watched most of it, and never twice. Turn on Live and your profile shows “watching now” while it plays.</p>
+      <ul class="list">
+        <li>Counts as watched at 80, 85 or 90 %: your call</li>
+        <li>Fix a wrong match once, and it's remembered</li>
+        <li>Your ratings can go back too, if you want</li>
+      </ul>
+    </div>
+    <div class="mock">
+      <div class="card flow">
+        <div class="flow-item"><div class="poster p3"></div><div class="grow"><b>Night Shift</b><div class="muted small">S1 · E9 · watched 94 %</div></div></div>
+        <div class="flow-line"><span class="pulse"></span></div>
+        <div class="flow-dest">
+          <div class="dest"><span class="logo-t">trakt</span><span class="badge ok">Added</span></div>
+          <div class="dest"><span class="logo-s">simkl</span><span class="badge ok">Added</span></div>
+        </div>
+        <div class="muted small center">tmdb:84761 · S01E09 · sent once</div>
+      </div>
+    </div>
+  </article>
+
+  <article class="feature reveal">
+    <div class="copy">
+      <p class="kicker">What you pay</p>
+      <h2>Is it worth what you pay?</h2>
+      <p>Add what each subscription costs and Couchlog shows what every hour you actually watch costs you. When a service sits unused for a month, or costs four times more per hour than the rest, it tells you. Cancel it at the service; Couchlog just says so.</p>
+    </div>
+    <div class="mock">
+      <div class="card worth">
+        <div class="row-between"><b>Last 30 days</b><span class="muted small">cost per hour</span></div>
+        <div class="bar"><span>HBO Max</span><div class="track"><div style="--w:92%;--c:#8b5cf6"></div></div><em>$0.71</em></div>
+        <div class="bar"><span>Plex</span><div class="track"><div style="--w:100%;--c:#e5a00d"></div></div><em>your library</em></div>
+        <div class="bar"><span>Netflix</span><div class="track"><div style="--w:28%;--c:#e50914"></div></div><em class="hot">$3.20</em></div>
+        <div class="bar"><span>Paramount+</span><div class="track"><div style="--w:2%;--c:#3b82f6"></div></div><em class="hot">unused</em></div>
+        <div class="callout"><b>Worth what you pay?</b><br>Paramount+: not watched in 30 days · you pay $7.99 a month.<br>Netflix: each hour costs 4.5× an hour of HBO Max.</div>
+      </div>
+    </div>
+  </article>
+
+  <article class="feature reverse reveal">
+    <div class="copy">
+      <p class="kicker">Where to watch</p>
+      <h2>Every country at once.</h2>
+      <p>Search any film or show and see where it streams in every country, not just yours: with a VPN, the whole world's catalog is yours. Services you already pay for come first.</p>
+    </div>
+    <div class="mock">
+      <div class="card where">
+        <div class="search"><span>⌕</span> <span class="typing" data-text="Glass Orchard"></span><span class="caret"></span></div>
+        <div class="wrow yours"><span class="sq hbo"></span><b>HBO Max</b><span class="flags">🇲🇽 🇺🇸 🇧🇷 🇪🇸 <em>+31</em></span><span class="badge ok">Yours</span></div>
+        <div class="wrow yours"><span class="sq nf"></span><b>Netflix</b><span class="flags">🇯🇵 🇰🇷 <em>with a VPN</em></span><span class="badge">Yours</span></div>
+        <div class="wrow"><span class="sq mubi"></span><b>MUBI</b><span class="flags">🇬🇧 🇮🇪 🇫🇷</span></div>
+        <div class="wrow"><span class="sq tubi"></span><b>Tubi</b><span class="flags">🇺🇸 <em>free with ads</em></span></div>
+      </div>
+    </div>
+  </article>
+
+  <article class="feature reveal">
+    <div class="copy">
+      <p class="kicker">For you</p>
+      <h2>What to watch next, on what you have.</h2>
+      <p>Suggestions come from what you finished, what you gave up on, and how you rated it, and only on services you already have. Anything you've seen, anywhere, is left out. Put a title on your list and Couchlog tells you the day it arrives on one of your services.</p>
+    </div>
+    <div class="mock">
+      <div class="card foryou">
+        <div class="fy"><div class="poster tall p5"></div><b>The Long Weekend</b><span class="muted small">because Glass Orchard</span><span class="svc-chip">HBO Max</span></div>
+        <div class="fy"><div class="poster tall p6"></div><b>Undertow</b><span class="muted small">because Night Shift</span><span class="svc-chip">Prime Video</span></div>
+        <div class="fy"><div class="poster tall p7"></div><b>Paper Moons</b><span class="muted small">because Salt &amp; Iron</span><span class="svc-chip">Netflix</span><span class="arrived">Just arrived</span></div>
+      </div>
+    </div>
+  </article>
+
+  <article class="feature reverse reveal">
+    <div class="copy">
+      <p class="kicker">Bring your history</p>
+      <h2>Your history doesn't shut down.</h2>
+      <p>Tracking apps close, and take years of history with them. Couchlog runs on your computer, so it can't be switched off from somewhere else. Bring what you logged before from Letterboxd, IMDb, TV Time or a spreadsheet, and rate anything with half stars.</p>
+    </div>
+    <div class="mock">
+      <div class="card import">
+        <div class="row-between"><b>Bring your history</b><span class="muted small">Settings</span></div>
+        <div class="imp"><span class="file">letterboxd-export.zip</span><div class="progress"><div class="fill-anim"></div></div><span class="muted small">Finding titles on TMDB…</span></div>
+        <div class="imp-done">✓ 1,284 viewings and 612 ratings brought in</div>
+        <div class="rate"><span>Glass Orchard</span><span class="stars" aria-label="4.5 of 5 stars">★★★★<span class="half">★</span></span></div>
+      </div>
+    </div>
+  </article>
+
+</section>
+
+<section class="extras reveal" aria-label="And more">
+  <div class="card mini">
+    <h3>Discord status</h3>
+    <p>What you watch, with the poster and time left, as your Discord status. Optional.</p>
+  </div>
+  <div class="card mini">
+    <h3>Your year</h3>
+    <p>Hours, streaks, the series you lived in and the services you used most, as a recap to share.</p>
+  </div>
+  <div class="card mini">
+    <h3>On your phone</h3>
+    <p>The dashboard installs as an app on your phone, at home and, with Tailscale, anywhere.</p>
+  </div>
+  <div class="card mini">
+    <h3>Up next</h3>
+    <p>The next episode of everything you're watching, and which ones come back this week.</p>
+  </div>
+</section>
+
+<!-- HOW -->
+<section id="how" class="how reveal">
+  <h2>How it works</h2>
+  <p class="lead center">One small program on a computer that stays on at home. That's all.</p>
+  <div class="diagram">
+    <div class="node">
+      <div class="icon">📺</div><b>Your TVs</b>
+      <span class="muted small">LG, Android TV, Google TV, Plex: as many as you have</span>
+    </div>
+    <div class="wire"><span></span></div>
+    <div class="node main">
+      <img src="favicon.svg" alt="" width="44" height="44"><b>Couchlog, at home</b>
+      <span class="muted small">records, identifies, keeps your history; dashboard on any screen</span>
+    </div>
+    <div class="wire"><span></span></div>
+    <div class="node">
+      <div class="icon">↗</div><b>Where you want it</b>
+      <span class="muted small">Trakt, Simkl, Discord: only what you connect</span>
+    </div>
+  </div>
+  <ol class="steps">
+    <li><b>Install</b> on a computer that's on at home (Linux, macOS, Windows).</li>
+    <li><b>Add your TVs.</b> Couchlog finds them on your network.</li>
+    <li><b>Watch TV.</b> That's the whole job.</li>
+  </ol>
+</section>
+
+<!-- PRIVACY -->
+<section id="privacy" class="privacy reveal">
+  <div>
+    <p class="kicker">Privacy</p>
+    <h2>Your history lives at home.</h2>
+    <p>No account, no cloud, no tracking. Couchlog keeps everything in one file on your computer. Nothing leaves it unless you connect a service yourself, and the code is open for anyone to read.</p>
+  </div>
+  <ul class="facts">
+    <li><b>No account</b><span>There's nothing to sign up for.</span></li>
+    <li><b>No cloud</b><span>Your data is a file on your computer.</span></li>
+    <li><b>Open source</b><span>MIT licensed, on GitHub.</span></li>
+    <li><b>Your sign-ins</b><span>Netflix and Prime are read with your own session, and only your viewing activity.</span></li>
+  </ul>
+</section>
+
+<section class="quote reveal">
+  <blockquote lang="es">
+    “Si eres amante del cine esto es completamente para ti: registra de forma automática todo lo que ves, te recomienda películas en cualquiera de tus plataformas y te muestra cuando una app no la estás utilizando para que dejes de pagar.”
+  </blockquote>
+  <p class="muted">“If you love movies, this is for you: it logs everything you watch by itself, recommends films on any of your services, and shows you when you're not using an app so you can stop paying for it.”<br><span class="small">· early tester, Mexico</span></p>
+</section>
+
+<!-- INSTALL -->
+<section id="install" class="install reveal">
+  <h2>Get the beta</h2>
+  <p class="lead center">Free. One file to run. It finds your TVs and walks you through the rest.</p>
+  <div class="oses">
+    <a class="card os" href="https://github.com/ALi3naTEd0/tv-discord-presence/releases"><b>Linux</b><span class="muted small">x86-64 and ARM (Raspberry Pi) · runs as a service</span></a>
+    <a class="card os" href="https://github.com/ALi3naTEd0/tv-discord-presence/releases"><b>macOS</b><span class="muted small">Apple silicon and Intel</span></a>
+    <a class="card os" href="https://github.com/ALi3naTEd0/tv-discord-presence/releases"><b>Windows</b><span class="muted small">64-bit</span></a>
+  </div>
+  <p class="muted small center">It needs a computer that stays on at home, on the same network as your TVs. Beta: things will change, and your feedback shapes what comes next.</p>
+</section>
+
+<!-- FAQ -->
+<section id="faq" class="faq reveal">
+  <h2>Questions</h2>
+  <details><summary>Is it really free?</summary><p>Yes. Couchlog is open source (MIT) and runs on your own computer, so there's no server for us to pay for and nothing to charge you for.</p></details>
+  <details><summary>Do I need Trakt or Simkl?</summary><p>No. Couchlog keeps your history on its own. Trakt, Simkl and Discord are optional places to send it.</p></details>
+  <details><summary>Which TVs work?</summary><p>LG TVs with webOS, Android TV and Google TV boxes and TVs (Chromecast with Google TV, Mi Box, Shield, Sony, TCL…), and Plex on any device. You can add as many as you have.</p></details>
+  <details><summary>How does it know the exact episode on Netflix or Prime Video?</summary><p>The TV says which app is playing; Couchlog then reads your own profile's viewing activity, with your sign-in, and matches it. It never reads anything else.</p></details>
+  <details><summary>Can I see it away from home, or on an iPhone?</summary><p>The dashboard works in any browser and installs as an app on your phone. Away from home, Tailscale (free) reaches it privately, without opening anything to the internet.</p></details>
+  <details><summary>What happens to my data?</summary><p>It stays in one file on your computer. Couchlog has no account and no cloud. If you stop using it, delete the file and it's gone.</p></details>
+</section>
+
+</main>
+
+<footer>
+  <div class="foot">
+    <a class="brand" href="#top"><img src="favicon.svg" alt="" width="24" height="24"><span>Couchlog</span></a>
+    <a href="https://github.com/ALi3naTEd0/tv-discord-presence">GitHub</a>
+  </div>
+  <p class="muted small">Open source under the MIT license. Titles, posters and where-to-watch data come from TMDB and JustWatch. This product uses the TMDB API but is not endorsed or certified by TMDB. Couchlog is not affiliated with Netflix, Amazon, Warner Bros. Discovery, Disney, Plex, LG, Google, Trakt, Simkl or Discord. Titles shown on this page are made up.</p>
+</footer>
+
+<script src="main.js" defer></script>
+</body>
+</html>
