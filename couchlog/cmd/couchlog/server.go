@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	stdlog "log"
 	"log/slog"
 	"os"
 	"os/exec"
@@ -82,8 +83,18 @@ func serverCmd(ctx context.Context, args []string, stderr io.Writer) error {
 	cfgPath := fs.String("config", defaultConfig(), "settings file")
 	debug := fs.Bool("debug", false, "verbose logs")
 	listen := fs.String("listen", "", "dashboard address, overriding the settings (like 127.0.0.1:7791)")
+	logFile := fs.String("log", "", "write logs to this file instead of the terminal (the Windows and macOS installers use it)")
 	if err := fs.Parse(args); err != nil {
 		return err
+	}
+	if *logFile != "" {
+		f, err := openLog(*logFile)
+		if err != nil {
+			return err
+		}
+		defer f.Close()
+		stderr, os.Stderr = f, f
+		stdlog.SetOutput(f)
 	}
 	level := slog.LevelInfo
 	if *debug {
@@ -294,4 +305,17 @@ func openBrowser(url string) {
 	if cmd.Start() == nil {
 		go cmd.Wait()
 	}
+}
+
+// openLog opens the log file for appending, starting it over once it
+// passes 10 MB so it never grows without end.
+func openLog(path string) (*os.File, error) {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return nil, err
+	}
+	flags := os.O_CREATE | os.O_WRONLY | os.O_APPEND
+	if fi, err := os.Stat(path); err == nil && fi.Size() > 10<<20 {
+		flags |= os.O_TRUNC
+	}
+	return os.OpenFile(path, flags, 0o644)
 }

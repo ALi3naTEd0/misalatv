@@ -101,8 +101,68 @@ jobs:
           path: dist/*.pkg
           retention-days: 3
 
+  # The Windows installer: Couchlog built without a console window, packed
+  # with Inno Setup, then installed, started and uninstalled on the runner.
+  winsetup:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: couchlog/go.mod
+          cache-dependency-path: couchlog/go.sum
+      - name: Build without a console
+        shell: bash
+        working-directory: couchlog
+        env:
+          CGO_ENABLED: "0"
+          TMDB_KEY: ${{ secrets.TMDB_API_KEY }}
+        run: |
+          if [ -z "$TMDB_KEY" ]; then echo "TMDB_API_KEY secret missing"; exit 1; fi
+          ver="${GITHUB_REF_NAME#v}"
+          case "$GITHUB_REF" in refs/tags/*) ;; *) ver="0.0.0-dryrun.${GITHUB_SHA::7}";; esac
+          echo "VER=$ver" >> "$GITHUB_ENV"
+          go build -trimpath -ldflags "-s -w -H windowsgui -X main.version=$ver -X github.com/ALi3naTEd0/couchlog/internal/identify.DefaultKey=$TMDB_KEY" \
+            -o ../dist/couchlog.exe ./cmd/couchlog
+      - name: Pack with Inno Setup
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
+          & $iscc /Q "/DAppVersion=$env:VER" "/DExe=$PWD\dist\couchlog.exe" "/DOut=$PWD\dist" packaging\windows\couchlog.iss
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Remove-Item dist\couchlog.exe
+          Get-ChildItem dist
+      - name: Install it and check it runs
+        shell: pwsh
+        run: |
+          $setup = (Get-ChildItem dist\*_windows_setup.exe).FullName
+          Start-Process $setup -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait
+          $exe = "$env:LOCALAPPDATA\Programs\Couchlog\couchlog.exe"
+          if (-not (Test-Path $exe)) { throw "not installed" }
+          $run = (Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Run).Couchlog
+          "Run key: $run"
+          if ($run -notlike "*couchlog.exe*server*") { throw "no start at sign-in" }
+          $ok = $false
+          foreach ($i in 1..30) { try { $s = Invoke-RestMethod http://127.0.0.1:7791/api/v1/status; $ok = $true; break } catch { Start-Sleep 1 } }
+          if (-not $ok) { Get-Content "$env:LOCALAPPDATA\Couchlog\Logs\couchlog.log" -ErrorAction SilentlyContinue; throw "dashboard did not answer" }
+          "version $($s.version), setup_needed $($s.setup_needed)"
+          if (-not $s.setup_needed) { throw "expected the setup screen" }
+          Get-Content "$env:LOCALAPPDATA\Couchlog\Logs\couchlog.log" -TotalCount 2
+          Start-Process "$env:LOCALAPPDATA\Programs\Couchlog\unins000.exe" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES' -Wait
+          Start-Sleep 3
+          if (Get-Process couchlog -ErrorAction SilentlyContinue) { throw "still running after uninstall" }
+          if (Test-Path $exe) { throw "still installed" }
+          if ((Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Run).Couchlog) { throw "Run key left behind" }
+          "uninstalled cleanly"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-setup
+          path: dist/*_windows_setup.exe
+          retention-days: 3
+
   release:
-    needs: [build, pkg]
+    needs: [build, pkg, winsetup]
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     steps:
