@@ -252,56 +252,6 @@ export interface ImportCount { source: string; movies: number; shows: number; ep
 export interface ImportJob { source: string; state: 'matching' | 'done' | 'failed'; titles: number; done: number; watched: number; ratings: number; missed?: string[]; missed_count: number; error?: string; finished?: string }
 export interface ImportState { job?: ImportJob; imports: ImportCount[] }
 
-export type AdLevel = 'effective' | 'partial' | 'tracking'
-/** One switch in the Ads screen. */
-export interface AdService {
-  key: string
-  name: string
-  level: AdLevel
-  note: string
-  on: boolean
-  /** Queries blocked and credited to this service since Couchlog started. */
-  blocked: number
-  /** Names in its list. */
-  names: number
-}
-export interface AdName { name: string; service: string; count: number }
-export interface AdClient { ip: string; device?: string; app?: string; queries: number; blocked: number; last: string }
-export interface AdEvent { at: string; name: string; service: string; client: string; device?: string; app?: string }
-export interface AdBox { id: number; name: string; state?: string; model?: string }
-/** What SmartTube is on one box, and what the latest release is. */
-export interface SmartTubeStatus {
-  installed: boolean
-  package?: string
-  version?: string
-  latest?: string
-  latest_name?: string
-  update?: boolean
-  abi?: string
-  asset?: string
-  size?: number
-  source: string
-  error?: string
-}
-export interface AdsStatus {
-  enabled: boolean
-  /** The address it answers on, "" when it is not listening. */
-  listening: string
-  /** Why it could not listen (usually port 53 without permission). */
-  error?: string
-  /** This computer's LAN address, the one to type into a TV. */
-  lan: string
-  since: string
-  queries: number
-  blocked: number
-  services: AdService[]
-  top: AdName[]
-  clients: AdClient[]
-  recent: AdEvent[]
-  /** Android TV boxes, where SmartTube removes YouTube's pre-rolls. */
-  boxes: AdBox[]
-}
-
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
   const r = await fetch(path, {
     method,
@@ -358,10 +308,6 @@ export const api = {
   unrate: (kind: string, tmdb: number) => call<void>('DELETE', `/api/v1/ratings/${kind}/${tmdb}`),
   setSetting: (key: string, value: string) => call<void>('PUT', `/api/v1/settings/${encodeURIComponent(key)}`, { value }),
   importState: () => get<ImportState>('/api/v1/import'),
-  ads: () => get<AdsStatus>('/api/v1/ads'),
-  setAds: (body: { enabled?: boolean; services?: string[] }) => call<AdsStatus>('PUT', '/api/v1/ads', body),
-  smarttube: (id: number) => get<SmartTubeStatus>(`/api/v1/ads/smarttube/${id}`),
-  installSmarttube: (id: number) => call<SmartTubeStatus>('POST', `/api/v1/ads/smarttube/${id}`),
   startImport: async (file: File) => {
     const fd = new FormData()
     fd.append('file', file)

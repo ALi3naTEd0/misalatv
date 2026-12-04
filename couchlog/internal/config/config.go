@@ -37,19 +37,6 @@ type Plex struct {
 	ImportDays int    `toml:"import_days"` // look-back on the first import
 }
 
-// Ads is the ad blocker: a DNS sinkhole for the TVs, with a switch per
-// streaming service. The TVs must use this computer as their DNS (the
-// dashboard shows the address); Couchlog answers the ad names itself and
-// forwards the rest.
-type Ads struct {
-	Enabled  bool     `toml:"enabled"`         // blocking on; false = the sinkhole only forwards
-	Listen   string   `toml:"listen"`          // "" = :53 (the LAN address)
-	Upstream []string `toml:"upstream"`        // DNS servers for everything else; empty = this computer's
-	Services []string `toml:"services"`        // service keys that are on ("tubi", "youtube", ...)
-	Extra    []string `toml:"extra,omitempty"` // more names to block
-	Allow    []string `toml:"allow,omitempty"` // names never blocked
-}
-
 // Config is the whole file.
 type Config struct {
 	DB       string   `toml:"db"` // Couchlog's database; "" = the default
@@ -96,8 +83,6 @@ type Config struct {
 	// localhost, IP addresses, this computer's name and Tailscale's
 	// *.ts.net (like "couchlog.home.lan"); see server.hostGuard.
 	AllowedHosts []string `toml:"allowed_hosts"`
-	// Ads is the DNS ad blocker for the TVs; nil = never set up.
-	Ads *Ads `toml:"ads"`
 
 	// Dir is the settings file's folder (not saved): Couchlog's own
 	// sign-ins live in its tokens folder.

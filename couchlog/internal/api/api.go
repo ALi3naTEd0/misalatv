@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/ALi3naTEd0/couchlog/internal/sink"
 	"log/slog"
 	"net/http"
 	"sort"
@@ -16,11 +17,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/ALi3naTEd0/couchlog/internal/blocker"
 	"github.com/ALi3naTEd0/couchlog/internal/identify"
 	"github.com/ALi3naTEd0/couchlog/internal/model"
-	"github.com/ALi3naTEd0/couchlog/internal/sink"
-	"github.com/ALi3naTEd0/couchlog/internal/smarttube"
 	"github.com/ALi3naTEd0/couchlog/internal/store"
 )
 
@@ -74,16 +72,6 @@ type API struct {
 	// none. Their ratings are read for For you; yours go to them only when
 	// you turn it on in Settings.
 	Raters func() []sink.Rater
-
-	// The dashboard's own ad blocker: the DNS sinkhole the Ads screen drives.
-	Ads     *blocker.Server
-	AdsSave func(blocker.Config) error
-	// SmartTube reads and installs SmartTube on an Android TV box, by the
-	// device's id, to remove YouTube's pre-rolls.
-	SmartTube        func(ctx context.Context, id int64) (smarttube.Status, error)
-	SmartTubeInstall func(ctx context.Context, id int64) (smarttube.Status, error)
-	// AdsBoxes lists the Android TV boxes where SmartTube can go.
-	AdsBoxes func() []AdBox
 
 	fy  forYouCache
 	rc  ratingsCache
@@ -141,10 +129,6 @@ func (a *API) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/ratings", a.ratings)
 	mux.HandleFunc("PUT /api/v1/ratings/{kind}/{tmdb}", a.rate)
 	mux.HandleFunc("DELETE /api/v1/ratings/{kind}/{tmdb}", a.unrate)
-	mux.HandleFunc("GET /api/v1/ads", a.adsStatus)
-	mux.HandleFunc("PUT /api/v1/ads", a.setAds)
-	mux.HandleFunc("GET /api/v1/ads/smarttube/{id}", a.smartTubeStatus)
-	mux.HandleFunc("POST /api/v1/ads/smarttube/{id}", a.installSmartTube)
 	mux.HandleFunc("GET /api/v1/import", a.importState)
 	mux.HandleFunc("POST /api/v1/import", a.startImport)
 	mux.HandleFunc("DELETE /api/v1/import/{source}", a.removeImport)

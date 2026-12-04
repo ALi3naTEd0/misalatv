@@ -3,8 +3,8 @@
 import { api, type RatingView, type Session, type Status } from './api'
 import { syncClock } from './clock.svelte'
 
-export type Route = 'home' | 'history' | 'list' | 'where' | 'insights' | 'recap' | 'services' | 'ads' | 'about' | 'setup'
-const ROUTES: Route[] = ['home', 'history', 'list', 'where', 'insights', 'recap', 'services', 'ads', 'about', 'setup']
+export type Route = 'home' | 'history' | 'list' | 'where' | 'insights' | 'recap' | 'services' | 'about' | 'setup'
+const ROUTES: Route[] = ['home', 'history', 'list', 'where', 'insights', 'recap', 'services', 'about', 'setup']
 
 function parse(): Route {
   const r = location.hash.replace(/^#\/?/, '') as Route

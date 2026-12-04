@@ -17,7 +17,6 @@ import (
 	"time"
 
 	"github.com/ALi3naTEd0/couchlog/internal/api"
-	"github.com/ALi3naTEd0/couchlog/internal/blocker"
 	"github.com/ALi3naTEd0/couchlog/internal/config"
 	"github.com/ALi3naTEd0/couchlog/internal/deliver"
 	"github.com/ALi3naTEd0/couchlog/internal/discover"
@@ -71,12 +70,6 @@ type Server struct {
 	pv         primeState   // the Prime Video session and what it last said
 	signIns    signIns      // Trakt / Simkl sign-ins from the dashboard
 	discord    *presence.Runner
-	// ads is the DNS ad blocker for the TVs; it starts with the server and
-	// the dashboard can turn it on and off without a restart.
-	ads *blocker.Server
-	// SmartTube installs on the boxes, one at a time per box.
-	stMu   sync.Mutex
-	stBusy map[int64]bool
 	// Restart makes Run return so the command starts again with the saved
 	// settings (the setup assistant); nil = changes wait for a restart.
 	Restart func()
@@ -101,8 +94,6 @@ func New(cfg *config.Config, st *store.Store, log *slog.Logger) *Server {
 	} else {
 		log.Warn("no TMDB key (COUCHLOG_TMDB_KEY): sessions are recorded but not identified")
 	}
-	s.ads = blocker.New(adsConfig(cfg.Ads), log.With("part", "ads"))
-	s.ads.Attr = s.adContext
 	return s
 }
 
@@ -148,13 +139,6 @@ func (s *Server) Run(ctx context.Context) error {
 	devices := append([]config.Device(nil), s.Config.Devices...)
 	s.mu.Unlock()
 	go s.fillAccounts(ctx)
-	if s.ads != nil {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			s.ads.Run(ctx)
-		}()
-	}
 	if len(devices) > 0 {
 		go s.learnModels(ctx)
 	}
@@ -1049,9 +1033,6 @@ func (s *Server) serveHTTP(ctx context.Context, wg *sync.WaitGroup, addr string)
 	}
 	a := &api.API{Store: s.Store, Ident: s.Ident, Version: s.Version, Sinks: s.Config.Sinks, ReadOnly: s.Config.ReadOnly,
 		Presence: s.Config.Presence, Log: s.Log.With("part", "api")}
-	a.Ads, a.AdsSave = s.ads, s.SaveAds
-	a.AdsBoxes = s.AdBoxes
-	a.SmartTube, a.SmartTubeInstall = s.SmartTubeStatus, s.SmartTubeInstall
 	a.Devices = api.DeviceHooks{States: s.DeviceStates, Scan: s.Scan, Add: s.AddDevice,
 		ConnectNetflix: s.ConnectNetflix, NetflixStatus: s.NetflixStatus,
 		ConnectPrime: s.ConnectPrime, PrimeStatus: s.PrimeStatus, ConfirmPrime: s.ConfirmPrimeProfile,
