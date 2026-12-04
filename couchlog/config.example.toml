@@ -5,6 +5,8 @@
 language = "es-MX"            # TMDB language; also gives your country ("MX") unless region is set
 region = ""                   # ISO country for "where does this stream"; "" = from language, else the time zone
 listen = ""                   # "" = 127.0.0.1:7791 (this computer only); "off" = no dashboard
+# allowed_hosts = ["couchlog.home.lan"]  # more names the dashboard answers to, besides localhost,
+#                                          # IP addresses, this computer's name and Tailscale *.ts.net
 sinks = ["trakt", "simkl"]    # where identified titles go; [] = only record
 live = []                     # of those, which follow playback live (scrobble, "watching now"); the rest get each title at the end
 watched_percent = 80          # how much of the runtime counts as watched: 80 (Trakt, Simkl), 85 or 90 (Plex)

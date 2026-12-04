@@ -7,6 +7,7 @@
   let q = $state('')
   let results = $state<Result[]>([])
   let searching = $state(false)
+  let searchError = $state('')
   let picked = $state<Result>()
   let where = $state<WhereTo>()
   let error = $state('')
@@ -26,8 +27,8 @@
     searching = true
     try {
       const r = await api.search(text.trim())
-      if (my === seq) results = r.slice(0, 12)
-    } catch { if (my === seq) results = [] }
+      if (my === seq) { results = r.slice(0, 12); searchError = '' }
+    } catch (e) { if (my === seq) { results = []; searchError = (e as Error).message } }
     if (my === seq) searching = false
   }
   $effect(() => { const text = q; clearTimeout(timer); timer = setTimeout(() => search(text), 300) })
@@ -104,6 +105,10 @@
         </button>
       {/each}
     </div>
+  {:else if searchError && /tmdb key/i.test(searchError)}
+    <p class="empty">Searching needs a TMDB key: add one in <a href="#/setup">Settings</a> (it is free).</p>
+  {:else if searchError && q.trim().length >= 2}
+    <p class="empty">Could not search: {searchError}</p>
   {:else if q.trim().length >= 2 && !searching}
     <p class="empty">Nothing found.</p>
   {/if}

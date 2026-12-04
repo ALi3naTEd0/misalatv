@@ -6,7 +6,9 @@
   import { toast } from './store.svelte'
 
   const CURRENCIES = [['MXN', 'Mexican peso'], ['USD', 'US dollar'], ['EUR', 'Euro'], ['COP', 'Colombian peso'],
-    ['ARS', 'Argentine peso'], ['CLP', 'Chilean peso'], ['BRL', 'Brazilian real'], ['GBP', 'Pound sterling'], ['CAD', 'Canadian dollar']]
+    ['ARS', 'Argentine peso'], ['CLP', 'Chilean peso'], ['BRL', 'Brazilian real'], ['GBP', 'Pound sterling'], ['CAD', 'Canadian dollar'],
+    ['PEN', 'Peruvian sol'], ['AUD', 'Australian dollar'], ['INR', 'Indian rupee'], ['JPY', 'Japanese yen'], ['CHF', 'Swiss franc'],
+    ['SEK', 'Swedish krona'], ['NOK', 'Norwegian krone'], ['DKK', 'Danish krone'], ['PLN', 'Polish złoty']]
 
   let data = $state<Services>()
   let drafts = $state<Record<string, { price: string; currency: string; period: string; open?: boolean }>>({})

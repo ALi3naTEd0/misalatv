@@ -1085,7 +1085,7 @@ func (s *Server) serveHTTP(ctx context.Context, wg *sync.WaitGroup, addr string)
 	mux := http.NewServeMux()
 	mux.Handle("/api/", a.Handler())
 	mux.Handle("/", web.Handler())
-	hs := &http.Server{Handler: mux, ReadHeaderTimeout: 10 * time.Second}
+	hs := &http.Server{Handler: guard(mux, s.Config.AllowedHosts), ReadHeaderTimeout: 10 * time.Second}
 	s.Log.Info("dashboard", "url", "http://"+ln.Addr().String()+"/")
 	wg.Add(2)
 	go func() {

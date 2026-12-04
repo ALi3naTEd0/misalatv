@@ -137,7 +137,11 @@ func (a *API) computeInsights(ctx context.Context, days int) (*Insights, error) 
 	if err != nil {
 		return nil, err
 	}
-	cur, err := a.Store.Setting(ctx, store.LocalUserID, "currency", "MXN")
+	region := ""
+	if a.Ident != nil {
+		region = a.Ident.Region
+	}
+	cur, err := a.Store.Setting(ctx, store.LocalUserID, "currency", currencyOf(region))
 	if err != nil {
 		return nil, err
 	}
@@ -465,4 +469,46 @@ func (a *API) upNext(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeJSON(w, out)
+}
+
+// currencyOf is a country's currency, for prices before you pick one;
+// USD where it is not known.
+func currencyOf(region string) string {
+	switch region {
+	case "MX":
+		return "MXN"
+	case "CA":
+		return "CAD"
+	case "GB":
+		return "GBP"
+	case "BR":
+		return "BRL"
+	case "AR":
+		return "ARS"
+	case "CO":
+		return "COP"
+	case "CL":
+		return "CLP"
+	case "PE":
+		return "PEN"
+	case "AU":
+		return "AUD"
+	case "IN":
+		return "INR"
+	case "JP":
+		return "JPY"
+	case "CH":
+		return "CHF"
+	case "SE":
+		return "SEK"
+	case "NO":
+		return "NOK"
+	case "DK":
+		return "DKK"
+	case "PL":
+		return "PLN"
+	case "DE", "FR", "ES", "IT", "NL", "BE", "AT", "PT", "IE", "FI", "GR", "LU", "SK", "SI", "EE", "LV", "LT", "CY", "MT", "HR":
+		return "EUR"
+	}
+	return "USD"
 }

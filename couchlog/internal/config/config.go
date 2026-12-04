@@ -79,6 +79,10 @@ type Config struct {
 	// Listen is where the dashboard and its API are served; "" =
 	// 127.0.0.1:7791 (this computer only), "off" = not served.
 	Listen string `toml:"listen"`
+	// AllowedHosts are more names the dashboard answers to, besides
+	// localhost, IP addresses, this computer's name and Tailscale's
+	// *.ts.net (like "couchlog.home.lan"); see server.hostGuard.
+	AllowedHosts []string `toml:"allowed_hosts"`
 
 	// Dir is the settings file's folder (not saved): Couchlog's own
 	// sign-ins live in its tokens folder.
