@@ -1,51 +1,67 @@
 # Couchlog
 
-Your own TV watch history. Couchlog listens to an **LG webOS TV**, an **Android TV / Google TV box** and **Plex**, records every viewing in a local database, works out what was playing, and sends it to **Trakt** and **Simkl** by external ID. It also shows what you watch as your **Discord** status.
+**Your own TV watch history, and where to watch anything, in every country.**
 
-Why: streaming apps on TVs rarely say *what* is playing (webOS never does; on Android TV some apps publish a title, Netflix doesn't), HBO Max keeps no watch history, and scrobblers miss things or match the wrong title. Couchlog keeps your own record, so nothing is lost and corrections are easy.
+Couchlog listens to your **LG webOS TV**, your **Android TV / Google TV box** and **Plex**, works out what you watched (even from apps that never say, like Netflix and Prime Video), keeps it in a local database, and sends it to **Trakt** and **Simkl** by ID. It runs on your computer, with a dashboard in the browser. Nothing goes to a Couchlog server, because there isn't one.
 
-It is one Go binary with the dashboard built in (Svelte, served on `127.0.0.1:7791`, installable as a PWA).
+> **Beta.** It works every day on the author's setup. Expect rough edges, and please [open an issue](https://github.com/ALi3naTEd0/tv-discord-presence/issues) when something is off.
+
+## What you get
+
+- **Where to watch, every country at once.** Search any movie or show and see every service that streams it, free or to rent or buy, country by country, with the services you have marked. If it streams in another country, a VPN gets you there. Works from the first minute, without a TV.
+- **A history that doesn't miss things.** Every viewing on the TV is recorded, even when the app doesn't say what is playing (webOS never does; Netflix and Prime Video don't). Couchlog reads your Netflix activity and Prime Video watch history to name the exact episode, uses the episode **name** over the app's number, and asks you only when it isn't sure.
+- **Trakt and Simkl, done right.** Sent by ID, at the end or live ("watching now"), once you watched enough of it (80 %, 85 % or 90 %). Pauses and reconnects count once. Hide a session that wasn't you ("Not mine") and it comes back out of Trakt and Simkl, progress included.
+- **Your list.** One list from your Trakt, Simkl and Plex watchlists plus Couchlog's own, telling you what is on your services now and what **just arrived** on one.
+- **For you.** Suggestions from what you finished (and what you gave up on), only from services you have.
+- **What it costs.** Hours per service and what each hour really costs you, with services shared with you counted as yours at no cost.
+- **Now playing** with real quality from the box (4K, HDR / Dolby Vision, Atmos), an "ends at" clock, up next, insights, CSV and Letterboxd export, and your **Discord** status showing what you watch.
 
 | Source | How | What it knows |
 |---|---|---|
 | LG webOS TV | SSAP over the LAN | app, playing/paused |
-| Android TV / Google TV box | ADB over the LAN | app, playing/paused, real position, resolution, codec, HDR and audio format (Dolby Digital+, Atmos…), title when the app publishes it |
-| Plex | library database + HTTP | exact title and IDs, live position |
+| Android TV / Google TV box | ADB over the LAN | app, playing/paused, real position, resolution, codec, HDR and audio format, the title when the app publishes it |
+| Plex | its own API | exact title and IDs, live position |
 | Netflix (optional) | your account's viewing activity | the exact episode |
-
-## What it does
-
-- **Identifies by itself** when it can: the title the app publishes, Netflix's activity, an alias you taught it, the episode **name** (trusted over the app's number), a title that is unique on that app's catalog in your country (TMDB watch providers), or the next episode of what you are watching. Otherwise the dashboard asks you, with TMDB + IMDb search or a pasted link.
-- **Sends** identified viewings to Trakt and Simkl, each in one of two ways: **at the end** (once the session ends and you watched enough of it) or **live** (scrobble: your profile shows "watching now" while it plays, from the box and Plex, and the end-of-session check makes sure it reached your history once). What counts as watched is yours to choose: 80 % (Trakt's and Simkl's rule), 85 % or 90 % (Plex's). Pieces of one viewing (pauses, reconnects) count once. Corrections take the wrong entry back out.
-- **Dashboard:** now playing with quality ("4K UHD · HEVC · Dolby Vision", audio format; from Plex also channels and bitrate), percent watched, an "ends at" clock and a Share button (X, Bluesky, Threads, WhatsApp, Telegram, Facebook, copy), up next, history with filters and CSV / Letterboxd export, insights (hours, services and what they cost you), service profiles, and **Settings**, which finds TVs and boxes on your network and connects **Trakt, Simkl and Plex with a code** (like a TV app: type it on the service's page or scan the QR; no passwords, no tokens to look for, no files to edit). An open dashboard reloads itself after an update.
-- **Discord:** "Watching HBO Max", then the real title, episode and poster once known, through Couchlog's own Discord application.
-- **Devices follow their own address:** if the TV or the box gets a new IP (DHCP, a router change), Couchlog finds it again by its serial / UUID and saves the new address.
+| Prime Video (optional) | your account's watch history | the exact title and episode |
 
 ## Install
 
-You need [Go](https://go.dev/dl/) 1.26 or newer. The dashboard is already built into the repo, so Node is only needed to change it.
+Download the archive for your system from the [latest release](https://github.com/ALi3naTEd0/tv-discord-presence/releases), unpack it and run:
+
+```bash
+./couchlog server
+```
+
+Then open <http://127.0.0.1:7791>. The first run opens a setup assistant: language and country, your TVs (it finds them on your network), Plex, Netflix, Prime Video, Trakt and Simkl. Every step is optional and saves as you go. Release builds have everything built in: no API keys, no tokens to copy, no files to edit.
+
+**Keep it running on Linux:**
+
+```bash
+install -m 755 couchlog ~/.local/bin/couchlog
+mkdir -p ~/.config/systemd/user && cp couchlog.service ~/.config/systemd/user/
+systemctl --user enable --now couchlog
+```
+
+On macOS and Windows, leave `couchlog server` running in a terminal for now; a proper background service is planned. Netflix and Prime Video sign in through a window of Chrome, Edge, Brave or Chromium, so one of them must be installed for those two.
+
+The dashboard is for this computer only (`127.0.0.1`). To open it from your phone, put it behind [Tailscale](https://tailscale.com) (`tailscale serve`) rather than opening it to the network: it has no password.
+
+**From source:** you need [Go](https://go.dev/dl/) 1.26+ (the dashboard is already built into the repo, so Node is only needed to change it), plus a free [TMDB API key](https://www.themoviedb.org/settings/api), which Settings asks for:
 
 ```bash
 git clone https://github.com/ALi3naTEd0/tv-discord-presence.git
 cd tv-discord-presence/couchlog
 go build -o ~/.local/bin/couchlog ./cmd/couchlog
-couchlog server
 ```
 
-The first run opens <http://127.0.0.1:7791> on a setup assistant (later **Settings** in the menu): language and country, your TVs (it finds them on the network), Plex, Netflix, and Trakt / Simkl. Each step saves as you go and Couchlog restarts by itself to use it. The settings land in `~/.config/couchlog/config.toml` (secrets in the `.env` next to it); [`config.example.toml`](couchlog/config.example.toml) documents every key. To keep it running on Linux:
-
-```bash
-cp ../systemd/couchlog.service ~/.config/systemd/user/
-systemctl --user enable --now couchlog
-```
-
-Packages (GoReleaser, Docker, AUR) are planned.
+Settings land in `~/.config/couchlog/config.toml` (secrets in the `.env` next to it); [`config.example.toml`](couchlog/config.example.toml) documents every key.
 
 ### Accounts and keys
 
 - **Trakt, Simkl, Plex:** Settings → **Connect** shows a code; type it on trakt.tv/activate, simkl.com/pin or plex.tv/link (or scan the QR) and allow Couchlog. Couchlog's own apps are built in (their client IDs are public), Trakt and Simkl tokens renew themselves, and **Sign out** forgets them. On a computer without a screen: `couchlog connect trakt|simkl`. Couchlog's sign-ins live in `~/.config/couchlog/tokens/` (mode 600).
   Until you connect, Couchlog still uses what an older setup had: the token of [trakt-scrobbler](https://github.com/iamkroot/trakt-scrobbler) (renewed by running `trakts auth`) and a Simkl `token.json` + `SIMKL_CLIENT_ID`.
 - **TMDB:** Couchlog's own key is built into release builds, so you never see it. A build of your own needs `COUCHLOG_TMDB_KEY` (environment or one of the `env_files`); Settings asks for it only then.
+- **Netflix and Prime Video:** optional. You sign in yourself in a browser window Couchlog opens, and Couchlog keeps that session to read your own viewing history every few minutes while a session waits to be identified. Your password never reaches Couchlog. Reading your own account this way is not an official API: if Netflix or Amazon change their pages it can stop working until Couchlog is updated.
 - **Plex** without Connect: `COUCHLOG_PLEX_TOKEN`, or "Use a token instead" in Settings.
 
 Secrets never go in `config.toml`, so it can be shared.
@@ -64,6 +80,7 @@ Secrets never go in `config.toml`, so it can be shared.
 
 ```
 couchlog server [-listen addr]    listen to the TVs, import Plex, serve the dashboard
+couchlog version                  which Couchlog this is
 couchlog connect netflix          sign in to Netflix in Couchlog's own window
 couchlog connect trakt|simkl      sign in with a code, like Connect in Settings
 couchlog check [-days 7]          what Trakt and Simkl already have (read-only)

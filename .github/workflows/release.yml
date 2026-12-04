@@ -1,0 +1,73 @@
+name: release
+
+# A tag like v0.1.0-beta.1 builds Couchlog for Linux, macOS and Windows with
+# Couchlog's own TMDB key inside (from the TMDB_API_KEY secret, so nobody
+# installing it needs one) and publishes the archives as a GitHub release.
+# A tag with a "-" (beta, rc) is marked as a pre-release.
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - { goos: linux, goarch: amd64 }
+          - { goos: linux, goarch: arm64 }
+          - { goos: darwin, goarch: amd64 }
+          - { goos: darwin, goarch: arm64 }
+          - { goos: windows, goarch: amd64 }
+    defaults:
+      run:
+        working-directory: couchlog
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: couchlog/go.mod
+          cache-dependency-path: couchlog/go.sum
+      - name: Build
+        env:
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+          CGO_ENABLED: "0"
+          TMDB_KEY: ${{ secrets.TMDB_API_KEY }}
+        run: |
+          if [ -z "$TMDB_KEY" ]; then echo "TMDB_API_KEY secret missing: a release without it cannot identify anything"; exit 1; fi
+          ver="${GITHUB_REF_NAME#v}"
+          name="couchlog_${ver}_${GOOS}_${GOARCH}"
+          ext=""; [ "$GOOS" = windows ] && ext=".exe"
+          mkdir -p "dist/$name"
+          go build -trimpath -ldflags "-s -w -X main.version=$ver -X github.com/ALi3naTEd0/couchlog/internal/identify.DefaultKey=$TMDB_KEY" \
+            -o "dist/$name/couchlog$ext" ./cmd/couchlog
+          cp ../LICENSE ../README.md config.example.toml "dist/$name/"
+          if [ "$GOOS" = linux ]; then cp ../systemd/couchlog.service "dist/$name/"; fi
+          cd dist
+          if [ "$GOOS" = windows ]; then zip -qr "$name.zip" "$name"; else tar czf "$name.tar.gz" "$name"; fi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.goos }}-${{ matrix.goarch }}
+          path: couchlog/dist/*.*z*
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Checksums
+        run: cd dist && sha256sum * > checksums.txt
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pre=""; case "$GITHUB_REF_NAME" in *-*) pre="--prerelease";; esac
+          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "Couchlog ${GITHUB_REF_NAME#v}" --generate-notes $pre
