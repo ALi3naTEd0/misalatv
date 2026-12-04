@@ -60,8 +60,49 @@ jobs:
           path: couchlog/dist/*.*z*
           retention-days: 3
 
-  release:
+  # The macOS installer: one .pkg with a universal binary that starts
+  # Couchlog at login. Built from the two darwin builds above, then
+  # installed and started for real on the runner before it is published.
+  pkg:
     needs: build
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: darwin-*
+          path: dist
+          merge-multiple: true
+      - name: Build the .pkg
+        run: |
+          ver="${GITHUB_REF_NAME#v}"
+          case "$GITHUB_REF" in refs/tags/*) ;; *) ver="0.0.0-dryrun.${GITHUB_SHA::7}";; esac
+          cd dist
+          for a in arm64 amd64; do tar xzf couchlog_${ver}_darwin_${a}.tar.gz; done
+          ../packaging/macos/build-pkg.sh "$ver" "couchlog_${ver}_darwin_arm64/couchlog" "couchlog_${ver}_darwin_amd64/couchlog" "couchlog_${ver}_macos.pkg"
+      - name: Install it and check it runs
+        run: |
+          pkg=$(ls dist/*.pkg)
+          sudo installer -pkg "$pkg" -target /
+          lipo -archs /usr/local/bin/couchlog
+          /usr/local/bin/couchlog version
+          for i in $(seq 1 30); do curl -fs http://127.0.0.1:7791/api/v1/status && break; sleep 1; done
+          echo
+          launchctl print "gui/$(id -u)/io.github.ali3nated0.couchlog" | grep -E "state|pid" | head -3
+          curl -fs http://127.0.0.1:7791/api/v1/status | grep -q '"setup_needed":true'
+          sudo couchlog-uninstall
+          test ! -e /usr/local/bin/couchlog
+          ! curl -fs http://127.0.0.1:7791/api/v1/status
+      - if: failure()
+        run: cat ~/Library/Logs/Couchlog/couchlog.log || true
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos-pkg
+          path: dist/*.pkg
+          retention-days: 3
+
+  release:
+    needs: [build, pkg]
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     steps:

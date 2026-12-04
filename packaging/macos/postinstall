@@ -1,0 +1,54 @@
+#!/bin/sh
+# Runs as root after the package is installed: start Couchlog for the user
+# who is signed in, as a LaunchAgent in their session (so it can open the
+# browser window that signs in to Netflix and Prime Video, and reach
+# Discord), and open the dashboard. Installing again restarts it on the
+# new version; settings and history are kept.
+label=io.github.ali3nated0.couchlog
+
+user=$(stat -f %Su /dev/console)
+case "$user" in
+  ""|root|loginwindow)
+    echo "Couchlog installed, but nobody is signed in to start it for: open the installer again once signed in."
+    exit 0 ;;
+esac
+uid=$(id -u "$user")
+home=$(dscl . -read "/Users/$user" NFSHomeDirectory | awk '{print $2}')
+agents="$home/Library/LaunchAgents"
+logs="$home/Library/Logs/Couchlog"
+plist="$agents/$label.plist"
+
+mkdir -p "$agents" "$logs"
+cat > "$plist" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>$label</string>
+  <key>ProgramArguments</key>
+  <array><string>/usr/local/bin/couchlog</string><string>server</string></array>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>
+  <key>ThrottleInterval</key><integer>10</integer>
+  <key>LimitLoadToSessionType</key><string>Aqua</string>
+  <key>StandardOutPath</key><string>$logs/couchlog.log</string>
+  <key>StandardErrorPath</key><string>$logs/couchlog.log</string>
+</dict>
+</plist>
+EOF
+chown "$user" "$agents" "$plist"
+chown -R "$user" "$logs"
+
+launchctl bootout "gui/$uid/$label" 2>/dev/null
+launchctl bootstrap "gui/$uid" "$plist"
+
+# open the dashboard once it answers (first run: the setup screen)
+i=0
+while [ $i -lt 30 ]; do
+  if curl -fs -o /dev/null http://127.0.0.1:7791/api/v1/status; then
+    launchctl asuser "$uid" sudo -u "$user" open http://127.0.0.1:7791/
+    break
+  fi
+  sleep 1; i=$((i + 1))
+done
+exit 0
