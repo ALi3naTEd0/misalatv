@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -110,10 +111,10 @@ func TestNotHistory(t *testing.T) {
 	}
 }
 
-type fakeCat struct{ searches int }
+type fakeCat struct{ searches atomic.Int32 } // Match runs 4 workers
 
 func (f *fakeCat) Search(_ context.Context, q string) ([]identify.Title, error) {
-	f.searches++
+	f.searches.Add(1)
 	switch q {
 	case "Heat":
 		return []identify.Title{{Kind: identify.Movie, TMDB: 949, Title: "Fuego contra fuego", OriginalTitle: "Heat", Year: 1995},
@@ -142,8 +143,8 @@ func TestMatch(t *testing.T) {
 		{Kind: "movie", Title: "Nope Nothing", Year: 2001, Watched: true},
 	}}
 	res := Match(context.Background(), cat, p, now, nil)
-	if cat.searches != 3 {
-		t.Errorf("each title is looked up once: %d searches", cat.searches)
+	if cat.searches.Load() != 3 {
+		t.Errorf("each title is looked up once: %d searches", cat.searches.Load())
 	}
 	if len(res.Watched) != 2 || res.Watched[0].TMDB != 949 || res.Watched[1].TMDB != 348 {
 		t.Fatalf("watched %+v", res.Watched)
