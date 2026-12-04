@@ -111,6 +111,13 @@ func (c *TMDB) getIn(ctx context.Context, lang, path string, params url.Values, 
 	}
 	resp, err := hc.Do(req)
 	if err != nil {
+		// The request's URL carries the key (api_key=): a network error
+		// quotes it, and it would end up in the log and in reports people
+		// paste in issues.
+		var ue *url.Error
+		if errors.As(err, &ue) {
+			ue.URL = base + path
+		}
 		return fmt.Errorf("identify: TMDB %s: %w", path, err)
 	}
 	defer resp.Body.Close()
