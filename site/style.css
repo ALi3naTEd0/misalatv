@@ -57,10 +57,8 @@ h1 { font-size: clamp(42px, 6vw, 72px); font-weight: 700; }
 .hero-demo { position: relative; min-height: 470px; }
 .tv { position: absolute; top: 0; right: 0; width: 88%; }
 .screen { aspect-ratio: 16 / 9; border-radius: 14px; border: 10px solid #1a1c22; background: #000; overflow: hidden; position: relative; box-shadow: 0 40px 80px -30px rgba(0,0,0,0.8); }
-.scene { position: absolute; inset: 0; background: linear-gradient(160deg, #0f3b52, #0a1a2b 40%, #1d2a3a 60%, #c47a3a 100%); animation: drift 14s ease-in-out infinite alternate; }
-.scene::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 38%; background: repeating-linear-gradient(180deg, rgba(255,255,255,0.05) 0 3px, transparent 3px 9px); animation: waves 6s linear infinite; }
-@keyframes drift { to { filter: hue-rotate(-18deg) brightness(1.15); transform: scale(1.06); } }
-@keyframes waves { to { background-position: 0 90px; } }
+.scene { position: absolute; inset: -4%; background: linear-gradient(180deg, rgba(0,0,0,.05) 40%, rgba(0,0,0,.65)), url('https://image.tmdb.org/t/p/w780/j4FVUW27sMiqk2OTPMtlZ8W4bZS.jpg') center / cover no-repeat, #0f1a24; animation: drift 14s ease-in-out infinite alternate; }
+@keyframes drift { to { transform: scale(1.06); } }
 .scene-title { position: absolute; left: 22px; bottom: 34px; font-family: var(--display); font-weight: 700; font-size: 22px; text-shadow: 0 2px 10px rgba(0,0,0,0.6); }
 .scene-title small { display: block; font-size: 13px; font-weight: 500; opacity: 0.8; }
 .scene-bar { position: absolute; left: 22px; right: 22px; bottom: 18px; height: 4px; border-radius: 2px; background: rgba(255,255,255,0.25); }
@@ -91,14 +89,16 @@ h1 { font-size: clamp(42px, 6vw, 72px); font-weight: 700; }
 
 .poster { flex: 0 0 auto; width: 46px; height: 68px; border-radius: 8px; position: relative; overflow: hidden; }
 .poster.tall { width: 100%; height: auto; aspect-ratio: 2 / 3; border-radius: 12px; }
+/* real posters (TMDB), on a dark base while they load */
+.poster { background: #1a1d23 center / cover no-repeat; }
+.p1 { background-image: url('https://image.tmdb.org/t/p/w342/uOOtwVbSr4QDjAGIifLDwpb2Pdl.jpg'); }
+.p2 { background-image: url('https://image.tmdb.org/t/p/w342/6izwz7rsy95ARzTR3poZ8H6c5pp.jpg'); }
+.p3 { background-image: url('https://image.tmdb.org/t/p/w342/c15BtJxCXMrISLVmysdsnZUPQft.jpg'); }
+.p4 { background-image: url('https://image.tmdb.org/t/p/w342/kf1Jb1c2JAOqjuzA3H4oDM263uB.jpg'); }
+.p5 { background-image: url('https://image.tmdb.org/t/p/w342/gajva2L0rPYkEWjzgFlBXCAVBE5.jpg'); }
+.p6 { background-image: url('https://image.tmdb.org/t/p/w342/in1R2dDc421JxsoRWaIIAqVI2KE.jpg'); }
+.p7 { background-image: url('https://image.tmdb.org/t/p/w342/k3waqVXSnvCZWfJYNtdamTgTtTA.jpg'); }
 .poster::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 50%, rgba(0,0,0,0.45)); }
-.p1 { background: linear-gradient(160deg, #0f3b52, #c47a3a); }
-.p2 { background: linear-gradient(160deg, #3a5a2a, #e8d27a); }
-.p3 { background: linear-gradient(160deg, #111, #3b4ca8 70%, #f06a8a); }
-.p4 { background: linear-gradient(160deg, #5a1e1e, #d9a066); }
-.p5 { background: linear-gradient(160deg, #263b2f, #a7c957); }
-.p6 { background: linear-gradient(160deg, #0b2545, #13315c 50%, #8da9c4); }
-.p7 { background: linear-gradient(160deg, #3d1a4a, #2dd4bf); }
 
 /* works with */
 .works { padding-top: 8px; padding-bottom: 40px; text-align: center; }
@@ -153,7 +153,7 @@ h1 { font-size: clamp(42px, 6vw, 72px); font-weight: 700; }
 .wrow .flags { margin-left: auto; font-size: 15px; letter-spacing: 2px; }
 .wrow .flags em { font-style: normal; font-size: 12px; color: var(--muted); letter-spacing: 0; margin-left: 4px; }
 .sq { width: 26px; height: 26px; border-radius: 7px; flex: none; }
-.sq.hbo { background: linear-gradient(135deg, #5b21b6, #8b5cf6); } .sq.nf { background: #e50914; } .sq.mubi { background: #1f3dff; } .sq.tubi { background: #ffd400; }
+.sq.hbo { background: linear-gradient(135deg, #5b21b6, #8b5cf6); } .sq.nf { background: #e50914; } .sq.prime { background: #1ab7ea; } .sq.osn { background: linear-gradient(135deg, #1c1c1c, #c8102e); }
 
 .foryou { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
 .fy { display: flex; flex-direction: column; gap: 6px; position: relative; }

@@ -12,8 +12,8 @@ const io = new IntersectionObserver((entries) => {
 }, { threshold: 0.18 })
 document.querySelectorAll('.reveal').forEach((el) => io.observe(el))
 
-// the hero: 31:12 of 52:00, ticking; past 80 % it is sent
-const total = 52 * 60
+// the hero: 31:12 of 46:00, ticking; past 80 % it is sent
+const total = 46 * 60
 let at = 31 * 60 + 12
 const bar = document.getElementById('hero-progress')
 const clock = document.getElementById('hero-time')
