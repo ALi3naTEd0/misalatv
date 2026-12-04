@@ -12,6 +12,7 @@ import (
 	"net"
 	"net/http"
 	"slices"
+	"sort"
 	"sync"
 	"time"
 
@@ -900,7 +901,20 @@ func (s *Server) IdentifyPrime(ctx context.Context, c *prime.Client) (n int, ask
 	if err != nil {
 		return n, true, err
 	}
-	for _, p := range prime.Match(pending, viewed, time.Now()) {
+	pairs := prime.Match(pending, viewed, time.Now())
+	if len(pairs) < len(pending) {
+		// some session found nothing: say what the history's newest entries
+		// are, so "not identified" can be told apart from "not listed yet"
+		newest := append([]prime.Viewed(nil), viewed...)
+		sort.Slice(newest, func(i, j int) bool { return newest[i].Time.After(newest[j].Time) })
+		for i, v := range newest {
+			if i == 3 {
+				break
+			}
+			s.Log.Info("Prime Video history", "title", v.Title, "episode", v.EpisodeTitle, "kind", v.Kind, "watched", v.Time.Format(time.DateTime), "profile", v.Profile)
+		}
+	}
+	for _, p := range pairs {
 		var items []model.Item
 		for _, v := range p.Viewed {
 			it, err := prime.Resolve(ctx, s.Ident, v)
