@@ -137,7 +137,8 @@ jobs:
         shell: pwsh
         run: |
           $setup = (Get-ChildItem dist\*_windows_setup.exe).FullName
-          Start-Process $setup -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait
+          # -Wait would also wait for Couchlog itself, which the installer leaves running
+          (Start-Process $setup -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -PassThru).WaitForExit()
           $exe = "$env:LOCALAPPDATA\Programs\Couchlog\couchlog.exe"
           if (-not (Test-Path $exe)) { throw "not installed" }
           $run = (Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Run).Couchlog
@@ -149,8 +150,9 @@ jobs:
           "version $($s.version), setup_needed $($s.setup_needed)"
           if (-not $s.setup_needed) { throw "expected the setup screen" }
           Get-Content "$env:LOCALAPPDATA\Couchlog\Logs\couchlog.log" -TotalCount 2
-          Start-Process "$env:LOCALAPPDATA\Programs\Couchlog\unins000.exe" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES' -Wait
-          Start-Sleep 3
+          (Start-Process "$env:LOCALAPPDATA\Programs\Couchlog\unins000.exe" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES' -PassThru).WaitForExit()
+          # the uninstaller relaunches itself from a temporary copy: give it time
+          foreach ($i in 1..20) { if (-not (Test-Path $exe) -and -not (Get-Process couchlog -ErrorAction SilentlyContinue)) { break }; Start-Sleep 1 }
           if (Get-Process couchlog -ErrorAction SilentlyContinue) { throw "still running after uninstall" }
           if (Test-Path $exe) { throw "still installed" }
           if ((Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Run).Couchlog) { throw "Run key left behind" }
