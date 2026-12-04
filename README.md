@@ -114,6 +114,10 @@ NEW and LOST fail until you look and accept them (`-accept`). TMDB's answers are
 
 Couchlog began as two Python services, `tvpresence` (devices + Discord) and `tvhistory` (the dashboard). The Go version replaced them on 2026-11-27. The Python code is kept at the [`python-final`](https://github.com/ALi3naTEd0/tv-discord-presence/tree/python-final) tag.
 
+## Credits
+
+Titles, posters and episodes come from [TMDB](https://www.themoviedb.org/); where titles stream comes from [JustWatch](https://www.justwatch.com/), through TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.
+
 ## License
 
 [MIT](LICENSE)
