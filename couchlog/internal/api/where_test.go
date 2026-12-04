@@ -14,18 +14,24 @@ func TestWhereTo(t *testing.T) {
 		"GB": {Offers: []identify.Offer{{Provider: 337, Name: "Disney Plus", How: "stream"}, {Provider: 300, Name: "Pluto TV", How: "ads"}}},
 		"CA": {Offers: []identify.Offer{{Provider: 337, Name: "Disney Plus", How: "stream"}}},
 		"JP": {Offers: []identify.Offer{{Provider: 9, Name: "Amazon Prime Video", How: "stream"}}},
-		"DE": {Offers: []identify.Offer{{Provider: 119, Name: "Amazon Prime Video", How: "stream"}}},
+		"DE": {Offers: []identify.Offer{{Provider: 119, Name: "Amazon Prime Video", How: "stream"}, {Provider: 2100, Name: "Amazon Prime Video with Ads", How: "stream"}, {Provider: 1825, Name: "HBO Max Amazon Channel", How: "stream"}}},
 	}
 	w := whereTo(got, "MX", map[int]bool{15: true, 9: true})
-	if len(w.Rows) != 5 || w.Rows[0].Name != "Amazon Prime Video" || !w.Rows[0].Yours || len(w.Rows[0].Stream) != 2 || w.Rows[1].Name != "Hulu" || w.Rows[2].Name != "Disney Plus" {
+	if len(w.Rows) != 7 || w.Rows[0].Name != "Amazon Prime Video" || !w.Rows[0].Yours || len(w.Rows[0].Stream) != 2 || w.Rows[2].Name != "Hulu" || w.Rows[3].Name != "Disney Plus" {
 		t.Fatalf("%+v", w.Rows)
 	}
-	if d := w.Rows[2].Stream; len(d) != 2 || d[0] != "CA" || d[1] != "GB" {
+	if d := w.Rows[3].Stream; len(d) != 2 || d[0] != "CA" || d[1] != "GB" {
 		t.Errorf("disney %v", d)
 	}
 	for _, r := range w.Rows {
 		if r.Name == "Amazon Video" && (len(r.Buy) != 1 || len(r.Stream) != 0) {
 			t.Errorf("amazon %+v", r)
+		}
+		if r.Name == "Amazon Prime Video with Ads" && !r.Yours {
+			t.Errorf("a Prime plan is not yours: %+v", r)
+		}
+		if r.Name == "HBO Max Amazon Channel" && r.Yours {
+			t.Errorf("a channel inside Prime counts as yours: %+v", r)
 		}
 		if r.Name == "Pluto TV" && len(r.Free) != 1 {
 			t.Errorf("pluto %+v", r)

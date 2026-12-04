@@ -77,7 +77,7 @@ func whereTo(got map[string]identify.Where, region string, mine map[int]bool) Wh
 				row = &WhereRow{Provider: o.Provider, Name: o.Name, Logo: o.Logo}
 				rows[o.Name] = row
 			}
-			row.Yours = row.Yours || mine[o.Provider]
+			row.Yours = row.Yours || mine[o.Provider] || hasAny(mine, identify.ProvidersOf(identify.ServiceOfProvider(o.Name)))
 			how := o.How
 			switch how {
 			case "ads":
@@ -121,4 +121,13 @@ func whereTo(got map[string]identify.Where, region string, mine map[int]bool) Wh
 		return a.Name < b.Name
 	})
 	return out
+}
+
+func hasAny(set map[int]bool, ids []int) bool {
+	for _, id := range ids {
+		if set[id] {
+			return true
+		}
+	}
+	return false
 }

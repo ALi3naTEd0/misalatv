@@ -501,6 +501,12 @@ func (c *TMDB) Find(ctx context.Context, id, source string) ([]Title, error) {
 	return out, nil
 }
 
+type provider struct {
+	ID   int    `json:"provider_id"`
+	Name string `json:"provider_name"`
+	Logo string `json:"logo_path"`
+}
+
 // Providers says where a title streams, by country (ISO 3166-1, "MX"):
 // the TMDB ids of services that have it in their subscription, free, or
 // free with ads (TMDB's data comes from JustWatch). Rentals and purchases
@@ -508,15 +514,9 @@ func (c *TMDB) Find(ctx context.Context, id, source string) ([]Title, error) {
 func (c *TMDB) Providers(ctx context.Context, k Kind, id int) (map[string][]int, error) {
 	var r struct {
 		Results map[string]struct {
-			Flatrate []struct {
-				ID int `json:"provider_id"`
-			} `json:"flatrate"`
-			Free []struct {
-				ID int `json:"provider_id"`
-			} `json:"free"`
-			Ads []struct {
-				ID int `json:"provider_id"`
-			} `json:"ads"`
+			Flatrate []provider `json:"flatrate"`
+			Free     []provider `json:"free"`
+			Ads      []provider `json:"ads"`
 		} `json:"results"`
 	}
 	if err := c.get(ctx, fmt.Sprintf("/%s/%d/watch/providers", k, id), nil, &r); err != nil {
@@ -524,14 +524,12 @@ func (c *TMDB) Providers(ctx context.Context, k Kind, id int) (map[string][]int,
 	}
 	out := map[string][]int{}
 	for region, v := range r.Results {
-		for _, p := range v.Flatrate {
-			out[region] = append(out[region], p.ID)
-		}
-		for _, p := range v.Free {
-			out[region] = append(out[region], p.ID)
-		}
-		for _, p := range v.Ads {
-			out[region] = append(out[region], p.ID)
+		for _, g := range [][]provider{v.Flatrate, v.Free, v.Ads} {
+			for _, p := range g {
+				out[region] = append(out[region], p.ID)
+				// a plan TMDB gave its own id counts as the service
+				out[region] = append(out[region], ProvidersOf(ServiceOfProvider(p.Name))...)
+			}
 		}
 	}
 	return out, nil
@@ -560,11 +558,7 @@ type AvailabilityCatalog interface {
 // Availability is Providers with everything: names and logos, and rentals
 // and purchases too, by country.
 func (c *TMDB) Availability(ctx context.Context, k Kind, id int) (map[string]Where, error) {
-	type prov struct {
-		ID   int    `json:"provider_id"`
-		Name string `json:"provider_name"`
-		Logo string `json:"logo_path"`
-	}
+	type prov = provider
 	var r struct {
 		Results map[string]struct {
 			Link     string `json:"link"`

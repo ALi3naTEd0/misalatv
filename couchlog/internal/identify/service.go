@@ -52,6 +52,49 @@ func ProvidersOf(appID string) []int {
 	return nil
 }
 
+// brands are the names TMDB gives each service. TMDB adds a provider id
+// for every new plan ("Amazon Prime Video with Ads" is 2100, "Netflix
+// Standard with Ads" 1796), so a fixed list of ids falls behind: a name
+// that is the brand alone, or the brand and a plan, is that service.
+// Channels sold inside another service ("HBO Max Amazon Channel"), stores
+// ("Apple TV Store") and other companies' bundles ("HBO Max on U-Next",
+// "Disney+ Hotstar") are not: they are not what you pay for.
+var brands = map[string][]string{
+	"netflix":     {"netflix"},
+	"prime":       {"amazon prime video", "prime video"},
+	"hbo":         {"hbo max", "max"},
+	"disney":      {"disney plus", "disney+"},
+	"appletv":     {"apple tv", "apple tv plus", "apple tv+"},
+	"paramount":   {"paramount plus", "paramount+"},
+	"crunchyroll": {"crunchyroll"},
+	"mubi":        {"mubi"},
+	"vix":         {"vix"},
+	"pluto":       {"pluto tv"},
+	"tubi":        {"tubi", "tubi tv"},
+	"peacock":     {"peacock"},
+	"hulu":        {"hulu"},
+	"starz":       {"starz"},
+}
+
+var plans = []string{"", " with ads", " standard with ads", " basic with ads", " premium", " premium plus",
+	" plus", " kids", " essential", " with showtime"}
+
+// ServiceOfProvider is the service a TMDB provider name is one of the
+// plans of ("prime" for "Amazon Prime Video with Ads"), or "".
+func ServiceOfProvider(name string) string {
+	n := strings.ToLower(strings.Join(strings.Fields(name), " "))
+	for key, names := range brands {
+		for _, b := range names {
+			for _, p := range plans {
+				if n == b+p {
+					return key
+				}
+			}
+		}
+	}
+	return ""
+}
+
 // onService finds the one title whose name shares the published title's
 // distinctive words and that streams on the app's own service in your
 // country. Apps publish localized names TMDB does not list (Disney+ says
