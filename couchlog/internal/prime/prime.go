@@ -51,6 +51,19 @@ type Saved struct {
 	LastRead  time.Time `json:"last_read,omitempty"`
 	WaitUntil time.Time `json:"wait_until,omitempty"`
 	Refusals  int       `json:"refusals,omitempty"`
+	// SignedOutAt is when Amazon signed this session out: a restart does
+	// not ask again with it (only connecting again does).
+	SignedOutAt time.Time `json:"signed_out_at,omitempty"`
+}
+
+// SetSignedOut records that Amazon signed the saved session out.
+func SetSignedOut(path string, at time.Time) {
+	s, err := LoadSaved(path)
+	if err != nil {
+		return
+	}
+	s.SignedOutAt = at
+	s.Save(path)
 }
 
 // SetWait records the wait after Amazon refused (or clears it), for the
@@ -315,7 +328,13 @@ type Client struct {
 	// what the last page said, so the dashboard need not ask Amazon
 	last   *page
 	lastAt time.Time
+	// inflight are the requests to Amazon under way: Couchlog waits for
+	// them before it stops (see fetch).
+	inflight sync.WaitGroup
 }
+
+// Wait returns when no request to Amazon is under way.
+func (c *Client) Wait() { c.inflight.Wait() }
 
 // MinGap is the least time between two reads of the history page: back-to-
 // back requests (the dashboard's status right after the loop's read) were
@@ -571,6 +590,15 @@ func (c *Client) fetch(ctx context.Context, path string, follow bool) ([]byte, e
 	if err != nil {
 		return nil, err
 	}
+	// A request once sent is never cut off, not even when Couchlog stops:
+	// Amazon may renew the session's tokens in its answer, and a stop that
+	// dropped the answer would leave the saved session with tokens Amazon
+	// has replaced; using them signs the session out (it did, after a burst
+	// of restarts, on 2026-12-02 and 2026-12-03). The client's timeout
+	// still bounds it, and Couchlog waits for it (Wait) before it exits.
+	c.inflight.Add(1)
+	defer c.inflight.Done()
+	ctx = context.WithoutCancel(ctx)
 	req, err := http.NewRequestWithContext(ctx, "GET", c.base()+path, nil)
 	if err != nil {
 		return nil, err
@@ -590,9 +618,10 @@ func (c *Client) fetch(ctx context.Context, path string, follow bool) ([]byte, e
 		}
 	}
 	resp, err := hc.Do(req)
-	// Whatever Amazon answered, the tokens it renewed (or deleted) are saved:
-	// going on after a restart with ones it replaced signs the session out.
-	defer c.keepSession()
+	// Whatever Amazon answered, the tokens it renewed (or deleted) are saved
+	// right away, before the body is read: going on after a restart with
+	// ones it replaced signs the session out.
+	c.keepSession()
 	if err != nil {
 		return nil, fmt.Errorf("prime: %w", err)
 	}

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Session } from './api'
+  import { api, type Session } from './api'
   import { clock } from './clock.svelte'
   import { clockTime, current, episodeLine, moment, time, titleOf } from './format'
   import { slugFor } from './logos'
@@ -32,7 +32,16 @@
   const netflix = $derived(!!session && /netflix/i.test(session.app.id))
   const prime = $derived(!!session && /amazon|prime/i.test(session.app.id))
   const waiting = $derived(!!session && !it && session.open && !session.live)
-  const waitKind = $derived(!waiting ? '' : netflix ? 'netflix' : prime ? 'prime' : session?.hint?.title ? (waitedSecs < 90 ? 'lookup' : 'unsure') : 'silent')
+  // a Prime session Couchlog cannot read says so, instead of "wait"
+  let primeOut = $state('')
+  $effect(() => {
+    if (!waiting || !prime) { primeOut = ''; return }
+    const check = () => api.prime().then(p => { primeOut = p.saved && !p.works ? (p.error || 'Amazon signed this session out') : '' }).catch(() => {})
+    check()
+    const t = setInterval(check, 120000) // the status may ask Amazon (paced): not often
+    return () => clearInterval(t)
+  })
+  const waitKind = $derived(!waiting ? '' : netflix ? 'netflix' : prime ? (primeOut ? 'primeout' : 'prime') : session?.hint?.title ? (waitedSecs < 90 ? 'lookup' : 'unsure') : 'silent')
 </script>
 
 <section class="hero" aria-label="Now playing" style:--poster={it?.poster ? `url("${it.poster}")` : 'none'}>
@@ -78,6 +87,8 @@
             {#if waitKind === 'netflix' || waitKind === 'lookup'}<div class="ibar"><span></span></div>{/if}
             <p>
               {#if waitKind === 'netflix'}Netflix does not say on the TV what plays: Couchlog reads it from your Netflix activity, which Netflix fills in a few minutes after you start (usually 2–6 min).
+              {:else if waitKind === 'primeout' && /signed/i.test(primeOut)}Amazon signed Couchlog out of Prime Video, so it cannot read what plays. <a href="#/setup">Connect Prime Video again</a> in Settings: this, and anything else from this week, gets identified then.
+              {:else if waitKind === 'primeout'}{primeOut}.
               {:else if waitKind === 'prime'}Prime Video does not say on the TV what plays: Couchlog reads it from your Prime Video watch history, which Prime fills in a few minutes after you start. It reads one profile's history: if this never shows, check in Settings that it is the profile used on the TV.
               {:else if waitKind === 'lookup'}Looking up “{session.hint?.title}”{session.hint?.subtitle ? ` · ${session.hint.subtitle}` : ''}.
               {:else if waitKind === 'unsure'}Couchlog is not sure what “{session.hint?.title}” is: pick it and it goes as usual.

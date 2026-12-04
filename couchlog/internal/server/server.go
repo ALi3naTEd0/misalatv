@@ -261,6 +261,14 @@ func (s *Server) Run(ctx context.Context) error {
 		}
 	}
 	wg.Wait()
+	// a request to Amazon under way (the dashboard's status may have sent
+	// one) ends before Couchlog does: see prime.Client.fetch
+	s.pv.mu.Lock()
+	pc := s.pv.client
+	s.pv.mu.Unlock()
+	if pc != nil {
+		pc.Wait()
+	}
 	return nil
 }
 
@@ -787,6 +795,9 @@ func (s *Server) primeClient() *prime.Client {
 		// a session without one).
 		s.pv.connected, s.pv.err, s.pv.checked = saved.ConnectedAt, nil, time.Time{}
 		s.pv.waitUntil, s.pv.refusals = saved.WaitUntil, saved.Refusals
+		if saved.SignedOutAt.After(saved.ConnectedAt) {
+			s.pv.err = prime.ErrSignedOut // a restart does not ask with it again
+		}
 	}
 	return s.pv.client
 }
@@ -813,6 +824,8 @@ func (s *Server) primeNote(err error) {
 	defer s.pv.mu.Unlock()
 	s.pv.err = err
 	switch {
+	case errors.Is(err, prime.ErrSignedOut):
+		prime.SetSignedOut(prime.SessionPath(s.DataDir), time.Now())
 	case errors.Is(err, prime.ErrRefused):
 		s.pv.refusals++
 		wait := time.Duration(min(s.pv.refusals, 3)) * 10 * time.Minute

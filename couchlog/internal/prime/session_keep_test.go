@@ -108,3 +108,41 @@ func TestConnectKeepsTheTokenOfItsCheck(t *testing.T) {
 		t.Error("changed the browser's map")
 	}
 }
+
+// Couchlog stopping while Amazon answers must not lose the token it
+// renewed: the request goes on to its end, the token is saved, and Wait
+// returns only then.
+func TestAStopDoesNotCutARequestOff(t *testing.T) {
+	answering := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		close(answering)
+		time.Sleep(300 * time.Millisecond)
+		http.SetCookie(w, &http.Cookie{Name: "session-token", Value: "new", Path: "/"})
+		http.Error(w, "busy", http.StatusServiceUnavailable)
+	}))
+	defer srv.Close()
+	path := savedSession(t)
+	s, _ := LoadSaved(path)
+	s.Cookies["session-token"] = "old"
+	s.Save(path)
+	c := &Client{BaseURL: srv.URL, Cookies: SessionCookies(path), SessionPath: path}
+	ctx, stop := context.WithCancel(context.Background())
+	go func() { <-answering; stop() }()
+	go c.History(ctx)
+	<-answering
+	time.Sleep(20 * time.Millisecond)
+	c.Wait()
+	if s, _ = LoadSaved(path); s.Cookies["session-token"] != "new" {
+		t.Errorf("a stop lost the renewed token: %q", s.Cookies["session-token"])
+	}
+}
+
+// A sign-out is kept with the session, for the next run.
+func TestSignedOutIsKept(t *testing.T) {
+	path := savedSession(t)
+	at := time.Now()
+	SetSignedOut(path, at)
+	if s, _ := LoadSaved(path); !s.SignedOutAt.Equal(at.Round(0)) && s.SignedOutAt.Sub(at).Abs() > time.Millisecond {
+		t.Errorf("%v", s.SignedOutAt)
+	}
+}
