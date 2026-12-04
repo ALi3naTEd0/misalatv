@@ -53,7 +53,7 @@ type Server struct {
 
 	mu        sync.Mutex
 	models    map[string]string // a TV's model by its host, as the network says it
-	plex      *plex.Client // set by Run when Plex is configured
+	plex      *plex.Client      // set by Run when Plex is configured
 	plexNow   plexNow
 	splitDone map[string]bool // Netflix splits already made (session/entry)
 	nfTried   map[int64]int   // closed Netflix sessions already looked up by bookmark
@@ -371,6 +371,7 @@ func (s *Server) follow(ctx context.Context, name string, src source.Source, tr 
 	// session+title already sent to Auto, again every 10 minutes of
 	// position: what was watched rules out titles shorter than that
 	tried := map[string]bool{}
+	var retryAt time.Time // after a failed lookup (TMDB slow or down)
 	for o := range obs {
 		sess, err := tr.Observe(ctx, o)
 		if err != nil {
@@ -385,9 +386,13 @@ func (s *Server) follow(ctx context.Context, name string, src source.Source, tr 
 				mark = *sess.Position / (10 * time.Minute)
 			}
 			key := fmt.Sprintf("%d\x00%s\x00%d", sess.ID, sess.Hint.Title, mark)
-			if !tried[key] {
+			if !tried[key] && time.Now().After(retryAt) {
 				tried[key] = true
-				s.autoIdentify(ctx, sess)
+				if err := s.autoIdentify(ctx, sess); err != nil && ctx.Err() == nil {
+					// a timeout is not an answer: ask again in half a minute
+					delete(tried, key)
+					retryAt = time.Now().Add(30 * time.Second)
+				}
 			}
 		}
 	}
@@ -395,26 +400,31 @@ func (s *Server) follow(ctx context.Context, name string, src source.Source, tr 
 
 // autoIdentify identifies a session from what its device published, when
 // identify.Auto is sure. A session that already has items is left alone.
-func (s *Server) autoIdentify(ctx context.Context, sess *model.Session) {
+// The error is a failed lookup, worth trying again; "no sure match" is nil.
+func (s *Server) autoIdentify(ctx context.Context, sess *model.Session) error {
 	items, err := s.Store.Items(ctx, sess.ID)
-	if err != nil || len(items) > 0 {
-		return
+	if err != nil {
+		return err
+	}
+	if len(items) > 0 {
+		return nil
 	}
 	it, how, err := s.Ident.Auto(ctx, sess.UserID, sess)
 	if err != nil {
 		s.Log.Warn("identify", "session", sess.ID, "title", sess.Hint.Title, "err", err)
-		return
+		return err
 	}
 	if it == nil {
-		return
+		return nil
 	}
 	sinks := s.Config.Sinks
 	it.Guessed = how.Guessed() // a guessed episode waits for you to confirm it before going anywhere
 	if err := s.Store.Identify(ctx, sess.ID, []model.Item{*it}, sinks, time.Now()); err != nil {
 		s.Log.Error("identify", "session", sess.ID, "err", err)
-		return
+		return err
 	}
 	s.Log.Info("identified", "session", sess.ID, "title", it.Title, "season", it.Season, "episode", it.Episode, "by", how)
+	return nil
 }
 
 // retryIdentifyLoop tries automatic identification again on the last three
@@ -442,7 +452,7 @@ func (s *Server) retryIdentifyLoop(ctx context.Context) {
 				continue
 			}
 			tried[key] = time.Now()
-			s.autoIdentify(ctx, sess)
+			_ = s.autoIdentify(ctx, sess)
 		}
 	}
 }
