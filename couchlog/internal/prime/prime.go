@@ -196,8 +196,8 @@ var errNotSignedIn = errors.New("prime: not signed in")
 // window newer than Couchlog's session is left alone.
 func handBack(ctx context.Context, bin, profileDir, sessionPath string) {
 	saved, err := LoadSaved(sessionPath)
-	if err != nil {
-		return
+	if err != nil || saved.SignedOutAt.After(saved.ConnectedAt) {
+		return // nothing, or a session Amazon signed out: the window's own may still work
 	}
 	var newest time.Time
 	if times, err := chromium.CookieTimes(profileDir, "primevideo.com"); err == nil {
@@ -275,13 +275,31 @@ func newSaved(cookies map[string]string, c *Client, old *Saved, picked bool, now
 // x-main*-av. Chrome keeps a cookie's creation time when it is overwritten,
 // so on 2026-12-03 a sign-in renewed at-main-av without a new creation time
 // and only x-main-av showed it.
+// signedInPage says whether a page the window shows means it is signed in:
+// a Prime Video page, not Amazon's sign-in or its checks on the way.
+func signedInPage(raw string) bool {
+	u, err := url.Parse(raw)
+	if err != nil || !(u.Host == "primevideo.com" || strings.HasSuffix(u.Host, ".primevideo.com")) {
+		return false
+	}
+	p := strings.ToLower(u.Path)
+	return !strings.Contains(p, "/ap/") && !strings.Contains(p, "signin") && !strings.Contains(p, "/auth/")
+}
+
 func signInCookie(name string) bool {
 	return strings.HasSuffix(name, "-av") && (strings.HasPrefix(name, "at-") || strings.HasPrefix(name, "x-main"))
 }
 
-// signedIn closes the channel when the profile's cookie store shows a
-// sign-in made after start. Chrome writes cookies to disk in batches
-// (about every 30 s), so this can lag the sign-in a little.
+// signedIn closes the channel once the window is signed in: it shows a
+// Prime Video page that is not Amazon's sign-in (the window opens on the
+// watch history, which sends you to sign in first when you are not), or
+// the cookie store shows a sign-in made after start. The first covers a
+// window that is signed in from the start (the session Couchlog handed
+// back still worked for it, and there was no sign-in to see: it stayed
+// open on 2026-12-03); the second, a sign-in whose page has not reached
+// the history file yet. Chrome writes both to disk with a lag of seconds,
+// and keeps a cookie's Created when a sign-in overwrites it, so Updated
+// counts too.
 func signedIn(ctx context.Context, profileDir string, start time.Time, stop <-chan struct{}) <-chan struct{} {
 	done := make(chan struct{})
 	go func() {
@@ -295,12 +313,16 @@ func signedIn(ctx context.Context, profileDir string, start time.Time, stop <-ch
 				return
 			case <-tick.C:
 			}
+			if url, at, err := chromium.LastVisit(profileDir); err == nil && at.After(start) && signedInPage(url) {
+				close(done)
+				return
+			}
 			c, err := chromium.CookieTimes(profileDir, "primevideo.com")
 			if err != nil {
 				continue
 			}
 			for name, t := range c {
-				if signInCookie(name) && t.Created.After(start) {
+				if signInCookie(name) && (t.Created.After(start) || t.Updated.After(start)) {
 					close(done)
 					return
 				}

@@ -338,3 +338,39 @@ func copyFile(from, to string) error {
 	}
 	return out.Close()
 }
+
+// LastVisit is the newest page the profile's window went to, from a
+// snapshot of its own history (Chrome writes it with a lag of seconds).
+// Zero when there is none.
+func LastVisit(profileDir string) (url string, at time.Time, err error) {
+	src := filepath.Join(profileDir, "Default", "History")
+	if _, err := os.Stat(src); err != nil {
+		return "", time.Time{}, err
+	}
+	tmp, err := os.MkdirTemp("", "couchlog-history-")
+	if err != nil {
+		return "", time.Time{}, err
+	}
+	defer os.RemoveAll(tmp)
+	dst := filepath.Join(tmp, "History")
+	if err := copyFile(src, dst); err != nil {
+		return "", time.Time{}, err
+	}
+	if _, err := os.Stat(src + "-journal"); err == nil {
+		copyFile(src+"-journal", dst+"-journal")
+	}
+	db, err := sql.Open("sqlite", "file:"+filepath.ToSlash(dst))
+	if err != nil {
+		return "", time.Time{}, err
+	}
+	defer db.Close()
+	var us int64
+	err = db.QueryRow("SELECT u.url, v.visit_time FROM visits v JOIN urls u ON u.id = v.url ORDER BY v.visit_time DESC LIMIT 1").Scan(&url, &us)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", time.Time{}, nil
+	}
+	if err != nil {
+		return "", time.Time{}, err
+	}
+	return url, chromeTime(us), nil
+}

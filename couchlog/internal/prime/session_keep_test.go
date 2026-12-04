@@ -146,3 +146,22 @@ func TestSignedOutIsKept(t *testing.T) {
 		t.Errorf("%v", s.SignedOutAt)
 	}
 }
+
+// The window counts as signed in on any Prime Video page but Amazon's
+// sign-in and its checks.
+func TestSignedInPage(t *testing.T) {
+	for u, want := range map[string]bool{
+		"https://www.primevideo.com/settings/watch-history":              true,
+		"https://www.primevideo.com/region/na/storefront":                true,
+		"https://www.primevideo.com/ap/signin?openid.return_to=x":        false,
+		"https://www.amazon.com/ap/signin":                               false,
+		"https://www.primevideo.com/auth/return/ref=av_auth_ap?_t=x":     false,
+		"https://www.primevideo.com/region/na/ap/mfa?arb=x":              false,
+		"https://evil.example/primevideo.com/settings/watch-history":     false,
+		"https://www.primevideo.com.evil.example/settings/watch-history": false,
+	} {
+		if got := signedInPage(u); got != want {
+			t.Errorf("%s: %v", u, got)
+		}
+	}
+}
