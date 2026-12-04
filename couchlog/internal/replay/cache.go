@@ -97,6 +97,10 @@ func through[T any](c *Cache, ctx context.Context, k string, fetch func() (T, er
 // more names when Auto matches Korean text.
 func langs(ctx context.Context) string { return strings.Join(identify.HintLanguages(ctx), ",") }
 
+// Uncached is the catalog behind the cache, for lookups not worth keeping
+// (an import's thousands of titles).
+func (c *Cache) Uncached() identify.Catalog { return c.Inner }
+
 func (c *Cache) Search(ctx context.Context, q string) ([]identify.Title, error) {
 	return through(c, ctx, "search:"+langs(ctx)+":"+q, func() ([]identify.Title, error) { return c.Inner.Search(ctx, q) })
 }

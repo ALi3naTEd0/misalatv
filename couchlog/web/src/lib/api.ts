@@ -246,6 +246,12 @@ export interface Episode { number: number; name?: string; runtime_min?: number; 
 
 export interface IdentifyRequest { kind: 'movie' | 'tv'; tmdb: number; season?: number; episodes?: number[]; remember?: boolean }
 
+export interface RatingView { rating: number; source?: string }
+export interface Ratings { ratings: Record<string, RatingView>; send: string[]; can_send: string[] }
+export interface ImportCount { source: string; movies: number; shows: number; episodes: number; ratings: number }
+export interface ImportJob { source: string; state: 'matching' | 'done' | 'failed'; titles: number; done: number; watched: number; ratings: number; missed?: string[]; missed_count: number; error?: string; finished?: string }
+export interface ImportState { job?: ImportJob; imports: ImportCount[] }
+
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
   const r = await fetch(path, {
     method,
@@ -296,5 +302,19 @@ export const api = {
   prime: () => get<PrimeStatus>('/api/v1/prime'),
   connectPrime: (pick = false) => call<PrimeStatus>('POST', '/api/v1/prime/connect', { pick }),
   confirmPrime: () => call<PrimeStatus>('POST', '/api/v1/prime/confirm', {}),
+  ratings: () => get<Ratings>('/api/v1/ratings'),
+  rate: (kind: string, tmdb: number, rating: number, title: string, year?: number) =>
+    call<void>('PUT', `/api/v1/ratings/${kind}/${tmdb}`, { rating, title, year: year ?? 0 }),
+  unrate: (kind: string, tmdb: number) => call<void>('DELETE', `/api/v1/ratings/${kind}/${tmdb}`),
+  setSetting: (key: string, value: string) => call<void>('PUT', `/api/v1/settings/${encodeURIComponent(key)}`, { value }),
+  importState: () => get<ImportState>('/api/v1/import'),
+  startImport: async (file: File) => {
+    const fd = new FormData()
+    fd.append('file', file)
+    const r = await fetch('/api/v1/import', { method: 'POST', body: fd })
+    if (!r.ok) throw new Error((await r.text()).trim() || `import: ${r.status}`)
+    return r.json() as Promise<{ source: string; rows: number }>
+  },
+  removeImport: (source: string) => call<void>('DELETE', `/api/v1/import/${source}`),
   setProfile: (key: string, value: string) => call<void>('PUT', `/api/v1/settings/profile:${encodeURIComponent(key)}`, { value }),
 }

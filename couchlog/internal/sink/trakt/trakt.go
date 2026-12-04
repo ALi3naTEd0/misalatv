@@ -454,3 +454,64 @@ func (t *Trakt) Watchlist(ctx context.Context) ([]sink.Wanted, error) {
 	}
 	return out, nil
 }
+
+// Ratings implements sink.Rater: your Trakt ratings of films and shows.
+func (t *Trakt) Ratings(ctx context.Context) ([]sink.Rated, error) {
+	h, err := t.headers(ctx, true)
+	if err != nil {
+		return nil, err
+	}
+	var out []sink.Rated
+	for _, kind := range []string{"movies", "shows"} {
+		var list []struct {
+			Rating int `json:"rating"`
+			Movie  *struct {
+				Title string `json:"title"`
+				Year  int    `json:"year"`
+				IDs   ids    `json:"ids"`
+			} `json:"movie"`
+			Show *struct {
+				Title string `json:"title"`
+				Year  int    `json:"year"`
+				IDs   ids    `json:"ids"`
+			} `json:"show"`
+		}
+		if err := t.Do(ctx, "GET", t.base()+"/sync/ratings/"+kind, h, nil, &list, false); err != nil {
+			return nil, fmt.Errorf("trakt: reading your ratings: %w", err)
+		}
+		for _, x := range list {
+			if x.Rating < 1 || x.Rating > 10 {
+				continue
+			}
+			switch {
+			case x.Movie != nil && x.Movie.IDs.TMDB != 0:
+				out = append(out, sink.Rated{Kind: "movie", TMDB: x.Movie.IDs.TMDB, Rating: x.Rating, Title: x.Movie.Title, Year: x.Movie.Year})
+			case x.Show != nil && x.Show.IDs.TMDB != 0:
+				out = append(out, sink.Rated{Kind: "show", TMDB: x.Show.IDs.TMDB, Rating: x.Rating, Title: x.Show.Title, Year: x.Show.Year})
+			}
+		}
+	}
+	return out, nil
+}
+
+// Rate implements sink.Rater (POST /sync/ratings, /sync/ratings/remove).
+func (t *Trakt) Rate(ctx context.Context, kind string, tmdb, rating int) error {
+	h, err := t.headers(ctx, true)
+	if err != nil {
+		return err
+	}
+	entry := map[string]any{"ids": map[string]any{"tmdb": tmdb}}
+	path := "/sync/ratings/remove"
+	if rating > 0 {
+		entry["rating"] = rating
+		path = "/sync/ratings"
+	}
+	key := "movies"
+	if kind == "show" {
+		key = "shows"
+	}
+	if err := t.Do(ctx, "POST", t.base()+path, h, map[string]any{key: []any{entry}}, nil, true); err != nil {
+		return fmt.Errorf("trakt: rating: %w", err)
+	}
+	return nil
+}

@@ -1,6 +1,6 @@
 // App-wide state: where you are, and the data every screen shares, polled
 // from the API. Screens load their own extra data (insights, services).
-import { api, type Session, type Status } from './api'
+import { api, type RatingView, type Session, type Status } from './api'
 import { syncClock } from './clock.svelte'
 
 export type Route = 'home' | 'history' | 'list' | 'where' | 'insights' | 'recap' | 'services' | 'about' | 'setup'
@@ -19,6 +19,7 @@ export const app = $state({
   offline: false,
   identifying: undefined as Session | undefined, // the Identify dialog's session
   toast: '',
+  ratings: {} as Record<string, RatingView>, // "movie:603": your rating, 1–10
 })
 
 addEventListener('hashchange', () => { app.route = parse(); scrollTo(0, 0) })
@@ -75,4 +76,25 @@ export function sendProblems(list: Session[]) {
 /** Sessions whose episode is a guess from your progress, waiting for you to confirm it. */
 export function guesses(list: Session[]) {
   return list.filter(s => !s.hidden && s.items.some(it => it.guessed))
+}
+
+/** Your ratings, from Couchlog, imports, Trakt and Simkl. */
+export async function loadRatings() {
+  try { app.ratings = (await api.ratings()).ratings } catch { /* stars stay empty */ }
+}
+
+/** Rates a film or show (1–10, half stars); 0 removes your rating. */
+export async function rate(kind: 'movie' | 'show', tmdb: number, rating: number, title: string, year?: number) {
+  const key = `${kind}:${tmdb}`
+  const before = app.ratings[key]
+  if (rating > 0) app.ratings[key] = { rating }
+  else delete app.ratings[key]
+  try {
+    if (rating > 0) await api.rate(kind, tmdb, rating, title, year)
+    else await api.unrate(kind, tmdb)
+  } catch (e) {
+    if (before) app.ratings[key] = before
+    else delete app.ratings[key]
+    toast(`Not saved: ${(e as Error).message}`)
+  }
 }

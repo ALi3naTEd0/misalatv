@@ -369,7 +369,7 @@ func (a *API) putService(w http.ResponseWriter, r *http.Request) {
 }
 
 // settings the dashboard may change
-var settingKeys = map[string]bool{"currency": true}
+var settingKeys = map[string]bool{"currency": true, "rate:trakt": true, "rate:simkl": true}
 
 func (a *API) putSetting(w http.ResponseWriter, r *http.Request) {
 	key := r.PathValue("key")

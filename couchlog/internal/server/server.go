@@ -1044,6 +1044,15 @@ func (s *Server) serveHTTP(ctx context.Context, wg *sync.WaitGroup, addr string)
 	if len(s.Config.Sinks) > 0 {
 		sinks, _ := deliver.Sinks(s.Config) // their errors are logged where they send
 		a.ForgetPlayback = func(items []model.Item) { go s.forgetPlayback(sinks, items) }
+		a.Raters = func() []sink.Rater {
+			var out []sink.Rater
+			for _, sk := range sinks {
+				if r, ok := sk.(sink.Rater); ok {
+					out = append(out, r)
+				}
+			}
+			return out
+		}
 		a.Seen = func(ctx context.Context) map[string]bool {
 			out := map[string]bool{}
 			for _, sk := range sinks {

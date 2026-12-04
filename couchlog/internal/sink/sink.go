@@ -61,6 +61,23 @@ type Seer interface {
 	Seen(ctx context.Context) (map[string]bool, error)
 }
 
+// Rated is a rating of a film or show kept somewhere else, 1–10.
+type Rated struct {
+	Kind   string // movie | show
+	TMDB   int
+	Rating int
+	Title  string
+	Year   int
+}
+
+// Rater is a destination that keeps ratings of films and shows.
+type Rater interface {
+	Name() string
+	Ratings(ctx context.Context) ([]Rated, error)
+	// Rate sets a rating there; 0 removes it.
+	Rate(ctx context.Context, kind string, tmdb, rating int) error
+}
+
 // PlaybackForgetter is a destination that keeps where you stopped a title
 // ("continue watching") and can drop it: for a session that was not yours.
 type PlaybackForgetter interface {

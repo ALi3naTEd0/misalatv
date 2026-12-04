@@ -11,10 +11,10 @@
   import Services from './lib/Services.svelte'
   import About from './lib/About.svelte'
   import Setup from './lib/Setup.svelte'
-  import { app, go, loadHistory, loadNow, loadStatus } from './lib/store.svelte'
+  import { app, go, loadHistory, loadNow, loadRatings, loadStatus } from './lib/store.svelte'
 
   onMount(() => {
-    loadStatus(); loadNow(); loadHistory()
+    loadStatus(); loadNow(); loadHistory(); loadRatings()
     const timers = [setInterval(loadNow, 5000), setInterval(loadHistory, 30000), setInterval(loadStatus, 60000)]
     return () => timers.forEach(clearInterval)
   })

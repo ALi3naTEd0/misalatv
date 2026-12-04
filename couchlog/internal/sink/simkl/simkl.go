@@ -92,6 +92,7 @@ type listTitle struct {
 
 type listEntry struct {
 	Status        string     `json:"status"`
+	UserRating    int        `json:"user_rating"`
 	LastWatchedAt string     `json:"last_watched_at"`
 	Movie         *listTitle `json:"movie"`
 	Show          *listTitle `json:"show"`
@@ -434,4 +435,52 @@ func (s *Simkl) Watchlist(ctx context.Context) ([]sink.Wanted, error) {
 		}
 	}
 	return out, nil
+}
+
+// Ratings implements sink.Rater: the ratings in your Simkl lists.
+func (s *Simkl) Ratings(ctx context.Context) ([]sink.Rated, error) {
+	l, err := s.all(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var out []sink.Rated
+	add := func(kind string, t *listTitle, r int) {
+		if t != nil && r >= 1 && r <= 10 {
+			if id, _ := strconv.Atoi(str(t.IDs.TMDB)); id > 0 {
+				out = append(out, sink.Rated{Kind: kind, TMDB: id, Rating: r, Title: t.Title, Year: t.Year})
+			}
+		}
+	}
+	for _, x := range l.movies {
+		add("movie", x.Movie, x.UserRating)
+	}
+	for _, x := range l.shows {
+		add("show", x.Show, x.UserRating)
+	}
+	return out, nil
+}
+
+// Rate implements sink.Rater (POST /sync/ratings, /sync/ratings/remove).
+func (s *Simkl) Rate(ctx context.Context, kind string, tmdb, rating int) error {
+	h, err := s.auth(ctx)
+	if err != nil {
+		return err
+	}
+	entry := map[string]any{"ids": map[string]any{"tmdb": tmdb}}
+	path := "/sync/ratings/remove"
+	if rating > 0 {
+		entry["rating"] = rating
+		path = "/sync/ratings"
+	}
+	key := "movies"
+	if kind == "show" {
+		key = "shows"
+	}
+	if err := s.Do(ctx, "POST", s.url(path, nil), h, map[string]any{key: []any{entry}}, nil, true); err != nil {
+		return fmt.Errorf("simkl: rating: %w", err)
+	}
+	s.mu.Lock()
+	s.lists = nil
+	s.mu.Unlock()
+	return nil
 }

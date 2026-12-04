@@ -187,3 +187,44 @@ func TestRecap(t *testing.T) {
 		t.Fatalf("%+v %+v %+v", rc, rc.BusiestDay, rc.Month)
 	}
 }
+
+func TestMergeSeeds(t *testing.T) {
+	now := time.Date(2026, 12, 3, 0, 0, 0, 0, time.UTC)
+	own := []seed{{kind: identify.Movie, tmdb: 1, title: "Mine", weight: 1}}
+	seen := map[string]bool{}
+	imported := []store.Watched{
+		{Source: "letterboxd", Kind: "movie", TMDB: 2, Title: "Imported", WatchedAt: now.AddDate(0, -1, 0)},
+		{Source: "tvtime", Kind: "show", TMDB: 3, Season: 1, Episode: 1, Title: "Show"},
+		{Source: "tvtime", Kind: "show", TMDB: 3, Season: 1, Episode: 2, Title: "Show"},
+	}
+	rated := map[string]RatingView{
+		"movie:1": {Rating: 2, Source: ""}, // watched here, disliked
+		"movie:4": {Rating: 10, Source: "trakt", Title: "Rated only"},
+		"movie:5": {Rating: 9, Source: "trakt"}, // no title: cannot say "because"
+	}
+	out := mergeSeeds(own, imported, rated, seen, now)
+	w := map[int]float64{}
+	for _, s := range out {
+		w[s.tmdb] = s.weight
+	}
+	if w[1] >= 0 {
+		t.Errorf("a low rating pulls a title you finished down: %v", w[1])
+	}
+	if w[2] <= 0.5 || w[2] >= 0.7 {
+		t.Errorf("an imported film a month old: %v", w[2])
+	}
+	if w[3] <= 0 || w[3] >= 0.4 {
+		t.Errorf("a show seen a year ago (no date): %v", w[3])
+	}
+	if w[4] != 0.4 {
+		t.Errorf("a title only rated 10: %v", w[4])
+	}
+	if _, ok := w[5]; ok {
+		t.Error("a rating without a title is no reason to give")
+	}
+	for _, k := range []string{"movie:2", "show:3", "movie:4"} {
+		if !seen[k] {
+			t.Errorf("%s should count as seen", k)
+		}
+	}
+}

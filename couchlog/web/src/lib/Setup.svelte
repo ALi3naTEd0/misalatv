@@ -2,6 +2,7 @@
   import { onMount } from 'svelte'
   import { api, type FoundDevice, type NetflixStatus, type PrimeStatus, type SetupChange, type SetupState } from './api'
   import Logo from './Logo.svelte'
+  import ImportPanel from './ImportPanel.svelte'
   import SignInDialog from './SignInDialog.svelte'
   import { app, go, loadStatus, toast } from './store.svelte'
 
@@ -433,6 +434,8 @@
       <div class="row"><button class="ghost" onclick={() => go('services')}>Set prices →</button></div>
     </div>
   </section>
+
+  <ImportPanel />
 
   {#if signingIn}
     <SignInDialog service={signingIn.key} name={signingIn.name} onclose={(ok) => signedIn(signingIn?.name ?? '', ok)} />

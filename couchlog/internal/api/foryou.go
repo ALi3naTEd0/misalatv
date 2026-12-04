@@ -141,6 +141,15 @@ func (a *API) computeForYou(ctx context.Context, fresh bool) ([]ForYou, error) {
 		return nil, err
 	}
 	seeds, seen := seedsOf(ps, a.now())
+	imported, err := a.Store.AllWatched(ctx, store.LocalUserID)
+	if err != nil {
+		return nil, err
+	}
+	rated, err := a.allRatings(ctx)
+	if err != nil {
+		return nil, err
+	}
+	seeds = topSeeds(mergeSeeds(seeds, imported, rated, seen, a.now()))
 	if a.Seen != nil {
 		for k := range a.Seen(ctx) { // Trakt, Simkl: everything before Couchlog
 			seen[k] = true
@@ -376,14 +385,118 @@ func seedsOf(ps []played, now time.Time) ([]seed, map[string]bool) {
 		a.weight = w
 		out = append(out, a.seed)
 	}
+	return out, seen
+}
+
+// topSeeds keeps the titles that say most about your taste.
+func topSeeds(out []seed) []seed {
 	sort.Slice(out, func(i, j int) bool {
 		if math.Abs(out[i].weight) != math.Abs(out[j].weight) {
 			return math.Abs(out[i].weight) > math.Abs(out[j].weight)
+		}
+		if out[i].kind != out[j].kind {
+			return out[i].kind < out[j].kind
 		}
 		return out[i].tmdb < out[j].tmdb
 	})
 	if len(out) > forYouSeeds {
 		out = out[:forYouSeeds]
 	}
-	return out, seen
+	return out
+}
+
+// importedAge is how old a viewing counts when the app did not say when.
+const importedAge = 365 * 24 * time.Hour
+
+// mergeSeeds adds what you watched elsewhere (imports) and your ratings to
+// the seeds from Couchlog's own history, and marks imports as seen.
+//
+// An imported film counts as a like a bit weaker than one finished here
+// (apps log what you finished, but not how much you liked it); a show by
+// its episodes, as here. A rating turns the weight: 10 makes it count half
+// again as much, 5 or less pulls down what is like it, 1 fully against. A
+// title you only rated (on Trakt, Simkl, an import) counts like something
+// watched a while ago.
+func mergeSeeds(seeds []seed, imported []store.Watched, rated map[string]RatingView, seen map[string]bool, now time.Time) []seed {
+	by := map[string]int{} // index in seeds
+	for i, s := range seeds {
+		by[fmt.Sprintf("%s:%d", kindName(s.kind), s.tmdb)] = i
+	}
+	type acc struct {
+		s        seed
+		episodes map[[2]int]bool
+		last     time.Time
+	}
+	imp := map[string]*acc{}
+	for _, w := range imported {
+		key := fmt.Sprintf("%s:%d", w.Kind, w.TMDB)
+		seen[key] = true
+		x := imp[key]
+		if x == nil {
+			k := identify.Movie
+			if w.Kind == "show" {
+				k = identify.Show
+			}
+			x = &acc{s: seed{kind: k, tmdb: w.TMDB, title: w.Title}, episodes: map[[2]int]bool{}}
+			imp[key] = x
+		}
+		at := w.WatchedAt
+		if at.IsZero() {
+			at = now.Add(-importedAge)
+		}
+		if at.After(x.last) {
+			x.last = at
+		}
+		if w.Kind == "show" {
+			x.episodes[[2]int{w.Season, w.Episode}] = true
+		}
+	}
+	for key, x := range imp {
+		w := 0.7
+		if x.s.kind == identify.Show {
+			w = math.Min(1, 0.4+0.15*float64(len(x.episodes)))
+		}
+		w *= math.Pow(0.5, now.Sub(x.last).Hours()/24/forYouHalfLife)
+		if i, ok := by[key]; ok {
+			seeds[i].weight = math.Max(seeds[i].weight, w)
+			continue
+		}
+		x.s.weight = w
+		by[key] = len(seeds)
+		seeds = append(seeds, x.s)
+	}
+	for key, r := range rated {
+		f := math.Max(-1, math.Min(1, (float64(r.Rating)-5.5)/4.5))
+		if i, ok := by[key]; ok {
+			w := math.Max(0.15, math.Abs(seeds[i].weight))
+			seeds[i].weight = math.Max(-1.5, math.Min(1.5, w*f*1.5))
+			continue
+		}
+		kind, id, ok := splitKey(key)
+		if !ok || r.Title == "" {
+			continue
+		}
+		seen[key] = true
+		by[key] = len(seeds)
+		seeds = append(seeds, seed{kind: kind, tmdb: id, title: r.Title, weight: 0.4 * f})
+	}
+	out := seeds[:0]
+	for _, s := range seeds {
+		if math.Abs(s.weight) >= 0.05 {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+func splitKey(key string) (identify.Kind, int, bool) {
+	kind, id, ok := strings.Cut(key, ":")
+	n, err := strconv.Atoi(id)
+	if !ok || err != nil || n <= 0 {
+		return identify.Movie, 0, false
+	}
+	if kind == "show" {
+		return identify.Show, n, true
+	}
+	return identify.Movie, n, kind == "movie"
 }

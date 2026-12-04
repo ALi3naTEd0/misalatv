@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Stars from './Stars.svelte'
   import { api, type Result, type WhereTo, type WhereRow } from './api'
   import { toast } from './store.svelte'
 
@@ -121,7 +122,8 @@
           <h2>{picked.title}{picked.year ? ` (${picked.year})` : ''}</h2>
           {#if picked.original_title && picked.original_title !== picked.title}<div class="orig">{picked.original_title}</div>{/if}
           {#if picked.overview}<p class="ov">{picked.overview}</p>{/if}
-          <button class="btn" onclick={add}>+ Your list</button>
+          <div class="acts"><button class="btn" onclick={add}>+ Your list</button>
+            <Stars kind={picked.kind === 'movie' ? 'movie' : 'show'} tmdb={picked.tmdb} title={picked.title} year={picked.year} size={22} /></div>
         </div>
       </div>
       {#if error}
@@ -147,6 +149,7 @@
 </div>
 
 <style>
+  .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
   .page { padding: 32px 40px 56px; max-width: 1100px; width: 100%; margin: 0 auto; box-sizing: border-box; display: flex; flex-direction: column; gap: 18px; }
   h1 { margin: 0; font-size: 34px; }
   .sub { margin-top: 6px; font-size: 14px; color: var(--muted); }

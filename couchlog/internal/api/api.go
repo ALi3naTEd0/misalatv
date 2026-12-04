@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"sort"
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/ALi3naTEd0/couchlog/internal/identify"
@@ -67,8 +68,16 @@ type API struct {
 	// list"; nil = only the one kept in Couchlog.
 	Lists func() []sink.Lister
 
-	fy forYouCache
-	wl listCache // suggestions, computed at most every few hours
+	// Raters are the destinations that keep ratings (Trakt, Simkl); nil =
+	// none. Their ratings are read for For you; yours go to them only when
+	// you turn it on in Settings.
+	Raters func() []sink.Rater
+
+	fy  forYouCache
+	rc  ratingsCache
+	ij  sync.Mutex
+	job *importJob
+	wl  listCache // suggestions, computed at most every few hours
 }
 
 func (a *API) now() time.Time {
@@ -117,6 +126,12 @@ func (a *API) Handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/signin/{service}", a.startSignIn)
 	mux.HandleFunc("GET /api/v1/signin/{service}", a.signInStatus)
 	mux.HandleFunc("DELETE /api/v1/signin/{service}", a.signOut)
+	mux.HandleFunc("GET /api/v1/ratings", a.ratings)
+	mux.HandleFunc("PUT /api/v1/ratings/{kind}/{tmdb}", a.rate)
+	mux.HandleFunc("DELETE /api/v1/ratings/{kind}/{tmdb}", a.unrate)
+	mux.HandleFunc("GET /api/v1/import", a.importState)
+	mux.HandleFunc("POST /api/v1/import", a.startImport)
+	mux.HandleFunc("DELETE /api/v1/import/{source}", a.removeImport)
 	mux.HandleFunc("GET /api/v1/export/letterboxd.csv", a.letterboxd)
 	mux.HandleFunc("GET /api/v1/export/history.csv", a.historyCSV)
 	return mux

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Stars from './Stars.svelte'
   import { onMount } from 'svelte'
   import type { Session } from './api'
   import { identify, notMine, setHidden } from './actions'
@@ -136,6 +137,9 @@
               {s.app.name} on {s.device.name} · {time(s.started_at)} · {s.open ? 'playing' : minutes(s.played_secs)}
             </div>
             {#if n}<div class="note {n.tone}">{n.text}</div>{/if}
+            {#if it?.ids.tmdb && !it.guessed && !s.open}
+              <Stars kind={it.kind === 'movie' ? 'movie' : 'show'} tmdb={it.ids.tmdb} title={it.title} year={it.year} size={16} />
+            {/if}
           </div>
           <div class="right">
             <div class="fmt">{#each chips(s) as c (c)}<span>{c}</span>{/each}</div>
