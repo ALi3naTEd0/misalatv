@@ -94,15 +94,24 @@ export async function relayConnector(req: Request, env: Env, url: URL): Promise<
   return env.RELAY.get(env.RELAY.idFromName(s.c.id)).fetch(fwd)
 }
 
+const PUBLIC_FILES = new Set(['/manifest.json', '/favicon.svg', '/icon-192.png', '/icon-512.png', '/icon-maskable.png', '/apple-touch-icon.png'])
+
 /** The dashboard of one of your MiSalaTV, through its relay: /c/<id>/... */
 export async function relayDashboard(req: Request, env: Env, url: URL): Promise<Response> {
   const m = url.pathname.match(/^\/c\/([0-9a-f-]{36})(\/.*)?$/)
   if (!m) return new Response('not found', { status: 404 })
   if (!m[2]) return Response.redirect(`${url.origin}/c/${m[1]}/`, 302)
-  const u = await currentUser(req, env)
-  if (!u) return Response.redirect(`${url.origin}/`, 302)
-  const mine = await env.DB.prepare('SELECT 1 FROM connectors WHERE id = ? AND user_id = ?').bind(m[1], u.id).first()
-  if (!mine) return new Response('That MiSalaTV is not linked to your account', { status: 404 })
+  // the app's manifest and icons: browsers fetch them without cookies to
+  // install the app, and they say nothing about you
+  if (req.method === 'GET' && PUBLIC_FILES.has(m[2])) {
+    const known = await env.DB.prepare('SELECT 1 FROM connectors WHERE id = ?').bind(m[1]).first()
+    if (!known) return new Response('not found', { status: 404 })
+  } else {
+    const u = await currentUser(req, env)
+    if (!u) return Response.redirect(`${url.origin}/`, 302)
+    const mine = await env.DB.prepare('SELECT 1 FROM connectors WHERE id = ? AND user_id = ?').bind(m[1], u.id).first()
+    if (!mine) return new Response('That MiSalaTV is not linked to your account', { status: 404 })
+  }
   const headers = new Headers(req.headers)
   headers.delete('Cookie')
   headers.set('X-Relay-Path', m[2])
