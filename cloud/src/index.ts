@@ -1,10 +1,19 @@
-// MiSalaTV's cloud API. Phase 1: the skeleton (health, the relay's class).
-// Accounts, linking and relaying come in the next phases (docs/plan-etapa-2.md).
+// MiSalaTV's cloud API: accounts now (phase 2); linking connectors and the
+// relay come next (docs/plan-etapa-2.md). The history itself never comes
+// here: it stays in each home's connector.
 import { DurableObject } from 'cloudflare:workers'
+import { routes, sameSite } from './auth'
+import { page } from './page'
 
 export interface Env {
   DB: D1Database
   RELAY: DurableObjectNamespace<Relay>
+}
+
+const headers = {
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'same-origin',
+  'X-Frame-Options': 'DENY',
 }
 
 export default {
@@ -14,7 +23,16 @@ export default {
       const db = await env.DB.prepare('SELECT count(*) AS n FROM sqlite_master WHERE type = ?').bind('table').first<{ n: number }>()
       return Response.json({ ok: true, service: 'misalatv-api', tables: db?.n ?? 0 })
     }
-    return new Response('not found', { status: 404 })
+    if (url.pathname === '/' && req.method === 'GET') {
+      return new Response(page, { headers: { ...headers, 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } })
+    }
+    const route = routes[`${req.method} ${url.pathname}`]
+    if (!route) return new Response('not found', { status: 404 })
+    if (!sameSite(req, url)) return Response.json({ error: 'not from this site' }, { status: 403 })
+    const res = await route(req, env, url)
+    for (const [k, v] of Object.entries(headers)) res.headers.set(k, v)
+    res.headers.set('Cache-Control', 'no-store')
+    return res
   },
 } satisfies ExportedHandler<Env>
 

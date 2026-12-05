@@ -1,0 +1,110 @@
+// A plain page to try accounts before the dashboard comes here (phase 4):
+// create an account, sign in, add or remove passkeys, sign out.
+export const page = `<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiSalaTV account</title>
+<style>
+  :root { color-scheme: dark; --accent: #f5c518; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #0e0f12; color: #e8e8ea; font: 16px/1.5 system-ui, sans-serif; }
+  main { width: min(420px, 100% - 40px); display: flex; flex-direction: column; gap: 14px; }
+  h1 { margin: 0; font-size: 28px; }
+  p { margin: 0; color: #a9abb3; }
+  input { min-height: 46px; padding: 0 14px; border-radius: 11px; border: 1px solid #2e323b; background: #16181d; color: inherit; font-size: 16px; }
+  button { min-height: 46px; border-radius: 11px; border: 0; font-weight: 700; font-size: 15px; cursor: pointer; }
+  .primary { background: var(--accent); color: #0e0f12; }
+  .ghost { background: none; border: 1px solid #2e323b; color: #c9cbd2; }
+  .or { text-align: center; color: #6c6f78; font-size: 13px; }
+  .err { color: #ff8a80; }
+  ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  li { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 10px; background: #16181d; font-size: 14px; }
+  li span { flex: 1; } li small { color: #6c6f78; }
+  li button { min-height: 32px; padding: 0 10px; font-size: 13px; }
+  [hidden] { display: none !important; }
+</style></head>
+<body><main>
+  <h1>MiSalaTV</h1>
+  <section id="out">
+    <p>Your account on MiSalaTV: so this page knows which home's MiSalaTV is yours. What you watch stays at home.</p>
+    <p style="margin-top:14px"></p>
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <button class="primary" id="signin">Sign in with a passkey</button>
+      <div class="or">or create an account</div>
+      <input id="email" type="email" autocomplete="username webauthn" placeholder="Your email">
+      <button class="ghost" id="create">Create account</button>
+    </div>
+  </section>
+  <section id="in" hidden style="display:flex;flex-direction:column;gap:12px">
+    <p>Signed in as <b id="who"></b></p>
+    <p style="font-size:13px">Your passkeys (each device you can sign in from):</p>
+    <ul id="keys"></ul>
+    <button class="ghost" id="add">Add a passkey on this device</button>
+    <button class="ghost" id="logout">Sign out</button>
+  </section>
+  <p class="err" id="err"></p>
+</main>
+<script>
+const $ = id => document.getElementById(id)
+const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/, '')
+const unb64 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0))
+async function post(path, body, method = 'POST') {
+  const r = await fetch(path, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}) })
+  const j = await r.json().catch(() => ({}))
+  if (!r.ok) throw new Error(j.error || r.statusText)
+  return j
+}
+function device() {
+  const ua = navigator.userAgent
+  const os = /iPhone|iPad/.test(ua) ? 'iPhone' : /Android/.test(ua) ? 'Android' : /Mac/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows' : /Linux/.test(ua) ? 'Linux' : 'Device'
+  const br = /Edg\\//.test(ua) ? 'Edge' : /Firefox\\//.test(ua) ? 'Firefox' : /Chrome\\//.test(ua) ? 'Chrome' : /Safari\\//.test(ua) ? 'Safari' : ''
+  return br ? os + ' · ' + br : os
+}
+async function create(email) {
+  const o = await post('/auth/register/options', email ? { email } : {})
+  const pk = o.publicKey
+  const cred = await navigator.credentials.create({ publicKey: { ...pk,
+    challenge: unb64(pk.challenge), user: { ...pk.user, id: unb64(pk.user.id) },
+    excludeCredentials: pk.excludeCredentials.map(c => ({ ...c, id: unb64(c.id) })) } })
+  await post('/auth/register', { flow: o.flow, name: device(), credential: { id: cred.id,
+    response: { clientDataJSON: b64(cred.response.clientDataJSON), attestationObject: b64(cred.response.attestationObject) } } })
+}
+async function signin() {
+  const o = await post('/auth/login/options')
+  const cred = await navigator.credentials.get({ publicKey: { ...o.publicKey, challenge: unb64(o.publicKey.challenge) } })
+  await post('/auth/login', { flow: o.flow, credential: { id: cred.id, response: {
+    clientDataJSON: b64(cred.response.clientDataJSON), authenticatorData: b64(cred.response.authenticatorData),
+    signature: b64(cred.response.signature) } } })
+}
+async function show() {
+  const r = await fetch('/auth/me')
+  if (!r.ok) { $('out').hidden = false; $('in').hidden = true; return }
+  const me = await r.json()
+  $('out').hidden = true; $('in').hidden = false
+  $('who').textContent = me.email
+  $('keys').replaceChildren(...me.passkeys.map(k => {
+    const li = document.createElement('li')
+    const s = document.createElement('span'); s.textContent = k.name || 'Passkey'
+    const sm = document.createElement('small'); sm.textContent = 'added ' + new Date(k.created_at).toLocaleDateString()
+    li.append(s, sm)
+    if (me.passkeys.length > 1) {
+      const b = document.createElement('button'); b.className = 'ghost'; b.textContent = 'Remove'
+      b.onclick = () => run(async () => { await post('/auth/passkeys', { id: k.id }, 'DELETE') })
+      li.append(b)
+    }
+    return li
+  }))
+}
+async function run(fn) {
+  $('err').textContent = ''
+  try { await fn(); await show() } catch (e) {
+    $('err').textContent = e.name === 'NotAllowedError' ? 'Cancelled, or no passkey for MiSalaTV on this device.' : e.message
+  }
+}
+if (!window.PublicKeyCredential) $('err').textContent = 'This browser does not support passkeys.'
+$('signin').onclick = () => run(signin)
+$('create').onclick = () => run(() => create($('email').value))
+$('add').onclick = () => run(() => create())
+$('logout').onclick = () => run(() => post('/auth/logout'))
+show()
+</script>
+</body></html>`
