@@ -173,6 +173,7 @@ type CloudLink struct {
 	State   string `json:"state"` // off | waiting | linked
 	Account string `json:"account,omitempty"`
 	Relay   bool   `json:"relay,omitempty"` // reachable from misala.tv now
+	Name    string `json:"name,omitempty"`  // this computer, as the account lists it
 }
 
 // Device is a TV, box or server.

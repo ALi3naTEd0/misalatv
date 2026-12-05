@@ -79,7 +79,7 @@ export interface Status {
   /** Phones or tablets asking to come in (remote access). */
   remote_waiting?: number
   /** Linked to a misala.tv account. */
-  cloud?: { state: 'off' | 'waiting' | 'linked'; account?: string; relay?: boolean }
+  cloud?: { state: 'off' | 'waiting' | 'linked'; account?: string; relay?: boolean; name?: string }
   ui?: string
 }
 

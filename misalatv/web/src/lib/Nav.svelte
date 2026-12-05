@@ -86,9 +86,9 @@
       {/if}
       <div class="label">Account</div>
       {#if app.status.cloud?.state === 'linked'}
-        <a class="dev link" href="#/setup" title={app.status.cloud.relay ? 'Linked to your misala.tv account: open it from there, anywhere' : 'Linked; connecting to misala.tv…'}>
+        <a class="dev link" href="#/setup" title={app.status.cloud.relay ? `${app.status.cloud.name || 'This computer'} is linked to ${app.status.cloud.account} on misala.tv: open it from there, anywhere` : 'Linked; connecting to misala.tv…'}>
           <span class="dot {app.status.cloud.relay ? 'playing' : 'waiting'}"></span>
-          <span class="grow nm">misala.tv<small>{app.status.cloud.account}</small></span>
+          <span class="grow nm">{app.status.cloud.name || 'This computer'}<small>{app.status.cloud.account}</small></span>
           <span class="state">Connected</span>
         </a>
       {:else}

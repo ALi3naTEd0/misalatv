@@ -1137,7 +1137,7 @@ func (s *Server) serveHTTP(ctx context.Context, wg *sync.WaitGroup, addr string)
 	cl := s.cloudLink(ctx, wg)
 	a.Cloud = func(ctx context.Context) *api.CloudLink {
 		st := cl.State(ctx)
-		return &api.CloudLink{State: st.State, Account: st.Account, Relay: st.Relay}
+		return &api.CloudLink{State: st.State, Account: st.Account, Relay: st.Relay, Name: st.Name}
 	}
 	mux := http.NewServeMux()
 	rm.routes(mux)
