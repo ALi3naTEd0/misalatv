@@ -4,11 +4,14 @@
 // links, later in this phase) and is not confirmed yet.
 import { b64url, random, sha256 } from './b64'
 import type { Env } from './index'
+import { send, signInMail } from './mail'
 import { ALGS, verifyAssertion, verifyRegistration } from './webauthn'
 
 const COOKIE = 'misalatv_session'
 const SESSION_DAYS = 30
 const CHALLENGE_MS = 5 * 60_000
+const LINK_MINUTES = 15
+const LINK_EVERY_MS = 60_000 // one email per address a minute
 
 type Handler = (req: Request, env: Env, url: URL) => Promise<Response>
 
@@ -20,6 +23,8 @@ export const routes: Record<string, Handler> = {
   'GET /auth/me': me,
   'POST /auth/logout': logout,
   'DELETE /auth/passkeys': removePasskey,
+  'POST /auth/email': emailLink,
+  'POST /auth/email/open': openLink,
 }
 
 function bad(msg: string, status = 400) {
@@ -202,4 +207,43 @@ async function removePasskey(req: Request, env: Env) {
   if ((n?.n ?? 0) <= 1) return bad('This is your only passkey: add another one first')
   await env.DB.prepare('DELETE FROM passkeys WHERE id = ? AND user_id = ?').bind(b?.id ?? '', u.id).run()
   return Response.json({ ok: true })
+}
+
+/** Sends a one-time sign-in link to an account's email: to get in on a new
+ * device or without your passkey. The answer is the same whether the email
+ * has an account or not, so it does not tell who has one. */
+async function emailLink(req: Request, env: Env, url: URL) {
+  const b = await body<{ email?: string }>(req)
+  const email = (b?.email ?? '').trim().toLowerCase()
+  if (!validEmail(email)) return bad('Write your email')
+  const sent = { ok: true, message: `If ${email} has an account, a sign-in link is on its way. Check your inbox (and spam).` }
+  await env.DB.prepare('DELETE FROM email_links WHERE expires_at < ?').bind(now()).run()
+  if (!(await env.DB.prepare('SELECT 1 FROM users WHERE email = ?').bind(email).first())) return Response.json(sent)
+  const recent = await env.DB.prepare('SELECT 1 FROM email_links WHERE email = ? AND expires_at > ?')
+    .bind(email, now() + LINK_MINUTES * 60_000 - LINK_EVERY_MS).first()
+  if (recent) return bad('A link was just sent: wait a minute before asking again', 429)
+  const token = b64url(random(32))
+  await env.DB.prepare('INSERT INTO email_links(hash, email, expires_at) VALUES (?,?,?)')
+    .bind(b64url(await sha256(token)), email, now() + LINK_MINUTES * 60_000).run()
+  // the link opens the page, which asks before using it: mail scanners that
+  // open links on their own do not spend it
+  const m = signInMail(`${url.origin}/#link=${token}`, LINK_MINUTES)
+  try {
+    await send(env, email, m.subject, m.text, m.html)
+  } catch (e) {
+    return bad((e as Error).message, 502)
+  }
+  return Response.json(sent)
+}
+
+/** Uses a sign-in link once: signs in, and confirms the email is yours. */
+async function openLink(req: Request, env: Env) {
+  const b = await body<{ token?: string }>(req)
+  if (!b?.token) return bad('bad request')
+  const row = await env.DB.prepare('DELETE FROM email_links WHERE hash = ? AND expires_at >= ? RETURNING email')
+    .bind(b64url(await sha256(b.token)), now()).first<{ email: string }>()
+  if (!row) return bad('This link was already used or expired: ask for a new one', 410)
+  const user = await env.DB.prepare('UPDATE users SET email_verified = 1 WHERE email = ? RETURNING id').bind(row.email).first<{ id: string }>()
+  if (!user) return bad('That account no longer exists', 410)
+  return signIn(env, user.id, { ok: true })
 }

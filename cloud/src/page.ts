@@ -32,15 +32,23 @@ export const page = `<!doctype html>
       <div class="or">or create an account</div>
       <input id="email" type="email" autocomplete="username webauthn" placeholder="Your email">
       <button class="ghost" id="create">Create account</button>
+      <div class="or">no passkey on this device?</div>
+      <button class="ghost" id="mail">Email me a sign-in link</button>
     </div>
   </section>
+  <section id="link" hidden style="display:flex;flex-direction:column;gap:12px">
+    <p>Sign in to MiSalaTV with the link from your email.</p>
+    <button class="primary" id="uselink">Sign in</button>
+  </section>
   <section id="in" hidden style="display:flex;flex-direction:column;gap:12px">
-    <p>Signed in as <b id="who"></b></p>
+    <p>Signed in as <b id="who"></b> <small id="unverified" style="color:#6c6f78"></small></p>
+    <p id="nokey" hidden style="color:var(--accent)">Add a passkey on this device to sign in here next time with your fingerprint or face.</p>
     <p style="font-size:13px">Your passkeys (each device you can sign in from):</p>
     <ul id="keys"></ul>
     <button class="ghost" id="add">Add a passkey on this device</button>
     <button class="ghost" id="logout">Sign out</button>
   </section>
+  <p id="msg"></p>
   <p class="err" id="err"></p>
 </main>
 <script>
@@ -79,8 +87,10 @@ async function show() {
   const r = await fetch('/auth/me')
   if (!r.ok) { $('out').hidden = false; $('in').hidden = true; return }
   const me = await r.json()
-  $('out').hidden = true; $('in').hidden = false
+  $('out').hidden = true; $('link').hidden = true; $('in').hidden = false
   $('who').textContent = me.email
+  $('unverified').textContent = me.email_verified ? '' : '(email not confirmed yet)'
+  $('nokey').hidden = !fromLink
   $('keys').replaceChildren(...me.passkeys.map(k => {
     const li = document.createElement('li')
     const s = document.createElement('span'); s.textContent = k.name || 'Passkey'
@@ -95,16 +105,26 @@ async function show() {
   }))
 }
 async function run(fn) {
-  $('err').textContent = ''
+  $('err').textContent = ''; $('msg').textContent = ''
   try { await fn(); await show() } catch (e) {
     $('err').textContent = e.name === 'NotAllowedError' ? 'Cancelled, or no passkey for MiSalaTV on this device.' : e.message
   }
 }
 if (!window.PublicKeyCredential) $('err').textContent = 'This browser does not support passkeys.'
+// a sign-in link opens this page with #link=…; it is used only on a tap,
+// so mail scanners that open links do not spend it
+let fromLink = false
+const token = new URLSearchParams(location.hash.slice(1)).get('link')
+if (token) {
+  history.replaceState(null, '', location.pathname)
+  $('out').hidden = true; $('link').hidden = false
+  $('uselink').onclick = () => run(async () => { await post('/auth/email/open', { token }); fromLink = true })
+}
+$('mail').onclick = () => run(async () => { const r = await post('/auth/email', { email: $('email').value }); $('msg').textContent = r.message })
 $('signin').onclick = () => run(signin)
 $('create').onclick = () => run(() => create($('email').value))
-$('add').onclick = () => run(() => create())
+$('add').onclick = () => run(async () => { await create(); fromLink = false })
 $('logout').onclick = () => run(() => post('/auth/logout'))
-show()
+if (!token) show()
 </script>
 </body></html>`

@@ -1,4 +1,4 @@
-// MiSalaTV's cloud API: accounts now (phase 2); linking connectors and the
+// MiSalaTV's cloud API: accounts now (phase 2: passkeys and sign-in links); linking connectors and the
 // relay come next (docs/plan-etapa-2.md). The history itself never comes
 // here: it stays in each home's connector.
 import { DurableObject } from 'cloudflare:workers'
@@ -8,6 +8,8 @@ import { page } from './page'
 export interface Env {
   DB: D1Database
   RELAY: DurableObjectNamespace<Relay>
+  RESEND_API_KEY?: string // secret
+  MAIL_FROM?: string // "MiSalaTV <no-reply@misala.tv>"; Resend's test sender if empty
 }
 
 const headers = {
