@@ -196,7 +196,7 @@
   <section class="step">
     <div class="num"></div>
     <div class="body">
-      <h2>Your TVs and boxes</h2>
+      <h2>Your devices</h2>
       <p class="tip">MiSalaTV listens to LG webOS TVs and Android TV / Google TV boxes on your network. Nothing to install on them.</p>
 
       {#if tvs.length}
@@ -229,7 +229,7 @@
       {/if}
 
       <div class="row">
-        <button class="primary" onclick={scan} disabled={scanning}>{scanning ? 'Looking on your network…' : found ? 'Look again' : 'Look for TVs'}</button>
+        <button class="primary" onclick={scan} disabled={scanning}>{scanning ? 'Looking on your network…' : found ? 'Look again' : 'Look for devices'}</button>
         <button class="ghost" onclick={() => (showManual = !showManual)}>Add by IP address</button>
       </div>
 
@@ -256,7 +256,7 @@
             {/each}
           </ul>
         {:else}
-          <p class="tip">No TVs answered. Make sure they are on and on the same network as this computer, or add one by its IP address.</p>
+          <p class="tip">No devices answered. Make sure they are on and on the same network as this computer, or add one by its IP address.</p>
         {/if}
         {#if found.some(f => f.kind === 'androidtv' && !f.adb)}
           <div class="note">

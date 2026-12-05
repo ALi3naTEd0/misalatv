@@ -18,7 +18,7 @@
     { r: 'where', label: 'Where to watch', icon: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-4.3-4.3' },
     { r: 'insights', label: 'Insights', icon: 'M4 20V10M10 20V4M16 20v-7M22 20H2' },
     { r: 'services', label: 'Services', icon: 'M2 7a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2zM2 10h20' },
-    // where TVs, Plex, Netflix, Trakt and Simkl are connected
+    // where devices, Plex, Netflix, Trakt and Simkl are connected
     { r: 'setup', label: 'Settings', icon: 'M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M16 4v4M10 10v4M18 16v4' },
   ]
   function toIdentifyTab() { sessionStorage.setItem('history-tab', 'identify'); go('history'); dispatchEvent(new Event('history-tab')) }
@@ -48,11 +48,11 @@
 
   {#if app.status}
     <div class="side">
-      <div class="label">TVs</div>
+      <div class="label">Devices</div>
       {#each app.status.devices.filter(d => d.kind !== 'plex') as d (d.id)}
         <div class="dev">
           <span class="dot {dotClass(d.id)}"></span>
-          <span class="grow nm">{d.name}{#if d.state?.model}<small title="What the TV says it is">{d.state.model}</small>{/if}</span>
+          <span class="grow nm">{d.name}{#if d.state?.model}<small title="What the device says it is">{d.state.model}</small>{/if}</span>
           <span class="state">{deviceState(d.id)}</span>
         </div>
       {/each}

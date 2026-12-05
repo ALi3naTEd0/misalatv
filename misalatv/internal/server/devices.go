@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
@@ -436,28 +437,53 @@ func (s *Server) modelOf(host string) string {
 }
 
 // learnModels asks the network what each TV is (LG's and Android TV's own
-// answers: "OLED65C1PUB", "Xiaomi MIBOX4"), now and every few hours, so two
-// TVs of the same brand can be told apart.
+// answers: "OLED65C1PUB", "Xiaomi MIBOX4"), so two TVs of the same brand can be
+// told apart. A TV that is off does not answer, so what was learned is kept
+// in models.json, and while a TV's model is still unknown it asks again every
+// few minutes instead of every few hours.
 func (s *Server) learnModels(ctx context.Context) {
+	path := ""
+	if s.DataDir != "" {
+		path = filepath.Join(s.DataDir, "models.json")
+	}
+	s.mu.Lock()
+	if s.models == nil {
+		s.models = map[string]string{}
+	}
+	if b, err := os.ReadFile(path); path != "" && err == nil {
+		_ = json.Unmarshal(b, &s.models)
+	}
+	s.mu.Unlock()
 	for {
-		found, err := discover.Scan(ctx, 0)
-		if err == nil {
+		if found, err := discover.Scan(ctx, 0); err == nil {
 			s.mu.Lock()
-			if s.models == nil {
-				s.models = map[string]string{}
-			}
+			changed := false
 			for _, f := range found {
 				// LG adds its region code: "65UA7510PSC.BWMYLKR"
-				if m, _, _ := strings.Cut(strings.TrimSpace(f.Model), "."); m != "" {
-					s.models[f.Host] = m
+				if m, _, _ := strings.Cut(strings.TrimSpace(f.Model), "."); m != "" && s.models[f.Host] != m {
+					s.models[f.Host], changed = m, true
 				}
 			}
+			var b []byte
+			if changed && path != "" {
+				b, _ = json.MarshalIndent(s.models, "", " ")
+			}
 			s.mu.Unlock()
+			if b != nil {
+				_ = os.WriteFile(path, b, 0o600)
+			}
+		}
+		wait := 6 * time.Hour
+		for _, d := range s.deviceTrackers() {
+			if s.modelOf(d.host) == "" {
+				wait = 10 * time.Minute
+				break
+			}
 		}
 		select {
 		case <-ctx.Done():
 			return
-		case <-time.After(6 * time.Hour):
+		case <-time.After(wait):
 		}
 	}
 }
