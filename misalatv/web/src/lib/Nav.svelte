@@ -26,7 +26,7 @@
 
 <nav aria-label="Main">
   <a class="brand" href="#/" aria-label="MiSalaTV home">
-    <img src="/favicon.svg" alt="" width="34" height="34" />
+    <img src="favicon.svg" alt="" width="34" height="34" />
     <span>MiSalaTV</span>
   </a>
   <div class="links">
@@ -86,8 +86,8 @@
       {/if}
       <div class="label">Account</div>
       {#if app.status.cloud?.state === 'linked'}
-        <a class="dev link" href="#/setup" title="Linked to your misala.tv account">
-          <span class="dot playing"></span>
+        <a class="dev link" href="#/setup" title={app.status.cloud.relay ? 'Linked to your misala.tv account: open it from there, anywhere' : 'Linked; connecting to misala.tv…'}>
+          <span class="dot {app.status.cloud.relay ? 'playing' : 'waiting'}"></span>
           <span class="grow nm">misala.tv<small>{app.status.cloud.account}</small></span>
           <span class="state">Connected</span>
         </a>

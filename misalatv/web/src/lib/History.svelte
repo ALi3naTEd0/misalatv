@@ -104,8 +104,8 @@
       <button aria-expanded={exportOpen} onclick={(e) => { e.stopPropagation(); exportOpen = !exportOpen }}>Export</button>
       {#if exportOpen}
         <div class="menu" role="menu">
-          <a role="menuitem" href="/api/v1/export/letterboxd.csv" download>Movies for Letterboxd <span>CSV to import at letterboxd.com/import</span></a>
-          <a role="menuitem" href="/api/v1/export/history.csv" download>Everything <span>every session, with IDs and send status</span></a>
+          <a role="menuitem" href="api/v1/export/letterboxd.csv" download>Movies for Letterboxd <span>CSV to import at letterboxd.com/import</span></a>
+          <a role="menuitem" href="api/v1/export/history.csv" download>Everything <span>every session, with IDs and send status</span></a>
         </div>
       {/if}
     </div>

@@ -79,7 +79,37 @@ async function poll(req: Request, env: Env) {
 
 /** A request signed by a linked connector: "misalatv:<action>:<id>:<ts>". */
 async function signed(req: Request, env: Env, action: string) {
-  const b = await body<{ id?: string; ts?: number; sig?: string; version?: string }>(req)
+  return check(env, action, await body<{ id?: string; ts?: number; sig?: string; version?: string }>(req))
+}
+
+/** MiSalaTV opening its relay: signed the same way, in the query. */
+export async function relayConnector(req: Request, env: Env, url: URL): Promise<Response> {
+  if (req.headers.get('Upgrade') !== 'websocket') return bad('expected a WebSocket', 426)
+  const q = url.searchParams
+  const s = await check(env, 'relay', { id: q.get('id') ?? '', ts: Number(q.get('ts')), sig: q.get('sig') ?? '' })
+  if (!s || 'gone' in s) return bad('not linked', 401)
+  await env.DB.prepare('UPDATE connectors SET seen_at = ? WHERE id = ?').bind(now(), s.c.id).run()
+  const fwd = new Request(req, { headers: new Headers(req.headers) })
+  fwd.headers.set('X-Relay-Role', 'connector')
+  return env.RELAY.get(env.RELAY.idFromName(s.c.id)).fetch(fwd)
+}
+
+/** The dashboard of one of your MiSalaTV, through its relay: /c/<id>/... */
+export async function relayDashboard(req: Request, env: Env, url: URL): Promise<Response> {
+  const m = url.pathname.match(/^\/c\/([0-9a-f-]{36})(\/.*)?$/)
+  if (!m) return new Response('not found', { status: 404 })
+  if (!m[2]) return Response.redirect(`${url.origin}/c/${m[1]}/`, 302)
+  const u = await currentUser(req, env)
+  if (!u) return Response.redirect(`${url.origin}/`, 302)
+  const mine = await env.DB.prepare('SELECT 1 FROM connectors WHERE id = ? AND user_id = ?').bind(m[1], u.id).first()
+  if (!mine) return new Response('That MiSalaTV is not linked to your account', { status: 404 })
+  const headers = new Headers(req.headers)
+  headers.delete('Cookie')
+  headers.set('X-Relay-Path', m[2])
+  return env.RELAY.get(env.RELAY.idFromName(m[1])).fetch(new Request(req.url, { method: req.method, headers, body: req.body }))
+}
+
+async function check(env: Env, action: string, b?: { id?: string; ts?: number; sig?: string; version?: string }) {
   if (!b?.id || !b.ts || !b.sig || Math.abs(now() - b.ts) > SIGNED_SKEW_MS) return undefined
   const c = await env.DB.prepare(`SELECT c.id, c.public_key, u.email FROM connectors c JOIN users u ON u.id = c.user_id WHERE c.id = ?`)
     .bind(b.id).first<{ id: string; public_key: string; email: string }>()

@@ -487,9 +487,10 @@
       <p class="tip">Link this MiSalaTV to your account on misala.tv, to open it from there. What you watch stays on this computer: the account only knows this MiSalaTV is yours.</p>
       {#if cloud?.state === 'linked'}
         <div class="sink">
-          <div class="dn"><b>Linked to {cloud.account}</b><span>As “{cloud.name}”</span></div>
+          <div class="dn"><b>Linked to {cloud.account}</b><span>As “{cloud.name}” · {cloud.relay ? 'open from misala.tv, anywhere' : 'connecting to misala.tv…'}</span></div>
           <button class="ghost" disabled={cloudBusy} onclick={unlinkCloud}>Unlink</button>
         </div>
+        <p class="small">On your phone, open <a href={cloud.site} target="_blank" rel="noopener">{cloud.site.replace(/^https:\/\//, '')}</a>, sign in and choose Open: it works on mobile data too. To keep it as an app: ⋮ → Install app (Android) or Share → Add to Home Screen (iPhone).</p>
       {:else if cloud?.state === 'waiting'}
         <div class="note">
           <p>On <a href={cloud.site} target="_blank" rel="noopener">{cloud.site.replace(/^https:\/\//, '')}</a>, signed in, type this code:</p>

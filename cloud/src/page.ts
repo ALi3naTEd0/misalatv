@@ -19,7 +19,8 @@ export const page = `<!doctype html>
   ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
   li { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 10px; background: #16181d; font-size: 14px; }
   li span { flex: 1; } li small { color: #6c6f78; }
-  li button { min-height: 32px; padding: 0 10px; font-size: 13px; }
+  li button, li a.primary { min-height: 32px; padding: 0 10px; font-size: 13px; }
+  li a.primary { display: inline-flex; align-items: center; border-radius: 9px; font-weight: 700; text-decoration: none; }
   [hidden] { display: none !important; }
 </style></head>
 <body><main>
@@ -54,7 +55,7 @@ export const page = `<!doctype html>
       <input id="code" placeholder="Code from MiSalaTV" autocomplete="off" autocapitalize="characters" maxlength="8" style="flex:1;text-transform:uppercase;letter-spacing:0.15em">
       <button class="primary" id="claim" style="padding:0 18px">Link</button>
     </div>
-    <p style="font-size:13px;color:#6c6f78">Next: opening your MiSalaTV from here, anywhere (coming soon).</p>
+    <p style="font-size:13px;color:#6c6f78">Open shows your MiSalaTV from anywhere, mobile data too, while the computer running it is on.</p>
     <button class="ghost" id="add">Add a passkey on this device</button>
     <button class="ghost" id="logout">Sign out</button>
   </section>
@@ -109,9 +110,10 @@ async function show() {
     const li = document.createElement('li')
     const s = document.createElement('span'); s.textContent = c.name
     const sm = document.createElement('small'); sm.textContent = c.seen_at ? 'seen ' + new Date(c.seen_at).toLocaleString() : 'linked ' + new Date(c.created_at).toLocaleDateString()
+    const open = document.createElement('a'); open.className = 'primary'; open.textContent = 'Open'; open.href = '/c/' + c.id + '/'
     const b = document.createElement('button'); b.className = 'ghost'; b.textContent = 'Unlink'
     b.onclick = () => confirm('Unlink ' + c.name + ' from your account?') && run(async () => { await post('/connectors', { id: c.id }, 'DELETE') })
-    li.append(s, sm, b)
+    li.append(s, sm, open, b)
     return li
   }))
   $('nokeys').hidden = me.passkeys.length > 0 || canPasskey

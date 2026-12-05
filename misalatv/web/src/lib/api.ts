@@ -61,7 +61,7 @@ export interface Session {
 export interface Sessions { server_time: string; sessions: Session[] }
 
 /** Settings → misala.tv: the account this MiSalaTV is linked to, or the code to type there. */
-export interface CloudState { state: 'off' | 'waiting' | 'linked'; code?: string; expires?: string; account?: string; name?: string; site: string; error?: string }
+export interface CloudState { state: 'off' | 'waiting' | 'linked'; relay?: boolean; code?: string; expires?: string; account?: string; name?: string; site: string; error?: string }
 export interface Status {
   version: string
   server_time: string
@@ -79,7 +79,7 @@ export interface Status {
   /** Phones or tablets asking to come in (remote access). */
   remote_waiting?: number
   /** Linked to a misala.tv account. */
-  cloud?: { state: 'off' | 'waiting' | 'linked'; account?: string }
+  cloud?: { state: 'off' | 'waiting' | 'linked'; account?: string; relay?: boolean }
   ui?: string
 }
 
@@ -268,8 +268,11 @@ export interface Pair { id?: string; code?: string; state: 'waiting' | 'allowed'
  * dashboard shows its code instead. */
 export class NeedsPairing extends Error {}
 
+/** Paths are relative to the page: at home it is /, through misala.tv /c/<id>/. */
+const rel = (path: string) => path.replace(/^\//, '')
+
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const r = await fetch(path, {
+  const r = await fetch(rel(path), {
     method,
     headers: body === undefined ? { Accept: 'application/json' } : { Accept: 'application/json', 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
@@ -338,7 +341,7 @@ export const api = {
   startImport: async (file: File) => {
     const fd = new FormData()
     fd.append('file', file)
-    const r = await fetch('/api/v1/import', { method: 'POST', body: fd })
+    const r = await fetch(rel('/api/v1/import'), { method: 'POST', body: fd })
     if (!r.ok) throw new Error((await r.text()).trim() || `import: ${r.status}`)
     return r.json() as Promise<{ source: string; rows: number }>
   },

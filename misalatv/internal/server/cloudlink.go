@@ -47,6 +47,17 @@ func (s *Server) cloudLink(ctx context.Context, wg *sync.WaitGroup) *cloud.Link 
 	return l
 }
 
+// cloudRelay keeps this MiSalaTV reachable from misala.tv while linked:
+// requests from there are answered by h, the dashboard without the remote
+// access gate (misala.tv already checked it is your account).
+func cloudRelay(ctx context.Context, wg *sync.WaitGroup, l *cloud.Link, h http.Handler) {
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		l.Relay(ctx, h)
+	}()
+}
+
 // cloudRoutes: Settings → misala.tv. Linking and unlinking are for this
 // computer or an approved device, like the rest of Settings.
 func cloudRoutes(mux *http.ServeMux, l *cloud.Link) {

@@ -1,10 +1,12 @@
 // MiSalaTV's cloud API: accounts (passkeys and sign-in links) and linking connectors; the relay
 // comes next (docs/plan-etapa-2.md). The history itself never comes
 // here: it stays in each home's connector.
-import { DurableObject } from 'cloudflare:workers'
 import { routes, sameSite } from './auth'
-import { connectorRoutes, pageRoutes } from './link'
+import { connectorRoutes, pageRoutes, relayConnector, relayDashboard } from './link'
 import { page } from './page'
+import { Relay } from './relay'
+
+export { Relay }
 
 export interface Env {
   DB: D1Database
@@ -29,6 +31,16 @@ export default {
     if (url.pathname === '/' && req.method === 'GET') {
       return new Response(page, { headers: { ...headers, 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } })
     }
+    if (url.pathname === '/connector/relay') return relayConnector(req, env, url)
+    if (url.pathname.startsWith('/c/')) {
+      // your MiSalaTV's own dashboard; writes only from this site (as everywhere)
+      if (req.method !== 'GET' && req.method !== 'HEAD' && req.headers.get('Origin') !== url.origin) return Response.json({ error: 'not from this site' }, { status: 403 })
+      const res = await relayDashboard(req, env, url)
+      if (res.status === 101 || res.status === 302) return res
+      const out = new Response(res.body, res)
+      for (const [k, v] of Object.entries(headers)) out.headers.set(k, v)
+      return out
+    }
     const key = `${req.method} ${url.pathname}`
     // the connector's own calls: no cookies, it proves itself by its key or secret
     const fromConnector = connectorRoutes[key]
@@ -41,12 +53,3 @@ export default {
     return res
   },
 } satisfies ExportedHandler<Env>
-
-/** Relay: one per connector. The connector keeps an outgoing WebSocket open
- * to it (hibernating while quiet), and the dashboard's requests go through
- * it. Phase 4; for now it refuses everything. */
-export class Relay extends DurableObject<Env> {
-  async fetch(_req: Request): Promise<Response> {
-    return new Response('relay not open yet', { status: 501 })
-  }
-}

@@ -46,6 +46,7 @@ type State struct {
 	Code    string    `json:"code,omitempty"`
 	Expires time.Time `json:"expires,omitempty"`
 	Account string    `json:"account,omitempty"` // the account's email
+	Relay   bool      `json:"relay,omitempty"`   // reachable from misala.tv now
 	Name    string    `json:"name,omitempty"`    // this computer, as the account sees it
 	Site    string    `json:"site"`              // where to type the code
 	Error   string    `json:"error,omitempty"`
@@ -62,6 +63,7 @@ type Link struct {
 	Client   *http.Client
 
 	mu      sync.Mutex
+	relay   bool
 	waiting *State
 	stop    context.CancelFunc
 	err     string
@@ -140,6 +142,9 @@ func (l *Link) State(ctx context.Context) State {
 	st := State{State: "off", Site: l.base(), Name: l.Name}
 	if id := l.Settings.Get(ctx, keyConnector); id != "" {
 		st.State, st.Account = "linked", l.Settings.Get(ctx, keyAccount)
+		l.mu.Lock()
+		st.Relay = l.relay
+		l.mu.Unlock()
 		return st
 	}
 	l.mu.Lock()
@@ -287,4 +292,10 @@ func (l *Link) Run(ctx context.Context) {
 		case <-time.After(15 * time.Minute):
 		}
 	}
+}
+
+func (l *Link) setRelay(on bool) {
+	l.mu.Lock()
+	l.relay = on
+	l.mu.Unlock()
 }

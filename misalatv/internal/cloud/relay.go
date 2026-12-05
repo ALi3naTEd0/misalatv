@@ -1,0 +1,193 @@
+package cloud
+
+import (
+	"bytes"
+	"context"
+	"crypto/ed25519"
+	"encoding/json"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/coder/websocket"
+)
+
+// relayed is one dashboard request that came through misala.tv, and its answer.
+type relayed struct {
+	ID      string            `json:"id"`
+	Method  string            `json:"method,omitempty"`
+	Path    string            `json:"path,omitempty"`
+	Status  int               `json:"status,omitempty"`
+	Headers map[string]string `json:"headers"`
+	Body    string            `json:"body"` // base64url
+}
+
+// Relay keeps this MiSalaTV reachable from misala.tv while it is linked:
+// an outgoing WebSocket (no port to open), opened again whenever it drops,
+// and every request on it answered by h, the dashboard and its API.
+func (l *Link) Relay(ctx context.Context, h http.Handler) {
+	wait := 2 * time.Second
+	for ctx.Err() == nil {
+		if l.Settings.Get(ctx, keyConnector) == "" {
+			wait = 2 * time.Second
+			sleep(ctx, 10*time.Second) // not linked: look again soon
+			continue
+		}
+		start := time.Now()
+		err := l.relayOnce(ctx, h)
+		if ctx.Err() != nil {
+			return
+		}
+		if time.Since(start) > time.Minute {
+			wait = 2 * time.Second // it was up a while: a blip, not a refusal
+		}
+		l.log().Info("misala.tv relay closed; opening it again", "err", err, "in", wait)
+		sleep(ctx, wait)
+		wait = min(wait*2, 2*time.Minute)
+	}
+}
+
+func sleep(ctx context.Context, d time.Duration) {
+	select {
+	case <-ctx.Done():
+	case <-time.After(d):
+	}
+}
+
+func (l *Link) relayURL(ctx context.Context) (string, error) {
+	id := l.Settings.Get(ctx, keyConnector)
+	priv, err := l.key()
+	if err != nil {
+		return "", err
+	}
+	ts := strconv.FormatInt(time.Now().UnixMilli(), 10)
+	sig := ed25519.Sign(priv, []byte("misalatv:relay:"+id+":"+ts))
+	u := strings.Replace(l.base(), "https://", "wss://", 1)
+	u = strings.Replace(u, "http://", "ws://", 1)
+	return u + "/connector/relay?" + url.Values{"id": {id}, "ts": {ts}, "sig": {b64.EncodeToString(sig)}}.Encode(), nil
+}
+
+func (l *Link) relayOnce(ctx context.Context, h http.Handler) error {
+	u, err := l.relayURL(ctx)
+	if err != nil {
+		return err
+	}
+	dctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	c, _, err := websocket.Dial(dctx, u, &websocket.DialOptions{HTTPHeader: http.Header{"User-Agent": {"MiSalaTV/" + l.Version}}})
+	cancel()
+	if err != nil {
+		return err
+	}
+	defer c.CloseNow()
+	c.SetReadLimit(16 << 20)
+	l.log().Info("misala.tv relay open")
+	l.setRelay(true)
+	defer l.setRelay(false)
+
+	rctx, stop := context.WithCancel(ctx)
+	defer stop()
+	var wmu sync.Mutex
+	write := func(b []byte) error {
+		wmu.Lock()
+		defer wmu.Unlock()
+		wctx, cancel := context.WithTimeout(rctx, 30*time.Second)
+		defer cancel()
+		return c.Write(wctx, websocket.MessageText, b)
+	}
+	// keep-alive: misala.tv answers "pong" without waking up; a silent
+	// connection (a sleeping router) is closed and opened again
+	alive := make(chan struct{}, 1)
+	go func() {
+		t := time.NewTicker(30 * time.Second)
+		defer t.Stop()
+		missed := 0
+		for {
+			select {
+			case <-rctx.Done():
+				return
+			case <-alive:
+				missed = 0
+			case <-t.C:
+				if missed++; missed > 2 || write([]byte("ping")) != nil {
+					c.CloseNow()
+					return
+				}
+			}
+		}
+	}()
+	for {
+		_, msg, err := c.Read(rctx)
+		if err != nil {
+			return err
+		}
+		select {
+		case alive <- struct{}{}:
+		default:
+		}
+		if string(msg) == "pong" {
+			continue
+		}
+		var in relayed
+		if json.Unmarshal(msg, &in) != nil || in.ID == "" {
+			continue
+		}
+		go func() {
+			b, _ := json.Marshal(serveRelayed(rctx, h, in))
+			if err := write(b); err != nil {
+				l.log().Debug("misala.tv relay answer", "err", err)
+			}
+		}()
+	}
+}
+
+// serveRelayed answers one request with the dashboard's own handler.
+func serveRelayed(ctx context.Context, h http.Handler, in relayed) relayed {
+	out := relayed{ID: in.ID, Headers: map[string]string{}}
+	body, err := b64.DecodeString(in.Body)
+	if err != nil || !strings.HasPrefix(in.Path, "/") {
+		out.Status = http.StatusBadRequest
+		return out
+	}
+	req, err := http.NewRequestWithContext(ctx, in.Method, "http://127.0.0.1"+in.Path, bytes.NewReader(body))
+	if err != nil {
+		out.Status = http.StatusBadRequest
+		return out
+	}
+	for k, v := range in.Headers {
+		req.Header.Set(k, v)
+	}
+	req.RemoteAddr = "relay"
+	rec := &recorder{h: http.Header{}}
+	h.ServeHTTP(rec, req)
+	out.Status = rec.status
+	if out.Status == 0 {
+		out.Status = http.StatusOK
+	}
+	for k, v := range rec.h {
+		out.Headers[strings.ToLower(k)] = strings.Join(v, ", ")
+	}
+	out.Body = b64.EncodeToString(rec.body.Bytes())
+	return out
+}
+
+type recorder struct {
+	h      http.Header
+	status int
+	body   bytes.Buffer
+}
+
+func (r *recorder) Header() http.Header { return r.h }
+func (r *recorder) WriteHeader(s int) {
+	if r.status == 0 {
+		r.status = s
+	}
+}
+func (r *recorder) Write(b []byte) (int, error) {
+	if r.status == 0 {
+		r.status = http.StatusOK
+	}
+	return r.body.Write(b)
+}

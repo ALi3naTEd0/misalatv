@@ -30,7 +30,7 @@
 </script>
 
 <div class="pair">
-  <img src="/favicon.svg" alt="" width="56" height="56" />
+  <img src="favicon.svg" alt="" width="56" height="56" />
   <h1>MiSalaTV</h1>
   {#if error}
     <p class="tip">{error}</p>

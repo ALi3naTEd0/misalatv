@@ -41,7 +41,7 @@ func Handler() http.Handler {
 	})
 }
 
-var reBundle = regexp.MustCompile(`src="/assets/([^"]+\.js)"`)
+var reBundle = regexp.MustCompile(`src="\.?/assets/([^"]+\.js)"`)
 
 // Build names the dashboard this binary serves (its main bundle, whose name
 // changes with every build). A page left open compares it with its own and
