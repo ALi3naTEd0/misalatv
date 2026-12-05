@@ -39,7 +39,7 @@ Your history stays at home. Trakt and Simkl get it by ID. Your phone opens it fr
 
 ---
 
-MiSalaTV listens to your **LG webOS TV**, your **Android TV / Google TV box**, your **Roku** and **Plex**, works out what you watched (even from apps that never say, like Netflix and Prime Video), keeps it in a local database, and sends it to **Trakt** and **Simkl** by ID. It runs on your computer, with a dashboard in the browser, and your history never leaves it. An optional free account on misala.tv opens the dashboard from anywhere; it passes requests to your computer and keeps nothing.
+MiSalaTV listens to your **LG webOS TV**, your **Android TV / Google TV box** and **Plex**, works out what you watched (even from apps that never say, like Netflix and Prime Video), keeps it in a local database, and sends it to **Trakt** and **Simkl** by ID. It runs on your computer, with a dashboard in the browser, and your history never leaves it. An optional free account on misala.tv opens the dashboard from anywhere; it passes requests to your computer and keeps nothing.
 
 > **Beta.** It works every day on the author's setup. Expect rough edges, and please [open an issue](https://github.com/ALi3naTEd0/misalatv/issues) when something is off.
 
@@ -57,7 +57,6 @@ MiSalaTV listens to your **LG webOS TV**, your **Android TV / Google TV box**, y
 |---|---|---|
 | LG webOS TV | SSAP over the LAN | app, playing/paused |
 | Android TV / Google TV box | ADB over the LAN | app, playing/paused, real position, resolution, codec, HDR and audio format, the title when the app publishes it |
-| Roku (stick, box or Roku TV) | ECP over the LAN | app, playing/paused, position and length, resolution, codec and audio format |
 | Plex | its own API | exact title and IDs, live position |
 | Netflix (optional) | your account's viewing activity | the exact episode |
 | Prime Video (optional) | your account's watch history | the exact title and episode |

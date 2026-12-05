@@ -57,7 +57,7 @@ Running `misalatv server --with-agent` on a single PC gives today's setup.
 |---|---|
 | `cmd/misalatv` | subcommands, flags, signals, wiring |
 | `internal/model` | the shared types: `Observation`, `Session`, `Item`, `Delivery`, `Device` |
-| `internal/source` | the `Source` interface and one subpackage per device kind (`webos`, `androidtv`, `plex`, later `jellyfin`, `kodi`, `roku`) |
+| `internal/source` | the `Source` interface and one subpackage per device kind (`webos`, `androidtv`, `plex`, later `jellyfin`, `kodi`) |
 | `internal/engine` | turns a stream of observations per device into sessions, with today's rules |
 | `internal/store` | SQLite schema, migrations, queries, the tvpresence importer |
 | `internal/identify` | TMDB + IMDb + TVmaze search and ID resolution |

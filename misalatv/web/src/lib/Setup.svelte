@@ -6,7 +6,7 @@
   import SignInDialog from './SignInDialog.svelte'
   import { app, go, loadHistory, loadStatus, toast } from './store.svelte'
 
-  const KIND: Record<string, string> = { webos: 'LG webOS TV', androidtv: 'Android TV / Google TV', roku: 'Roku', plex: 'Plex server' }
+  const KIND: Record<string, string> = { webos: 'LG webOS TV', androidtv: 'Android TV / Google TV', plex: 'Plex server' }
 
   let found = $state<FoundDevice[]>()
   let scanning = $state(false)
@@ -114,7 +114,7 @@
     adding = host
     try {
       await api.addDevice(kind, host, name)
-      toast(`Added ${name || KIND[kind]}. ${kind === 'webos' ? 'Accept the prompt on the TV.' : kind === 'roku' ? 'Nothing to accept on the Roku.' : 'Allow the connection on the TV.'}`)
+      toast(`Added ${name || KIND[kind]}. ${kind === 'webos' ? 'Accept the prompt on the TV.' : 'Allow the connection on the TV.'}`)
       await loadStatus()
       if (found) found = found.map(f => (f.host === host ? { ...f, added_as: name } : f))
       showManual = false
@@ -254,7 +254,7 @@
     <div class="num"></div>
     <div class="body">
       <h2>Your devices</h2>
-      <p class="tip">MiSalaTV listens to LG webOS TVs, Android TV / Google TV boxes and Rokus on your network. Nothing to install on them.</p>
+      <p class="tip">MiSalaTV listens to LG webOS TVs and Android TV / Google TV boxes on your network. Nothing to install on them.</p>
 
       {#if tvs.length}
         <ul class="devs">
@@ -283,7 +283,6 @@
           {#each waiting as d (d.id)}
             <p><b>{d.name}:</b>
               {#if d.kind === 'webos'}a message appears on the TV asking to allow MiSalaTV. Choose <b>Allow</b> with the remote.
-              {:else if d.kind === 'roku'}nothing to accept. If it never shows what plays, on the Roku: Settings → System → Advanced system settings → Control by mobile apps → Network access → <b>Enabled</b>.
               {:else}the TV asks <b>“Allow network debugging?”</b>. Tick <b>Always allow from this computer</b> and choose <b>Allow</b>.{/if}
             </p>
           {/each}
@@ -301,7 +300,7 @@
             {#each found as f (f.host)}
               <li>
                 <div class="fl">
-                  <Logo slug={undefined} size={34} fallback={f.kind === 'webos' ? 'L' : f.kind === 'roku' ? 'R' : 'A'} />
+                  <Logo slug={undefined} size={34} fallback={f.kind === 'webos' ? 'L' : 'A'} />
                   <div class="dn"><b>{f.name}</b><span>{KIND[f.kind]} · {f.host}{f.model ? ` · ${f.model}` : ''}</span></div>
                 </div>
                 {#if f.added_as}
@@ -320,11 +319,6 @@
         {:else}
           <p class="tip">No devices answered. Make sure they are on and on the same network as this computer, or add one by its IP address.</p>
         {/if}
-        {#if found.some(f => f.kind === 'roku' && !f.added_as)}
-          <div class="note">
-            <p><b>Roku:</b> for MiSalaTV to see what plays (not only which app is open), on the Roku go to Settings → System → Advanced system settings → Control by mobile apps → Network access → <b>Enabled</b>.</p>
-          </div>
-        {/if}
         {#if found.some(f => f.kind === 'androidtv' && !f.adb)}
           <div class="note">
             <p><b>Turning on network debugging on Android TV / Google TV:</b> Settings → System → About → select <b>Android TV OS build</b> seven times.
@@ -338,7 +332,6 @@
           <select bind:value={manual.kind} aria-label="Kind of device">
             <option value="webos">LG webOS TV</option>
             <option value="androidtv">Android TV / Google TV</option>
-            <option value="roku">Roku</option>
           </select>
           <input bind:value={manual.host} placeholder="IP address, like 192.168.1.20" aria-label="IP address" required />
           <input bind:value={manual.name} placeholder="Name (Living room TV)" aria-label="Name" />

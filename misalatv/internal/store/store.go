@@ -41,7 +41,7 @@ var migrations = []string{schemaV1, schemaV2, schemaV3, schemaV4, schemaV5, sche
 const LocalUserID int64 = 1
 
 // TestUserID keeps apart what plays on devices in test mode (someone else's
-// Roku you are trying out): recorded and identified, but out of your
+// TV you are trying out): recorded and identified, but out of your
 // history, stats and recommendations, and never sent anywhere.
 const TestUserID int64 = 2
 

@@ -1,5 +1,5 @@
 // Package source defines how MiSalaTV listens to devices. Each device kind
-// (LG webOS, Android TV, Plex, later Jellyfin, Kodi, Roku) lives in its own
+// (LG webOS, Android TV, Plex, later Jellyfin, Kodi) lives in its own
 // subpackage and implements Source. Sources know nothing about sessions or
 // the database: they only report what the device says.
 package source

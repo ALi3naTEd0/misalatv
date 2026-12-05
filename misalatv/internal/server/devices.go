@@ -122,8 +122,8 @@ var reHost = regexp.MustCompile(`^[A-Za-z0-9.\-:\[\]]{1,255}$`)
 // shows a prompt; Android TV asks "Allow network debugging?").
 func (s *Server) AddDevice(ctx context.Context, kind, host, name string) (int64, error) {
 	host, name = strings.TrimSpace(host), strings.TrimSpace(name)
-	if kind != "webos" && kind != "androidtv" && kind != "roku" {
-		return 0, errors.New("kind must be webos, androidtv or roku")
+	if kind != "webos" && kind != "androidtv" {
+		return 0, errors.New("kind must be webos or androidtv")
 	}
 	h := host
 	if hh, _, err := net.SplitHostPort(host); err == nil {
@@ -133,7 +133,7 @@ func (s *Server) AddDevice(ctx context.Context, kind, host, name string) (int64,
 		return 0, errors.New("write the IP address the TV shows in its network settings")
 	}
 	if name == "" {
-		name = map[string]string{"webos": "LG TV", "androidtv": "Android TV", "roku": "Roku"}[kind]
+		name = map[string]string{"webos": "LG TV", "androidtv": "Android TV"}[kind]
 	}
 	if len([]rune(name)) > 60 {
 		return 0, errors.New("names are up to 60 characters")
@@ -219,9 +219,6 @@ func (s *Server) keyFile(kind, host string) string {
 	}
 	if kind == "androidtv" {
 		return filepath.Join(dir, "adbkey")
-	}
-	if kind == "roku" {
-		return "" // a Roku needs no pairing key
 	}
 	return filepath.Join(dir, "webos-"+strings.NewReplacer(":", "_", "[", "", "]", "").Replace(host)+".key")
 }

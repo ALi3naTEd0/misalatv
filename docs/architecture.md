@@ -16,7 +16,6 @@ MiSalaTV is a single Go binary (`misalatv server`) that runs in the background o
 - **Sources** listen to each device on the home network:
   - LG webOS over SSAP
   - Android / Google TV over ADB
-  - Roku over ECP
   - Plex through its own API
 
   Each source reports what plays, and the engine turns those reports into sessions. See [go-design.md](go-design.md#sources).
