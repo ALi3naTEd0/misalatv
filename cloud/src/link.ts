@@ -108,7 +108,7 @@ export async function relayDashboard(req: Request, env: Env, url: URL): Promise<
     if (!known) return new Response('not found', { status: 404 })
   } else {
     const u = await currentUser(req, env)
-    if (!u) return Response.redirect(`${url.origin}/`, 302)
+    if (!u) return Response.redirect(`${url.origin}/account`, 302)
     const mine = await env.DB.prepare('SELECT 1 FROM connectors WHERE id = ? AND user_id = ?').bind(m[1], u.id).first()
     if (!mine) return new Response('That MiSalaTV is not linked to your account', { status: 404 })
   }

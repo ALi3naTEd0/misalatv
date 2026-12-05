@@ -22,6 +22,7 @@
     <a href="#how">How it works</a>
     <a href="#privacy">Privacy</a>
     <a href="#faq">FAQ</a>
+    <a href="https://misalatv-api.edfortuny-66a.workers.dev/account">Sign in</a>
   </nav>
   <a class="btn small" href="#install">Get the beta</a>
 </header>
@@ -80,7 +81,7 @@
 <section class="works" aria-label="Works with">
   <p>Works with</p>
   <ul>
-    <li>LG webOS TVs</li><li>Android TV &amp; Google TV</li><li>Plex</li><li>Netflix</li><li>Prime Video</li><li>HBO Max</li><li>Disney+</li><li>Apple TV+</li><li>YouTube</li><li>Trakt</li><li>Simkl</li><li>Discord</li>
+    <li>LG webOS TVs</li><li>Android TV &amp; Google TV</li><li>Roku</li><li>Plex</li><li>Netflix</li><li>Prime Video</li><li>HBO Max</li><li>Disney+</li><li>Apple TV+</li><li>YouTube</li><li>Trakt</li><li>Simkl</li><li>Discord</li>
   </ul>
 </section>
 
@@ -214,7 +215,7 @@
   </div>
   <div class="card mini">
     <h3>On your phone</h3>
-    <p>The dashboard installs as an app on your phone, at home and, with Tailscale, anywhere.</p>
+    <p>The dashboard installs as an app on your phone: at home, and anywhere with a free misala.tv account.</p>
   </div>
   <div class="card mini">
     <h3>Up next</h3>
@@ -232,6 +233,19 @@
     <li><b>Add your TVs.</b> MiSalaTV finds them on your network.</li>
     <li><b>Watch TV.</b> That's the whole job.</li>
   </ol>
+  <div class="anywhere">
+    <div class="anywhere-copy">
+      <p class="kicker">Away from home</p>
+      <h3>Open it anywhere. It still lives at home.</h3>
+      <p>Sign in on misala.tv with a passkey or an email link, type the code your MiSalaTV shows, and your phone opens it on mobile data too. MiSalaTV dials out to misala.tv on its own: no ports to open, no VPN.</p>
+      <ul class="list">
+        <li>misala.tv knows your email and which computer is yours. Not what you watch.</li>
+        <li>Your pages pass through on their way to your phone, and aren't kept.</li>
+        <li>Rather not? Remote access opens it on your home Wi-Fi, with no account.</li>
+      </ul>
+    </div>
+    <img class="arch" src="img/architecture.svg" width="960" height="640" loading="lazy" alt="Your home: the TVs report to MiSalaTV on your computer, which keeps the history and talks to Trakt, Simkl, TMDB and Discord itself. A phone at home can reach it over Wi-Fi. A phone anywhere signs in on misala.tv (Cloudflare), whose relay passes requests down a connection MiSalaTV opened from home, and keeps nothing.">
+  </div>
 </section>
 
 <!-- FROM SCATTERED TO ORDERED -->
@@ -272,11 +286,11 @@
   <div>
     <p class="kicker">Privacy</p>
     <h2>Your history lives at home.</h2>
-    <p>No account, no cloud, no tracking. MiSalaTV keeps everything in one file on your computer. Nothing leaves it unless you connect a service yourself, and the code is open for anyone to read.</p>
+    <p>No tracking, and no account unless you want one. MiSalaTV keeps everything in one file on your computer. Nothing leaves it unless you connect a service yourself, and the code is open for anyone to read.</p>
   </div>
   <ul class="facts">
-    <li><b>No account</b><span>There's nothing to sign up for.</span></li>
-    <li><b>No cloud</b><span>Your data is a file on your computer.</span></li>
+    <li><b>Account optional</b><span>Only to open it away from home. Just an email or a passkey.</span></li>
+    <li><b>History at home</b><span>A file on your computer. misala.tv passes requests and keeps nothing.</span></li>
     <li><b>Open source</b><span>MIT licensed, on GitHub.</span></li>
     <li><b>Your sign-ins</b><span>Netflix and Prime are read with your own session, and only your viewing activity.</span></li>
   </ul>
@@ -294,25 +308,30 @@
 
 <!-- INSTALL -->
 <section id="install" class="install reveal">
-  <h2>Get the beta</h2>
-  <p class="lead center">Free. One file to run. It finds your TVs and walks you through the rest.</p>
+  <h2>Get the MiSalaTV server</h2>
+  <p class="lead center">MiSalaTV is a small server for a computer that stays on at home. Install it there once; then open it from any browser, on the computer, on your phone, or anywhere with misala.tv.</p>
   <div class="oses">
-    <a class="card os" href="https://github.com/ALi3naTEd0/misalatv/releases"><b>Linux</b><span class="muted small">x86-64 and ARM (Raspberry Pi) · runs as a service</span></a>
-    <a class="card os" href="https://github.com/ALi3naTEd0/misalatv/releases"><b>macOS</b><span class="muted small">Installer (.pkg) · Apple silicon and Intel · macOS 12+ · starts at login</span></a>
-    <a class="card os" href="https://github.com/ALi3naTEd0/misalatv/releases"><b>Windows</b><span class="muted small">Installer · 64-bit · starts at sign-in</span></a>
+    <a class="card os" data-os="linux" href="https://github.com/ALi3naTEd0/misalatv/releases"><b>Linux</b><span class="muted small">x86-64 and ARM (Raspberry Pi) · runs as a service</span><span class="dl" hidden></span></a>
+    <a class="card os" data-os="macos" href="https://github.com/ALi3naTEd0/misalatv/releases"><b>macOS</b><span class="muted small">Installer (.pkg) · Apple silicon and Intel · macOS 12+ · starts at login</span><span class="dl" hidden></span></a>
+    <a class="card os" data-os="windows" href="https://github.com/ALi3naTEd0/misalatv/releases"><b>Windows</b><span class="muted small">Installer · 64-bit · starts at sign-in</span><span class="dl" hidden></span></a>
   </div>
-  <p class="muted small center">It needs a computer that stays on at home, on the same network as your TVs. Beta: things will change, and your feedback shapes what comes next.</p>
+  <p class="muted small center" id="release-note">Beta builds from <a href="https://github.com/ALi3naTEd0/misalatv/releases">GitHub releases</a>. It needs a computer that stays on at home, on the same network as your TVs. Things will change, and your feedback shapes what comes next.</p>
+  <ol class="steps after">
+    <li><b>Run it.</b> The installer starts it, and opens <code>127.0.0.1:7791</code>.</li>
+    <li><b>Follow the assistant.</b> Country, TVs, Plex, Trakt, Simkl: every step optional.</li>
+    <li><b>Want it on your phone?</b> Settings → misala.tv → Connect, and <a href="https://misalatv-api.edfortuny-66a.workers.dev/account">sign in</a>.</li>
+  </ol>
 </section>
 
 <!-- FAQ -->
 <section id="faq" class="faq reveal">
   <h2>Questions</h2>
-  <details><summary>Is it really free?</summary><p>Yes. MiSalaTV is open source (MIT) and runs on your own computer, so there's no server for us to pay for and nothing to charge you for.</p></details>
+  <details><summary>Is it really free?</summary><p>Yes. MiSalaTV is open source (MIT) and runs on your own computer, so there's nothing to charge you for. misala.tv, the optional part that lets you open it from anywhere, is small enough to run for free.</p></details>
   <details><summary>Do I need Trakt or Simkl?</summary><p>No. MiSalaTV keeps your history on its own. Trakt, Simkl and Discord are optional places to send it.</p></details>
-  <details><summary>Which TVs work?</summary><p>LG TVs with webOS, Android TV and Google TV boxes and TVs (Chromecast with Google TV, Mi Box, Shield, Sony, TCL…), and Plex on any device. You can add as many as you have.</p></details>
+  <details><summary>Which TVs work?</summary><p>LG TVs with webOS, Android TV and Google TV boxes and TVs (Chromecast with Google TV, Mi Box, Shield, Sony, TCL…), Roku sticks, boxes and Roku TVs, and Plex on any device. You can add as many as you have.</p></details>
   <details><summary>How does it know the exact episode on Netflix or Prime Video?</summary><p>The TV says which app is playing; MiSalaTV then reads your own profile's viewing activity, with your sign-in, and matches it. It never reads anything else.</p></details>
-  <details><summary>Can I see it away from home, or on an iPhone?</summary><p>The dashboard works in any browser and installs as an app on your phone. Away from home, Tailscale (free) reaches it privately, without opening anything to the internet.</p></details>
-  <details><summary>What happens to my data?</summary><p>It stays in one file on your computer. MiSalaTV has no account and no cloud. If you stop using it, delete the file and it's gone.</p></details>
+  <details><summary>Can I see it away from home, or on an iPhone?</summary><p>The dashboard works in any browser and installs as an app on your phone. Away from home, a free misala.tv account opens it from anywhere, iPhone included: MiSalaTV connects out to it, so nothing on your network is opened to the internet.</p></details>
+  <details><summary>What happens to my data?</summary><p>It stays in one file on your computer. If you use misala.tv, it keeps your email, your passkeys and which computer is yours, never what you watch, and you can unlink or delete it any time. If you stop using MiSalaTV, delete the file and it's gone.</p></details>
 </section>
 
 </main>

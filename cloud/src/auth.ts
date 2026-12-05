@@ -227,7 +227,7 @@ async function emailLink(req: Request, env: Env, url: URL) {
     .bind(b64url(await sha256(token)), email, now() + LINK_MINUTES * 60_000).run()
   // the link opens the page, which asks before using it: mail scanners that
   // open links on their own do not spend it
-  const m = signInMail(`${url.origin}/#link=${token}`, LINK_MINUTES)
+  const m = signInMail(`${url.origin}/account#link=${token}`, LINK_MINUTES)
   try {
     await send(env, email, m.subject, m.text, m.html)
   } catch (e) {

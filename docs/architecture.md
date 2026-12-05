@@ -1,0 +1,122 @@
+# How MiSalaTV fits together
+
+MiSalaTV is two pieces:
+
+- **MiSalaTV**, the program on a computer at home. It keeps your history.
+- **misala.tv**, an optional site on Cloudflare. It signs you in and passes requests to your MiSalaTV, so you can open it from anywhere.
+
+Your history lives only on the computer at home. misala.tv knows who you are and which computer is yours, and nothing about what you watch.
+
+![MiSalaTV: the computer at home, the cloud, and the services it talks to](img/architecture.svg)
+
+## At home: the program
+
+MiSalaTV is a single Go binary (`misalatv server`) that runs in the background on a computer that stays on.
+
+- **Sources** listen to each device on the home network:
+  - LG webOS over SSAP
+  - Android / Google TV over ADB
+  - Roku over ECP
+  - Plex through its own API
+
+  Each source reports what plays, and the engine turns those reports into sessions. See [go-design.md](go-design.md#sources).
+- **Identification** names each session: the exact movie or episode, by TMDB ID. When the app doesn't say what plays, it uses your own Netflix activity or Prime Video history, read with your sign-in.
+- **The store** is one SQLite file, `history.db`, in the data folder (`~/.config/misalatv` on Linux).
+- **Sinks** send what you finished to Trakt and Simkl by ID, and show it on Discord.
+
+  These calls go straight from your computer to each service. misala.tv is never in between.
+- **The dashboard** is a Svelte app built into the binary, at `http://127.0.0.1:7791`. On its own it answers only on this computer.
+
+## Three ways to open the dashboard
+
+| | On the computer | Remote access | misala.tv |
+|---|---|---|---|
+| Where from | The computer itself | Phone or tablet on the same Wi-Fi | Anywhere, mobile data too |
+| Account | No | No | Yes (passkey or email link) |
+| Needs internet | No | No | Yes |
+| Your data passes through | Nothing | Your home network | Cloudflare, in transit (never stored) |
+| Install as an app (Android/iPhone) | n/a | No (plain http) | Yes (https) |
+| Turn on | Always on | Settings → Remote access | Settings → misala.tv → Connect |
+
+**Remote access** opens the dashboard to the home network. It has no password, so each new device asks once, and you allow it from the computer or from a device you already allowed. Turning it off keeps the allowed devices for the next time.
+
+**misala.tv** is for everything else. The rest of this page explains how it works.
+
+## misala.tv: the cloud
+
+misala.tv is one Cloudflare Worker (`cloud/`) with three parts:
+
+- **The Worker** serves:
+  - the landing page, `site/`, at `/`
+  - the account page at `/account`
+  - the sign-in API (`/auth/…`)
+  - linking (`/link/…`, `/connector/…`)
+  - your dashboard, through the relay (`/c/<home>/…`)
+- **D1**, a SQLite database, holds:
+  - accounts, with their email, passkeys and sessions
+  - link codes
+  - which computer ("connector") belongs to which account
+
+  It holds no titles and no history.
+- **The relay** is a Durable Object, one per linked computer. MiSalaTV keeps a WebSocket open to it, and the relay passes each request from your phone down that socket and the answer back. It stores nothing.
+
+### Accounts
+
+You sign in with a **passkey** (Face ID, fingerprint or screen lock) or with a **link sent by email**. The link lasts 15 minutes and is used only when you tap the button on the page, so mail scanners that open links cannot spend it.
+
+A browser that cannot keep passkeys, such as Firefox on Linux, falls back to the email link. The session is an HttpOnly cookie that lasts 30 days. Only its SHA-256 hash is stored.
+
+Writes from the account page must come from the site itself: the Origin must match and the body must be JSON.
+
+### Linking a computer to your account
+
+![Linking: MiSalaTV asks for a code, you type it on misala.tv, MiSalaTV picks up the link](img/linking.svg)
+
+The first time you link, MiSalaTV makes an **Ed25519 key** and keeps it in `cloud.key` in its data folder. The private half never leaves the computer, and misala.tv keeps only the public half.
+
+Every call MiSalaTV makes after linking is signed with that key, over `misalatv:<action>:<id>:<timestamp>`, and the signature is only good for 5 minutes. Those calls are:
+
+- the hello, every 15 minutes
+- unlinking
+- opening the relay
+
+The code you type lasts 10 minutes, and its alphabet leaves out characters that look alike.
+
+### Opening your MiSalaTV from anywhere
+
+![The relay: your phone asks misala.tv, misala.tv checks it's you and passes the request to your computer](img/relay.svg)
+
+- **The socket is opened from home.** MiSalaTV dials out to the relay, so there are no ports to open on the router and no VPN.
+  - It pings every 15 seconds. When a ping goes unanswered, it reconnects, waiting from 2 seconds up to 2 minutes between tries.
+  - Cloudflare's hibernation keeps the idle socket free.
+- **The Worker checks the request is yours.**
+  - Not signed in: you go to `/account`.
+  - The computer isn't linked to your account: 404.
+  - Cookies never go down to your computer, and only a short list of safe headers does.
+- **Your computer answers with its own dashboard**, the same one you use at home. The answer can be up to 8 MB.
+  - No answer within 25 seconds: misala.tv says your MiSalaTV is offline, because the computer is off, asleep or without internet.
+- **Some files are public.** Browsers fetch the app's manifest and icons without cookies when you install it, so those few files are served for any linked computer.
+- **One build serves both places.** The dashboard uses relative paths, so it works at `/` at home and at `/c/<home>/` through misala.tv.
+
+## What misala.tv knows, and what it doesn't
+
+| Knows | Doesn't know |
+|---|---|
+| Your email and your passkeys' public keys | Anything you watched |
+| When you last signed in | Your Trakt, Simkl, Plex, Netflix or Prime accounts |
+| Which computers are linked to you, their name and version, when they last said hello | Your TVs, or your home network |
+
+While you use the dashboard through misala.tv, its pages and data pass through Cloudflare on the way to your phone, the same way any website does, and are not kept. To keep them off Cloudflare entirely, use Remote access at home and leave misala.tv unlinked.
+
+## Where the code is
+
+| Piece | Path |
+|---|---|
+| Program (Go) | `misalatv/` |
+| Cloud link and relay client | `misalatv/internal/cloud/` |
+| Remote access | `misalatv/internal/server/remote.go` |
+| Dashboard (Svelte) | `misalatv/web/`, built into `misalatv/internal/web/dist` |
+| Worker, D1 migrations, relay | `cloud/` |
+| Landing page | `site/` (served by the Worker, and by GitHub Pages) |
+
+The diagrams are SVG files in `docs/img/`. They follow the reader's light or dark theme.

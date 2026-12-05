@@ -4,7 +4,7 @@
 
 *MiSalaTV was called Couchlog until December 2026. An existing Couchlog install moves its settings and history over on its own the first time MiSalaTV starts.*
 
-MiSalaTV listens to your **LG webOS TV**, your **Android TV / Google TV box** and **Plex**, works out what you watched (even from apps that never say, like Netflix and Prime Video), keeps it in a local database, and sends it to **Trakt** and **Simkl** by ID. It runs on your computer, with a dashboard in the browser. Nothing goes to a MiSalaTV server, because there isn't one.
+MiSalaTV listens to your **LG webOS TV**, your **Android TV / Google TV box**, your **Roku** and **Plex**, works out what you watched (even from apps that never say, like Netflix and Prime Video), keeps it in a local database, and sends it to **Trakt** and **Simkl** by ID. It runs on your computer, with a dashboard in the browser, and your history never leaves it. An optional free account on misala.tv lets you open the dashboard from anywhere; it passes requests to your computer and keeps nothing ([how it works](docs/architecture.md)).
 
 > **Beta.** It works every day on the author's setup. Expect rough edges, and please [open an issue](https://github.com/ALi3naTEd0/misalatv/issues) when something is off.
 
@@ -22,6 +22,7 @@ MiSalaTV listens to your **LG webOS TV**, your **Android TV / Google TV box** an
 |---|---|---|
 | LG webOS TV | SSAP over the LAN | app, playing/paused |
 | Android TV / Google TV box | ADB over the LAN | app, playing/paused, real position, resolution, codec, HDR and audio format, the title when the app publishes it |
+| Roku (stick, box or Roku TV) | ECP over the LAN | app, playing/paused, position and length, resolution, codec and audio format |
 | Plex | its own API | exact title and IDs, live position |
 | Netflix (optional) | your account's viewing activity | the exact episode |
 | Prime Video (optional) | your account's watch history | the exact title and episode |
@@ -50,7 +51,12 @@ systemctl --user enable --now misalatv
 
 Netflix and Prime Video sign in through a window of Chrome, Edge, Brave or Chromium, so one of them must be installed for those two.
 
-The dashboard starts on this computer only (`127.0.0.1:7791`). To open it from your phone or tablet, turn on **Settings → Remote access**: it opens to your home network and shows the address to type on the phone. The dashboard has no password, so each new device is allowed once: it shows a code, and you allow it from the computer (or from a device already allowed). From outside your home, use a VPN to your network such as [Tailscale](https://tailscale.com); never forward the port on your router.
+The dashboard starts on this computer only (`127.0.0.1:7791`). Two ways to open it somewhere else:
+
+- **From anywhere: misala.tv.** In **Settings → misala.tv**, choose **Connect**: MiSalaTV shows a code. Sign in on the site with a passkey or an email link and type it. From then on, signing in there opens your MiSalaTV on any phone or browser, on mobile data too, and it installs as an app. MiSalaTV opens the connection itself, so there are no ports to forward and no VPN. Your history stays on your computer: the site only passes requests to it.
+- **At home, without an account: Remote access.** Turn on **Settings → Remote access**: it opens the dashboard to your home network and shows the address to type on the phone. The dashboard has no password, so each new device is allowed once: it shows a code, and you allow it from the computer (or from a device already allowed). Never forward the port on your router.
+
+[docs/architecture.md](docs/architecture.md) has diagrams of both.
 
 **From source:** you need [Go](https://go.dev/dl/) 1.26+ (the dashboard is already built into the repo, so Node is only needed to change it), plus a free [TMDB API key](https://www.themoviedb.org/settings/api), which Settings asks for:
 
@@ -112,7 +118,8 @@ NEW and LOST fail until you look and accept them (`-accept`). TMDB's answers are
 
 ## Docs
 
-- [docs/go-design.md](docs/go-design.md): architecture, identification rules, store and API
+- [docs/architecture.md](docs/architecture.md): how the program at home and misala.tv fit together, with diagrams
+- [docs/go-design.md](docs/go-design.md): the program's design, identification rules, store and API
 - [docs/gotchas.md](docs/gotchas.md): what webOS, ADB, Plex, Trakt and Simkl really do
 - [docs/reconcile.md](docs/reconcile.md): the reconciliation CLI
 

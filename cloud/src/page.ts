@@ -1,11 +1,11 @@
-// A plain page to try accounts before the dashboard comes here (phase 4):
-// create an account, sign in, add or remove passkeys, sign out.
+// The account page, at /account:
+// create an account, sign in, add or remove passkeys, link and open your homes.
 export const page = `<!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MiSalaTV account</title>
 <style>
-  :root { color-scheme: dark; --accent: #f5c518; }
+  :root { color-scheme: dark; --accent: #2dd4bf; }
   body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #0e0f12; color: #e8e8ea; font: 16px/1.5 system-ui, sans-serif; }
   main { width: min(420px, 100% - 40px); display: flex; flex-direction: column; gap: 14px; }
   h1 { margin: 0; font-size: 28px; }
@@ -24,7 +24,7 @@ export const page = `<!doctype html>
   [hidden] { display: none !important; }
 </style></head>
 <body><main>
-  <h1>MiSalaTV</h1>
+  <h1><a href="/" style="color:inherit;text-decoration:none">MiSalaTV</a></h1>
   <section id="out">
     <p>Your account on MiSalaTV: so this page knows which home's MiSalaTV is yours. What you watch stays at home.</p>
     <p style="margin-top:14px"></p>

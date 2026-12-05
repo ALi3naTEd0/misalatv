@@ -48,7 +48,7 @@ type State struct {
 	Account string    `json:"account,omitempty"` // the account's email
 	Relay   bool      `json:"relay,omitempty"`   // reachable from misala.tv now
 	Name    string    `json:"name,omitempty"`    // this computer, as the account sees it
-	Site    string    `json:"site"`              // where to type the code
+	Site    string    `json:"site"`              // the account page, where the code is typed
 	Error   string    `json:"error,omitempty"`
 }
 
@@ -139,7 +139,7 @@ func (l *Link) post(ctx context.Context, path string, in, out any) error {
 
 // State says whether this MiSalaTV is linked, or the code it waits with.
 func (l *Link) State(ctx context.Context) State {
-	st := State{State: "off", Site: l.base(), Name: l.Name}
+	st := State{State: "off", Site: l.base() + "/account", Name: l.Name}
 	if id := l.Settings.Get(ctx, keyConnector); id != "" {
 		st.State, st.Account = "linked", l.Settings.Get(ctx, keyAccount)
 		l.mu.Lock()
@@ -188,7 +188,7 @@ func (l *Link) Start(ctx context.Context) (State, error) {
 	l.waiting, l.stop, l.err = &st, cancel, ""
 	l.mu.Unlock()
 	go l.poll(pctx, r.Poll)
-	st.Site = l.base()
+	st.Site = l.base() + "/account"
 	return st, nil
 }
 

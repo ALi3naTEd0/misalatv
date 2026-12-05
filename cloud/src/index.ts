@@ -1,6 +1,6 @@
-// MiSalaTV's cloud API: accounts (passkeys and sign-in links) and linking connectors; the relay
-// comes next (docs/plan-etapa-2.md). The history itself never comes
-// here: it stays in each home's connector.
+// MiSalaTV's cloud: the landing page, accounts (passkeys and sign-in links),
+// linking connectors and the relay to them (docs/architecture.md). The
+// history itself never comes here: it stays in each home's connector.
 import { routes, sameSite } from './auth'
 import { connectorRoutes, pageRoutes, relayConnector, relayDashboard } from './link'
 import { page } from './page'
@@ -11,6 +11,7 @@ export { Relay }
 export interface Env {
   DB: D1Database
   RELAY: DurableObjectNamespace<Relay>
+  ASSETS: Fetcher // the landing page, site/
   RESEND_API_KEY?: string // secret
   MAIL_FROM?: string // "MiSalaTV <no-reply@misala.tv>"; Resend's test sender if empty
 }
@@ -28,7 +29,7 @@ export default {
       const db = await env.DB.prepare('SELECT count(*) AS n FROM sqlite_master WHERE type = ?').bind('table').first<{ n: number }>()
       return Response.json({ ok: true, service: 'misalatv-api', tables: db?.n ?? 0 })
     }
-    if (url.pathname === '/' && req.method === 'GET') {
+    if (url.pathname === '/account' && req.method === 'GET') {
       return new Response(page, { headers: { ...headers, 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } })
     }
     if (url.pathname === '/connector/relay') return relayConnector(req, env, url)
@@ -45,7 +46,13 @@ export default {
     // the connector's own calls: no cookies, it proves itself by its key or secret
     const fromConnector = connectorRoutes[key]
     const route = fromConnector ?? routes[key] ?? pageRoutes[key]
-    if (!route) return new Response('not found', { status: 404 })
+    if (!route) {
+      if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('not found', { status: 404 })
+      const res = await env.ASSETS.fetch(req)
+      const out = new Response(res.body, res)
+      for (const [k, v] of Object.entries(headers)) out.headers.set(k, v)
+      return out
+    }
     if (!fromConnector && !sameSite(req, url)) return Response.json({ error: 'not from this site' }, { status: 403 })
     const res = await route(req, env, url)
     for (const [k, v] of Object.entries(headers)) res.headers.set(k, v)

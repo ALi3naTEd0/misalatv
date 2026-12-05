@@ -7,6 +7,9 @@
   "upload_source_maps": true,
   "compatibility_date": "2026-12-01",
   "observability": { "enabled": true },
+  // the landing page (site/, also on GitHub Pages); the Worker answers first
+  // and hands anything it doesn't know to it
+  "assets": { "directory": "../site", "binding": "ASSETS", "run_worker_first": true },
   "d1_databases": [
     { "binding": "DB", "database_name": "misalatv", "database_id": "cf80db18-f405-4c95-bcf7-89e2e8ddf5dc", "migrations_dir": "migrations" }
   ],

@@ -38,3 +38,33 @@ function type(el) {
   }
   setTimeout(step, 400)
 }
+
+// Get the server: straight links to the newest beta's files, and the
+// visitor's system first. Without GitHub, the cards keep the releases page.
+const files = { linux: /_linux_amd64\.tar\.gz$/, macos: /_macos\.pkg$/, windows: /_windows_setup\.exe$/ }
+const ua = navigator.userAgent
+const mine = /Windows/.test(ua) ? 'windows' : /Mac OS X/.test(ua) && !/iPhone|iPad/.test(ua) ? 'macos' : /Linux/.test(ua) && !/Android/.test(ua) ? 'linux' : ''
+const oses = document.querySelector('.oses')
+const myCard = mine && document.querySelector(`.os[data-os="${mine}"]`)
+if (myCard) { myCard.classList.add('mine'); oses.prepend(myCard) }
+fetch('https://api.github.com/repos/ALi3naTEd0/misalatv/releases?per_page=5')
+  .then((r) => (r.ok ? r.json() : []))
+  .then((list) => {
+    const rel = list.find((r) => !r.draft)
+    if (!rel) return
+    for (const [os, re] of Object.entries(files)) {
+      const a = rel.assets.find((x) => re.test(x.name))
+      const card = document.querySelector(`.os[data-os="${os}"]`)
+      if (!a || !card) continue
+      card.href = a.browser_download_url
+      const dl = card.querySelector('.dl')
+      dl.textContent = `Download ${rel.tag_name} · ${Math.round(a.size / 1e6)} MB`
+      dl.hidden = false
+    }
+    const note = document.getElementById('release-note')
+    const when = new Date(rel.published_at).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })
+    const b = document.createElement('b'); b.textContent = rel.tag_name
+    const all = document.createElement('a'); all.href = rel.html_url; all.textContent = 'all files'
+    note.prepend(b, `, ${when}. Other systems and ARM: `, all, '. ')
+  })
+  .catch(() => {})
