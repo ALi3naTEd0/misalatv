@@ -1,0 +1,469 @@
+package server
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"math/big"
+	"net"
+	"net/http"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/ALi3naTEd0/misalatv/internal/store"
+)
+
+// Remote access opens the dashboard to your home network (a phone, a
+// tablet, another computer), with nothing else to install. The dashboard
+// has no password, so each new phone or tablet is approved once, like a TV:
+// it shows a code, and you allow it from this computer (or from a device
+// already allowed). It then keeps a cookie that lets it in. This computer
+// itself never needs one.
+
+const (
+	remoteCookie   = "misalatv_device"
+	remoteSetting  = "remote"         // "on" = open to the network
+	devicesSetting = "remote:devices" // the allowed ones, as JSON
+	pairTTL        = 10 * time.Minute
+	maxPending     = 5
+)
+
+// RemoteDevice is a phone, tablet or computer allowed in.
+type RemoteDevice struct {
+	ID    string    `json:"id"`
+	Name  string    `json:"name"`
+	Hash  string    `json:"hash,omitempty"` // of its cookie; never sent out
+	Added time.Time `json:"added"`
+	Seen  time.Time `json:"seen,omitzero"`
+}
+
+// PairRequest is a device asking to come in, waiting for you.
+type PairRequest struct {
+	ID    string    `json:"id"`
+	Code  string    `json:"code"`
+	Name  string    `json:"name"`
+	IP    string    `json:"ip"`
+	At    time.Time `json:"at"`
+	state string    // waiting | allowed | refused
+	token string    // the cookie it gets once allowed
+}
+
+// RemoteState is what Settings shows.
+type RemoteState struct {
+	On bool `json:"on"`
+	// Fixed: the settings file already serves the dashboard on the network
+	// (listen = "0.0.0.0:…"), so the switch cannot close it.
+	Fixed   bool           `json:"fixed,omitempty"`
+	URLs    []string       `json:"urls"` // where to open it from a phone
+	Pending []PairRequest  `json:"pending"`
+	Devices []RemoteDevice `json:"devices"`
+	Here    bool           `json:"here"` // this request comes from this computer
+	Error   string         `json:"error,omitempty"`
+}
+
+type remote struct {
+	st      *store.Store
+	mu      sync.Mutex
+	on      bool
+	fixed   bool
+	port    string
+	pending map[string]*PairRequest
+	devices []RemoteDevice
+	saved   time.Time        // when Seen times were last saved
+	rebind  func(bool) error // opens or closes the listener to the network
+}
+
+func newRemote(ctx context.Context, st *store.Store, addr string) *remote {
+	rm := &remote{st: st, pending: map[string]*PairRequest{}}
+	host, port, _ := net.SplitHostPort(addr)
+	rm.port = port
+	rm.fixed = !isLoopbackHost(host)
+	if v, _ := st.Setting(ctx, store.LocalUserID, remoteSetting, ""); v == "on" {
+		rm.on = true
+	}
+	if v, _ := st.Setting(ctx, store.LocalUserID, devicesSetting, ""); v != "" {
+		_ = json.Unmarshal([]byte(v), &rm.devices)
+	}
+	return rm
+}
+
+func isLoopbackHost(h string) bool {
+	if h == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(h)
+	return ip != nil && ip.IsLoopback()
+}
+
+// local says the request comes from this computer.
+func local(r *http.Request) bool {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		host = r.RemoteAddr
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
+}
+
+func hashToken(t string) string {
+	h := sha256.Sum256([]byte(t))
+	return hex.EncodeToString(h[:])
+}
+
+func randomID(n int) string {
+	b := make([]byte, n)
+	_, _ = rand.Read(b)
+	return base64.RawURLEncoding.EncodeToString(b)
+}
+
+// allowed says the request may use the dashboard: from this computer, or
+// from a device allowed in.
+func (rm *remote) allowed(r *http.Request) bool {
+	if local(r) {
+		return true
+	}
+	c, err := r.Cookie(remoteCookie)
+	if err != nil || c.Value == "" {
+		return false
+	}
+	h := hashToken(c.Value)
+	rm.mu.Lock()
+	defer rm.mu.Unlock()
+	for i := range rm.devices {
+		if rm.devices[i].Hash == h {
+			now := time.Now()
+			rm.devices[i].Seen = now
+			if now.Sub(rm.saved) > time.Hour {
+				rm.saveLocked()
+			}
+			return true
+		}
+	}
+	return false
+}
+
+func (rm *remote) saveLocked() {
+	rm.saved = time.Now()
+	b, _ := json.Marshal(rm.devices)
+	_ = rm.st.SetSetting(context.Background(), store.LocalUserID, devicesSetting, string(b))
+}
+
+// gate keeps devices not allowed in to the page itself and to asking to
+// come in: the page has to load to show them the code.
+func (rm *remote) gate(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		p := r.URL.Path
+		if !strings.HasPrefix(p, "/api/") || p == "/api/v1/pair" || strings.HasPrefix(p, "/api/v1/pair/") || rm.allowed(r) {
+			next.ServeHTTP(w, r)
+			return
+		}
+		w.Header().Set("X-MiSalaTV-Pair", "1")
+		http.Error(w, "this device is not allowed in yet: approve it on the computer running MiSalaTV", http.StatusUnauthorized)
+	})
+}
+
+func (rm *remote) routes(mux *http.ServeMux) {
+	mux.HandleFunc("POST /api/v1/pair", rm.askPair)
+	mux.HandleFunc("GET /api/v1/pair/{id}", rm.pairStatus)
+	mux.HandleFunc("GET /api/v1/remote", rm.state)
+	mux.HandleFunc("PUT /api/v1/remote", rm.setOn)
+	mux.HandleFunc("POST /api/v1/remote/pending/{id}", rm.answer)
+	mux.HandleFunc("DELETE /api/v1/remote/devices/{id}", rm.forget)
+}
+
+func (rm *remote) expireLocked() {
+	for id, p := range rm.pending {
+		if time.Since(p.At) > pairTTL {
+			delete(rm.pending, id)
+		}
+	}
+}
+
+// askPair: a device not allowed in asks to come in, and gets its code.
+func (rm *remote) askPair(w http.ResponseWriter, r *http.Request) {
+	if rm.allowed(r) {
+		writeJSONResp(w, map[string]string{"state": "allowed"})
+		return
+	}
+	rm.mu.Lock()
+	defer rm.mu.Unlock()
+	rm.expireLocked()
+	if len(rm.pending) >= maxPending {
+		http.Error(w, "too many devices waiting; try again in a few minutes", http.StatusTooManyRequests)
+		return
+	}
+	n, _ := rand.Int(rand.Reader, big.NewInt(10000))
+	ip, _, _ := net.SplitHostPort(r.RemoteAddr)
+	p := &PairRequest{ID: randomID(12), Code: fmt.Sprintf("%04d", n.Int64()), Name: deviceName(r.UserAgent()), IP: ip, At: time.Now(), state: "waiting"}
+	rm.pending[p.ID] = p
+	writeJSONResp(w, map[string]string{"id": p.ID, "code": p.Code, "state": "waiting"})
+}
+
+// pairStatus: the waiting device asks how it went; once allowed, it gets
+// its cookie here.
+func (rm *remote) pairStatus(w http.ResponseWriter, r *http.Request) {
+	rm.mu.Lock()
+	defer rm.mu.Unlock()
+	rm.expireLocked()
+	p := rm.pending[r.PathValue("id")]
+	if p == nil {
+		writeJSONResp(w, map[string]string{"state": "expired"})
+		return
+	}
+	if p.state == "allowed" {
+		http.SetCookie(w, &http.Cookie{Name: remoteCookie, Value: p.token, Path: "/", MaxAge: 10 * 365 * 24 * 3600, HttpOnly: true, SameSite: http.SameSiteLaxMode})
+		delete(rm.pending, p.ID)
+	} else if p.state == "refused" {
+		delete(rm.pending, p.ID)
+	}
+	writeJSONResp(w, map[string]string{"state": p.state})
+}
+
+func (rm *remote) snapshot(r *http.Request) RemoteState {
+	rm.mu.Lock()
+	defer rm.mu.Unlock()
+	rm.expireLocked()
+	s := RemoteState{On: rm.on || rm.fixed, Fixed: rm.fixed, Here: local(r), Pending: []PairRequest{}, Devices: []RemoteDevice{}}
+	for _, p := range rm.pending {
+		if p.state == "waiting" {
+			s.Pending = append(s.Pending, *p)
+		}
+	}
+	slices.SortFunc(s.Pending, func(a, b PairRequest) int { return a.At.Compare(b.At) })
+	for _, d := range rm.devices {
+		d.Hash = ""
+		s.Devices = append(s.Devices, d)
+	}
+	if s.On {
+		for _, ip := range lanIPs() {
+			s.URLs = append(s.URLs, "http://"+net.JoinHostPort(ip, rm.port)+"/")
+		}
+	}
+	return s
+}
+
+// Waiting is how many devices are asking to come in (the dashboard shows it
+// anywhere, so you can let them in).
+func (rm *remote) Waiting() int {
+	rm.mu.Lock()
+	defer rm.mu.Unlock()
+	rm.expireLocked()
+	n := 0
+	for _, p := range rm.pending {
+		if p.state == "waiting" {
+			n++
+		}
+	}
+	return n
+}
+
+func (rm *remote) state(w http.ResponseWriter, r *http.Request) {
+	writeJSONResp(w, rm.snapshot(r))
+}
+
+func (rm *remote) setOn(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		On bool `json:"on"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<10)).Decode(&req); err != nil {
+		http.Error(w, "bad request", http.StatusBadRequest)
+		return
+	}
+	rm.mu.Lock()
+	fixed, rebind := rm.fixed, rm.rebind
+	rm.mu.Unlock()
+	var err error
+	if !fixed && rebind != nil {
+		err = rebind(req.On)
+	}
+	if err == nil {
+		rm.mu.Lock()
+		rm.on = req.On
+		if !req.On {
+			clear(rm.pending)
+		}
+		rm.mu.Unlock()
+		v := ""
+		if req.On {
+			v = "on"
+		}
+		err = rm.st.SetSetting(r.Context(), store.LocalUserID, remoteSetting, v)
+	}
+	s := rm.snapshot(r)
+	if err != nil {
+		s.Error = err.Error()
+	}
+	writeJSONResp(w, s)
+}
+
+// answer allows or refuses a device waiting to come in.
+func (rm *remote) answer(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Allow bool `json:"allow"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<10)).Decode(&req); err != nil {
+		http.Error(w, "bad request", http.StatusBadRequest)
+		return
+	}
+	rm.mu.Lock()
+	p := rm.pending[r.PathValue("id")]
+	if p != nil && p.state == "waiting" {
+		if req.Allow {
+			p.state, p.token = "allowed", randomID(32)
+			rm.devices = append(rm.devices, RemoteDevice{ID: randomID(6), Name: p.Name, Hash: hashToken(p.token), Added: time.Now()})
+			rm.saveLocked()
+		} else {
+			p.state = "refused"
+		}
+	}
+	rm.mu.Unlock()
+	if p == nil {
+		http.Error(w, "that request is gone; ask again from the device", http.StatusNotFound)
+		return
+	}
+	writeJSONResp(w, rm.snapshot(r))
+}
+
+// forget takes a device's permission away.
+func (rm *remote) forget(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	rm.mu.Lock()
+	rm.devices = slices.DeleteFunc(rm.devices, func(d RemoteDevice) bool { return d.ID == id })
+	rm.saveLocked()
+	rm.mu.Unlock()
+	writeJSONResp(w, rm.snapshot(r))
+}
+
+func writeJSONResp(w http.ResponseWriter, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+// deviceName is a plain name for a browser, from what it says it is.
+func deviceName(ua string) string {
+	kind := "Device"
+	for _, k := range []struct{ in, name string }{
+		{"iPhone", "iPhone"}, {"iPad", "iPad"}, {"Android", "Android"}, {"CrOS", "Chromebook"},
+		{"Windows", "Windows"}, {"Macintosh", "Mac"}, {"Linux", "Linux"},
+	} {
+		if strings.Contains(ua, k.in) {
+			kind = k.name
+			break
+		}
+	}
+	browser := ""
+	for _, b := range []struct{ in, name string }{
+		{"Edg/", "Edge"}, {"Firefox/", "Firefox"}, {"SamsungBrowser/", "Samsung Internet"},
+		{"Chrome/", "Chrome"}, {"CriOS/", "Chrome"}, {"Safari/", "Safari"},
+	} {
+		if strings.Contains(ua, b.in) {
+			browser = b.name
+			break
+		}
+	}
+	if browser == "" {
+		return kind
+	}
+	return kind + " · " + browser
+}
+
+// lanIPs are this computer's addresses on the home network, the ones a
+// phone on the same Wi-Fi reaches: private IPv4, without VPNs, Tailscale
+// or containers.
+func lanIPs() []string {
+	ifs, err := net.Interfaces()
+	if err != nil {
+		return nil
+	}
+	skip := []string{"lo", "tailscale", "nordlynx", "tun", "tap", "wg", "docker", "podman", "br-", "veth", "virbr", "cni", "utun", "vmnet", "vboxnet"}
+	var out []string
+	for _, ifc := range ifs {
+		if ifc.Flags&net.FlagUp == 0 || slices.ContainsFunc(skip, func(p string) bool { return strings.HasPrefix(ifc.Name, p) }) {
+			continue
+		}
+		addrs, _ := ifc.Addrs()
+		for _, a := range addrs {
+			n, ok := a.(*net.IPNet)
+			if !ok || n.IP.To4() == nil || !n.IP.IsPrivate() {
+				continue
+			}
+			out = append(out, n.IP.String())
+		}
+	}
+	// 192.168.x first: what home routers hand out
+	slices.SortStableFunc(out, func(a, b string) int {
+		return boolInt(!strings.HasPrefix(a, "192.168.")) - boolInt(!strings.HasPrefix(b, "192.168."))
+	})
+	return out
+}
+
+func boolInt(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
+}
+
+// dashListener serves the dashboard on its address, and on every network
+// address of the same port while remote access is on.
+type dashListener struct {
+	mu   sync.Mutex
+	hs   *http.Server
+	base string // the settings' address, 127.0.0.1:7791
+	ln   net.Listener
+	wide bool // on every network address now
+	wg   *sync.WaitGroup
+	log  func(msg string, args ...any)
+}
+
+func (d *dashListener) serve(ln net.Listener) {
+	d.ln = ln
+	d.wg.Add(1)
+	go func() {
+		defer d.wg.Done()
+		if err := d.hs.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) && !errors.Is(err, net.ErrClosed) {
+			d.log("dashboard stopped", "err", err)
+		}
+	}()
+}
+
+// open moves the dashboard to all addresses (on) or back to the settings'
+// one; the page asking keeps its connection meanwhile.
+func (d *dashListener) open(on bool) error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	_, port, _ := net.SplitHostPort(d.base)
+	want := d.base
+	if on {
+		want = net.JoinHostPort("", port)
+	}
+	if d.ln != nil && d.wide == on {
+		return nil
+	}
+	old := ""
+	if d.ln != nil {
+		old = d.ln.Addr().String()
+		d.ln.Close()
+	}
+	ln, err := net.Listen("tcp", want)
+	if err != nil {
+		if old != "" {
+			if back, err2 := net.Listen("tcp", old); err2 == nil {
+				d.serve(back)
+			}
+		}
+		return fmt.Errorf("could not open port %s to the network: %w", port, err)
+	}
+	d.serve(ln)
+	d.wide = on
+	d.log("dashboard", "url", "http://"+ln.Addr().String()+"/", "network", on)
+	return nil
+}

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { api, type FoundDevice, type NetflixStatus, type PrimeStatus, type SetupChange, type SetupState } from './api'
+  import { api, type FoundDevice, type NetflixStatus, type PrimeStatus, type RemoteState, type SetupChange, type SetupState } from './api'
   import Logo from './Logo.svelte'
   import ImportPanel from './ImportPanel.svelte'
   import SignInDialog from './SignInDialog.svelte'
@@ -17,6 +17,22 @@
   let netflix = $state<NetflixStatus>()
   let prime = $state<PrimeStatus>()
   let signingIn = $state<{ key: string; name: string }>()
+  let remote = $state<RemoteState>()
+  let remoteBusy = $state(false)
+  async function loadRemote() { try { remote = await api.remote() } catch { /* next time */ } }
+  async function setRemote(on: boolean) {
+    remoteBusy = true
+    try {
+      remote = await api.setRemote(on)
+      toast(remote.error || (on ? 'MiSalaTV is open to your home network' : 'MiSalaTV is only on this computer again'))
+    } catch (e) { toast((e as Error).message) } finally { remoteBusy = false }
+  }
+  async function forgetRemote(id: string, name: string) {
+    if (!confirm(`Take ${name}'s access away? It has to be allowed again to open MiSalaTV.`)) return
+    try { remote = await api.forgetRemote(id); toast(`${name} can no longer open MiSalaTV`) } catch (e) { toast((e as Error).message) }
+  }
+  onMount(() => { loadRemote(); const t = setInterval(loadRemote, 5000); return () => clearInterval(t) })
+  const when = (iso?: string) => (iso ? new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '')
   async function signedIn(name: string, ok: boolean) {
     signingIn = undefined
     if (!ok) return
@@ -426,6 +442,54 @@
     </div>
   </section>
 
+  <section class="step" id="remote">
+    <div class="num"></div>
+    <div class="body">
+      <h2>Remote access {#if remote?.on}<span class="check">✓</span>{/if}</h2>
+      <p class="tip">Open MiSalaTV from your phone, tablet or another computer on the same Wi-Fi, with nothing to install. Each new device is allowed once from here: it shows a code, and you allow it.</p>
+      {#if remote}
+        <div class="sink">
+          <div class="dn"><b>Open to my home network</b>
+            <span>{remote.fixed ? 'On: config.toml serves MiSalaTV on the network (listen)' : remote.on ? 'On · devices you allow can open it' : 'Off · only this computer'}</span>
+          </div>
+          <label class="live">
+            <input type="checkbox" role="switch" checked={remote.on} disabled={remoteBusy || remote.fixed || (!remote.here && !remote.on)}
+              onchange={(e) => setRemote(e.currentTarget.checked)} />
+            <span>{remote.on ? 'On' : 'Off'}</span>
+          </label>
+        </div>
+        {#if remote.on}
+          {#if remote.urls?.length}
+            <div class="note">
+              <p>On your phone, connected to the same Wi-Fi, open:</p>
+              {#each remote.urls as u (u)}<p class="url"><a href={u}>{u.replace(/^http:\/\//, '').replace(/\/$/, '')}</a></p>{/each}
+              <p class="small">It asks to come in with a code; allow it here. Add it to the home screen to open it like an app.</p>
+            </div>
+          {:else}
+            <p class="warn">This computer is not on a home network right now (no local address found).</p>
+          {/if}
+          {#each remote.pending as p (p.id)}
+            <div class="sink">
+              <div class="dn"><b>{p.name} wants to come in</b><span>{p.ip} · its screen shows <b class="pcode">{p.code}</b></span></div>
+              <button class="primary" onclick={async () => { remote = await api.answerPair(p.id, true); toast(`${p.name} can open MiSalaTV now`) }}>Allow</button>
+              <button class="ghost" onclick={async () => { remote = await api.answerPair(p.id, false) }}>Refuse</button>
+            </div>
+          {/each}
+        {/if}
+        {#if remote.devices.length}
+          <ul class="devs">
+            {#each remote.devices as d (d.id)}
+              <li>
+                <div class="dn"><b>{d.name}</b><span>Allowed {when(d.added)}{d.seen ? ` · last opened ${when(d.seen)}` : ''}</span></div>
+                <button class="ghost" onclick={() => forgetRemote(d.id, d.name)}>Remove</button>
+              </li>
+            {/each}
+          </ul>
+        {/if}
+      {/if}
+    </div>
+  </section>
+
   <section class="step">
     <div class="num"></div>
     <div class="body">
@@ -504,5 +568,7 @@
   .manual { display: flex; flex-wrap: wrap; gap: 8px; }
   .manual input { flex: 1 1 180px; }
   code { font-size: 13px; color: var(--text); }
+  .url { font-size: 18px; font-weight: 700; } .url a { color: var(--text); }
+  .pcode { color: var(--accent); letter-spacing: 0.12em; }
   @media (max-width: 640px) { .page { padding: 24px 16px 40px; } .step { padding: 18px 16px; gap: 12px; } }
 </style>

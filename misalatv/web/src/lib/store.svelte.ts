@@ -1,6 +1,6 @@
 // App-wide state: where you are, and the data every screen shares, polled
 // from the API. Screens load their own extra data (insights, services).
-import { api, type RatingView, type Session, type Status } from './api'
+import { api, NeedsPairing, type RatingView, type Session, type Status } from './api'
 import { syncClock } from './clock.svelte'
 
 export type Route = 'home' | 'history' | 'list' | 'where' | 'insights' | 'recap' | 'services' | 'about' | 'setup'
@@ -17,6 +17,7 @@ export const app = $state({
   now: [] as Session[],
   history: [] as Session[], // last 30 days
   offline: false,
+  pairing: false, // this phone or tablet waits to be allowed in (remote access)
   identifying: undefined as Session | undefined, // the Identify dialog's session
   toast: '',
   ratings: {} as Record<string, RatingView>, // "movie:603": your rating, 1–10
@@ -27,7 +28,7 @@ addEventListener('hashchange', () => { app.route = parse(); scrollTo(0, 0) })
 export function go(r: Route) { location.hash = r === 'home' ? '/' : `/${r}` }
 
 async function poll(fn: () => Promise<void>) {
-  try { await fn(); app.offline = false } catch { app.offline = true }
+  try { await fn(); app.offline = false; app.pairing = false } catch (e) { if (e instanceof NeedsPairing) app.pairing = true; else app.offline = true }
 }
 export const loadNow = () => poll(async () => { const r = await api.now(); syncClock(r.server_time); app.now = r.sessions })
 export const loadHistory = () => poll(async () => { app.history = (await api.history(30)).sessions })

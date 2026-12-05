@@ -74,6 +74,8 @@ export interface Status {
   live?: string[]
   /** The Discord app is open and showing your status. */
   discord_live?: boolean
+  /** Phones or tablets asking to come in (remote access). */
+  remote_waiting?: number
   ui?: string
 }
 
@@ -252,12 +254,22 @@ export interface ImportCount { source: string; movies: number; shows: number; ep
 export interface ImportJob { source: string; state: 'matching' | 'done' | 'failed'; titles: number; done: number; watched: number; ratings: number; missed?: string[]; missed_count: number; error?: string; finished?: string }
 export interface ImportState { job?: ImportJob; imports: ImportCount[] }
 
+export interface RemoteDevice { id: string; name: string; added: string; seen?: string }
+export interface PairRequest { id: string; code: string; name: string; ip: string; at: string }
+export interface RemoteState { on: boolean; fixed?: boolean; urls?: string[]; pending: PairRequest[]; devices: RemoteDevice[]; here: boolean; error?: string }
+export interface Pair { id?: string; code?: string; state: 'waiting' | 'allowed' | 'refused' | 'expired' }
+
+/** This phone or tablet has not been allowed in yet (remote access): the
+ * dashboard shows its code instead. */
+export class NeedsPairing extends Error {}
+
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
   const r = await fetch(path, {
     method,
     headers: body === undefined ? { Accept: 'application/json' } : { Accept: 'application/json', 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   })
+  if (r.status === 401 && r.headers.get('X-MiSalaTV-Pair')) throw new NeedsPairing((await r.text()).trim())
   if (!r.ok) throw new Error((await r.text()).trim() || `${path}: ${r.status}`)
   return r.status === 204 ? (undefined as T) : r.json()
 }
@@ -298,6 +310,12 @@ export const api = {
   startSignIn: (service: string) => call<SignIn>('POST', `/api/v1/signin/${service}`, {}),
   signInStatus: (service: string) => get<SignIn>(`/api/v1/signin/${service}`),
   signOut: (service: string) => call<SignIn>('DELETE', `/api/v1/signin/${service}`),
+  remote: () => get<RemoteState>('/api/v1/remote'),
+  setRemote: (on: boolean) => call<RemoteState>('PUT', '/api/v1/remote', { on }),
+  answerPair: (id: string, allow: boolean) => call<RemoteState>('POST', `/api/v1/remote/pending/${id}`, { allow }),
+  forgetRemote: (id: string) => call<RemoteState>('DELETE', `/api/v1/remote/devices/${id}`),
+  askPair: () => call<Pair>('POST', '/api/v1/pair', {}),
+  pairStatus: (id: string) => get<Pair>(`/api/v1/pair/${id}`),
   connectNetflix: () => call<NetflixStatus>('POST', '/api/v1/netflix/connect', {}),
   prime: () => get<PrimeStatus>('/api/v1/prime'),
   connectPrime: (pick = false) => call<PrimeStatus>('POST', '/api/v1/prime/connect', { pick }),

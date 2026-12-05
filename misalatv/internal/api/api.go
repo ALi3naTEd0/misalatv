@@ -49,6 +49,8 @@ type API struct {
 	// whether Discord is connected (nil: never).
 	Live        []string
 	DiscordLive func() bool
+	// RemoteWaiting counts devices asking to come in (nil: no remote access).
+	RemoteWaiting func() int
 
 	// Seen lists what your destinations say you watched ("movie:1",
 	// "show:2"), from before MiSalaTV recorded; nil = none.
@@ -157,6 +159,8 @@ type Status struct {
 	// DiscordLive says the Discord app is open and showing your status.
 	Live        []string `json:"live"`
 	DiscordLive bool     `json:"discord_live,omitempty"`
+	// RemoteWaiting: phones or tablets asking to come in (remote access).
+	RemoteWaiting int `json:"remote_waiting,omitempty"`
 }
 
 // Device is a TV, box or server.
@@ -180,6 +184,9 @@ func (a *API) status(w http.ResponseWriter, r *http.Request) {
 	}
 	if a.DiscordLive != nil {
 		st.DiscordLive = a.DiscordLive()
+	}
+	if a.RemoteWaiting != nil {
+		st.RemoteWaiting = a.RemoteWaiting()
 	}
 	if st.Discord == "" {
 		st.Discord = "off"

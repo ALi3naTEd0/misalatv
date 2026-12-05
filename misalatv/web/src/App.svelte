@@ -11,6 +11,8 @@
   import Services from './lib/Services.svelte'
   import About from './lib/About.svelte'
   import Setup from './lib/Setup.svelte'
+  import Pair from './lib/Pair.svelte'
+  import PairAsk from './lib/PairAsk.svelte'
   import { app, go, loadHistory, loadNow, loadRatings, loadStatus } from './lib/store.svelte'
 
   onMount(() => {
@@ -27,9 +29,13 @@
   $effect(() => { document.title = titles[app.route] })
 </script>
 
+{#if app.pairing}
+<Pair />
+{:else}
 <div class="shell">
   <Nav />
   <main>
+    <PairAsk />
     {#if app.offline}<div class="offline" role="status">Can't reach MiSalaTV. Retrying…</div>{/if}
     {#if app.route === 'history'}<History />
     {:else if app.route === 'insights'}<Insights />
@@ -45,6 +51,7 @@
 
 {#if app.identifying}
   {#key app.identifying.id}<IdentifyDialog session={app.identifying} />{/key}
+{/if}
 {/if}
 {#if app.toast}<div class="toast" role="status">{app.toast}</div>{/if}
 

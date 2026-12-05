@@ -50,7 +50,7 @@ systemctl --user enable --now misalatv
 
 Netflix and Prime Video sign in through a window of Chrome, Edge, Brave or Chromium, so one of them must be installed for those two.
 
-The dashboard is for this computer only (`127.0.0.1`). To open it from your phone, put it behind [Tailscale](https://tailscale.com) (`tailscale serve`) rather than opening it to the network: it has no password.
+The dashboard starts on this computer only (`127.0.0.1:7791`). To open it from your phone or tablet, turn on **Settings → Remote access**: it opens to your home network and shows the address to type on the phone. The dashboard has no password, so each new device is allowed once: it shows a code, and you allow it from the computer (or from a device already allowed). From outside your home, use a VPN to your network such as [Tailscale](https://tailscale.com); never forward the port on your router.
 
 **From source:** you need [Go](https://go.dev/dl/) 1.26+ (the dashboard is already built into the repo, so Node is only needed to change it), plus a free [TMDB API key](https://www.themoviedb.org/settings/api), which Settings asks for:
 

@@ -1031,6 +1031,7 @@ func (s *Server) serveHTTP(ctx context.Context, wg *sync.WaitGroup, addr string)
 	if err != nil {
 		return err
 	}
+	rm := newRemote(ctx, s.Store, addr)
 	a := &api.API{Store: s.Store, Ident: s.Ident, Version: s.Version, Sinks: s.Config.Sinks, ReadOnly: s.Config.ReadOnly,
 		Presence: s.Config.Presence, Log: s.Log.With("part", "api")}
 	a.Devices = api.DeviceHooks{States: s.DeviceStates, Scan: s.Scan, Add: s.AddDevice,
@@ -1106,18 +1107,22 @@ func (s *Server) serveHTTP(ctx context.Context, wg *sync.WaitGroup, addr string)
 			return p.Name, nil
 		}
 	}
+	a.RemoteWaiting = rm.Waiting
 	mux := http.NewServeMux()
+	rm.routes(mux)
 	mux.Handle("/api/", a.Handler())
 	mux.Handle("/", web.Handler())
-	hs := &http.Server{Handler: guard(mux, s.Config.AllowedHosts), ReadHeaderTimeout: 10 * time.Second}
+	hs := &http.Server{Handler: guard(rm.gate(mux), s.Config.AllowedHosts), ReadHeaderTimeout: 10 * time.Second}
 	s.Log.Info("dashboard", "url", "http://"+ln.Addr().String()+"/")
-	wg.Add(2)
-	go func() {
-		defer wg.Done()
-		if err := hs.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			s.Log.Error("dashboard stopped", "err", err)
+	dl := &dashListener{hs: hs, base: addr, wg: wg, log: func(msg string, args ...any) { s.Log.Info(msg, args...) }}
+	dl.serve(ln)
+	rm.rebind = dl.open
+	if rm.on && !rm.fixed {
+		if err := dl.open(true); err != nil {
+			s.Log.Warn("remote access", "err", err)
 		}
-	}()
+	}
+	wg.Add(1)
 	go func() {
 		defer wg.Done()
 		<-ctx.Done()
