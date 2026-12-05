@@ -325,6 +325,7 @@ export const api = {
   cloud: () => get<CloudState>('/api/v1/cloud'),
   linkCloud: () => call<CloudState>('POST', '/api/v1/cloud/link', {}),
   unlinkCloud: () => call<CloudState>('DELETE', '/api/v1/cloud'),
+  renameCloud: (name: string) => call<CloudState>('PUT', '/api/v1/cloud/name', { name }),
   forgetRemote: (id: string) => call<RemoteState>('DELETE', `/api/v1/remote/devices/${id}`),
   askPair: () => call<Pair>('POST', '/api/v1/pair', {}),
   pairStatus: (id: string) => get<Pair>(`/api/v1/pair/${id}`),

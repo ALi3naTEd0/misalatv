@@ -79,7 +79,7 @@ async function poll(req: Request, env: Env) {
 
 /** A request signed by a linked connector: "misalatv:<action>:<id>:<ts>". */
 async function signed(req: Request, env: Env, action: string) {
-  return check(env, action, await body<{ id?: string; ts?: number; sig?: string; version?: string }>(req))
+  return check(env, action, await body<{ id?: string; ts?: number; sig?: string; version?: string; name?: string }>(req))
 }
 
 /** MiSalaTV opening its relay: signed the same way, in the query. */
@@ -118,7 +118,7 @@ export async function relayDashboard(req: Request, env: Env, url: URL): Promise<
   return env.RELAY.get(env.RELAY.idFromName(m[1])).fetch(new Request(req.url, { method: req.method, headers, body: req.body }))
 }
 
-async function check(env: Env, action: string, b?: { id?: string; ts?: number; sig?: string; version?: string }) {
+async function check(env: Env, action: string, b?: { id?: string; ts?: number; sig?: string; version?: string; name?: string }) {
   if (!b?.id || !b.ts || !b.sig || Math.abs(now() - b.ts) > SIGNED_SKEW_MS) return undefined
   const c = await env.DB.prepare(`SELECT c.id, c.public_key, u.email FROM connectors c JOIN users u ON u.id = c.user_id WHERE c.id = ?`)
     .bind(b.id).first<{ id: string; public_key: string; email: string }>()
@@ -126,7 +126,7 @@ async function check(env: Env, action: string, b?: { id?: string; ts?: number; s
   try {
     const key = await crypto.subtle.importKey('raw', fromB64url(c.public_key), { name: 'Ed25519' }, false, ['verify'])
     const ok = await crypto.subtle.verify({ name: 'Ed25519' }, key, fromB64url(b.sig), new TextEncoder().encode(`misalatv:${action}:${b.id}:${b.ts}`))
-    return ok ? { c, version: b.version } : undefined
+    return ok ? { c, version: b.version, name: b.name } : undefined
   } catch {
     return undefined
   }
@@ -137,8 +137,10 @@ async function hello(req: Request, env: Env) {
   const s = await signed(req, env, 'hello')
   if (!s) return bad('bad signature', 401)
   if ('gone' in s) return Response.json({ linked: false })
-  await env.DB.prepare('UPDATE connectors SET seen_at = ?, version = COALESCE(?, version) WHERE id = ?')
-    .bind(now(), s.version?.slice(0, 40) ?? null, s.c.id).run()
+  // the name you gave it in its Settings follows on each check-in
+  const name = typeof s.name === 'string' ? s.name.trim().slice(0, 40) : ''
+  await env.DB.prepare('UPDATE connectors SET seen_at = ?, version = COALESCE(?, version), name = COALESCE(?, name) WHERE id = ?')
+    .bind(now(), s.version?.slice(0, 40) ?? null, name || null, s.c.id).run()
   return Response.json({ linked: true, account: s.c.email })
 }
 

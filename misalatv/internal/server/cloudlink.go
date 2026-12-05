@@ -76,6 +76,20 @@ func cloudRoutes(mux *http.ServeMux, l *cloud.Link) {
 		}
 		reply(w, st)
 	})
+	mux.HandleFunc("PUT /api/v1/cloud/name", func(w http.ResponseWriter, r *http.Request) {
+		var b struct {
+			Name string `json:"name"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&b); err != nil {
+			http.Error(w, "bad request", http.StatusBadRequest)
+			return
+		}
+		if err := l.Rename(r.Context(), b.Name); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		reply(w, l.State(r.Context()))
+	})
 	mux.HandleFunc("DELETE /api/v1/cloud", func(w http.ResponseWriter, r *http.Request) {
 		if err := l.Unlink(r.Context()); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)

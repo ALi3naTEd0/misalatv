@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -37,7 +38,14 @@ func (s *memSettings) Delete(_ context.Context, k string) error {
 
 // fakeCloud links on the second poll and checks signatures as the Worker does.
 func fakeCloud(t *testing.T) (*httptest.Server, *bool) {
+	srv, linked, _ := fakeCloudNamed(t)
+	return srv, linked
+}
+
+// fakeCloudNamed also says the name the last check-in carried.
+func fakeCloudNamed(t *testing.T) (*httptest.Server, *bool, *string) {
 	var pub ed25519.PublicKey
+	var name string
 	polls, linked := 0, true
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var in map[string]any
@@ -62,11 +70,12 @@ func fakeCloud(t *testing.T) (*httptest.Server, *bool) {
 				http.Error(w, `{"error":"bad signature"}`, 401)
 				return
 			}
+			name, _ = in["name"].(string)
 			json.NewEncoder(w).Encode(map[string]any{"linked": linked, "account": "you@example.com", "ok": true})
 		}
 	}))
 	t.Cleanup(srv.Close)
-	return srv, &linked
+	return srv, &linked, &name
 }
 
 func TestLinkHelloUnlink(t *testing.T) {
@@ -98,5 +107,34 @@ func TestLinkHelloUnlink(t *testing.T) {
 	_ = set.Set(ctx, keyConnector, "c1")
 	if err := l.Unlink(ctx); err != nil || l.State(ctx).State != "off" {
 		t.Fatalf("unlink: %v", err)
+	}
+}
+
+func TestRenameTellsTheAccount(t *testing.T) {
+	srv, _, sent := fakeCloudNamed(t)
+	set := &memSettings{m: map[string]string{}}
+	l := &Link{URL: srv.URL, DataDir: t.TempDir(), Name: "archlinux", Settings: set}
+	ctx := context.Background()
+	if _, err := l.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(10 * time.Second)
+	for l.State(ctx).State != "linked" {
+		if time.Now().After(deadline) {
+			t.Fatal("never linked")
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	if err := l.Rename(ctx, "  Titan  "); err != nil {
+		t.Fatal(err)
+	}
+	if l.State(ctx).Name != "Titan" || *sent != "Titan" {
+		t.Fatalf("state %q, sent %q", l.State(ctx).Name, *sent)
+	}
+	if err := l.Rename(ctx, ""); err != nil || l.State(ctx).Name != "archlinux" || *sent != "archlinux" {
+		t.Fatalf("back to the hostname: %v %q %q", err, l.State(ctx).Name, *sent)
+	}
+	if err := l.Rename(ctx, strings.Repeat("x", 41)); err == nil {
+		t.Fatal("too long accepted")
 	}
 }

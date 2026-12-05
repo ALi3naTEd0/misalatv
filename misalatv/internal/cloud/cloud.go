@@ -21,6 +21,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 )
@@ -38,6 +39,7 @@ type Settings interface {
 const (
 	keyConnector = "cloud:connector"
 	keyAccount   = "cloud:account"
+	keyName      = "cloud:name" // the name you gave this computer; "" = Name
 )
 
 // State is what Settings and the menu show.
@@ -56,7 +58,7 @@ type State struct {
 type Link struct {
 	URL      string // "" = DefaultURL
 	DataDir  string
-	Name     string
+	Name     string // the default name (the computer's hostname)
 	Version  string
 	Settings Settings
 	Log      *slog.Logger
@@ -139,7 +141,7 @@ func (l *Link) post(ctx context.Context, path string, in, out any) error {
 
 // State says whether this MiSalaTV is linked, or the code it waits with.
 func (l *Link) State(ctx context.Context) State {
-	st := State{State: "off", Site: l.base() + "/account", Name: l.Name}
+	st := State{State: "off", Site: l.base() + "/account", Name: l.name(ctx)}
 	if id := l.Settings.Get(ctx, keyConnector); id != "" {
 		st.State, st.Account = "linked", l.Settings.Get(ctx, keyAccount)
 		l.mu.Lock()
@@ -174,12 +176,12 @@ func (l *Link) Start(ctx context.Context) (State, error) {
 		ExpiresIn int    `json:"expires_in"`
 	}
 	err = l.post(ctx, "/link/start", map[string]string{
-		"name": l.Name, "version": l.Version, "public_key": b64.EncodeToString(priv.Public().(ed25519.PublicKey)),
+		"name": l.name(ctx), "version": l.Version, "public_key": b64.EncodeToString(priv.Public().(ed25519.PublicKey)),
 	}, &r)
 	if err != nil {
 		return State{}, err
 	}
-	st := State{State: "waiting", Code: r.Code, Expires: time.Now().Add(time.Duration(r.ExpiresIn) * time.Second), Name: l.Name}
+	st := State{State: "waiting", Code: r.Code, Expires: time.Now().Add(time.Duration(r.ExpiresIn) * time.Second), Name: l.name(ctx)}
 	pctx, cancel := context.WithDeadline(context.Background(), st.Expires)
 	l.mu.Lock()
 	if l.stop != nil {
@@ -242,7 +244,40 @@ func (l *Link) signed(ctx context.Context, action string, out any) error {
 	}
 	ts := time.Now().UnixMilli()
 	sig := ed25519.Sign(priv, []byte("misalatv:"+action+":"+id+":"+strconv.FormatInt(ts, 10)))
-	return l.post(ctx, "/connector/"+action, map[string]any{"id": id, "ts": ts, "sig": b64.EncodeToString(sig), "version": l.Version}, out)
+	return l.post(ctx, "/connector/"+action, map[string]any{"id": id, "ts": ts, "sig": b64.EncodeToString(sig), "version": l.Version, "name": l.name(ctx)}, out)
+}
+
+// name is what the account calls this computer: the one you gave it, or
+// the hostname.
+func (l *Link) name(ctx context.Context) string {
+	if n := l.Settings.Get(ctx, keyName); n != "" {
+		return n
+	}
+	return l.Name
+}
+
+// Rename names this computer ("" = its hostname again) and, when linked,
+// tells misala.tv right away.
+func (l *Link) Rename(ctx context.Context, name string) error {
+	name = strings.TrimSpace(name)
+	if len([]rune(name)) > 40 {
+		return errors.New("a name of 40 characters at most")
+	}
+	var err error
+	if name == "" || name == l.Name {
+		err = l.Settings.Delete(ctx, keyName)
+	} else {
+		err = l.Settings.Set(ctx, keyName, name)
+	}
+	if err != nil {
+		return err
+	}
+	if l.Settings.Get(ctx, keyConnector) != "" {
+		if err := l.Hello(ctx); err != nil {
+			l.log().Warn("misala.tv: the new name goes with the next check-in", "err", err)
+		}
+	}
+	return nil
 }
 
 // Hello checks in: whether the account still has this MiSalaTV (it can be

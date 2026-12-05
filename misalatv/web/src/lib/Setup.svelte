@@ -20,16 +20,30 @@
   let remote = $state<RemoteState>()
   let cloud = $state<CloudState>()
   let cloudBusy = $state(false)
+  let serverName = $state('')
+  let nameEdited = $state(false)
   async function loadCloud() {
     try {
       const was = cloud?.state
       cloud = await api.cloud()
+      if (!nameEdited) serverName = cloud.name ?? ''
       if (was === 'waiting' && cloud.state === 'linked') { toast(`Linked to ${cloud.account}`); loadStatus() }
     } catch { /* next time */ }
   }
   async function linkCloud() {
     cloudBusy = true
     try { cloud = await api.linkCloud() } catch (e) { toast((e as Error).message) } finally { cloudBusy = false }
+  }
+  async function renameServer(ev: Event) {
+    ev.preventDefault()
+    cloudBusy = true
+    try {
+      cloud = await api.renameCloud(serverName)
+      serverName = cloud.name ?? ''
+      nameEdited = false
+      toast(`This computer is “${serverName}”`)
+      loadStatus()
+    } catch (e) { toast((e as Error).message) } finally { cloudBusy = false }
   }
   async function unlinkCloud() {
     if (!confirm(`Unlink this MiSalaTV from ${cloud?.account}? You can link it again any time.`)) return
@@ -485,6 +499,13 @@
     <div class="body">
       <h2>misala.tv {#if cloud?.state === 'linked'}<span class="check">✓</span>{/if}</h2>
       <p class="tip">Link this MiSalaTV to your account on misala.tv, to open it from there. What you watch stays on this computer: the account only knows this MiSalaTV is yours.</p>
+      {#if cloud}
+        <form class="row" onsubmit={renameServer}>
+          <input bind:value={serverName} oninput={() => (nameEdited = true)} maxlength="40" placeholder="Living room PC" aria-label="Name of this computer" />
+          <button class="ghost" disabled={cloudBusy || !nameEdited}>Save name</button>
+        </form>
+        <p class="small">The name your account shows for this computer, to tell your homes apart. Empty = the computer's own name.</p>
+      {/if}
       {#if cloud?.state === 'linked'}
         <div class="sink">
           <div class="dn"><b>Linked to {cloud.account}</b><span>As “{cloud.name}” · {cloud.relay ? 'open from misala.tv, anywhere' : 'connecting to misala.tv…'}</span></div>
