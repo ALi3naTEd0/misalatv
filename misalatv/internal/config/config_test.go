@@ -62,7 +62,7 @@ func TestSecret(t *testing.T) {
 
 func TestLoadRejectsBadDevice(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "c.toml")
-	os.WriteFile(p, []byte("[[device]]\nkind = \"roku\"\nname = \"x\"\nhost = \"y\"\n"), 0o600)
+	os.WriteFile(p, []byte("[[device]]\nkind = \"tizen\"\nname = \"x\"\nhost = \"y\"\n"), 0o600)
 	if _, err := Load(p); err == nil {
 		t.Error("unknown kind accepted")
 	}

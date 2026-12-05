@@ -132,8 +132,8 @@ func Load(path string) (*Config, error) {
 	for i := range c.Devices {
 		d := &c.Devices[i]
 		d.KeyFile = Expand(d.KeyFile)
-		if d.Kind != "webos" && d.Kind != "androidtv" {
-			return nil, fmt.Errorf("config: device %q: kind must be webos or androidtv, not %q", d.Name, d.Kind)
+		if d.Kind != "webos" && d.Kind != "androidtv" && d.Kind != "roku" {
+			return nil, fmt.Errorf("config: device %q: kind must be webos, androidtv or roku, not %q", d.Name, d.Kind)
 		}
 		if d.Host == "" || d.Name == "" {
 			return nil, fmt.Errorf("config: every device needs a name and a host")

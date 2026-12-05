@@ -30,6 +30,7 @@ import (
 	"github.com/ALi3naTEd0/misalatv/internal/source"
 	"github.com/ALi3naTEd0/misalatv/internal/source/androidtv"
 	"github.com/ALi3naTEd0/misalatv/internal/source/plex"
+	"github.com/ALi3naTEd0/misalatv/internal/source/roku"
 	"github.com/ALi3naTEd0/misalatv/internal/source/webos"
 	"github.com/ALi3naTEd0/misalatv/internal/store"
 	"github.com/ALi3naTEd0/misalatv/internal/web"
@@ -109,6 +110,17 @@ func (s *Server) source(d config.Device, id int64) source.Source {
 			Find: func(ctx context.Context) []source.Candidate {
 				var out []source.Candidate
 				for _, f := range discover.WebOS(ctx, 0) {
+					if !s.otherDevice(d.Name, f.Host) {
+						out = append(out, source.Candidate{Host: f.Host, ID: f.ID})
+					}
+				}
+				return out
+			}}
+	case "roku":
+		return &roku.Source{Host: d.Host, DeviceID: id, Log: s.Log.With("device", d.Name), ID: d.ID, Moved: moved,
+			Find: func(ctx context.Context) []source.Candidate {
+				var out []source.Candidate
+				for _, f := range discover.Roku(ctx, 0) {
 					if !s.otherDevice(d.Name, f.Host) {
 						out = append(out, source.Candidate{Host: f.Host, ID: f.ID})
 					}
@@ -298,7 +310,7 @@ func (s *Server) presenceLoop(ctx context.Context, r *presence.Runner, px *plex.
 	for {
 		// read each time: devices added from the dashboard join without a restart
 		trackers := s.deviceTrackers()
-		order := append(append([]deviceTracker{}, filterKind(trackers, "webos")...), filterKind(trackers, "androidtv")...)
+		order := append(append(append([]deviceTracker{}, filterKind(trackers, "webos")...), filterKind(trackers, "androidtv")...), filterKind(trackers, "roku")...)
 		r.Show(s.nowPlaying(ctx, order, px), time.Now())
 		select {
 		case <-ctx.Done():

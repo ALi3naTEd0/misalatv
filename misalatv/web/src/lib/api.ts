@@ -81,7 +81,7 @@ export interface Status {
 
 export interface DeviceState { state: 'playing' | 'paused' | 'idle' | 'off' | 'waiting'; since?: string; app?: string; model?: string }
 export interface DeviceInfo { id: number; kind: string; name: string; state?: DeviceState }
-export interface FoundDevice { kind: 'webos' | 'androidtv'; name: string; host: string; model?: string; adb: boolean; added_as?: string }
+export interface FoundDevice { kind: 'webos' | 'androidtv' | 'roku'; name: string; host: string; model?: string; adb: boolean; added_as?: string }
 export interface SinkSetup {
   on: boolean; available: boolean; via?: string; note?: string
   /** MiSalaTV has its own app there: Connect signs in with a code. */

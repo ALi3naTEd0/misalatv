@@ -155,7 +155,7 @@ func TestAddDeviceWhileRunning(t *testing.T) {
 	if _, err := s.AddDevice(ctx, "webos", "192.168.1.50", "Again"); err == nil {
 		t.Error("the same host added twice")
 	}
-	if _, err := s.AddDevice(ctx, "roku", "192.168.1.51", ""); err == nil {
+	if _, err := s.AddDevice(ctx, "tizen", "192.168.1.51", ""); err == nil {
 		t.Error("unknown kind accepted")
 	}
 	<-src.done

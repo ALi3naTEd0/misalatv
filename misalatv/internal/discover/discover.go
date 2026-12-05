@@ -23,7 +23,7 @@ import (
 
 // Found is one device on the network.
 type Found struct {
-	Kind  string `json:"kind"` // webos | androidtv
+	Kind  string `json:"kind"` // webos | androidtv | roku
 	Name  string `json:"name"`
 	Host  string `json:"host"`
 	Model string `json:"model,omitempty"`
@@ -37,6 +37,7 @@ type Found struct {
 const (
 	stWebOS = "urn:lge-com:service:webos-second-screen:1"
 	stDIAL  = "urn:dial-multiscreen-org:service:dial:1"
+	stRoku  = "roku:ecp"
 )
 
 // Scan looks for devices for about wait (3 s if 0).
@@ -52,9 +53,10 @@ func Scan(ctx context.Context, wait time.Duration) ([]Found, error) {
 		mu.Lock()
 		defer mu.Unlock()
 		if old, ok := byHost[f.Host]; ok {
-			// webOS wins the kind; a name and a model fill in when missing
-			if f.Kind == "webos" {
-				old.Kind = "webos"
+			// webOS and Roku win the kind (both also answer DIAL); a name
+			// and a model fill in when missing
+			if f.Kind == "webos" || f.Kind == "roku" {
+				old.Kind = f.Kind
 			}
 			if old.Name == "" || strings.HasPrefix(old.Name, "Android TV (") {
 				old.Name = f.Name
@@ -70,7 +72,7 @@ func Scan(ctx context.Context, wait time.Duration) ([]Found, error) {
 		}
 		byHost[f.Host] = &f
 	}
-	responses, err := ssdp(ctx, []string{stWebOS, stDIAL}, wait)
+	responses, err := ssdp(ctx, []string{stWebOS, stDIAL, stRoku}, wait)
 	if err != nil {
 		return nil, err
 	}
@@ -83,6 +85,12 @@ func Scan(ctx context.Context, wait time.Duration) ([]Found, error) {
 		switch r.st {
 		case stWebOS:
 			add(Found{Kind: "webos", Host: host, Name: webOSName(r.headers), ID: uuidOf(r.headers.Get("USN"))})
+		case stRoku:
+			wg.Add(1)
+			go func(r response, host string) {
+				defer wg.Done()
+				add(rokuFound(ctx, r, host))
+			}(r, host)
 		case stDIAL:
 			wg.Add(1)
 			go func(loc, host string) {
@@ -90,6 +98,10 @@ func Scan(ctx context.Context, wait time.Duration) ([]Found, error) {
 				name, mfr, mdl := describe(ctx, loc)
 				if isLG(mfr, mdl) {
 					return // the LG's own DIAL answer: already found as webOS
+				}
+				if isRoku(mfr) {
+					add(Found{Kind: "roku", Host: host, Name: name, Model: strings.TrimSpace(mfr + " " + mdl)})
+					return
 				}
 				add(Found{Kind: "androidtv", Host: host, Name: name, Model: strings.TrimSpace(mfr + " " + mdl), ADB: adbOpen(ctx, host)})
 			}(r.location, host)
@@ -103,7 +115,7 @@ func Scan(ctx context.Context, wait time.Duration) ([]Found, error) {
 	out := make([]Found, 0, len(byHost))
 	for _, f := range byHost {
 		if f.Name == "" {
-			f.Name = map[string]string{"webos": "LG TV", "androidtv": "Android TV"}[f.Kind]
+			f.Name = map[string]string{"webos": "LG TV", "androidtv": "Android TV", "roku": "Roku"}[f.Kind]
 		}
 		out = append(out, *f)
 	}
@@ -133,6 +145,52 @@ func WebOS(ctx context.Context, wait time.Duration) []Found {
 	}
 	return out
 }
+
+// Roku finds the Rokus that answer now, with their serial numbers.
+func Roku(ctx context.Context, wait time.Duration) []Found {
+	if wait <= 0 {
+		wait = 3 * time.Second
+	}
+	responses, err := ssdp(ctx, []string{stRoku}, wait)
+	if err != nil {
+		return nil
+	}
+	var out []Found
+	seen := map[string]bool{}
+	for _, r := range responses {
+		host := hostOf(r.location, r.from)
+		if host == "" || seen[host] {
+			continue
+		}
+		seen[host] = true
+		out = append(out, Found{Kind: "roku", Host: host, ID: rokuSerial(r.headers.Get("USN"))})
+	}
+	return out
+}
+
+// rokuFound describes a Roku from its SSDP answer: "Roku Express", "Roku 3930MX".
+func rokuFound(ctx context.Context, r response, host string) Found {
+	name, mfr, mdl := describe(ctx, r.location)
+	if mfr == "" {
+		mfr = "Roku"
+	}
+	// the friendly name carries the serial: "Roku Express - X0040041E4MP"
+	if i := strings.Index(name, " - "); i > 0 {
+		name = name[:i]
+	}
+	return Found{Kind: "roku", Host: host, Name: name, Model: strings.TrimSpace(mfr + " " + mdl), ID: rokuSerial(r.headers.Get("USN"))}
+}
+
+// rokuSerial takes the serial out of a Roku's USN ("uuid:roku:ecp:X0040041E4MP").
+func rokuSerial(usn string) string {
+	usn = strings.TrimSpace(usn)
+	if i := strings.LastIndex(usn, ":"); i >= 0 && strings.Contains(strings.ToLower(usn), "roku:ecp") {
+		return usn[i+1:]
+	}
+	return ""
+}
+
+func isRoku(mfr string) bool { return strings.Contains(strings.ToLower(mfr), "roku") }
 
 // ADBHosts are the addresses on the local networks with network debugging
 // (ADB, port 5555) open now.
