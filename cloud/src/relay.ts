@@ -33,17 +33,20 @@ export class Relay extends DurableObject<Env> {
   /** MiSalaTV connecting (already checked by its signature). A new
    * connection replaces an old one (a restart, a new network). */
   private accept(): Response {
-    for (const old of this.ctx.getWebSockets('connector')) old.close(1000, 'replaced')
+    const olds = this.ctx.getWebSockets('connector')
+    for (const old of olds) old.close(1000, 'replaced')
     const pair = new WebSocketPair()
     this.ctx.acceptWebSocket(pair[1], ['connector'])
+    console.log('relay: connector in', { replaced: olds.length })
     return new Response(null, { status: 101, webSocket: pair[0] })
   }
 
   /** A dashboard request (the account was checked): sent to MiSalaTV, and
    * its answer back. */
   private async forward(req: Request): Promise<Response> {
-    const ws = this.ctx.getWebSockets('connector')[0]
-    if (!ws) return offline()
+    const sockets = this.ctx.getWebSockets('connector')
+    const ws = sockets.find(w => w.readyState === WebSocket.OPEN) ?? sockets[0]
+    if (!ws) { console.log('relay: no connector socket'); return offline() }
     const url = new URL(req.url)
     const path = (req.headers.get('X-Relay-Path') ?? '/') + url.search
     const body = req.method === 'GET' || req.method === 'HEAD' ? new Uint8Array() : new Uint8Array(await req.arrayBuffer())
@@ -60,7 +63,8 @@ export class Relay extends DurableObject<Env> {
     })
     try {
       ws.send(JSON.stringify({ id, method: req.method, path, headers, body: b64url(body) }))
-    } catch {
+    } catch (e) {
+      console.log('relay: send failed', String(e), ws.readyState)
       this.pending.delete(id)
       return offline()
     }
@@ -79,7 +83,12 @@ export class Relay extends DurableObject<Env> {
     if (done) { this.pending.delete(a.id); done(a) }
   }
 
-  async webSocketClose(ws: WebSocket, code: number) {
+  async webSocketError(_ws: WebSocket, e: unknown) {
+    console.log('relay: socket error', String(e))
+  }
+
+  async webSocketClose(ws: WebSocket, code: number, reason: string) {
+    console.log('relay: connector out', { code, reason })
     try { ws.close(code, 'closing') } catch { /* already closed */ }
   }
 }

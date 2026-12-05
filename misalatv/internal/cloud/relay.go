@@ -97,11 +97,12 @@ func (l *Link) relayOnce(ctx context.Context, h http.Handler) error {
 		defer cancel()
 		return c.Write(wctx, websocket.MessageText, b)
 	}
-	// keep-alive: misala.tv answers "pong" without waking up; a silent
-	// connection (a sleeping router) is closed and opened again
+	// keep-alive: misala.tv answers "pong" without waking up; a connection
+	// that stops answering (misala.tv restarted, a sleeping router) is
+	// closed and opened again within about half a minute
 	alive := make(chan struct{}, 1)
 	go func() {
-		t := time.NewTicker(30 * time.Second)
+		t := time.NewTicker(15 * time.Second)
 		defer t.Stop()
 		missed := 0
 		for {
@@ -111,7 +112,7 @@ func (l *Link) relayOnce(ctx context.Context, h http.Handler) error {
 			case <-alive:
 				missed = 0
 			case <-t.C:
-				if missed++; missed > 2 || write([]byte("ping")) != nil {
+				if missed++; missed > 1 || write([]byte("ping")) != nil {
 					c.CloseNow()
 					return
 				}
