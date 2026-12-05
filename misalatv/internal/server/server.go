@@ -341,7 +341,7 @@ func (s *Server) nowPlaying(ctx context.Context, order []deviceTracker, px *plex
 	if px == nil {
 		return nil
 	}
-	now := s.plexPlaying(ctx)
+	now := s.plexShowing(ctx)
 	if len(now) == 0 {
 		return nil
 	}

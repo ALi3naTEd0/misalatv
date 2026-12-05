@@ -74,7 +74,7 @@ func (s *Server) PlexSessions(ctx context.Context) []api.Session {
 	px := s.plex
 	s.mu.Unlock()
 	var out []api.Session
-	for _, n := range s.plexPlaying(ctx) {
+	for _, n := range s.plexShowing(ctx) {
 		it := n.Identity
 		poster := ""
 		if s.Ident != nil && (it.TMDB != 0 || it.IMDb != "") {
@@ -104,6 +104,26 @@ func (s *Server) PlexSessions(ctx context.Context) []api.Session {
 			}
 		}
 		out = append(out, v)
+	}
+	return out
+}
+
+// plexEnded tells a Plex session paused at the very end: the Plex app keeps
+// it open after the credits roll (still "paused" at 100%) until it is
+// closed, even while the box already plays something else. By then Plex
+// has marked it watched and it was imported, so it is not playing anymore.
+func plexEnded(n plex.Now) bool {
+	return n.State == model.StatePaused && n.Duration > 0 && n.Offset >= n.Duration-time.Minute
+}
+
+// plexShowing is what Plex plays for the dashboard and Discord: without the
+// sessions left paused at the end.
+func (s *Server) plexShowing(ctx context.Context) []plex.Now {
+	var out []plex.Now
+	for _, n := range s.plexPlaying(ctx) {
+		if !plexEnded(n) {
+			out = append(out, n)
+		}
 	}
 	return out
 }
