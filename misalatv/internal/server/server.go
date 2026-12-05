@@ -625,6 +625,7 @@ func (s *Server) IdentifyNetflix(ctx context.Context, c *netflix.Client) (int, e
 				continue
 			}
 			if it == nil {
+				s.Log.Info("Netflix title not identified for sure", "session", p.Session.ID, "title", p.Viewed.Title, "series", p.Viewed.SeriesTitle, "by", by)
 				continue
 			}
 			if err := s.Store.Identify(ctx, p.Session.ID, []model.Item{*it}, s.Config.Sinks, time.Now()); err != nil {

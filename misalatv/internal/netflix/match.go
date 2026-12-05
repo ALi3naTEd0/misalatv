@@ -62,8 +62,8 @@ func Resolve(ctx context.Context, c *Client, id *identify.Identifier, v Viewed) 
 		if err != nil {
 			return nil, err
 		}
-		if md.Type != "show" || md.HiddenEpisodeNumbers {
-			return nil, nil // collections number episodes differently from TMDB
+		if md.Type != "show" {
+			return nil, nil
 		}
 		name := md.Title
 		if name == "" {
@@ -76,7 +76,21 @@ func Resolve(ctx context.Context, c *Client, id *identify.Identifier, v Viewed) 
 		for _, s := range md.Seasons {
 			for _, e := range s.Episodes {
 				if e.ID == v.MovieID {
-					it, err := id.Item(ctx, identify.Show, show.TMDB, s.Seq, e.Seq)
+					sn, en := s.Seq, e.Seq
+					if md.HiddenEpisodeNumbers {
+						// Netflix hides the numbers of collections and some
+						// new shows, whose order may differ from TMDB's: the
+						// episode's name decides, or nothing does.
+						if e.Title == "" {
+							return nil, nil
+						}
+						var ok bool
+						sn, en, ok, err = id.EpisodeByNumberOrName(ctx, show.TMDB, s.Seq, 0, e.Title)
+						if err != nil || !ok || en == 0 { // 0: TMDB has no names yet
+							return nil, err
+						}
+					}
+					it, err := id.Item(ctx, identify.Show, show.TMDB, sn, en)
 					if err != nil {
 						return nil, err
 					}

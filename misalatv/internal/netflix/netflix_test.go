@@ -73,6 +73,9 @@ func fakeNetflix(t *testing.T) *httptest.Server {
 			case "81777231":
 				w.Write([]byte(`{"video":{"id":81777231,"type":"show","title":"The Trials of Karen Read","hiddenEpisodeNumbers":false,
 					"seasons":[{"seq":1,"episodes":[{"id":81949110,"seq":1,"title":"A Broken Taillight"},{"id":81949112,"seq":3,"title":"The Evidence"}]}]}}`))
+			case "900":
+				w.Write([]byte(`{"video":{"id":900,"type":"show","title":"A Gardening Show","hiddenEpisodeNumbers":true,
+					"seasons":[{"seq":1,"episodes":[{"id":901,"seq":1,"title":"The Evidence"},{"id":902,"seq":2,"title":"Not on TMDB"}]}]}}`))
 			case "82980714":
 				w.Write([]byte(`{"video":{"id":82980714,"type":"movie","title":"One Last Order","year":2026,"runtime":6921}}`))
 			default:
@@ -145,6 +148,8 @@ func (catalog) Search(_ context.Context, q string) ([]identify.Title, error) {
 	switch q {
 	case "The Trials of Karen Read":
 		return []identify.Title{{Kind: identify.Show, TMDB: 340615, Title: q}}, nil
+	case "A Gardening Show":
+		return []identify.Title{{Kind: identify.Show, TMDB: 316920, Title: q}}, nil
 	case "One Last Order":
 		return []identify.Title{{Kind: identify.Movie, TMDB: 1655112, Title: q, Year: 2026}, {Kind: identify.Movie, TMDB: 9, Title: q, Year: 1990}}, nil
 	}
@@ -174,6 +179,15 @@ func TestResolve(t *testing.T) {
 	// No runtime on TMDB yet (a brand-new film): Netflix's own length.
 	if mv.RuntimeMinutes != 115 || mv.RuntimeEstimated {
 		t.Errorf("runtime %d (estimated %v), want Netflix's 115", mv.RuntimeMinutes, mv.RuntimeEstimated)
+	}
+	// Numbers hidden by Netflix: the episode's name finds it on TMDB, and
+	// an episode TMDB does not name stays unknown.
+	hid, err := Resolve(ctx, c, id, Viewed{MovieID: 901, Series: 900})
+	if err != nil || hid == nil || hid.TMDB != 316920 || hid.Season != 1 || hid.Episode != 3 {
+		t.Errorf("hidden numbers %+v %v", hid, err)
+	}
+	if no, err := Resolve(ctx, c, id, Viewed{MovieID: 902, Series: 900}); err != nil || no != nil {
+		t.Errorf("unnamed episode %+v %v", no, err)
 	}
 	// TMDB's episode length wins over Netflix's.
 	if ep.RuntimeMinutes != 48 {
