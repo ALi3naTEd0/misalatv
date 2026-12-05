@@ -69,3 +69,15 @@ func TestSplitDescription(t *testing.T) {
 		}
 	}
 }
+
+func TestAudioDecoderWithoutMime(t *testing.T) {
+	// Prime Video on the Mi Box: the decoder's name, no mime
+	got := parseAudioDecoders(` 1963: {codec, (12-05 00:27:14.832), (com.amazon.amazonvideo.livingroom, 0, 10047), (android.media.mediacodec.codec=c2.android.aac.decoder, android.media.mediacodec.lifetimeMs=177, android.media.mediacodec.mode=audio, android.media.mediacodec.secure=0)}
+ 1734: {codec, (12-05 00:18:37.648), (com.wbd.stream, 0, 10080), (android.media.mediacodec.codec=c2.android.raw.decoder, android.media.mediacodec.crypto=1, android.media.mediacodec.encoder=0, android.media.mediacodec.mode=audio)}`)
+	if got["com.amazon.amazonvideo.livingroom"] != "AAC" {
+		t.Fatalf("Prime: %v", got)
+	}
+	if _, ok := got["com.wbd.stream"]; ok {
+		t.Fatalf("raw is passthrough, not a format: %v", got)
+	}
+}

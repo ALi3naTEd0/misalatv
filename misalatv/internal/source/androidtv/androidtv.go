@@ -672,6 +672,22 @@ func parseAudio(out string) (string, int) {
 	return "", 0
 }
 
+// audioByCodec names the format of a decoder by its name
+// ("c2.android.aac.decoder", "OMX.amlogic.audio.decoder.eac3"); "" for
+// raw (passthrough) and names it doesn't know.
+func audioByCodec(codec string) string {
+	c := strings.ToLower(codec)
+	for _, k := range []struct{ part, name string }{
+		{"raw", ""}, {"eac3_joc", "Dolby Atmos"}, {"eac3", "Dolby Digital+"}, {"ac3", "Dolby Digital"}, {"ac4", "Dolby AC-4"},
+		{"aac", "AAC"}, {"opus", "Opus"}, {"vorbis", "Vorbis"}, {"flac", "FLAC"}, {"mp3", "MP3"},
+	} {
+		if strings.Contains(c, k.part) {
+			return k.name
+		}
+	}
+	return ""
+}
+
 // parseAudioDecoders reads the audio decoders apps released (media.metrics
 // logs one per playback), the last per app. "audio/raw" is passthrough:
 // the format is the output's, not a decoder's.
@@ -688,6 +704,8 @@ func parseAudioDecoders(out string) map[string]string {
 		}
 		if n, ok := audioMimes[f["mime"]]; ok {
 			res[app[1]] = n
+		} else if n := audioByCodec(f["codec"]); f["mime"] == "" && n != "" {
+			res[app[1]] = n // Prime's lines name the decoder and not the mime
 		}
 	}
 	return res
