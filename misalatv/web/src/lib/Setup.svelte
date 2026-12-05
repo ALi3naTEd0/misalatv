@@ -532,7 +532,7 @@
       {#if remote}
         <div class="sink">
           <div class="dn"><b>Open to my home network</b>
-            <span>{remote.fixed ? 'On: config.toml serves MiSalaTV on the network (listen)' : remote.on ? 'On · devices you allow can open it' : 'Off · only this computer'}</span>
+            <span>{remote.fixed ? 'On: config.toml serves MiSalaTV on the network (listen)' : remote.on ? 'On · devices you allow can open it' : remote.here ? 'Off · only this computer' : 'Off · turn it on from the computer MiSalaTV runs on'}</span>
           </div>
           <label class="live">
             <input type="checkbox" role="switch" checked={remote.on} disabled={remoteBusy || remote.fixed || (!remote.here && !remote.on)}
