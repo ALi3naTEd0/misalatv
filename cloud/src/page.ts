@@ -46,6 +46,8 @@ export const page = `<!doctype html>
     <p id="nokey" hidden style="color:var(--accent)">Add a passkey on this device to sign in here next time with your fingerprint or face.</p>
     <p style="font-size:13px">Your passkeys (each device you can sign in from):</p>
     <ul id="keys"></ul>
+    <p id="nokeys" hidden style="font-size:13px">No passkeys yet: you came in with an email link. On your phone, open this page, sign in with a link and add one there, to come in next time with your fingerprint or face.</p>
+    <p style="font-size:13px;color:#6c6f78">Next: linking your home's MiSalaTV to this account (coming soon), so you can open it from here, anywhere.</p>
     <button class="ghost" id="add">Add a passkey on this device</button>
     <button class="ghost" id="logout">Sign out</button>
   </section>
@@ -94,6 +96,7 @@ async function show() {
   await checked
   $('nokey').hidden = !fromLink || !canPasskey
   $('add').hidden = !canPasskey
+  $('nokeys').hidden = me.passkeys.length > 0 || canPasskey
   $('keys').replaceChildren(...me.passkeys.map(k => {
     const li = document.createElement('li')
     const s = document.createElement('span'); s.textContent = k.name || 'Passkey'
