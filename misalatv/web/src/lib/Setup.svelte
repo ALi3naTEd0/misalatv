@@ -463,7 +463,7 @@
             <div class="note">
               <p>On your phone, connected to the same Wi-Fi, open:</p>
               {#each remote.urls as u (u)}<p class="url"><a href={u}>{u.replace(/^http:\/\//, '').replace(/\/$/, '')}</a></p>{/each}
-              <p class="small">It asks to come in with a code; allow it here. Add it to the home screen to open it like an app.</p>
+              <p class="small">It asks to come in with a code; allow it here. Then add it to the home screen to open it like an app: on iPhone, Share → Add to Home Screen; on Android, ⋮ → Add to home screen.</p>
             </div>
           {:else}
             <p class="warn">This computer is not on a home network right now (no local address found).</p>
