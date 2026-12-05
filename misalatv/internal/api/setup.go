@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/ALi3naTEd0/misalatv/internal/discover"
@@ -14,6 +15,7 @@ type DeviceHooks struct {
 	States         func() map[int64]DeviceState
 	Scan           func(ctx context.Context) ([]FoundDevice, error)
 	Add            func(ctx context.Context, kind, host, name string) (int64, error)
+	SetTest        func(ctx context.Context, id int64, test bool) error
 	ConnectNetflix func() error
 	NetflixStatus  func(ctx context.Context) NetflixStatus
 	ConnectPrime   func(pick bool) error // pick: choose the profile in the window
@@ -194,6 +196,30 @@ func (a *API) addDevice(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, map[string]int64{"id": id})
+}
+
+// setDeviceTest puts a device in test mode (kept apart) or back in yours.
+func (a *API) setDeviceTest(w http.ResponseWriter, r *http.Request) {
+	if a.Devices.SetTest == nil {
+		http.Error(w, "not available", http.StatusServiceUnavailable)
+		return
+	}
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	var req struct {
+		Test bool `json:"test"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	if err := a.Devices.SetTest(r.Context(), id, req.Test); err != nil {
+		badRequest(w, err.Error())
+		return
+	}
+	writeJSON(w, map[string]bool{"test": req.Test})
 }
 
 func (a *API) connectNetflix(w http.ResponseWriter, r *http.Request) {

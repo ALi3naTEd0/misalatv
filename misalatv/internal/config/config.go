@@ -26,6 +26,10 @@ type Device struct {
 	// on connecting: with it MiSalaTV finds the device again when the router
 	// gives it a new address, and saves that address here.
 	ID string `toml:"id,omitempty"`
+	// Test keeps what plays here apart from your own (someone else's TV you
+	// are trying out): recorded and identified in a separate profile, out
+	// of your history and stats, and never sent to Trakt, Simkl or Discord.
+	Test bool `toml:"test,omitempty"`
 }
 
 // Plex is the Plex server to import from.

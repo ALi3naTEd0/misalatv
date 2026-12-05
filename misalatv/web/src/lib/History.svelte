@@ -9,7 +9,7 @@
   import Logo from './Logo.svelte'
   import { app, guesses, toIdentify } from './store.svelte'
 
-  type Tab = 'all' | 'identify' | 'unsent' | 'sent' | 'hidden'
+  type Tab = 'all' | 'identify' | 'unsent' | 'sent' | 'hidden' | 'test'
   let tab = $state<Tab>((sessionStorage.getItem('history-tab') as Tab) || 'all')
   let q = $state('')
   let menu = $state<number>()
@@ -34,13 +34,18 @@
     unsent: s => !s.hidden && !s.open && s.items.length > 0 && !sent(s),
     sent: s => !s.hidden && sent(s),
     hidden: s => !!s.hidden,
+    test: s => !s.hidden,
   }
-  const labels: [Tab, string][] = [['all', 'All'], ['identify', 'To identify'], ['unsent', 'Not sent'], ['sent', 'Sent'], ['hidden', 'Hidden']]
-  const counts = $derived(Object.fromEntries(labels.map(([t]) => [t, app.history.filter(groups[t]).length])) as Record<Tab, number>)
+  // devices in test mode: their sessions only here, apart from yours
+  const testing = $derived(app.status?.devices.some(d => d.test) ?? false)
+  const labels = $derived<[Tab, string][]>([['all', 'All'], ['identify', 'To identify'], ['unsent', 'Not sent'], ['sent', 'Sent'], ['hidden', 'Hidden'],
+    ...(testing || app.testHistory.length ? [['test', 'Test devices'] as [Tab, string]] : [])])
+  const from = (t: Tab) => (t === 'test' ? app.testHistory : app.history)
+  const counts = $derived(Object.fromEntries(labels.map(([t]) => [t, from(t).filter(groups[t]).length])) as Record<Tab, number>)
 
   const shown = $derived.by(() => {
     const needle = q.trim().toLowerCase()
-    return app.history.filter(groups[tab]).filter(s => !needle ||
+    return from(tab).filter(groups[tab]).filter(s => !needle ||
       [titleOf(s), s.app.name, s.hint?.title, s.hint?.subtitle, ...s.items.map(i => i.episode_title)]
         .some(x => x?.toLowerCase().includes(needle)))
   })
@@ -53,7 +58,7 @@
     }
     return out
   })
-  const devices = $derived(app.status?.devices.map(d => d.name).join(' · ') ?? '')
+  const devices = $derived(app.status?.devices.filter(d => !!d.test === (tab === 'test')).map(d => d.name).join(' · ') ?? '')
 
   function note(s: Session): { text: string; tone: 'info' | 'warn' | 'muted' } | undefined {
     if (s.hidden === 'short') return { text: 'Hidden: shorter than this app counts', tone: 'muted' }
@@ -118,6 +123,9 @@
     <span class="grow"></span>
     <span class="devs">{devices}</span>
   </div>
+  {#if tab === 'test'}
+    <p class="testnote">What plays on devices in test mode stays here: it is not sent to Trakt or Simkl, not shown on Discord and not counted in your stats. Settings → Your devices takes a device out of test mode.</p>
+  {/if}
 
   {#each days as day (day.label)}
     <section>
@@ -196,6 +204,7 @@
   .tabs button { min-height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid #2e323b; background: transparent;
     color: var(--text-2); font-size: 14px; font-weight: 600; }
   .tabs button span { opacity: 0.65; }
+  .testnote { margin: 12px 0 0; color: var(--muted); font-size: 13px; line-height: 1.5; max-width: 720px; }
   .tabs button.on { background: var(--text); color: #0e0f12; border-color: var(--text); }
   .grow { flex: 1; }
   .devs { font-size: 13px; color: var(--muted); }

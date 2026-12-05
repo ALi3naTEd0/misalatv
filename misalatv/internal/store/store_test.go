@@ -40,8 +40,8 @@ func TestOpenCreatesSchema(t *testing.T) {
 	defer s.Close()
 	var users int
 	_ = s.DB().QueryRow("SELECT COUNT(*) FROM users").Scan(&users)
-	if users != 1 {
-		t.Errorf("%d users after reopening, want 1", users)
+	if users != 2 { // you, and the test profile
+		t.Errorf("%d users after reopening, want 2", users)
 	}
 }
 

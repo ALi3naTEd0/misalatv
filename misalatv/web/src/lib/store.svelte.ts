@@ -16,6 +16,7 @@ export const app = $state({
   status: undefined as Status | undefined,
   now: [] as Session[],
   history: [] as Session[], // last 30 days
+  testHistory: [] as Session[], // the same, from devices in test mode
   offline: false,
   pairing: false, // this phone or tablet waits to be allowed in (remote access)
   identifying: undefined as Session | undefined, // the Identify dialog's session
@@ -31,7 +32,10 @@ async function poll(fn: () => Promise<void>) {
   try { await fn(); app.offline = false; app.pairing = false } catch (e) { if (e instanceof NeedsPairing) app.pairing = true; else app.offline = true }
 }
 export const loadNow = () => poll(async () => { const r = await api.now(); syncClock(r.server_time); app.now = r.sessions })
-export const loadHistory = () => poll(async () => { app.history = (await api.history(30)).sessions })
+export const loadHistory = () => poll(async () => {
+  app.history = (await api.history(30)).sessions
+  app.testHistory = app.status?.devices.some(d => d.test) ? (await api.history(30, true)).sessions : []
+})
 export const loadStatus = () => poll(async () => { app.status = await api.status(); reloadIfUpdated(app.status.ui) })
 
 // This page's own build: the bundle it was loaded from (none in development).
@@ -53,6 +57,7 @@ addEventListener('visibilitychange', () => { if (document.visibilityState === 'v
 export function replaceSession(s: Session) {
   const swap = (l: Session[]) => l.map(x => (x.id === s.id ? s : x))
   app.history = swap(app.history)
+  app.testHistory = swap(app.testHistory)
   app.now = swap(app.now)
 }
 

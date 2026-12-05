@@ -23,7 +23,7 @@ type Watch struct {
 func (s *Store) Watches(ctx context.Context, since, endedBefore time.Time) ([]Watch, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT `+prefixed("s", sessionCols)+`, d.kind FROM sessions s
 		JOIN devices d ON d.id = s.device_id
-		WHERE s.state = 'closed' AND s.hidden = '' AND s.started_at > ? AND s.ended_at < ?
+		WHERE s.state = 'closed' AND s.hidden = '' AND s.user_id = 1 AND s.started_at > ? AND s.ended_at < ?
 		AND EXISTS (SELECT 1 FROM items WHERE session_id = s.id AND replaced_at IS NULL)
 		ORDER BY s.started_at`, ms(since), ms(endedBefore))
 	if err != nil {
@@ -167,12 +167,12 @@ func (s *Store) SeenShortlyBefore(ctx context.Context, w Watch, window time.Dura
 		}
 		var id int64
 		err := s.db.QueryRowContext(ctx, `SELECT s.id FROM items i JOIN sessions s ON s.id = i.session_id
-			WHERE s.id <> ? AND s.hidden <> 'ignored' AND i.replaced_at IS NULL AND i.kind = ?
+			WHERE s.id <> ? AND s.user_id = ? AND s.hidden <> 'ignored' AND i.replaced_at IS NULL AND i.kind = ?
 			AND EXISTS (SELECT 1 FROM deliveries d WHERE d.item_id = i.id AND d.status = 'added')
 			AND COALESCE(i.season, -1) = ? AND COALESCE(i.episode, -1) = ?
 			AND ((i.tmdb IS NOT NULL AND i.tmdb = ?) OR (i.imdb <> '' AND i.imdb = ?))
 			AND s.ended_at <= ? AND s.ended_at >= ? ORDER BY s.ended_at DESC LIMIT 1`,
-			w.Session.ID, string(it.Kind), seasonOrNone(it), episodeOrNone(it), it.TMDB, it.IMDb,
+			w.Session.ID, w.Session.UserID, string(it.Kind), seasonOrNone(it), episodeOrNone(it), it.TMDB, it.IMDb,
 			ms(w.Session.StartedAt.Add(time.Minute)), ms(w.Session.StartedAt.Add(-window))).Scan(&id)
 		if err == sql.ErrNoRows {
 			continue
@@ -219,12 +219,12 @@ func (s *Store) Parts(ctx context.Context, w Watch, window time.Duration) ([]Par
 	}
 	rows, err := s.db.QueryContext(ctx, `SELECT s.id, i.id, COALESCE(s.position_ms, 0), s.played_ms FROM sessions s
 		JOIN items i ON i.session_id = s.id AND i.replaced_at IS NULL
-		WHERE s.id <> ? AND s.app_id = ? AND s.hidden <> 'ignored' AND s.started_at < ? AND s.started_at > ?
+		WHERE s.id <> ? AND s.user_id = ? AND s.app_id = ? AND s.hidden <> 'ignored' AND s.started_at < ? AND s.started_at > ?
 		AND i.kind = ? AND COALESCE(i.season, -1) = ? AND COALESCE(i.episode, -1) = ?
 		AND ((i.tmdb IS NOT NULL AND i.tmdb = ?) OR (i.imdb <> '' AND i.imdb = ?))
 		AND NOT EXISTS (SELECT 1 FROM deliveries d WHERE d.item_id = i.id AND d.status IN ('added', 'skipped'))
 		AND (SELECT COUNT(*) FROM items WHERE session_id = s.id AND replaced_at IS NULL) = 1`,
-		w.Session.ID, w.Session.App.ID, ms(w.Session.StartedAt), ms(w.Session.StartedAt.Add(-window)),
+		w.Session.ID, w.Session.UserID, w.Session.App.ID, ms(w.Session.StartedAt), ms(w.Session.StartedAt.Add(-window)),
 		string(it.Kind), seasonOrNone(it), episodeOrNone(it), it.TMDB, it.IMDb)
 	if err != nil {
 		return nil, fmt.Errorf("store: %w", err)
@@ -253,7 +253,7 @@ func (s *Store) EnsureDeliveries(ctx context.Context, sinks []string, since, now
 	for _, sk := range sinks {
 		res, err := s.db.ExecContext(ctx, `INSERT INTO deliveries(item_id, sink, status, updated_at)
 			SELECT i.id, ?, 'pending', ? FROM items i JOIN sessions s ON s.id = i.session_id
-			WHERE i.replaced_at IS NULL AND i.guessed = 0 AND s.started_at > ?
+			WHERE i.replaced_at IS NULL AND i.guessed = 0 AND s.user_id = 1 AND s.started_at > ?
 			AND NOT EXISTS (SELECT 1 FROM deliveries d WHERE d.item_id = i.id AND d.sink = ?)`,
 			sk, ms(now), ms(since), sk)
 		if err != nil {

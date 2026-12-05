@@ -4,7 +4,7 @@
   import Logo from './Logo.svelte'
   import ImportPanel from './ImportPanel.svelte'
   import SignInDialog from './SignInDialog.svelte'
-  import { app, go, loadStatus, toast } from './store.svelte'
+  import { app, go, loadHistory, loadStatus, toast } from './store.svelte'
 
   const KIND: Record<string, string> = { webos: 'LG webOS TV', androidtv: 'Android TV / Google TV', roku: 'Roku', plex: 'Plex server' }
 
@@ -58,6 +58,15 @@
   // a first run: look for TVs right away (once the status says there are none)
   $effect(() => { if (app.status && !autoScanned && !tvs.length) { autoScanned = true; scan() } })
 
+  let busyTest = $state<number>()
+  async function setTest(d: { id: number; name: string }, test: boolean) {
+    busyTest = d.id
+    try {
+      await api.setDeviceTest(d.id, test)
+      toast(test ? `${d.name} is in test mode: its sessions stay apart. MiSalaTV restarts…` : `${d.name} counts as yours again. MiSalaTV restarts…`)
+      setTimeout(() => { loadStatus(); loadHistory() }, 2500)
+    } catch (e) { toast((e as Error).message) } finally { busyTest = undefined }
+  }
   const tvs = $derived(app.status?.devices.filter(d => d.kind !== 'plex') ?? [])
   const waiting = $derived(tvs.filter(d => d.state?.state === 'waiting'))
 
@@ -228,6 +237,10 @@
                 {:else if d.state.state === 'playing' || d.state.state === 'paused'}Connected · {d.state.app ?? d.state.state}
                 {:else}Connected{/if}
               </span>
+              <label class="testsw" title="Keep what it plays apart from your history: nothing goes to Trakt, Simkl or Discord. You see it in History → Test devices">
+                <input type="checkbox" checked={!!d.test} disabled={busyTest === d.id} onchange={e => setTest(d, (e.currentTarget as HTMLInputElement).checked)} />
+                Test mode
+              </label>
             </li>
           {/each}
         </ul>
@@ -567,6 +580,7 @@
   .dn { flex: 1; min-width: 160px; display: flex; flex-direction: column; }
   .dn span { font-size: 12px; color: var(--muted); }
   .ds { font-size: 13px; color: var(--text-2); }
+  .testsw { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-2); cursor: pointer; }
   .fl { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 220px; }
   .fa { display: flex; gap: 8px; }
   .added { font-size: 13px; color: var(--sent-fg); }

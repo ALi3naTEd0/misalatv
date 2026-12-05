@@ -295,6 +295,7 @@ type deviceTracker struct {
 	kind    string
 	name    string
 	keyFile string
+	test    bool // in test mode: kept apart, never sent nor shown on Discord
 	tr      *engine.Tracker
 }
 
@@ -321,10 +322,12 @@ func (s *Server) presenceLoop(ctx context.Context, r *presence.Runner, px *plex.
 	}
 }
 
+// filterKind keeps the devices of one kind that are yours: a device in test
+// mode is never shown on Discord nor followed live by Trakt or Simkl.
 func filterKind(ts []deviceTracker, kind string) []deviceTracker {
 	var out []deviceTracker
 	for _, t := range ts {
-		if t.kind == kind {
+		if t.kind == kind && !t.test {
 			out = append(out, t)
 		}
 	}
@@ -361,6 +364,16 @@ func (s *Server) nowPlaying(ctx context.Context, order []deviceTracker, px *plex
 	}
 	off := p.Offset
 	return &presence.Now{App: model.App{ID: "plex", Name: "Plex"}, State: p.State, Item: it, Position: &off, Device: p.Device}
+}
+
+// openMine is your newest open session in these apps (Netflix's): a test
+// device's never matches your account's activity.
+func (s *Server) openMine(ctx context.Context, apps []string, before time.Time) (*model.Session, error) {
+	sess, err := s.Store.OpenIn(ctx, apps, before)
+	if err != nil || sess == nil || sess.UserID != store.LocalUserID {
+		return nil, err
+	}
+	return sess, nil
 }
 
 // follow feeds one device's observations to its tracker. The source keeps
@@ -546,7 +559,7 @@ func (s *Server) posterLoop(ctx context.Context) {
 
 // netflixWaiting: a Netflix session is playing and not identified yet.
 func (s *Server) netflixWaiting(ctx context.Context) bool {
-	open, err := s.Store.OpenIn(ctx, netflix.Apps, time.Now())
+	open, err := s.openMine(ctx, netflix.Apps, time.Now())
 	if err != nil || open == nil {
 		return false
 	}
@@ -602,7 +615,7 @@ func (s *Server) IdentifyNetflix(ctx context.Context, c *netflix.Client) (int, e
 	if err != nil {
 		return 0, err
 	}
-	open, err := s.Store.OpenIn(ctx, netflix.Apps, time.Now())
+	open, err := s.openMine(ctx, netflix.Apps, time.Now())
 	if err != nil || (len(pending) == 0 && open == nil) {
 		return 0, err
 	}
@@ -991,7 +1004,8 @@ func (s *Server) deliverLoop(ctx context.Context, d *deliver.Deliverer) {
 }
 
 // splitNetflix: Netflix moved on to another title inside the session that
-// is playing (an autoplay the box did not show): its newest entry started
+// is playing (an autoplay, or another movie or documentary picked from the
+// menu, which a box running Netflix does not show): its newest entry started
 // after the session did. The session is split there onto that title, as
 // the autoplay split would.
 func (s *Server) splitNetflix(ctx context.Context, c *netflix.Client, viewed []netflix.Viewed) int {
@@ -1004,7 +1018,7 @@ func (s *Server) splitNetflix(ctx context.Context, c *netflix.Client, viewed []n
 			newest = v
 		}
 	}
-	sess, err := s.Store.OpenIn(ctx, netflix.Apps, newest.Started().Add(-netflix.Window))
+	sess, err := s.openMine(ctx, netflix.Apps, newest.Started().Add(-netflix.Window))
 	if err != nil || sess == nil {
 		return 0
 	}
@@ -1020,8 +1034,8 @@ func (s *Server) splitNetflix(ctx context.Context, c *netflix.Client, viewed []n
 		return 0
 	}
 	items, err := s.Store.Items(ctx, sess.ID)
-	if err != nil || len(items) == 0 || items[len(items)-1].Kind != model.KindEpisode {
-		return 0 // a movie or an unidentified session: the usual rules handle it
+	if err != nil || len(items) == 0 {
+		return 0 // unidentified: the usual matching names it
 	}
 	it, err := netflix.Resolve(ctx, c, s.Ident, newest)
 	if err != nil || it == nil || items[len(items)-1].SameTitle(it.Identity) {
@@ -1046,7 +1060,7 @@ func (s *Server) serveHTTP(ctx context.Context, wg *sync.WaitGroup, addr string)
 	rm := newRemote(ctx, s.Store, addr)
 	a := &api.API{Store: s.Store, Ident: s.Ident, Version: s.Version, Sinks: s.Config.Sinks, ReadOnly: s.Config.ReadOnly,
 		Presence: s.Config.Presence, Log: s.Log.With("part", "api")}
-	a.Devices = api.DeviceHooks{States: s.DeviceStates, Scan: s.Scan, Add: s.AddDevice,
+	a.Devices = api.DeviceHooks{States: s.DeviceStates, Scan: s.Scan, Add: s.AddDevice, SetTest: s.SetDeviceTest,
 		ConnectNetflix: s.ConnectNetflix, NetflixStatus: s.NetflixStatus,
 		ConnectPrime: s.ConnectPrime, PrimeStatus: s.PrimeStatus, ConfirmPrime: s.ConfirmPrimeProfile,
 		StartSignIn: s.StartSignIn, SignInStatus: s.SignInStatus, SignOut: s.SignOut}

@@ -80,7 +80,8 @@ export interface Status {
 }
 
 export interface DeviceState { state: 'playing' | 'paused' | 'idle' | 'off' | 'waiting'; since?: string; app?: string; model?: string }
-export interface DeviceInfo { id: number; kind: string; name: string; state?: DeviceState }
+/** test: in test mode, what it plays is kept apart from your history and sends. */
+export interface DeviceInfo { id: number; kind: string; name: string; state?: DeviceState; test?: boolean }
 export interface FoundDevice { kind: 'webos' | 'androidtv' | 'roku'; name: string; host: string; model?: string; adb: boolean; added_as?: string }
 export interface SinkSetup {
   on: boolean; available: boolean; via?: string; note?: string
@@ -278,7 +279,7 @@ const get = <T>(path: string) => call<T>('GET', path)
 export const api = {
   status: () => get<Status>('/api/v1/status'),
   now: () => get<Sessions>('/api/v1/now'),
-  history: (days: number) => get<Sessions>(`/api/v1/history?days=${days}`),
+  history: (days: number, test = false) => get<Sessions>(`/api/v1/history?days=${days}${test ? '&profile=test' : ''}`),
   insights: (days: number) => get<Insights>(`/api/v1/insights?days=${days}`),
   upNext: () => get<UpNext[]>('/api/v1/upnext'),
   forYou: () => get<ForYou[]>('/api/v1/foryou'),
@@ -305,6 +306,7 @@ export const api = {
   setup: () => get<SetupState>('/api/v1/setup'),
   applySetup: (ch: SetupChange) => call<SetupState>('PUT', '/api/v1/setup', ch),
   scan: () => get<FoundDevice[]>('/api/v1/setup/scan'),
+  setDeviceTest: (id: number, test: boolean) => call<{ test: boolean }>('PUT', `/api/v1/devices/${id}/test`, { test }),
   addDevice: (kind: string, host: string, name: string) => call<{ id: number }>('POST', '/api/v1/setup/devices', { kind, host, name }),
   netflix: () => get<NetflixStatus>('/api/v1/netflix'),
   startSignIn: (service: string) => call<SignIn>('POST', `/api/v1/signin/${service}`, {}),

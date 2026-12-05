@@ -25,7 +25,14 @@ import (
 
 // startDevice records a device and starts listening to it.
 func (s *Server) startDevice(ctx context.Context, wg *sync.WaitGroup, d config.Device) error {
-	id, err := s.Store.EnsureDevice(ctx, store.LocalUserID, d.Kind, d.Name, d.Host)
+	user := store.LocalUserID
+	if d.Test {
+		user = store.TestUserID
+	}
+	if err := s.Store.MoveDevice(ctx, d.Kind, d.Name, user); err != nil {
+		return err
+	}
+	id, err := s.Store.EnsureDevice(ctx, user, d.Kind, d.Name, d.Host)
 	if err != nil {
 		return err
 	}
@@ -34,12 +41,14 @@ func (s *Server) startDevice(ctx context.Context, wg *sync.WaitGroup, d config.D
 	if err != nil {
 		return err
 	}
-	tr.Sinks = s.Config.Sinks
+	if !d.Test {
+		tr.Sinks = s.Config.Sinks // a test device's titles go nowhere
+	}
 	if s.Ident != nil {
 		tr.Next = s.Ident.Next
 	}
 	s.mu.Lock()
-	s.trackers = append(s.trackers, deviceTracker{id: id, host: hostOnly(d.Host), kind: d.Kind, name: d.Name, keyFile: d.KeyFile, tr: tr})
+	s.trackers = append(s.trackers, deviceTracker{id: id, host: hostOnly(d.Host), kind: d.Kind, name: d.Name, keyFile: d.KeyFile, test: d.Test, tr: tr})
 	s.mu.Unlock()
 	src := s.source(d, id)
 	wg.Add(1)
@@ -71,11 +80,14 @@ func (s *Server) otherDevice(name, host string) bool {
 // next start goes straight there (the router changes addresses on its own).
 func (s *Server) deviceMoved(kind, name, host, hwid string) {
 	s.mu.Lock()
-	changed := false
+	changed, user := false, store.LocalUserID
 	for i := range s.Config.Devices {
 		d := &s.Config.Devices[i]
 		if d.Kind != kind || d.Name != name {
 			continue
+		}
+		if d.Test {
+			user = store.TestUserID
 		}
 		if d.Host != host || d.ID != hwid {
 			d.Host, d.ID, changed = host, hwid, true
@@ -91,7 +103,7 @@ func (s *Server) deviceMoved(kind, name, host, hwid string) {
 			s.Log.Warn("could not save the device's new address", "device", name, "err", err)
 		}
 	}
-	if err := s.Store.SetDeviceAddress(context.Background(), store.LocalUserID, kind, name, host); err != nil {
+	if err := s.Store.SetDeviceAddress(context.Background(), user, kind, name, host); err != nil {
 		s.Log.Warn("could not record the device's new address", "device", name, "err", err)
 	}
 	s.Log.Info("device address saved", "device", name, "host", host, "id", hwid)
@@ -152,6 +164,50 @@ func (s *Server) AddDevice(ctx context.Context, kind, host, name string) (int64,
 	}
 	s.Log.Info("device added from the dashboard", "kind", kind, "name", name, "host", host)
 	return s.Store.EnsureDevice(ctx, store.LocalUserID, kind, name, host)
+}
+
+// SetDeviceTest puts a device in test mode or takes it out. In test mode
+// what it plays is kept apart, with its sessions, in the test profile: it
+// is not sent to Trakt or Simkl, not shown on Discord and not in your
+// history or stats. MiSalaTV restarts to listen to it the new way.
+func (s *Server) SetDeviceTest(ctx context.Context, id int64, test bool) error {
+	var kind, name string
+	for _, t := range s.deviceTrackers() {
+		if t.id == id {
+			kind, name = t.kind, t.name
+		}
+	}
+	if name == "" {
+		return errors.New("that device is not one MiSalaTV listens to")
+	}
+	s.mu.Lock()
+	for i := range s.Config.Devices {
+		if d := &s.Config.Devices[i]; d.Kind == kind && d.Name == name {
+			d.Test = test
+		}
+	}
+	cfg := *s.Config
+	s.mu.Unlock()
+	if s.ConfigPath != "" {
+		if err := cfg.Save(s.ConfigPath); err != nil {
+			return fmt.Errorf("could not save the settings: %w", err)
+		}
+	}
+	to := store.LocalUserID
+	if test {
+		to = store.TestUserID
+	}
+	if err := s.Store.MoveDevice(ctx, kind, name, to); err != nil {
+		return err
+	}
+	s.Log.Info("device test mode changed", "device", name, "test", test)
+	if s.Restart != nil {
+		go func() {
+			time.Sleep(300 * time.Millisecond) // let the answer reach the dashboard
+			s.Restart()
+		}()
+	}
+	return nil
 }
 
 // keyFile is where a new device's pairing key goes: one adb key for every

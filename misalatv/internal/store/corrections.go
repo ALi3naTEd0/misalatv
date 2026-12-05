@@ -389,14 +389,15 @@ func (s *Store) RecentShow(ctx context.Context, userID int64, appID string, sinc
 	return &id, nil
 }
 
-// Unidentified lists sessions in these apps started after since that have
-// no current item and are not ignored, oldest first.
+// Unidentified lists your sessions in these apps started after since that
+// have no current item and are not ignored, oldest first. Only yours: they
+// are matched with your Netflix or Prime account, not a test device's.
 func (s *Store) Unidentified(ctx context.Context, appIDs []string, since time.Time) ([]*model.Session, error) {
 	if len(appIDs) == 0 {
 		return nil, nil
 	}
 	q := "SELECT " + sessionCols + " FROM sessions WHERE app_id IN (?" + strings.Repeat(",?", len(appIDs)-1) +
-		") AND hidden <> 'ignored' AND started_at > ? AND NOT EXISTS (SELECT 1 FROM items WHERE session_id = sessions.id" +
+		") AND user_id = 1 AND hidden <> 'ignored' AND started_at > ? AND NOT EXISTS (SELECT 1 FROM items WHERE session_id = sessions.id" +
 		" AND replaced_at IS NULL) ORDER BY started_at"
 	args := make([]any, 0, len(appIDs)+1)
 	for _, a := range appIDs {

@@ -52,7 +52,7 @@
       {#each app.status.devices.filter(d => d.kind !== 'plex') as d (d.id)}
         <div class="dev">
           <span class="dot {dotClass(d.id)}"></span>
-          <span class="grow nm">{d.name}{#if d.state?.model}<small title="What the device says it is">{d.state.model}</small>{/if}</span>
+          <span class="grow nm">{d.name}{#if d.test}<small class="test" title="Test mode: kept apart from your history">test</small>{/if}{#if d.state?.model}<small title="What the device says it is">{d.state.model}</small>{/if}</span>
           <span class="state">{deviceState(d.id)}</span>
         </div>
       {/each}
@@ -111,6 +111,7 @@
   .dev { display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 0 12px; font-size: 14px; color: var(--text-2); }
   .grow { flex: 1; }
   .nm { display: flex; flex-direction: column; line-height: 1.25; min-width: 0; }
+  .nm small.test { color: var(--accent); }
   .nm small { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .dot { width: 8px; height: 8px; border-radius: 4px; background: #4b505a; }
   .dot.playing, .dot.paused { background: var(--ok); }

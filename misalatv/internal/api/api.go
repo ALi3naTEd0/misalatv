@@ -120,6 +120,7 @@ func (a *API) Handler() http.Handler {
 	mux.HandleFunc("PUT /api/v1/setup", a.applySetup)
 	mux.HandleFunc("GET /api/v1/setup/scan", a.scan)
 	mux.HandleFunc("POST /api/v1/setup/devices", a.addDevice)
+	mux.HandleFunc("PUT /api/v1/devices/{id}/test", a.setDeviceTest)
 	mux.HandleFunc("GET /api/v1/netflix", a.netflixStatus)
 	mux.HandleFunc("POST /api/v1/netflix/connect", a.connectNetflix)
 	mux.HandleFunc("GET /api/v1/prime", a.primeStatus)
@@ -169,10 +170,17 @@ type Device struct {
 	Kind  string       `json:"kind"`
 	Name  string       `json:"name"`
 	State *DeviceState `json:"state,omitempty"` // TVs and boxes being listened to
+	// Test: in test mode, its sessions kept apart from yours.
+	Test bool `json:"test,omitempty"`
 }
 
 func (a *API) status(w http.ResponseWriter, r *http.Request) {
 	devs, err := a.Store.Devices(r.Context(), store.LocalUserID)
+	if err != nil {
+		a.fail(w, err)
+		return
+	}
+	tests, err := a.Store.Devices(r.Context(), store.TestUserID)
 	if err != nil {
 		a.fail(w, err)
 		return
@@ -202,7 +210,11 @@ func (a *API) status(w http.ResponseWriter, r *http.Request) {
 		states = a.Devices.States()
 	}
 	for _, d := range devs {
-		dv := Device{ID: d.ID, Kind: d.Kind, Name: d.Name}
+		tests[d.ID] = d // the same loop for both profiles
+	}
+	for _, d := range tests {
+		_, mine := devs[d.ID]
+		dv := Device{ID: d.ID, Kind: d.Kind, Name: d.Name, Test: !mine}
 		if x, ok := states[d.ID]; ok {
 			dv.State = &x
 		}
@@ -244,7 +256,11 @@ func (a *API) history(w http.ResponseWriter, r *http.Request) {
 		}
 		days = n
 	}
-	sessions, err := a.Store.SessionsSince(r.Context(), store.LocalUserID, a.now().AddDate(0, 0, -days))
+	user := store.LocalUserID
+	if r.URL.Query().Get("profile") == "test" { // devices in test mode
+		user = store.TestUserID
+	}
+	sessions, err := a.Store.SessionsSince(r.Context(), user, a.now().AddDate(0, 0, -days))
 	if err != nil {
 		a.fail(w, err)
 		return
@@ -259,7 +275,7 @@ func (a *API) session(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	sess, err := a.Store.Session(r.Context(), id)
-	if errors.Is(err, store.ErrNoSession) || (err == nil && sess.UserID != store.LocalUserID) {
+	if errors.Is(err, store.ErrNoSession) || (err == nil && !ownProfile(sess.UserID)) {
 		http.NotFound(w, r)
 		return
 	}
@@ -267,7 +283,7 @@ func (a *API) session(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, err)
 		return
 	}
-	devs, err := a.Store.Devices(r.Context(), store.LocalUserID)
+	devs, err := a.knownDevices(r.Context())
 	if err != nil {
 		a.fail(w, err)
 		return
@@ -298,7 +314,7 @@ func (a *API) writeSessions(w http.ResponseWriter, ctx context.Context, list []*
 
 func (a *API) sessionsView(ctx context.Context, list []*model.Session, onlyShown bool) (Sessions, error) {
 	out := Sessions{ServerTime: a.now(), Sessions: []Session{}}
-	devs, err := a.Store.Devices(ctx, store.LocalUserID)
+	devs, err := a.knownDevices(ctx)
 	if err != nil {
 		return out, err
 	}
@@ -328,4 +344,24 @@ func writeJSON(w http.ResponseWriter, v any) {
 	if err := json.NewEncoder(w).Encode(v); err != nil {
 		fmt.Println("api: write:", err)
 	}
+}
+
+// ownProfile says whether a session is one the dashboard shows: yours, or
+// one from a device in test mode (kept apart, on its own tab).
+func ownProfile(user int64) bool { return user == store.LocalUserID || user == store.TestUserID }
+
+// knownDevices names the devices of both profiles, yours and the test one.
+func (a *API) knownDevices(ctx context.Context) (map[int64]store.Device, error) {
+	devs, err := a.Store.Devices(ctx, store.LocalUserID)
+	if err != nil {
+		return nil, err
+	}
+	tests, err := a.Store.Devices(ctx, store.TestUserID)
+	if err != nil {
+		return nil, err
+	}
+	for id, d := range tests {
+		devs[id] = d
+	}
+	return devs, nil
 }

@@ -284,7 +284,7 @@ func (a *API) sessionFor(w http.ResponseWriter, r *http.Request) (*model.Session
 		return nil, false
 	}
 	sess, err := a.Store.Session(r.Context(), id)
-	if errors.Is(err, store.ErrNoSession) || (err == nil && sess.UserID != store.LocalUserID) {
+	if errors.Is(err, store.ErrNoSession) || (err == nil && !ownProfile(sess.UserID)) {
 		http.NotFound(w, r)
 		return nil, false
 	}
@@ -301,7 +301,7 @@ func (a *API) writeOne(w http.ResponseWriter, r *http.Request, id int64) {
 		a.fail(w, err)
 		return
 	}
-	devs, err := a.Store.Devices(r.Context(), store.LocalUserID)
+	devs, err := a.knownDevices(r.Context())
 	if err != nil {
 		a.fail(w, err)
 		return

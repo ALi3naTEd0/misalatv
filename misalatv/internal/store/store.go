@@ -40,6 +40,11 @@ var migrations = []string{schemaV1, schemaV2, schemaV3, schemaV4, schemaV5, sche
 // LocalUserID is the single user of a self-hosted install.
 const LocalUserID int64 = 1
 
+// TestUserID keeps apart what plays on devices in test mode (someone else's
+// Roku you are trying out): recorded and identified, but out of your
+// history, stats and recommendations, and never sent anywhere.
+const TestUserID int64 = 2
+
 // Store is an open MiSalaTV database.
 type Store struct {
 	db *sql.DB
@@ -121,8 +126,8 @@ func (s *Store) migrate(ctx context.Context) error {
 
 func (s *Store) ensureLocalUser(ctx context.Context) error {
 	_, err := s.db.ExecContext(ctx,
-		"INSERT OR IGNORE INTO users(id, name, created_at) VALUES (?, 'local', ?)",
-		LocalUserID, ms(time.Now()))
+		"INSERT OR IGNORE INTO users(id, name, created_at) VALUES (?, 'local', ?), (?, 'test', ?)",
+		LocalUserID, ms(time.Now()), TestUserID, ms(time.Now()))
 	if err != nil {
 		return fmt.Errorf("store: %w", err)
 	}
