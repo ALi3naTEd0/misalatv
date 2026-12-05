@@ -32,6 +32,7 @@ export const page = `<!doctype html>
       <div class="or">or create an account</div>
       <input id="email" type="email" autocomplete="username webauthn" placeholder="Your email">
       <button class="ghost" id="create">Create account</button>
+      <p id="nopk" hidden style="font-size:13px">This browser cannot keep a passkey on this device (Firefox and Zen on Linux cannot). Create account sends you a link by email instead; or open this page on your phone.</p>
       <div class="or">no passkey on this device?</div>
       <button class="ghost" id="mail">Email me a sign-in link</button>
     </div>
@@ -90,7 +91,9 @@ async function show() {
   $('out').hidden = true; $('link').hidden = true; $('in').hidden = false
   $('who').textContent = me.email
   $('unverified').textContent = me.email_verified ? '' : '(email not confirmed yet)'
-  $('nokey').hidden = !fromLink
+  await checked
+  $('nokey').hidden = !fromLink || !canPasskey
+  $('add').hidden = !canPasskey
   $('keys').replaceChildren(...me.passkeys.map(k => {
     const li = document.createElement('li')
     const s = document.createElement('span'); s.textContent = k.name || 'Passkey'
@@ -107,10 +110,19 @@ async function show() {
 async function run(fn) {
   $('err').textContent = ''; $('msg').textContent = ''
   try { await fn(); await show() } catch (e) {
-    $('err').textContent = e.name === 'NotAllowedError' ? 'Cancelled, or no passkey for MiSalaTV on this device.' : e.message
+    $('err').textContent = e.name === 'NotAllowedError' ? 'The passkey window was closed or this device could not use a passkey (' + e.message + '). You can ask for a link by email.'
+      : e.name === 'InvalidStateError' ? 'This device already has a passkey for MiSalaTV: use Sign in.'
+      : e.message
   }
 }
-if (!window.PublicKeyCredential) $('err').textContent = 'This browser does not support passkeys.'
+// can this browser keep a passkey on this device (fingerprint, face, PIN)?
+let canPasskey = false
+const checked = (window.PublicKeyCredential?.isUserVerifyingPlatformAuthenticatorAvailable?.() ?? Promise.resolve(false))
+  .then(ok => { canPasskey = ok; $('nopk').hidden = ok }, () => { $('nopk').hidden = false })
+async function mailLink() {
+  const r = await post('/auth/email', { email: $('email').value })
+  $('msg').textContent = r.message
+}
 // a sign-in link opens this page with #link=…; it is used only on a tap,
 // so mail scanners that open links do not spend it
 let fromLink = false
@@ -120,9 +132,13 @@ if (token) {
   $('out').hidden = true; $('link').hidden = false
   $('uselink').onclick = () => run(async () => { await post('/auth/email/open', { token }); fromLink = true })
 }
-$('mail').onclick = () => run(async () => { const r = await post('/auth/email', { email: $('email').value }); $('msg').textContent = r.message })
+$('mail').onclick = () => run(mailLink)
 $('signin').onclick = () => run(signin)
-$('create').onclick = () => run(() => create($('email').value))
+$('create').onclick = () => run(async () => {
+  await checked
+  if (!canPasskey) return mailLink() // the account is made when the link is opened
+  await create($('email').value)
+})
 $('add').onclick = () => run(async () => { await create(); fromLink = false })
 $('logout').onclick = () => run(() => post('/auth/logout'))
 if (!token) show()

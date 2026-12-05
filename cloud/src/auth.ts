@@ -209,16 +209,16 @@ async function removePasskey(req: Request, env: Env) {
   return Response.json({ ok: true })
 }
 
-/** Sends a one-time sign-in link to an account's email: to get in on a new
- * device or without your passkey. The answer is the same whether the email
- * has an account or not, so it does not tell who has one. */
+/** Sends a one-time sign-in link: to get in on a new device or without a
+ * passkey, or to create the account when this browser cannot keep passkeys
+ * (Firefox on Linux). The answer is the same whether the email has an
+ * account or not, so it does not tell who has one. */
 async function emailLink(req: Request, env: Env, url: URL) {
   const b = await body<{ email?: string }>(req)
   const email = (b?.email ?? '').trim().toLowerCase()
   if (!validEmail(email)) return bad('Write your email')
-  const sent = { ok: true, message: `If ${email} has an account, a sign-in link is on its way. Check your inbox (and spam).` }
+  const sent = { ok: true, message: `A sign-in link is on its way to ${email}. Check your inbox (and spam).` }
   await env.DB.prepare('DELETE FROM email_links WHERE expires_at < ?').bind(now()).run()
-  if (!(await env.DB.prepare('SELECT 1 FROM users WHERE email = ?').bind(email).first())) return Response.json(sent)
   const recent = await env.DB.prepare('SELECT 1 FROM email_links WHERE email = ? AND expires_at > ?')
     .bind(email, now() + LINK_MINUTES * 60_000 - LINK_EVERY_MS).first()
   if (recent) return bad('A link was just sent: wait a minute before asking again', 429)
@@ -243,7 +243,9 @@ async function openLink(req: Request, env: Env) {
   const row = await env.DB.prepare('DELETE FROM email_links WHERE hash = ? AND expires_at >= ? RETURNING email')
     .bind(b64url(await sha256(b.token)), now()).first<{ email: string }>()
   if (!row) return bad('This link was already used or expired: ask for a new one', 410)
-  const user = await env.DB.prepare('UPDATE users SET email_verified = 1 WHERE email = ? RETURNING id').bind(row.email).first<{ id: string }>()
-  if (!user) return bad('That account no longer exists', 410)
+  // the link proves the email is yours: the account is made now if new
+  const user = await env.DB.prepare(`INSERT INTO users(id, email, created_at, email_verified) VALUES (?,?,?,1)
+    ON CONFLICT(email) DO UPDATE SET email_verified = 1 RETURNING id`).bind(crypto.randomUUID(), row.email, now()).first<{ id: string }>()
+  if (!user) return bad('The account could not be opened', 500)
   return signIn(env, user.id, { ok: true })
 }
