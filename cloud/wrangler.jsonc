@@ -1,0 +1,17 @@
+{
+  // MiSalaTV's cloud: accounts, linking connectors and the relay to them.
+  // The history itself never comes here: it stays in each home's connector.
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "misalatv-api",
+  "main": "src/index.ts",
+  "upload_source_maps": true,
+  "compatibility_date": "2026-12-01",
+  "observability": { "enabled": true },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "misalatv", "database_id": "cf80db18-f405-4c95-bcf7-89e2e8ddf5dc", "migrations_dir": "migrations" }
+  ],
+  "durable_objects": {
+    "bindings": [{ "name": "RELAY", "class_name": "Relay" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Relay"] }]
+}
