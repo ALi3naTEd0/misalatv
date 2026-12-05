@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { api, type FoundDevice, type NetflixStatus, type PrimeStatus, type RemoteState, type SetupChange, type SetupState } from './api'
+  import { api, type FoundDevice, type NetflixStatus, type PrimeStatus, type CloudState, type RemoteState, type SetupChange, type SetupState } from './api'
   import Logo from './Logo.svelte'
   import ImportPanel from './ImportPanel.svelte'
   import SignInDialog from './SignInDialog.svelte'
@@ -18,6 +18,24 @@
   let prime = $state<PrimeStatus>()
   let signingIn = $state<{ key: string; name: string }>()
   let remote = $state<RemoteState>()
+  let cloud = $state<CloudState>()
+  let cloudBusy = $state(false)
+  async function loadCloud() {
+    try {
+      const was = cloud?.state
+      cloud = await api.cloud()
+      if (was === 'waiting' && cloud.state === 'linked') { toast(`Linked to ${cloud.account}`); loadStatus() }
+    } catch { /* next time */ }
+  }
+  async function linkCloud() {
+    cloudBusy = true
+    try { cloud = await api.linkCloud() } catch (e) { toast((e as Error).message) } finally { cloudBusy = false }
+  }
+  async function unlinkCloud() {
+    if (!confirm(`Unlink this MiSalaTV from ${cloud?.account}? You can link it again any time.`)) return
+    cloudBusy = true
+    try { cloud = await api.unlinkCloud(); loadStatus() } catch (e) { toast((e as Error).message) } finally { cloudBusy = false }
+  }
   let remoteBusy = $state(false)
   async function loadRemote() { try { remote = await api.remote() } catch { /* next time */ } }
   async function setRemote(on: boolean) {
@@ -31,7 +49,7 @@
     if (!confirm(`Take ${name}'s access away? It has to be allowed again to open MiSalaTV.`)) return
     try { remote = await api.forgetRemote(id); toast(`${name} can no longer open MiSalaTV`) } catch (e) { toast((e as Error).message) }
   }
-  onMount(() => { loadRemote(); const t = setInterval(loadRemote, 5000); return () => clearInterval(t) })
+  onMount(() => { loadRemote(); loadCloud(); const t = setInterval(() => { loadRemote(); if (cloud?.state === 'waiting') loadCloud() }, 3000); return () => clearInterval(t) })
   const when = (iso?: string) => (iso ? new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '')
   async function signedIn(name: string, ok: boolean) {
     signingIn = undefined
@@ -462,6 +480,28 @@
     </div>
   </section>
 
+  <section class="step" id="cloud">
+    <div class="num"></div>
+    <div class="body">
+      <h2>misala.tv {#if cloud?.state === 'linked'}<span class="check">✓</span>{/if}</h2>
+      <p class="tip">Link this MiSalaTV to your account on misala.tv, to open it from there. What you watch stays on this computer: the account only knows this MiSalaTV is yours.</p>
+      {#if cloud?.state === 'linked'}
+        <div class="sink">
+          <div class="dn"><b>Linked to {cloud.account}</b><span>As “{cloud.name}”</span></div>
+          <button class="ghost" disabled={cloudBusy} onclick={unlinkCloud}>Unlink</button>
+        </div>
+      {:else if cloud?.state === 'waiting'}
+        <div class="note">
+          <p>On <a href={cloud.site} target="_blank" rel="noopener">{cloud.site.replace(/^https:\/\//, '')}</a>, signed in, type this code:</p>
+          <p class="ccode">{cloud.code}</p>
+          <p class="small">Waiting… This changes by itself once it is typed there. The code works for 10 minutes.</p>
+        </div>
+      {:else if cloud}
+        <button class="primary" disabled={cloudBusy} onclick={linkCloud}>{cloudBusy ? 'Asking misala.tv…' : 'Connect to misala.tv'}</button>
+      {/if}
+    </div>
+  </section>
+
   <section class="step" id="remote">
     <div class="num"></div>
     <div class="body">
@@ -580,6 +620,7 @@
   .dn { flex: 1; min-width: 160px; display: flex; flex-direction: column; }
   .dn span { font-size: 12px; color: var(--muted); }
   .ds { font-size: 13px; color: var(--text-2); }
+  .ccode { font-family: var(--display); font-size: 34px; font-weight: 700; letter-spacing: 0.2em; color: var(--accent); margin: 6px 0; }
   .testsw { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-2); cursor: pointer; }
   .fl { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 220px; }
   .fa { display: flex; gap: 8px; }

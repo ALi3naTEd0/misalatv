@@ -84,6 +84,20 @@
           </a>
         {/if}
       {/if}
+      <div class="label">Account</div>
+      {#if app.status.cloud?.state === 'linked'}
+        <a class="dev link" href="#/setup" title="Linked to your misala.tv account">
+          <span class="dot playing"></span>
+          <span class="grow nm">misala.tv<small>{app.status.cloud.account}</small></span>
+          <span class="state">Connected</span>
+        </a>
+      {:else}
+        <a class="dev link" href="#/setup" title="Link this MiSalaTV to a misala.tv account, to open it from there">
+          <span class="dot"></span>
+          <span class="grow nm">misala.tv</span>
+          <span class="state">{app.status.cloud?.state === 'waiting' ? 'Waiting for the code' : 'Connect'}</span>
+        </a>
+      {/if}
       <a class="ver" href="#/about" class:on={app.route === 'about'}>About MiSalaTV · {app.status.version}</a>
     </div>
   {/if}

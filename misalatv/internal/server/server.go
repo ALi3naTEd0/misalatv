@@ -1134,8 +1134,14 @@ func (s *Server) serveHTTP(ctx context.Context, wg *sync.WaitGroup, addr string)
 		}
 	}
 	a.RemoteWaiting = rm.Waiting
+	cl := s.cloudLink(ctx, wg)
+	a.Cloud = func(ctx context.Context) *api.CloudLink {
+		st := cl.State(ctx)
+		return &api.CloudLink{State: st.State, Account: st.Account}
+	}
 	mux := http.NewServeMux()
 	rm.routes(mux)
+	cloudRoutes(mux, cl)
 	mux.Handle("/api/", a.Handler())
 	mux.Handle("/", web.Handler())
 	hs := &http.Server{Handler: guard(rm.gate(mux), s.Config.AllowedHosts), ReadHeaderTimeout: 10 * time.Second}

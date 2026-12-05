@@ -60,6 +60,8 @@ export interface Session {
 
 export interface Sessions { server_time: string; sessions: Session[] }
 
+/** Settings → misala.tv: the account this MiSalaTV is linked to, or the code to type there. */
+export interface CloudState { state: 'off' | 'waiting' | 'linked'; code?: string; expires?: string; account?: string; name?: string; site: string; error?: string }
 export interface Status {
   version: string
   server_time: string
@@ -76,6 +78,8 @@ export interface Status {
   discord_live?: boolean
   /** Phones or tablets asking to come in (remote access). */
   remote_waiting?: number
+  /** Linked to a misala.tv account. */
+  cloud?: { state: 'off' | 'waiting' | 'linked'; account?: string }
   ui?: string
 }
 
@@ -315,6 +319,9 @@ export const api = {
   remote: () => get<RemoteState>('/api/v1/remote'),
   setRemote: (on: boolean) => call<RemoteState>('PUT', '/api/v1/remote', { on }),
   answerPair: (id: string, allow: boolean) => call<RemoteState>('POST', `/api/v1/remote/pending/${id}`, { allow }),
+  cloud: () => get<CloudState>('/api/v1/cloud'),
+  linkCloud: () => call<CloudState>('POST', '/api/v1/cloud/link', {}),
+  unlinkCloud: () => call<CloudState>('DELETE', '/api/v1/cloud'),
   forgetRemote: (id: string) => call<RemoteState>('DELETE', `/api/v1/remote/devices/${id}`),
   askPair: () => call<Pair>('POST', '/api/v1/pair', {}),
   pairStatus: (id: string) => get<Pair>(`/api/v1/pair/${id}`),

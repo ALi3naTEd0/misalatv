@@ -1,8 +1,9 @@
-// MiSalaTV's cloud API: accounts now (phase 2: passkeys and sign-in links); linking connectors and the
-// relay come next (docs/plan-etapa-2.md). The history itself never comes
+// MiSalaTV's cloud API: accounts (passkeys and sign-in links) and linking connectors; the relay
+// comes next (docs/plan-etapa-2.md). The history itself never comes
 // here: it stays in each home's connector.
 import { DurableObject } from 'cloudflare:workers'
 import { routes, sameSite } from './auth'
+import { connectorRoutes, pageRoutes } from './link'
 import { page } from './page'
 
 export interface Env {
@@ -28,9 +29,12 @@ export default {
     if (url.pathname === '/' && req.method === 'GET') {
       return new Response(page, { headers: { ...headers, 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } })
     }
-    const route = routes[`${req.method} ${url.pathname}`]
+    const key = `${req.method} ${url.pathname}`
+    // the connector's own calls: no cookies, it proves itself by its key or secret
+    const fromConnector = connectorRoutes[key]
+    const route = fromConnector ?? routes[key] ?? pageRoutes[key]
     if (!route) return new Response('not found', { status: 404 })
-    if (!sameSite(req, url)) return Response.json({ error: 'not from this site' }, { status: 403 })
+    if (!fromConnector && !sameSite(req, url)) return Response.json({ error: 'not from this site' }, { status: 403 })
     const res = await route(req, env, url)
     for (const [k, v] of Object.entries(headers)) res.headers.set(k, v)
     res.headers.set('Cache-Control', 'no-store')

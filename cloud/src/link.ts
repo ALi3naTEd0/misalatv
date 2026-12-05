@@ -1,0 +1,146 @@
+// Linking a home's MiSalaTV (the connector) to an account, like a TV: the
+// connector asks for a code and shows it in its Settings, you type it here
+// signed in, and the connector learns it was linked by polling with a
+// secret only it knows. From then on it proves who it is by signing with
+// its own Ed25519 key, which never leaves the computer.
+import { b64url, fromB64url, random, sha256 } from './b64'
+import { currentUser } from './auth'
+import type { Env } from './index'
+
+const CODE_MINUTES = 10
+const SIGNED_SKEW_MS = 5 * 60_000
+// no 0/O, 1/I/L: read aloud or off a TV screen without mistakes
+const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
+
+type Handler = (req: Request, env: Env, url: URL) => Promise<Response>
+
+/** Called by the connector (no cookies, no page). */
+export const connectorRoutes: Record<string, Handler> = {
+  'POST /link/start': start,
+  'POST /link/poll': poll,
+  'POST /connector/hello': hello,
+  'POST /connector/unlink': unlinkSelf,
+}
+
+/** Called by the page, signed in. */
+export const pageRoutes: Record<string, Handler> = {
+  'POST /link/claim': claim,
+  'GET /connectors': list,
+  'DELETE /connectors': remove,
+}
+
+const now = () => Date.now()
+const bad = (msg: string, status = 400) => Response.json({ error: msg }, { status })
+async function body<T>(req: Request): Promise<T | undefined> {
+  try { return (await req.json()) as T } catch { return undefined }
+}
+
+function code(): string {
+  let s = ''
+  for (const b of random(6)) s += ALPHABET[b % ALPHABET.length]
+  return s
+}
+
+async function start(req: Request, env: Env) {
+  const b = await body<{ name?: string; public_key?: string; version?: string }>(req)
+  const name = (b?.name ?? '').trim().slice(0, 60) || 'MiSalaTV'
+  const pub = b?.public_key ?? ''
+  try {
+    if (fromB64url(pub).length !== 32) throw new Error()
+  } catch {
+    return bad('public_key must be an Ed25519 key')
+  }
+  await env.DB.prepare('DELETE FROM link_codes WHERE expires_at < ?').bind(now()).run()
+  const secret = b64url(random(32))
+  for (let i = 0; i < 5; i++) {
+    const c = code()
+    try {
+      await env.DB.prepare('INSERT INTO link_codes(code, poll, name, public_key, version, expires_at) VALUES (?,?,?,?,?,?)')
+        .bind(c, b64url(await sha256(secret)), name, pub, (b?.version ?? '').slice(0, 40), now() + CODE_MINUTES * 60_000).run()
+      return Response.json({ code: c, poll: secret, expires_in: CODE_MINUTES * 60 })
+    } catch { /* that code is taken: another */ }
+  }
+  return bad('try again', 503)
+}
+
+async function poll(req: Request, env: Env) {
+  const b = await body<{ poll?: string }>(req)
+  if (!b?.poll) return bad('bad request')
+  const row = await env.DB.prepare(`SELECT l.connector, l.expires_at, u.email FROM link_codes l
+    LEFT JOIN connectors c ON c.id = l.connector LEFT JOIN users u ON u.id = c.user_id WHERE l.poll = ?`)
+    .bind(b64url(await sha256(b.poll))).first<{ connector: string | null; expires_at: number; email: string | null }>()
+  if (!row) return Response.json({ state: 'expired' })
+  if (row.connector) {
+    await env.DB.prepare('DELETE FROM link_codes WHERE poll = ?').bind(b64url(await sha256(b.poll))).run()
+    return Response.json({ state: 'linked', connector: row.connector, account: row.email })
+  }
+  return Response.json({ state: row.expires_at < now() ? 'expired' : 'waiting' })
+}
+
+/** A request signed by a linked connector: "misalatv:<action>:<id>:<ts>". */
+async function signed(req: Request, env: Env, action: string) {
+  const b = await body<{ id?: string; ts?: number; sig?: string; version?: string }>(req)
+  if (!b?.id || !b.ts || !b.sig || Math.abs(now() - b.ts) > SIGNED_SKEW_MS) return undefined
+  const c = await env.DB.prepare(`SELECT c.id, c.public_key, u.email FROM connectors c JOIN users u ON u.id = c.user_id WHERE c.id = ?`)
+    .bind(b.id).first<{ id: string; public_key: string; email: string }>()
+  if (!c) return { gone: true as const }
+  try {
+    const key = await crypto.subtle.importKey('raw', fromB64url(c.public_key), { name: 'Ed25519' }, false, ['verify'])
+    const ok = await crypto.subtle.verify({ name: 'Ed25519' }, key, fromB64url(b.sig), new TextEncoder().encode(`misalatv:${action}:${b.id}:${b.ts}`))
+    return ok ? { c, version: b.version } : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/** The connector checking in: still linked, and to whom. */
+async function hello(req: Request, env: Env) {
+  const s = await signed(req, env, 'hello')
+  if (!s) return bad('bad signature', 401)
+  if ('gone' in s) return Response.json({ linked: false })
+  await env.DB.prepare('UPDATE connectors SET seen_at = ?, version = COALESCE(?, version) WHERE id = ?')
+    .bind(now(), s.version?.slice(0, 40) ?? null, s.c.id).run()
+  return Response.json({ linked: true, account: s.c.email })
+}
+
+/** The connector unlinking itself from its Settings. */
+async function unlinkSelf(req: Request, env: Env) {
+  const s = await signed(req, env, 'unlink')
+  if (!s) return bad('bad signature', 401)
+  if (!('gone' in s)) await env.DB.prepare('DELETE FROM connectors WHERE id = ?').bind(s.c.id).run()
+  return Response.json({ ok: true })
+}
+
+/** You, signed in, typing the code your MiSalaTV shows. */
+async function claim(req: Request, env: Env) {
+  const u = await currentUser(req, env)
+  if (!u) return bad('Sign in first', 401)
+  const b = await body<{ code?: string }>(req)
+  const c = (b?.code ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '')
+  const row = await env.DB.prepare('SELECT code, name, public_key, version, connector FROM link_codes WHERE code = ? AND expires_at >= ?')
+    .bind(c, now()).first<{ code: string; name: string; public_key: string; version: string; connector: string | null }>()
+  if (!row || row.connector) return bad('That code is not valid or expired: look at the code MiSalaTV shows now')
+  const id = crypto.randomUUID()
+  await env.DB.batch([
+    env.DB.prepare('INSERT INTO connectors(id, user_id, name, public_key, version, created_at) VALUES (?,?,?,?,?,?)')
+      .bind(id, u.id, row.name, row.public_key, row.version, now()),
+    env.DB.prepare('UPDATE link_codes SET connector = ? WHERE code = ?').bind(id, row.code),
+  ])
+  return Response.json({ ok: true, name: row.name })
+}
+
+async function list(req: Request, env: Env) {
+  const u = await currentUser(req, env)
+  if (!u) return bad('not signed in', 401)
+  const { results } = await env.DB.prepare('SELECT id, name, version, created_at, seen_at FROM connectors WHERE user_id = ? ORDER BY created_at')
+    .bind(u.id).all()
+  return Response.json({ connectors: results })
+}
+
+async function remove(req: Request, env: Env) {
+  const u = await currentUser(req, env)
+  if (!u) return bad('not signed in', 401)
+  const b = await body<{ id?: string }>(req)
+  await env.DB.prepare('DELETE FROM connectors WHERE id = ? AND user_id = ?').bind(b?.id ?? '', u.id).run()
+  return Response.json({ ok: true })
+}

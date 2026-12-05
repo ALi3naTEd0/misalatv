@@ -51,6 +51,8 @@ type API struct {
 	DiscordLive func() bool
 	// RemoteWaiting counts devices asking to come in (nil: no remote access).
 	RemoteWaiting func() int
+	// Cloud says whether this MiSalaTV is linked to a misala.tv account.
+	Cloud func(ctx context.Context) *CloudLink
 
 	// Seen lists what your destinations say you watched ("movie:1",
 	// "show:2"), from before MiSalaTV recorded; nil = none.
@@ -162,6 +164,14 @@ type Status struct {
 	DiscordLive bool     `json:"discord_live,omitempty"`
 	// RemoteWaiting: phones or tablets asking to come in (remote access).
 	RemoteWaiting int `json:"remote_waiting,omitempty"`
+	// Cloud: linked to a misala.tv account (shown in the menu).
+	Cloud *CloudLink `json:"cloud,omitempty"`
+}
+
+// CloudLink is the misala.tv link, as the menu shows it.
+type CloudLink struct {
+	State   string `json:"state"` // off | waiting | linked
+	Account string `json:"account,omitempty"`
 }
 
 // Device is a TV, box or server.
@@ -195,6 +205,9 @@ func (a *API) status(w http.ResponseWriter, r *http.Request) {
 	}
 	if a.RemoteWaiting != nil {
 		st.RemoteWaiting = a.RemoteWaiting()
+	}
+	if a.Cloud != nil {
+		st.Cloud = a.Cloud(r.Context())
 	}
 	if st.Discord == "" {
 		st.Discord = "off"

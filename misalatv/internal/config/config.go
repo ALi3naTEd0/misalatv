@@ -56,6 +56,9 @@ type Config struct {
 	// EnvFiles are extra KEY=value files read for secrets when the
 	// environment does not have them (tvpresence's .env works).
 	EnvFiles []string `toml:"env_files"`
+	// CloudURL is misala.tv's API, for linking this MiSalaTV to an account;
+	// "" = the published one.
+	CloudURL string `toml:"cloud_url,omitempty"`
 	// Netflix identifies Netflix sessions from your account's viewing
 	// activity, with the Netflix session of a browser on this computer.
 	Netflix bool `toml:"netflix"`

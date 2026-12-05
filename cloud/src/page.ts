@@ -47,7 +47,14 @@ export const page = `<!doctype html>
     <p style="font-size:13px">Your passkeys (each device you can sign in from):</p>
     <ul id="keys"></ul>
     <p id="nokeys" hidden style="font-size:13px">No passkeys yet: you came in with an email link. On your phone, open this page, sign in with a link and add one there, to come in next time with your fingerprint or face.</p>
-    <p style="font-size:13px;color:#6c6f78">Next: linking your home's MiSalaTV to this account (coming soon), so you can open it from here, anywhere.</p>
+    <h2 style="font-size:18px;margin:10px 0 0">Your homes</h2>
+    <ul id="homes"></ul>
+    <p id="nohomes" style="font-size:13px">No MiSalaTV linked yet. On the computer running it: Settings → misala.tv → Connect to misala.tv, and type here the code it shows.</p>
+    <div style="display:flex;gap:8px">
+      <input id="code" placeholder="Code from MiSalaTV" autocomplete="off" autocapitalize="characters" maxlength="8" style="flex:1;text-transform:uppercase;letter-spacing:0.15em">
+      <button class="primary" id="claim" style="padding:0 18px">Link</button>
+    </div>
+    <p style="font-size:13px;color:#6c6f78">Next: opening your MiSalaTV from here, anywhere (coming soon).</p>
     <button class="ghost" id="add">Add a passkey on this device</button>
     <button class="ghost" id="logout">Sign out</button>
   </section>
@@ -96,6 +103,17 @@ async function show() {
   await checked
   $('nokey').hidden = !fromLink || !canPasskey
   $('add').hidden = !canPasskey
+  const homes = await (await fetch('/connectors')).json()
+  $('nohomes').hidden = homes.connectors.length > 0
+  $('homes').replaceChildren(...homes.connectors.map(c => {
+    const li = document.createElement('li')
+    const s = document.createElement('span'); s.textContent = c.name
+    const sm = document.createElement('small'); sm.textContent = c.seen_at ? 'seen ' + new Date(c.seen_at).toLocaleString() : 'linked ' + new Date(c.created_at).toLocaleDateString()
+    const b = document.createElement('button'); b.className = 'ghost'; b.textContent = 'Unlink'
+    b.onclick = () => confirm('Unlink ' + c.name + ' from your account?') && run(async () => { await post('/connectors', { id: c.id }, 'DELETE') })
+    li.append(s, sm, b)
+    return li
+  }))
   $('nokeys').hidden = me.passkeys.length > 0 || canPasskey
   $('keys').replaceChildren(...me.passkeys.map(k => {
     const li = document.createElement('li')
@@ -136,6 +154,11 @@ if (token) {
   $('uselink').onclick = () => run(async () => { await post('/auth/email/open', { token }); fromLink = true })
 }
 $('mail').onclick = () => run(mailLink)
+$('claim').onclick = () => run(async () => {
+  const r = await post('/link/claim', { code: $('code').value })
+  $('code').value = ''
+  $('msg').textContent = r.name + ' is linked to your account. Its Settings shows it in a few seconds.'
+})
 $('signin').onclick = () => run(signin)
 $('create').onclick = () => run(async () => {
   await checked
