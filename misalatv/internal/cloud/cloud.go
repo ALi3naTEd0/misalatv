@@ -216,6 +216,9 @@ func (l *Link) poll(ctx context.Context, secret string) {
 			}
 			_ = l.Settings.Set(bg, keyAccount, r.Account)
 			l.log().Info("linked to misala.tv", "account", r.Account)
+			if err := l.Hello(bg); err != nil { // so the account sees it at once
+				l.log().Debug("misala.tv hello", "err", err)
+			}
 			return
 		case "expired":
 			return
