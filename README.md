@@ -1,10 +1,45 @@
+<div align="center">
+
+<img src="docs/img/logo.svg" width="96" alt="MiSalaTV">
+
 # MiSalaTV
 
-**Your own TV watch history, and where to watch anything, in every country.**
+**Everything you watch on TV, logged by itself.**<br>
+Your history stays at home. Trakt and Simkl get it by ID. Your phone opens it from anywhere.
 
-*MiSalaTV was called Couchlog until December 2026. An existing Couchlog install moves its settings and history over on its own the first time MiSalaTV starts.*
+[![Release](https://img.shields.io/github/v/release/ALi3naTEd0/misalatv?include_prereleases&label=beta&color=2dd4bf)](https://github.com/ALi3naTEd0/misalatv/releases)
+[![Downloads](https://img.shields.io/github/downloads/ALi3naTEd0/misalatv/total?color=2dd4bf)](https://github.com/ALi3naTEd0/misalatv/releases)
+[![Go](https://img.shields.io/github/go-mod/go-version/ALi3naTEd0/misalatv?filename=misalatv%2Fgo.mod)](misalatv/go.mod)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+[![Last commit](https://img.shields.io/github/last-commit/ALi3naTEd0/misalatv)](https://github.com/ALi3naTEd0/misalatv/commits/main)
+[![Stars](https://img.shields.io/github/stars/ALi3naTEd0/misalatv?style=flat)](https://github.com/ALi3naTEd0/misalatv/stargazers)
 
-MiSalaTV listens to your **LG webOS TV**, your **Android TV / Google TV box**, your **Roku** and **Plex**, works out what you watched (even from apps that never say, like Netflix and Prime Video), keeps it in a local database, and sends it to **Trakt** and **Simkl** by ID. It runs on your computer, with a dashboard in the browser, and your history never leaves it. An optional free account on misala.tv lets you open the dashboard from anywhere; it passes requests to your computer and keeps nothing ([how it works](docs/architecture.md)).
+[**Website**](https://misalatv-api.edfortuny-66a.workers.dev) · [**Download**](#install) · [**Create an account**](https://misalatv-api.edfortuny-66a.workers.dev/#account) · [**How it works**](docs/architecture.md)
+
+<br>
+
+<a href="https://misalatv-api.edfortuny-66a.workers.dev"><img src="docs/img/landing.jpg" width="900" alt="The MiSalaTV website"></a>
+
+</div>
+
+<br>
+
+<div align="center">
+
+[What you get](#what-you-get) •
+[How it works](#how-it-works) •
+[Install](#install) •
+[Open it anywhere](#open-it-anywhere) •
+[Devices](#devices) •
+[Commands](#commands) •
+[Docs](#docs) •
+[License](#license)
+
+</div>
+
+---
+
+MiSalaTV listens to your **LG webOS TV**, your **Android TV / Google TV box**, your **Roku** and **Plex**, works out what you watched (even from apps that never say, like Netflix and Prime Video), keeps it in a local database, and sends it to **Trakt** and **Simkl** by ID. It runs on your computer, with a dashboard in the browser, and your history never leaves it. An optional free account on misala.tv opens the dashboard from anywhere; it passes requests to your computer and keeps nothing.
 
 > **Beta.** It works every day on the author's setup. Expect rough edges, and please [open an issue](https://github.com/ALi3naTEd0/misalatv/issues) when something is off.
 
@@ -27,7 +62,39 @@ MiSalaTV listens to your **LG webOS TV**, your **Android TV / Google TV box**, y
 | Netflix (optional) | your account's viewing activity | the exact episode |
 | Prime Video (optional) | your account's watch history | the exact title and episode |
 
+## How it works
+
+<table>
+<tr>
+<td width="46%"><img src="docs/img/story.gif" alt="One night: the TV plays, MiSalaTV names the episode, counts it, sends it to Trakt and Simkl, and shows it on your phone"></td>
+<td>
+
+1. **Press play.** Any app, on any TV you added. MiSalaTV hears it from the TV over your home network.
+2. **It works out what it is.** Netflix only says "Netflix": MiSalaTV lines the TV up with your own profile's activity until it has the exact episode.
+3. **It knows when you really watched it.** It counts at 80, 85 or 90 %. Pauses and reconnects count once.
+4. **It tells whoever you want.** Trakt and Simkl by ID, once, and your Discord status. All optional.
+5. **It's in your pocket.** Sign in on misala.tv and your MiSalaTV opens on your phone, anywhere, as an app.
+
+</td>
+</tr>
+</table>
+
+<p align="center"><img src="docs/img/architecture.svg" width="860" alt="Your home: TVs report to MiSalaTV on your computer, which keeps the history. misala.tv on Cloudflare signs you in and relays requests over a connection MiSalaTV opened from home."></p>
+
+The full picture, with linking and the relay step by step: [docs/architecture.md](docs/architecture.md).
+
 ## Install
+
+<div align="center">
+
+| | Download | Notes |
+|:-:|:-:|:--|
+| **Windows** | [`windows_setup.exe`](https://github.com/ALi3naTEd0/misalatv/releases) | 64-bit, per user, starts at sign-in |
+| **macOS** | [`macos.pkg`](https://github.com/ALi3naTEd0/misalatv/releases) | Apple silicon and Intel, macOS 12+, starts at login |
+| **Linux** | [`linux_amd64.tar.gz`](https://github.com/ALi3naTEd0/misalatv/releases) · [`arm64`](https://github.com/ALi3naTEd0/misalatv/releases) | x86-64 and ARM (Raspberry Pi), systemd service |
+
+</div>
+
 
 Get it from the [latest release](https://github.com/ALi3naTEd0/misalatv/releases): on **macOS** and **Windows** use the installer (see below), which also starts MiSalaTV on its own. On **Linux** (or to try it without installing), download the archive for your system, unpack it and run:
 
@@ -50,6 +117,10 @@ systemctl --user enable --now misalatv
 **On Windows:** download `misalatv_…_windows_setup.exe` and run it. It installs MiSalaTV for your user (no administrator needed), starts it in the background every time you sign in, and adds **MiSalaTV** to the Start menu to open the dashboard. It is not signed yet, so SmartScreen may say "Windows protected your PC": click **More info → Run anyway**. If Windows Firewall asks about MiSalaTV, allow it on private networks so it can see your TVs. Logs are in `%LOCALAPPDATA%\MiSalaTV\Logs`; remove it from **Settings → Apps** (your history stays in `%APPDATA%\misalatv`).
 
 Netflix and Prime Video sign in through a window of Chrome, Edge, Brave or Chromium, so one of them must be installed for those two.
+
+### Open it anywhere
+
+<p align="center"><img src="docs/img/account.jpg" width="760" alt="Create a free misala.tv account with an email link or a passkey"></p>
 
 The dashboard starts on this computer only (`127.0.0.1:7791`). Two ways to open it somewhere else:
 

@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<div class="scrollbar" aria-hidden="true"><i></i></div>
 <a class="skip" href="#main">Skip to content</a>
 
 <header class="nav">
@@ -22,7 +23,7 @@
     <a href="#how">How it works</a>
     <a href="#privacy">Privacy</a>
     <a href="#faq">FAQ</a>
-    <a href="https://misalatv-api.edfortuny-66a.workers.dev/account">Sign in</a>
+    <a href="#account">Sign in</a>
   </nav>
   <a class="btn small" href="#install">Get the beta</a>
 </header>
@@ -83,6 +84,69 @@
   <ul>
     <li>LG webOS TVs</li><li>Android TV &amp; Google TV</li><li>Roku</li><li>Plex</li><li>Netflix</li><li>Prime Video</li><li>HBO Max</li><li>Disney+</li><li>Apple TV+</li><li>YouTube</li><li>Trakt</li><li>Simkl</li><li>Discord</li>
   </ul>
+</section>
+
+<!-- STORY: one night, told as you scroll -->
+<section id="story" class="story" aria-labelledby="story-h">
+  <div class="story-head reveal">
+    <p class="kicker center">One night, start to finish</p>
+    <h2 id="story-h" class="center">You watch. It does the rest.</h2>
+  </div>
+  <div class="story-grid">
+    <div class="stage" aria-hidden="true">
+      <div class="stage-in">
+        <div class="scene-card s1">
+          <div class="mini-tv"><div class="mini-screen"><div class="mini-poster"></div><span class="mini-play">▶</span><div class="mini-bar"><i></i></div></div></div>
+          <div class="signal"><span></span><span></span><span></span></div>
+          <div class="card heard"><span class="label"><span class="dot live"></span> Heard on LG TV</span><code>com.netflix · playing · 00:00:41</code></div>
+        </div>
+        <div class="scene-card s2">
+          <div class="card match">
+            <div class="m-row"><span class="m-k">The TV says</span><b>Netflix</b><span class="muted small">started 21:04 · at 0:41</span></div>
+            <div class="m-row"><span class="m-k">Your Netflix activity</span><b>Stranger Things · S2 E4</b><span class="muted small">started 21:04 · bookmark 0:41</span></div>
+            <div class="m-link"><span></span></div>
+            <div class="m-out"><div class="poster p1"></div><div><b>Stranger Things</b><div class="muted small">Season 2 · Episode 4 · “Will the Wise”</div><span class="badge ok">Identified · tmdb 66732</span></div></div>
+          </div>
+        </div>
+        <div class="scene-card s3">
+          <div class="card count">
+            <div class="row-between"><b>Stranger Things · S2 E4</b><span class="chips"><span>4K</span><span>HDR10</span></span></div>
+            <div class="ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52"/><circle class="arc" cx="60" cy="60" r="52"/></svg><div class="ring-t"><b class="pct">0%</b><span class="muted small">watched</span></div></div>
+            <div class="thr"><span class="badge">counts at 80 %</span><span class="muted small">pauses and reconnects count once</span></div>
+          </div>
+        </div>
+        <div class="scene-card s4">
+          <div class="send-hub"><div class="poster p1"></div></div>
+          <div class="send-to">
+            <div class="card dest-c"><span class="logo-t">trakt</span><span class="badge ok">Added</span></div>
+            <div class="card dest-c"><span class="logo-s">simkl</span><span class="badge ok">Added</span></div>
+            <div class="card dest-c disc"><div class="disc-avatar"></div><div><b>Watching Stranger Things</b><div class="muted small">S2 · E4 on Netflix</div></div></div>
+          </div>
+        </div>
+        <div class="scene-card s5">
+          <div class="phone">
+            <div class="ph-bar"><span class="lock">🔒</span> misala.tv</div>
+            <div class="ph-body">
+              <div class="day">Tonight</div>
+              <div class="hrow"><div class="poster p1"></div><div class="grow"><b>Stranger Things</b><div class="muted small">S2 · E4 · LG TV</div></div><span class="badge ok">Sent</span></div>
+              <div class="day">Yesterday</div>
+              <div class="hrow"><div class="poster p3"></div><div class="grow"><b>Fallout</b><div class="muted small">S1 · E6–E8 · Prime</div></div><span class="badge ok">Sent</span></div>
+              <div class="hrow"><div class="poster p2"></div><div class="grow"><b>Dune: Part Two</b><div class="muted small">HBO Max · 4K DV</div></div><span class="badge ok">Sent</span></div>
+            </div>
+          </div>
+          <div class="card away"><span class="dot"></span> Your MiSalaTV · on mobile data</div>
+        </div>
+      </div>
+      <ol class="dots"><li></li><li></li><li></li><li></li><li></li></ol>
+    </div>
+    <div class="beats">
+      <article class="beat" data-scene="1"><span class="beat-n">1</span><h3>Press play. That's it.</h3><p>Any app, on any TV you added. MiSalaTV hears it from the TV itself, over your home network. Nothing to tap, no check-in.</p></article>
+      <article class="beat" data-scene="2"><span class="beat-n">2</span><h3>It works out what it is.</h3><p>Netflix only says “Netflix”. MiSalaTV reads your own profile's activity and lines it up with the TV, to the second, until it has the exact episode.</p></article>
+      <article class="beat" data-scene="3"><span class="beat-n">3</span><h3>It knows when you really watched it.</h3><p>Fell asleep at minute ten? Not watched. Paused, came back tomorrow? One viewing. It counts at 80, 85 or 90 %, your call.</p></article>
+      <article class="beat" data-scene="4"><span class="beat-n">4</span><h3>And tells whoever you want.</h3><p>Trakt and Simkl get it by ID, once. Your Discord shows what you're watching. All optional, all from your own computer.</p></article>
+      <article class="beat" data-scene="5"><span class="beat-n">5</span><h3>Then it's in your pocket.</h3><p>Sign in on misala.tv and your MiSalaTV opens on your phone, anywhere, as an app. The history never leaves home: misala.tv only passes it along.</p></article>
+    </div>
+  </div>
 </section>
 
 <!-- FEATURES -->
@@ -321,6 +385,35 @@
     <li><b>Follow the assistant.</b> Country, TVs, Plex, Trakt, Simkl: every step optional.</li>
     <li><b>Want it on your phone?</b> Settings → misala.tv → Connect, and <a href="https://misalatv-api.edfortuny-66a.workers.dev/account">sign in</a>.</li>
   </ol>
+</section>
+
+<!-- ACCOUNT -->
+<section id="account" class="account reveal">
+  <div class="acc-copy">
+    <p class="kicker">misala.tv account · free · optional</p>
+    <h2>Your MiSalaTV, anywhere.</h2>
+    <p>One account to open the MiSalaTV running at home from any phone or browser, on mobile data too. No password: a passkey, or a link by email.</p>
+    <ol class="acc-steps">
+      <li><b>Sign up</b> with your email or a passkey.</li>
+      <li><b>On MiSalaTV:</b> Settings → misala.tv → Connect. It shows a code.</li>
+      <li><b>Type the code</b> here, signed in. Done: “Open” is your dashboard.</li>
+    </ol>
+  </div>
+  <div class="card acc-card">
+    <div class="tabs" role="tablist">
+      <button role="tab" aria-selected="true" data-tab="up">Create account</button>
+      <button role="tab" aria-selected="false" data-tab="in">Sign in</button>
+    </div>
+    <form id="acc-form" novalidate>
+      <label for="acc-email" class="muted small" id="acc-label">Your email</label>
+      <input id="acc-email" type="email" autocomplete="email" placeholder="you@example.com" required>
+      <button class="btn" type="submit" id="acc-send">Email me a link</button>
+    </form>
+    <p class="acc-msg muted small" id="acc-msg" role="status"></p>
+    <div class="or"><span>or</span></div>
+    <a class="btn ghost" id="acc-passkey" href="https://misalatv-api.edfortuny-66a.workers.dev/account">Use a passkey</a>
+    <p class="muted small acc-fine">We keep your email, your passkeys and which computer is yours. Never what you watch.</p>
+  </div>
 </section>
 
 <!-- FAQ -->

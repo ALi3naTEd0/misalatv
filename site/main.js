@@ -68,3 +68,67 @@ fetch('https://api.github.com/repos/ALi3naTEd0/misalatv/releases?per_page=5')
     note.prepend(b, `, ${when}. Other systems and ARM: `, all, '. ')
   })
   .catch(() => {})
+
+// the bar at the top: how far down the page you are
+const scrollbar = document.querySelector('.scrollbar')
+const onScroll = () => {
+  const max = document.documentElement.scrollHeight - innerHeight
+  scrollbar.style.setProperty('--p', max > 0 ? scrollY / max : 0)
+}
+addEventListener('scroll', onScroll, { passive: true })
+onScroll()
+
+// the story: the beat in the middle of the screen picks the scene
+const story = document.getElementById('story')
+const beats = [...document.querySelectorAll('.beat')]
+const pct = story.querySelector('.pct')
+let counting = 0
+function showScene(n) {
+  if (story.dataset.scene === n) return
+  story.dataset.scene = n
+  beats.forEach((b) => b.classList.toggle('on', b.dataset.scene === n))
+  cancelAnimationFrame(counting)
+  if (n !== '3') { pct.textContent = '0%'; return }
+  const t0 = performance.now(), dur = still ? 0 : 2400
+  const step = (t) => {
+    const k = dur ? Math.min(1, (t - t0) / dur) : 1
+    pct.textContent = `${Math.round(92 * (1 - Math.pow(1 - k, 3)))}%`
+    if (k < 1) counting = requestAnimationFrame(step)
+  }
+  counting = requestAnimationFrame(step)
+}
+const beatIO = new IntersectionObserver((entries) => {
+  for (const e of entries) if (e.isIntersecting) showScene(e.target.dataset.scene)
+}, { rootMargin: '-45% 0px -45% 0px' })
+beats.forEach((b) => beatIO.observe(b))
+showScene('1')
+
+// the account: one email link signs you in, or makes the account if it's new.
+// It works where misala.tv answers; elsewhere (GitHub Pages) it goes there.
+const ACCOUNT = 'https://misalatv-api.edfortuny-66a.workers.dev/account'
+const form = document.getElementById('acc-form')
+const msg = document.getElementById('acc-msg')
+const send = document.getElementById('acc-send')
+const here = location.origin === new URL(ACCOUNT).origin
+document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('click', () => {
+  document.querySelectorAll('.tabs button').forEach((x) => x.setAttribute('aria-selected', String(x === b)))
+  const up = b.dataset.tab === 'up'
+  send.textContent = up ? 'Email me a link' : 'Email me a sign-in link'
+  document.getElementById('acc-passkey').textContent = up ? 'Use a passkey' : 'Sign in with a passkey'
+  msg.textContent = ''; msg.className = 'acc-msg muted small'
+}))
+form.addEventListener('submit', async (ev) => {
+  ev.preventDefault()
+  const email = document.getElementById('acc-email').value.trim()
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { msg.textContent = 'That email doesn’t look right.'; msg.className = 'acc-msg small err'; return }
+  if (!here) { location.href = ACCOUNT; return }
+  send.disabled = true
+  try {
+    const r = await fetch('/auth/email', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) })
+    const b = await r.json().catch(() => ({}))
+    msg.textContent = b.message || b.error || (r.ok ? 'Check your email.' : 'Something went wrong. Try again in a minute.')
+    msg.className = `acc-msg small ${r.ok ? 'ok' : 'err'}`
+  } catch {
+    msg.textContent = 'No connection. Try again.'; msg.className = 'acc-msg small err'
+  } finally { send.disabled = false }
+})
