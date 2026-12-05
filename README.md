@@ -41,6 +41,8 @@ Your history stays at home. Trakt and Simkl get it by ID. Your phone opens it fr
 
 MiSalaTV listens to your **LG webOS TV**, your **Android TV / Google TV box** and **Plex**, works out what you watched (even from apps that never say, like Netflix and Prime Video), keeps it in a local database, and sends it to **Trakt** and **Simkl** by ID. It runs on your computer, with a dashboard in the browser, and your history never leaves it. An optional free account on misala.tv opens the dashboard from anywhere; it passes requests to your computer and keeps nothing.
 
+> **Beta.** Tested every day on an Android TV box (Mi Box) and Plex. LG webOS works but has had little testing, and it only says which app is open and whether it plays. Reports from other TVs are welcome.
+
 > **Beta.** It works every day on the author's setup. Expect rough edges, and please [open an issue](https://github.com/ALi3naTEd0/misalatv/issues) when something is off.
 
 ## What you get
@@ -53,13 +55,13 @@ MiSalaTV listens to your **LG webOS TV**, your **Android TV / Google TV box** an
 - **What it costs.** Hours per service and what each hour really costs you, with services shared with you counted as yours at no cost.
 - **Now playing** with real quality from the box (4K, HDR / Dolby Vision, Atmos), an "ends at" clock, up next, insights, CSV and Letterboxd export, and your **Discord** status showing what you watch.
 
-| Source | How | What it knows |
-|---|---|---|
-| LG webOS TV | SSAP over the LAN | app, playing/paused |
-| Android TV / Google TV box | ADB over the LAN | app, playing/paused, real position, resolution, codec, HDR and audio format, the title when the app publishes it |
-| Plex | its own API | exact title and IDs, live position |
-| Netflix (optional) | your account's viewing activity | the exact episode |
-| Prime Video (optional) | your account's watch history | the exact title and episode |
+| Source | How | What it knows | Tested |
+|---|---|---|---|
+| Android TV / Google TV box | ADB over the LAN | app, playing/paused, real position, resolution, codec, HDR and audio format, the title when the app publishes it | daily (Mi Box) |
+| Plex | its own API | exact title and IDs, live position | daily |
+| LG webOS TV | SSAP over the LAN | app, playing/paused | a little |
+| Netflix (optional) | your account's viewing activity | the exact episode | daily, through the Android TV box |
+| Prime Video (optional) | your account's watch history | the exact title and episode | daily, through the Android TV box |
 
 ## How it works
 
