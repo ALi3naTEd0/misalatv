@@ -21,7 +21,7 @@ func TestDeviceMovedIsSaved(t *testing.T) {
 	defer st.Close()
 	cfg := &config.Config{Devices: []config.Device{
 		{Kind: "androidtv", Name: "Mi Box", Host: "192.168.1.117"},
-		{Kind: "webos", Name: "LG TV", Host: "192.168.1.220"},
+		{Kind: "androidtv", Name: "Bedroom", Host: "192.168.1.220"},
 	}}
 	path := filepath.Join(dir, "config.toml")
 	s := &Server{Config: cfg, Store: st, Log: slog.New(slog.NewTextHandler(io.Discard, nil)), ConfigPath: path}

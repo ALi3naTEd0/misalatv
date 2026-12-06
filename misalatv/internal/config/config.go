@@ -18,11 +18,11 @@ import (
 
 // Device is one TV or box to listen to.
 type Device struct {
-	Kind    string `toml:"kind"`     // webos | androidtv
+	Kind    string `toml:"kind"`     // androidtv
 	Name    string `toml:"name"`     // shown in the dashboard; also the device's identity in the database
 	Host    string `toml:"host"`     // IP or name; androidtv may add :port
-	KeyFile string `toml:"key_file"` // pairing key (webOS client key, adb private key)
-	// ID is the device's hardware identity (Android serial, LG UUID), learnt
+	KeyFile string `toml:"key_file"` // pairing key (adb private key)
+	// ID is the device's hardware identity (Android serial), learnt
 	// on connecting: with it MiSalaTV finds the device again when the router
 	// gives it a new address, and saves that address here.
 	ID string `toml:"id,omitempty"`
@@ -43,8 +43,11 @@ type Plex struct {
 
 // Config is the whole file.
 type Config struct {
-	DB       string   `toml:"db"` // MiSalaTV's database; "" = the default
-	Devices  []Device `toml:"device"`
+	DB      string   `toml:"db"` // MiSalaTV's database; "" = the default
+	Devices []Device `toml:"device"`
+	// Dropped names the devices left out on loading (LG webOS TVs, no
+	// longer read); the server says so once.
+	Dropped  []string `toml:"-"`
 	Plex     *Plex    `toml:"plex"`
 	Language string   `toml:"language"` // TMDB language, e.g. "es-MX"
 	// Region is your country (ISO 3166-1, "MX"), for where titles stream;
@@ -136,16 +139,25 @@ func Load(path string) (*Config, error) {
 		return nil, fmt.Errorf("config: %w", err)
 	}
 	c.Dir = filepath.Dir(path)
+	var kept []Device
 	for i := range c.Devices {
 		d := &c.Devices[i]
 		d.KeyFile = Expand(d.KeyFile)
-		if d.Kind != "webos" && d.Kind != "androidtv" {
-			return nil, fmt.Errorf("config: device %q: kind must be webos or androidtv, not %q", d.Name, d.Kind)
+		if d.Kind == "webos" {
+			// LG webOS is no longer read (it said only which app was open):
+			// the device is left out, and its sessions stay in the history
+			c.Dropped = append(c.Dropped, d.Name)
+			continue
+		}
+		if d.Kind != "androidtv" {
+			return nil, fmt.Errorf("config: device %q: kind must be androidtv, not %q", d.Name, d.Kind)
 		}
 		if d.Host == "" || d.Name == "" {
 			return nil, fmt.Errorf("config: every device needs a name and a host")
 		}
+		kept = append(kept, *d)
 	}
+	c.Devices = kept
 	for i, f := range c.EnvFiles {
 		c.EnvFiles[i] = Expand(f)
 	}
@@ -260,9 +272,6 @@ func FromTvpresence(path string) (*Config, error) {
 	}
 	dir := filepath.Dir(path)
 	c := &Config{EnvFiles: old.History.EnvFiles, Language: old.History.TMDBLang}
-	if old.TVHost != "" {
-		c.Devices = append(c.Devices, Device{Kind: "webos", Name: "LG TV", Host: old.TVHost, KeyFile: filepath.Join(dir, "key")})
-	}
 	if h := old.AndroidTV.Host; h != "" {
 		if old.AndroidTV.Port != 0 && old.AndroidTV.Port != 5555 {
 			h = fmt.Sprintf("%s:%d", h, old.AndroidTV.Port)

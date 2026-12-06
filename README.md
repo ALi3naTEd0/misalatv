@@ -39,16 +39,16 @@ Your history stays at home. Trakt and Simkl get it by ID. Your phone opens it fr
 
 ---
 
-MiSalaTV listens to your **LG webOS TV**, your **Android TV / Google TV box** and **Plex**, works out what you watched (even from apps that never say, like Netflix and Prime Video), keeps it in a local database, and sends it to **Trakt** and **Simkl** by ID. It runs on your computer, with a dashboard in the browser, and your history never leaves it. An optional free account on misala.tv opens the dashboard from anywhere; it passes requests to your computer and keeps nothing.
+MiSalaTV listens to your **Android TV / Google TV** (a box, or a TV that runs it) and **Plex**, works out what you watched (even from apps that never say, like Netflix and Prime Video), keeps it in a local database, and sends it to **Trakt** and **Simkl** by ID. It runs on your computer, with a dashboard in the browser, and your history never leaves it. An optional free account on misala.tv opens the dashboard from anywhere; it passes requests to your computer and keeps nothing.
 
-> **Beta.** Tested every day on an Android TV box (Mi Box) and Plex. LG webOS works but has had little testing, and it only says which app is open and whether it plays. Reports from other TVs are welcome.
+> **Beta.** Tested every day on an Android TV box (Mi Box) and Plex. TVs that run Google TV (Sony, TCL, Hisense, Philips…) should work the same way, but have not been tried yet. LG webOS and Roku are not supported: they say only which app is open, or nothing at all. Reports from other devices are welcome.
 
 > **Beta.** It works every day on the author's setup. Expect rough edges, and please [open an issue](https://github.com/ALi3naTEd0/misalatv/issues) when something is off.
 
 ## What you get
 
 - **Where to watch, every country at once.** Search any movie or show and see every service that streams it, free or to rent or buy, country by country, with the services you have marked. If it streams in another country, a VPN gets you there. Works from the first minute, without a TV.
-- **A history that doesn't miss things.** Every viewing on the TV is recorded, even when the app doesn't say what is playing (webOS never does; Netflix and Prime Video don't). MiSalaTV reads your Netflix activity and Prime Video watch history to name the exact episode, uses the episode **name** over the app's number, and asks you only when it isn't sure.
+- **A history that doesn't miss things.** Every viewing on the TV is recorded, even when the app doesn't say what is playing (Netflix and Prime Video don't). MiSalaTV reads your Netflix activity and Prime Video watch history to name the exact episode, uses the episode **name** over the app's number, and asks you only when it isn't sure.
 - **Trakt and Simkl, done right.** Sent by ID, at the end or live ("watching now"), once you watched enough of it (80 %, 85 % or 90 %). Pauses and reconnects count once. Hide a session that wasn't you ("Not mine") and it comes back out of Trakt and Simkl, progress included.
 - **Your list.** One list from your Trakt, Simkl and Plex watchlists plus MiSalaTV's own, telling you what is on your services now and what **just arrived** on one.
 - **For you.** Suggestions from what you finished (and what you gave up on), only from services you have.
@@ -59,7 +59,6 @@ MiSalaTV listens to your **LG webOS TV**, your **Android TV / Google TV box** an
 |---|---|---|---|
 | Android TV / Google TV box | ADB over the LAN | app, playing/paused, real position, resolution, codec, HDR and audio format, the title when the app publishes it | daily (Mi Box) |
 | Plex | its own API | exact title and IDs, live position | daily |
-| LG webOS TV | SSAP over the LAN | app, playing/paused | a little |
 | Netflix (optional) | your account's viewing activity | the exact episode | daily, through the Android TV box |
 | Prime Video (optional) | your account's watch history | the exact title and episode | daily, through the Android TV box |
 
@@ -152,8 +151,6 @@ Secrets never go in `config.toml`, so it can be shared.
 
 ## Devices
 
-**LG webOS:** nothing to enable on recent models. Give the TV a fixed IP, add it as a `webos` device, and accept **"Allow this device to connect?"** with the remote the first time. The client key is saved to `key_file`. MiSalaTV only reads; it never sends commands to the TV.
-
 **Android TV / Google TV:** on the box, enable Developer options (press *Build* 7 times) and **USB debugging**, which also opens ADB on port 5555. Add it as an `androidtv` device and tick **"Always allow from this computer"** on the first prompt.
 
 **Settings** in the dashboard scans your network for both (SSDP, DIAL and ADB) and adds them without editing the file.
@@ -192,7 +189,7 @@ NEW and LOST fail until you look and accept them (`-accept`). TMDB's answers are
 
 - [docs/architecture.md](docs/architecture.md): how the program at home and misala.tv fit together, with diagrams
 - [docs/go-design.md](docs/go-design.md): the program's design, identification rules, store and API
-- [docs/gotchas.md](docs/gotchas.md): what webOS, ADB, Plex, Trakt and Simkl really do
+- [docs/gotchas.md](docs/gotchas.md): what ADB, Plex, Trakt and Simkl really do
 - [docs/reconcile.md](docs/reconcile.md): the reconciliation CLI
 
 ## History

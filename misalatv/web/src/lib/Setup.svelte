@@ -6,13 +6,13 @@
   import SignInDialog from './SignInDialog.svelte'
   import { app, go, loadHistory, loadStatus, toast } from './store.svelte'
 
-  const KIND: Record<string, string> = { webos: 'LG webOS TV', androidtv: 'Android TV / Google TV', plex: 'Plex server' }
+  const KIND: Record<string, string> = { webos: 'LG webOS TV (no longer read)', androidtv: 'Android TV / Google TV', plex: 'Plex server' }
 
   let found = $state<FoundDevice[]>()
   let scanning = $state(false)
   let names = $state<Record<string, string>>({})
   let adding = $state<string>()
-  let manual = $state({ kind: 'webos', host: '', name: '' })
+  let manual = $state({ kind: 'androidtv', host: '', name: '' })
   let showManual = $state(false)
   let netflix = $state<NetflixStatus>()
   let prime = $state<PrimeStatus>()
@@ -114,11 +114,11 @@
     adding = host
     try {
       await api.addDevice(kind, host, name)
-      toast(`Added ${name || KIND[kind]}. ${kind === 'webos' ? 'Accept the prompt on the TV.' : 'Allow the connection on the TV.'}`)
+      toast(`Added ${name || KIND[kind]}. Allow the connection on the TV.`)
       await loadStatus()
       if (found) found = found.map(f => (f.host === host ? { ...f, added_as: name } : f))
       showManual = false
-      manual = { kind: 'webos', host: '', name: '' }
+      manual = { kind: 'androidtv', host: '', name: '' }
     } catch (e) { toast((e as Error).message) }
     finally { adding = undefined }
   }
@@ -254,7 +254,7 @@
     <div class="num"></div>
     <div class="body">
       <h2>Your devices</h2>
-      <p class="tip">MiSalaTV listens to LG webOS TVs and Android TV / Google TV boxes on your network. Nothing to install on them.</p>
+      <p class="tip">MiSalaTV listens to Android TV / Google TV boxes and TVs on your network (Sony, TCL, Hisense, Philips and others run Google TV). Nothing to install on them.</p>
 
       {#if tvs.length}
         <ul class="devs">
@@ -282,8 +282,7 @@
         <div class="note">
           {#each waiting as d (d.id)}
             <p><b>{d.name}:</b>
-              {#if d.kind === 'webos'}a message appears on the TV asking to allow MiSalaTV. Choose <b>Allow</b> with the remote.
-              {:else}the TV asks <b>“Allow network debugging?”</b>. Tick <b>Always allow from this computer</b> and choose <b>Allow</b>.{/if}
+              the TV asks <b>“Allow network debugging?”</b>. Tick <b>Always allow from this computer</b> and choose <b>Allow</b>.
             </p>
           {/each}
         </div>
@@ -300,7 +299,7 @@
             {#each found as f (f.host)}
               <li>
                 <div class="fl">
-                  <Logo slug={undefined} size={34} fallback={f.kind === 'webos' ? 'L' : 'A'} />
+                  <Logo slug={undefined} size={34} fallback="A" />
                   <div class="dn"><b>{f.name}</b><span>{KIND[f.kind]} · {f.host}{f.model ? ` · ${f.model}` : ''}</span></div>
                 </div>
                 {#if f.added_as}
@@ -329,10 +328,6 @@
 
       {#if showManual}
         <form class="manual" onsubmit={(e) => { e.preventDefault(); add(manual.kind, manual.host, manual.name) }}>
-          <select bind:value={manual.kind} aria-label="Kind of device">
-            <option value="webos">LG webOS TV</option>
-            <option value="androidtv">Android TV / Google TV</option>
-          </select>
           <input bind:value={manual.host} placeholder="IP address, like 192.168.1.20" aria-label="IP address" required />
           <input bind:value={manual.name} placeholder="Name (Living room TV)" aria-label="Name" />
           <button class="primary" type="submit" disabled={!manual.host.trim() || !!adding}>Add</button>

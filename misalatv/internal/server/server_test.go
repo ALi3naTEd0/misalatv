@@ -148,15 +148,17 @@ func TestAddDeviceWhileRunning(t *testing.T) {
 	for !s.running() && time.Now().Before(deadline) {
 		time.Sleep(10 * time.Millisecond)
 	}
-	id, err := s.AddDevice(ctx, "webos", "192.168.1.50", "Living room")
+	id, err := s.AddDevice(ctx, "androidtv", "192.168.1.50", "Living room")
 	if err != nil || id == 0 {
 		t.Fatalf("add: %d %v", id, err)
 	}
-	if _, err := s.AddDevice(ctx, "webos", "192.168.1.50", "Again"); err == nil {
+	if _, err := s.AddDevice(ctx, "androidtv", "192.168.1.50", "Again"); err == nil {
 		t.Error("the same host added twice")
 	}
-	if _, err := s.AddDevice(ctx, "tizen", "192.168.1.51", ""); err == nil {
-		t.Error("unknown kind accepted")
+	for _, kind := range []string{"tizen", "webos"} { // LG webOS is no longer read
+		if _, err := s.AddDevice(ctx, kind, "192.168.1.51", ""); err == nil {
+			t.Errorf("kind %s accepted", kind)
+		}
 	}
 	<-src.done
 	time.Sleep(100 * time.Millisecond)
@@ -165,7 +167,7 @@ func TestAddDeviceWhileRunning(t *testing.T) {
 	}
 	saved, err := config.Load(cfgPath)
 	if err != nil || len(saved.Devices) != 1 || saved.Devices[0].Name != "Living room" ||
-		saved.Devices[0].KeyFile != filepath.Join(dir, "webos-192.168.1.50.key") {
+		saved.Devices[0].KeyFile != filepath.Join(dir, "adbkey") {
 		t.Errorf("saved %+v %v", saved, err)
 	}
 }

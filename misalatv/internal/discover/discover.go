@@ -1,7 +1,8 @@
 // Package discover finds TVs and boxes on the local network for the setup
-// screen: LG webOS TVs answer SSDP for their second-screen service, Android
-// TV / Google TV boxes answer DIAL and have network debugging (ADB) on port
-// 5555. Nothing here pairs or changes anything; it only looks.
+// screen: Android TV / Google TV boxes answer DIAL and have network
+// debugging (ADB) on port 5555. LG TVs and Rokus answer DIAL too and are
+// left out: MiSalaTV does not read them. Nothing here pairs or changes
+// anything; it only looks.
 package discover
 
 import (
@@ -23,21 +24,16 @@ import (
 
 // Found is one device on the network.
 type Found struct {
-	Kind  string `json:"kind"` // webos | androidtv
+	Kind  string `json:"kind"` // androidtv
 	Name  string `json:"name"`
 	Host  string `json:"host"`
 	Model string `json:"model,omitempty"`
 	// ADB is false for an Android TV that answered DIAL but has network
 	// debugging off: setup explains how to turn it on.
 	ADB bool `json:"adb"`
-	// ID is the device's UUID when it says it (LG's SSDP answer).
-	ID string `json:"id,omitempty"`
 }
 
-const (
-	stWebOS = "urn:lge-com:service:webos-second-screen:1"
-	stDIAL  = "urn:dial-multiscreen-org:service:dial:1"
-)
+const stDIAL = "urn:dial-multiscreen-org:service:dial:1"
 
 // Scan looks for devices for about wait (3 s if 0).
 func Scan(ctx context.Context, wait time.Duration) ([]Found, error) {
@@ -52,26 +48,19 @@ func Scan(ctx context.Context, wait time.Duration) ([]Found, error) {
 		mu.Lock()
 		defer mu.Unlock()
 		if old, ok := byHost[f.Host]; ok {
-			// webOS wins the kind (it also answers DIAL); a name and a
-			// model fill in when missing
-			if f.Kind == "webos" {
-				old.Kind = f.Kind
-			}
+			// a name and a model fill in when missing
 			if old.Name == "" || strings.HasPrefix(old.Name, "Android TV (") {
 				old.Name = f.Name
 			}
 			if old.Model == "" {
 				old.Model = f.Model
 			}
-			if old.ID == "" {
-				old.ID = f.ID
-			}
 			old.ADB = old.ADB || f.ADB
 			return
 		}
 		byHost[f.Host] = &f
 	}
-	responses, err := ssdp(ctx, []string{stWebOS, stDIAL}, wait)
+	responses, err := ssdp(ctx, []string{stDIAL}, wait)
 	if err != nil {
 		return nil, err
 	}
@@ -82,15 +71,13 @@ func Scan(ctx context.Context, wait time.Duration) ([]Found, error) {
 			continue
 		}
 		switch r.st {
-		case stWebOS:
-			add(Found{Kind: "webos", Host: host, Name: webOSName(r.headers), ID: uuidOf(r.headers.Get("USN"))})
 		case stDIAL:
 			wg.Add(1)
 			go func(loc, host string) {
 				defer wg.Done()
 				name, mfr, mdl := describe(ctx, loc)
 				if isLG(mfr, mdl) {
-					return // the LG's own DIAL answer: already found as webOS
+					return // LG TVs answer DIAL too, and MiSalaTV does not read them
 				}
 				if isRoku(mfr) {
 					return // Rokus answer DIAL too, and MiSalaTV does not read them
@@ -107,7 +94,7 @@ func Scan(ctx context.Context, wait time.Duration) ([]Found, error) {
 	out := make([]Found, 0, len(byHost))
 	for _, f := range byHost {
 		if f.Name == "" {
-			f.Name = map[string]string{"webos": "LG TV", "androidtv": "Android TV"}[f.Kind]
+			f.Name = "Android TV"
 		}
 		out = append(out, *f)
 	}
@@ -115,43 +102,11 @@ func Scan(ctx context.Context, wait time.Duration) ([]Found, error) {
 	return out, nil
 }
 
-// WebOS finds the LG TVs that answer now, with their UUIDs (quick: one
-// SSDP question, no port scan).
-func WebOS(ctx context.Context, wait time.Duration) []Found {
-	if wait <= 0 {
-		wait = 3 * time.Second
-	}
-	responses, err := ssdp(ctx, []string{stWebOS}, wait)
-	if err != nil {
-		return nil
-	}
-	var out []Found
-	seen := map[string]bool{}
-	for _, r := range responses {
-		host := hostOf(r.location, r.from)
-		if host == "" || seen[host] {
-			continue
-		}
-		seen[host] = true
-		out = append(out, Found{Kind: "webos", Host: host, Name: webOSName(r.headers), ID: uuidOf(r.headers.Get("USN"))})
-	}
-	return out
-}
-
 func isRoku(mfr string) bool { return strings.Contains(strings.ToLower(mfr), "roku") }
 
 // ADBHosts are the addresses on the local networks with network debugging
 // (ADB, port 5555) open now.
 func ADBHosts(ctx context.Context) []string { return scanPort(ctx, 5555) }
-
-// uuidOf takes the UUID out of an SSDP USN ("uuid:XXXX::urn:...").
-func uuidOf(usn string) string {
-	usn = strings.TrimPrefix(strings.TrimSpace(usn), "uuid:")
-	if i := strings.Index(usn, "::"); i >= 0 {
-		usn = usn[:i]
-	}
-	return strings.ToLower(usn)
-}
 
 type response struct {
 	st, location string
@@ -220,19 +175,6 @@ func hostOf(location string, from net.IP) string {
 		return from.String()
 	}
 	return ""
-}
-
-// webOSName is the TV's own name ("[LG] webOS TV OLED65C3"), from the header LG adds.
-func webOSName(h textproto.MIMEHeader) string {
-	n := h.Get("DLNADeviceName.lge.com")
-	if u, err := url.QueryUnescape(n); err == nil {
-		n = u
-	}
-	n = strings.TrimSpace(strings.TrimPrefix(n, "[LG]"))
-	if n == "" {
-		return "LG TV"
-	}
-	return n
 }
 
 type description struct {

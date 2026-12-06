@@ -40,8 +40,7 @@ misalatv import    one-off: brings an existing tvpresence history.db in
 Running `misalatv server --with-agent` on a single PC gives today's setup.
 
 ```
- LG webOS ──SSAP──┐
- Android TV ─ADB──┤                         ┌── Trakt  (by ID)
+ Android TV ─ADB──┐                         ┌── Trakt  (by ID)
  Plex ──HTTP──────┼─▶ Sources ─▶ Engine ─▶ Store ─▶ Sinks ──┤
  Jellyfin/Kodi/…──┘   (server     (sessions) (SQLite)     └── Simkl  (by ID)
         ▲              or agent)        │
@@ -57,7 +56,7 @@ Running `misalatv server --with-agent` on a single PC gives today's setup.
 |---|---|
 | `cmd/misalatv` | subcommands, flags, signals, wiring |
 | `internal/model` | the shared types: `Observation`, `Session`, `Item`, `Delivery`, `Device` |
-| `internal/source` | the `Source` interface and one subpackage per device kind (`webos`, `androidtv`, `plex`, later `jellyfin`, `kodi`) |
+| `internal/source` | the `Source` interface and one subpackage per device kind (`androidtv`, `plex`, later `jellyfin`, `kodi`) |
 | `internal/engine` | turns a stream of observations per device into sessions, with today's rules |
 | `internal/store` | SQLite schema, migrations, queries, the tvpresence importer |
 | `internal/identify` | TMDB + IMDb + TVmaze search and ID resolution |
@@ -78,7 +77,7 @@ says right now. It knows nothing about sessions or the database.
 
 ```go
 type Source interface {
-    Kind() string                                        // "webos", "androidtv", "plex", ...
+    Kind() string                                        // "androidtv", "plex", ...
     Run(ctx context.Context, emit func(model.Observation)) error
 }
 
@@ -87,7 +86,7 @@ type Observation struct {
     At        time.Time
     State     PlayState      // off, idle, playing, paused
     App       App            // id + display name
-    MediaID   string         // device's own content id, if any (webOS mediaId, Android session id)
+    MediaID   string         // device's own content id, if any (Android session id)
     Hint      Hint           // title / subtitle / season / episode the device published, if any
     Position  *time.Duration // real playback position, if the device knows it
     Duration  *time.Duration
@@ -103,14 +102,11 @@ optional interface (`Importer`).
 
 ### Implemented sources
 
-- **`source/webos`** (LG): SSAP over WebSocket, `wss://:3001` first (newer
-  firmware), then `ws://:3000`. Registers with the public LG Remote App
-  manifest, signed first and unsigned when the firmware rejects the signature;
-  the first time the TV shows a prompt and the key is saved (tvpresence's
-  `~/.config/tvpresence/key` works as is). Subscribes to power, foreground
-  app, launch points (app names) and media state, and reports every poll
-  (5 s). The TV publishes no titles. HDMI inputs and system apps are not
-  apps; unreachable means off, so the engine's grace closes the session.
+- LG webOS (SSAP) was a source until 2026-12-05 and was dropped: the TV
+  says only which app is open and whether it plays (no title, position,
+  resolution or audio), and the dynamic range read from the picture mode's
+  name showed HDR for Netflix on a plan without HDR. A `webos` device in the
+  settings is left out with a warning; its sessions stay in the history.
 - **`source/androidtv`**: a small ADB client in Go (no adb binary): RSA auth
   with the box's "Allow USB debugging?" prompt the first time (tvpresence's
   `adbkey` works as is; a new key gets its Android-format `.pub`). One shell
@@ -267,7 +263,7 @@ Per destination (Settings → Where it sends → **Live** switch; `live = ["trak
   The send at the end still runs, after the stop (`Deliverer.Live` holds a
   session the scrobbler follows): Check finds the play and marks it added,
   and only a title the live stop missed (Netflix identified afterwards, a
-  failed call, an LG session without a position) is sent the usual way.
+  failed call) is sent the usual way.
   Nothing is added twice: Trakt's history window and Simkl's one-hour
   duplicate guard (409 on stop) back that up.
 
@@ -293,7 +289,7 @@ position and the runtime is not an estimate; what the app published
 (YouTube's title and channel); or just "Watching Netflix". It runs inside
 `misalatv server` when the server is on the computer with Discord
 (`presence = "on"`); the separate agent for a server elsewhere comes with
-the API. Order: the LG's own app, then the box (minus Plex and music),
+the API. Order: the box (minus Plex and music),
 then Plex on any player. A status is sent only when it changes or after a
 seek. `presence = "dry-run"` logs it instead (the parallel run, while
 tvpresence owns the status). MiSalaTV's Discord application id, like its
@@ -307,7 +303,7 @@ and the sidebar marks Discord "live" while it is connected.
 ## Netflix
 
 Netflix publishes nothing on the TV (no media session metadata on Android
-TV, an opaque media id on webOS), but the account keeps the viewing activity
+TV), but the account keeps the viewing activity
 with the exact start time of each title (only the latest viewing per title).
 MiSalaTV reads it with the user's Netflix session through Netflix's internal
 web API (as Universal Trakt Scrobbler does), matches each title to the TV

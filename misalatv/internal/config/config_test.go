@@ -20,8 +20,8 @@ host = "192.168.1.117"
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(c.Devices) != 2 || c.Devices[0].Kind != "webos" || c.Devices[0].KeyFile != filepath.Join(dir, "key") ||
-		c.Devices[1].Host != "192.168.1.117" || c.Devices[1].KeyFile != filepath.Join(dir, "adbkey") {
+	// the LG (tv_host) is no longer read: only the box comes over
+	if len(c.Devices) != 1 || c.Devices[0].Host != "192.168.1.117" || c.Devices[0].KeyFile != filepath.Join(dir, "adbkey") {
 		t.Fatalf("devices %+v", c.Devices)
 	}
 	// The parallel run checks Trakt and Simkl but never writes to them.
@@ -37,8 +37,28 @@ host = "192.168.1.117"
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(back.Devices) != 2 || back.Devices[1].Name != "Android TV" || back.Plex.ImportDays != 7 {
+	if len(back.Devices) != 1 || back.Devices[0].Name != "Android TV" || back.Plex.ImportDays != 7 {
 		t.Errorf("round trip %+v", back)
+	}
+}
+
+func TestOldLGDeviceIsLeftOut(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "config.toml")
+	os.WriteFile(p, []byte(`[[device]]
+kind = "webos"
+name = "LG TV"
+host = "192.168.1.220"
+[[device]]
+kind = "androidtv"
+name = "Mi Box"
+host = "192.168.1.117"
+`), 0o600)
+	c, err := Load(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(c.Devices) != 1 || c.Devices[0].Name != "Mi Box" || len(c.Dropped) != 1 || c.Dropped[0] != "LG TV" {
+		t.Errorf("devices %+v dropped %v", c.Devices, c.Dropped)
 	}
 }
 

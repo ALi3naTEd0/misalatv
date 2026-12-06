@@ -14,7 +14,6 @@ Your history lives only on the computer at home. misala.tv knows who you are and
 MiSalaTV is a single Go binary (`misalatv server`) that runs in the background on a computer that stays on.
 
 - **Sources** listen to each device on the home network:
-  - LG webOS over SSAP
   - Android / Google TV over ADB
   - Plex through its own API
 

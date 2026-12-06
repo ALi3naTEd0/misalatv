@@ -2,11 +2,12 @@
 
 Things that cost real debugging time. Check here first.
 
-## LG webOS
+## LG webOS (dropped 2026-12-05)
 
-- `com.webos.media/getForegroundAppInfo` + `media_state` only give `appId`, `playState`, `type`, `mediaId`, `windowId`. **No title, no position, no duration** for third-party apps. That is why sessions need identifying.
-- `mediaId` changes when the content changes, but also on some in-app navigation; the recorder only trusts it after the player was left.
-- Hulu in Mexico lives inside the Disney+ app and shows up as Disney+.
+Why it is no longer a source, in case it comes up again:
+
+- `com.webos.media/getForegroundAppInfo` + `media_state` only give `appId`, `playState`, `type`, `mediaId`, `windowId`. **No title, no position, no duration, no resolution, no audio** for third-party apps.
+- There is no dynamic-range key either: it had to be guessed from the picture mode's name (`hdrCinema`, `dolbyCinema`), and that showed HDR for Netflix on a plan without HDR.
 
 ## Trakt
 
@@ -42,7 +43,6 @@ Things that cost real debugging time. Check here first.
 - `metadata_item_views` keeps `guid`/`grandparent_guid` after files are deleted; resolve with `https://metadata.provider.plex.tv/library/metadata/<id>` to get IMDb/TMDB/TVDB. That is why the importer runs every few minutes: it survives deletions, but the HTTP history alone does not.
 - Brand-new titles can get a Plex GUID that `metadata.provider.plex.tv` still 404s, and episodes that only carry a `tmdb://` ID (no TVDB/IMDb). Simkl's Plex webhook then fails to match them silently; refreshing the show's metadata in Plex later usually fills the missing IDs.
 - `/status/sessions` includes every account on the server and music; filter by `User.id` and type.
-- The Plex webOS app (`cdp-30`) is ignored by the TV recorder to avoid duplicates.
 - **Sign-in without a token hunt:** `POST plex.tv/api/v2/pins` (`strong=false`) gives a 4-character code for **plex.tv/link** and a QR image (**white on transparent**: show it on a dark background), then poll `/api/v2/pins/{id}` for `authToken`. Requests carry `X-Plex-Product` and a stable `X-Plex-Client-Identifier`. On Arch, `Preferences.xml` (where the server's own token lives) belongs to the `plex` user with mode 600, so reading it never works there.
 
 ## Android TV (Mi Box)

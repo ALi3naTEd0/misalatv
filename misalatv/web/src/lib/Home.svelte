@@ -22,7 +22,7 @@
   // what Up next already shows is not news
   const news = $derived(fresh.filter(f => !next.some(n => n.tmdb === f.tmdb && n.season === f.season && n.episode === f.episode)))
 
-  // The box over the LG over Plex, as the Discord status does: newest open
+  // The box over Plex, as the Discord status does: newest open
   // session that is identified first, then any.
   const playing = $derived(app.now.find(s => s.items.length) ?? app.now[0])
   const todays = $derived.by(() => {

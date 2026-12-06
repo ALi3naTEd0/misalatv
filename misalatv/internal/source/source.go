@@ -1,5 +1,5 @@
 // Package source defines how MiSalaTV listens to devices. Each device kind
-// (LG webOS, Android TV, Plex, later Jellyfin, Kodi) lives in its own
+// (Android TV, Plex, later Jellyfin, Kodi) lives in its own
 // subpackage and implements Source. Sources know nothing about sessions or
 // the database: they only report what the device says.
 package source
@@ -28,7 +28,7 @@ type Source interface {
 // router, after a reboot or a change of Wi-Fi).
 type Candidate struct {
 	Host string
-	ID   string // hardware identity when the network says it (LG: SSDP UUID)
+	ID   string // hardware identity when the network says it
 }
 
 // Play is a finished, already identified viewing, as Plex records them.

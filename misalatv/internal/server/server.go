@@ -30,7 +30,6 @@ import (
 	"github.com/ALi3naTEd0/misalatv/internal/source"
 	"github.com/ALi3naTEd0/misalatv/internal/source/androidtv"
 	"github.com/ALi3naTEd0/misalatv/internal/source/plex"
-	"github.com/ALi3naTEd0/misalatv/internal/source/webos"
 	"github.com/ALi3naTEd0/misalatv/internal/store"
 	"github.com/ALi3naTEd0/misalatv/internal/web"
 )
@@ -104,18 +103,6 @@ func (s *Server) source(d config.Device, id int64) source.Source {
 	}
 	moved := func(host, hwid string) { s.deviceMoved(d.Kind, d.Name, host, hwid) }
 	switch d.Kind {
-	case "webos":
-		return &webos.Source{Host: d.Host, DeviceID: id, KeyPath: d.KeyFile, IgnoreApps: []string{"cdp-30"},
-			Log: s.Log.With("device", d.Name), ID: d.ID, Moved: moved,
-			Find: func(ctx context.Context) []source.Candidate {
-				var out []source.Candidate
-				for _, f := range discover.WebOS(ctx, 0) {
-					if !s.otherDevice(d.Name, f.Host) {
-						out = append(out, source.Candidate{Host: f.Host, ID: f.ID})
-					}
-				}
-				return out
-			}}
 	default:
 		return &androidtv.Source{Addr: d.Host, DeviceID: id, KeyPath: d.KeyFile, Log: s.Log.With("device", d.Name),
 			Serial: d.ID, Moved: moved,
@@ -140,6 +127,9 @@ func (s *Server) Run(ctx context.Context) error {
 	devices := append([]config.Device(nil), s.Config.Devices...)
 	s.mu.Unlock()
 	go s.fillAccounts(ctx)
+	for _, name := range s.Config.Dropped {
+		s.Log.Warn("device left out: LG webOS TVs are no longer supported (they say only which app is open); its sessions stay in the history", "device", name)
+	}
 	if len(devices) > 0 {
 		go s.learnModels(ctx)
 	}
@@ -293,14 +283,14 @@ type deviceTracker struct {
 var notShownOnTV = map[string]bool{"com.plexapp.android": true, "com.spotify.tv.android": true,
 	"com.google.android.youtube.tvmusic": true}
 
-// presenceLoop updates the Discord status every five seconds: the LG's own
-// app first, then the box, then Plex on any device.
+// presenceLoop updates the Discord status every five seconds: the box
+// first, then Plex on any device.
 func (s *Server) presenceLoop(ctx context.Context, r *presence.Runner, px *plex.Client) {
 	defer r.Close()
 	for {
 		// read each time: devices added from the dashboard join without a restart
 		trackers := s.deviceTrackers()
-		order := append(append([]deviceTracker{}, filterKind(trackers, "webos")...), filterKind(trackers, "androidtv")...)
+		order := filterKind(trackers, "androidtv")
 		r.Show(s.nowPlaying(ctx, order, px), time.Now())
 		select {
 		case <-ctx.Done():

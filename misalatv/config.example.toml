@@ -15,19 +15,13 @@ discord_client_id = ""        # "" = MiSalaTV's own Discord application
 netflix = false               # identify Netflix from your account's activity (`misalatv connect netflix`)
 env_files = ["~/.config/misalatv/.env"]   # KEY=value lines: MISALATV_TMDB_KEY, MISALATV_PLEX_TOKEN, SIMKL_CLIENT_ID
 
-# One block per TV or box. The pairing key is written on first connection.
-[[device]]
-  kind = "webos"              # LG TV: accept "Allow this device to connect?" once
-  name = "LG TV"
-  host = "192.168.1.220"
-  key_file = "~/.config/misalatv/lg.key"
-
+# One block per Android TV / Google TV box (or TV). The pairing key is written on first connection.
 [[device]]
   kind = "androidtv"          # Android TV / Google TV box over ADB (port 5555): tick "Always allow" once
   name = "Android TV"
   host = "192.168.1.117"
   key_file = "~/.config/misalatv/adbkey"
-  # id = "…"                  # written by MiSalaTV: the box's serial (a webOS TV's UUID), to find it at a new address
+  # id = "…"                  # written by MiSalaTV: the box's serial, to find it at a new address
 
 # Plex, Trakt and Simkl are best connected from Settings → Connect (a code on
 # plex.tv/link, trakt.tv/activate, simkl.com/pin). MiSalaTV's own Trakt and

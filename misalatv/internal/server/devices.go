@@ -118,12 +118,12 @@ func (s *Server) deviceTrackers() []deviceTracker {
 var reHost = regexp.MustCompile(`^[A-Za-z0-9.\-:\[\]]{1,255}$`)
 
 // AddDevice starts listening to a new TV or box and saves it in the
-// settings. The TV asks to accept the connection the first time (an LG
-// shows a prompt; Android TV asks "Allow network debugging?").
+// settings. The box asks to accept the connection the first time ("Allow
+// network debugging?").
 func (s *Server) AddDevice(ctx context.Context, kind, host, name string) (int64, error) {
 	host, name = strings.TrimSpace(host), strings.TrimSpace(name)
-	if kind != "webos" && kind != "androidtv" {
-		return 0, errors.New("kind must be webos or androidtv")
+	if kind != "androidtv" {
+		return 0, errors.New("kind must be androidtv")
 	}
 	h := host
 	if hh, _, err := net.SplitHostPort(host); err == nil {
@@ -133,7 +133,7 @@ func (s *Server) AddDevice(ctx context.Context, kind, host, name string) (int64,
 		return 0, errors.New("write the IP address the TV shows in its network settings")
 	}
 	if name == "" {
-		name = map[string]string{"webos": "LG TV", "androidtv": "Android TV"}[kind]
+		name = "Android TV"
 	}
 	if len([]rune(name)) > 60 {
 		return 0, errors.New("names are up to 60 characters")
@@ -211,16 +211,13 @@ func (s *Server) SetDeviceTest(ctx context.Context, id int64, test bool) error {
 }
 
 // keyFile is where a new device's pairing key goes: one adb key for every
-// Android TV (a box trusts the key once), one client key per LG.
+// Android TV (a box trusts the key once).
 func (s *Server) keyFile(kind, host string) string {
 	dir := s.DataDir
 	if dir == "" {
 		dir = "."
 	}
-	if kind == "androidtv" {
-		return filepath.Join(dir, "adbkey")
-	}
-	return filepath.Join(dir, "webos-"+strings.NewReplacer(":", "_", "[", "", "]", "").Replace(host)+".key")
+	return filepath.Join(dir, "adbkey")
 }
 
 func (s *Server) running() bool {
@@ -237,8 +234,7 @@ func (s *Server) DeviceStates() map[int64]api.DeviceState {
 	for _, d := range s.deviceTrackers() {
 		o, _ := d.tr.Last()
 		st := api.DeviceState{State: "waiting"}
-		// so does an LG whose client key is saved (it is given on accepting)
-		if fi, err := os.Stat(d.keyFile); paired[d.id] || (d.kind == "webos" && err == nil && fi.Size() > 0) {
+		if paired[d.id] {
 			st.State = "off"
 		}
 		if !o.At.IsZero() {
@@ -516,7 +512,6 @@ func (s *Server) learnModels(ctx context.Context) {
 			s.mu.Lock()
 			changed := false
 			for _, f := range found {
-				// LG adds its region code: "65UA7510PSC.BWMYLKR"
 				if m, _, _ := strings.Cut(strings.TrimSpace(f.Model), "."); m != "" && s.models[f.Host] != m {
 					s.models[f.Host], changed = m, true
 				}
