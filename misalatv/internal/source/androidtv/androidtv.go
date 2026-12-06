@@ -223,7 +223,8 @@ type reader struct {
 	codecsRead bool
 	video      *model.Video // last decoder format for the app in front
 	videoApp   string
-	hdr        string // dynamic range of the content now playing
+	videoAt    float64 // when MiSalaTV read that record (Unix seconds)
+	hdr        string  // dynamic range of the content now playing
 	hdrLast    float64
 	hdrApp     string // app it belongs to (the one playing when it was first applied)
 	hdrAt      float64
@@ -254,7 +255,10 @@ func (r *reader) read(c *adbConn, o *model.Observation) error {
 	}
 	r.rebase(o, parseState(out, o))
 	r.dropStale(o, float64(time.Now().UnixNano())/1e9)
-	if o.App.ID != "" && r.videoApp == o.App.ID && r.video != nil {
+	// A decoder record is written when the decoder is released, at the end
+	// of a video: it describes the video before, so it only stands for the
+	// one playing (or paused) now when it was read after that one started.
+	if o.App.ID != "" && o.App.ID == r.playApp && r.videoApp == o.App.ID && r.video != nil {
 		v := *r.video
 		o.Video = &v
 	}
@@ -304,6 +308,9 @@ func (r *reader) dropStale(o *model.Observation, now float64) {
 	if r.res != nil && r.res.at < r.playSince-slack {
 		r.res = nil
 	}
+	if r.video != nil && r.videoAt < r.playSince-slack {
+		r.video = nil // The Odyssey's 4K record read as the next Prime episode's
+	}
 	if r.hdr != "" && r.hdrAt < r.playSince-slack {
 		r.hdr, r.hdrApp = "", ""
 	}
@@ -332,7 +339,7 @@ func (r *reader) formats(c *adbConn) {
 	if out, err := c.Shell("dumpsys media.metrics | grep 'mediacodec.height' | grep 'mime=video' | tail -15", 20*time.Second); err == nil {
 		for _, d := range parseDecoders(out, r.seenCodecs, !r.codecsRead) {
 			v := model.Video{Codec: d.codec, Width: d.width, Height: d.height}
-			r.video, r.videoApp = &v, d.app
+			r.video, r.videoApp, r.videoAt = &v, d.app, float64(time.Now().UnixNano())/1e9
 		}
 		r.codecsRead = true
 	}

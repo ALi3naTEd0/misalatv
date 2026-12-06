@@ -302,8 +302,16 @@ func TestStaleSizeIsDropped(t *testing.T) {
 	if r.res != nil || r.hdr != "" {
 		t.Fatalf("the earlier video's size %+v and range %q stayed", r.res, r.hdr)
 	}
-	r.res = &resEvent{at: 1465, width: 1920, height: 1080} // the new video's
-	play(model.StatePlaying, 1470)
+	// a decoder record is written when a video ends: read before this
+	// one started, it is the one before (The Odyssey's 4K on LuLaRich)
+	r.video, r.videoApp, r.videoAt = &model.Video{Width: 3840}, "plex", 1450
+	play(model.StateIdle, 1480)
+	play(model.StatePlaying, 1500)
+	if r.video != nil {
+		t.Fatal("the earlier video's decoder record stayed")
+	}
+	r.res = &resEvent{at: 1502, width: 1920, height: 1080} // the new video's
+	play(model.StatePlaying, 1510)
 	if r.res == nil {
 		t.Fatal("dropped the new video's size")
 	}
