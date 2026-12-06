@@ -393,12 +393,22 @@ func (s *Store) RecentShow(ctx context.Context, userID int64, appID string, sinc
 // have no current item and are not ignored, oldest first. Only yours: they
 // are matched with your Netflix or Prime account, not a test device's.
 func (s *Store) Unidentified(ctx context.Context, appIDs []string, since time.Time) ([]*model.Session, error) {
+	return s.unsure(ctx, appIDs, since, "")
+}
+
+// Unsure is Unidentified plus the sessions whose items are only a guess,
+// waiting for you to confirm them.
+func (s *Store) Unsure(ctx context.Context, appIDs []string, since time.Time) ([]*model.Session, error) {
+	return s.unsure(ctx, appIDs, since, " AND guessed = 0")
+}
+
+func (s *Store) unsure(ctx context.Context, appIDs []string, since time.Time, sure string) ([]*model.Session, error) {
 	if len(appIDs) == 0 {
 		return nil, nil
 	}
 	q := "SELECT " + sessionCols + " FROM sessions WHERE app_id IN (?" + strings.Repeat(",?", len(appIDs)-1) +
 		") AND user_id = 1 AND hidden <> 'ignored' AND started_at > ? AND NOT EXISTS (SELECT 1 FROM items WHERE session_id = sessions.id" +
-		" AND replaced_at IS NULL) ORDER BY started_at"
+		" AND replaced_at IS NULL" + sure + ") ORDER BY started_at"
 	args := make([]any, 0, len(appIDs)+1)
 	for _, a := range appIDs {
 		args = append(args, a)

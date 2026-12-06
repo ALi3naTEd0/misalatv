@@ -85,10 +85,22 @@ func (s *Server) StartSignIn(ctx context.Context, service string) (api.SignIn, e
 
 // signedIn saves a new sign-in and turns its service on.
 func (s *Server) signedIn(ctx context.Context, tok *auth.Token) error {
-	if tok.Service == "plex" { // the token goes where Plex's always has: the settings' .env
+	if tok.Service == "plex" {
+		// Your account first: with it a Plex title on the box is matched on
+		// every server you play from, yours or shared, here or far away.
+		s.mu.Lock()
+		dir := s.Config.TokenDir()
+		s.mu.Unlock()
+		if err := auth.Save(dir, tok); err != nil {
+			return fmt.Errorf("could not save the sign-in: %w", err)
+		}
+		s.Log.Info("signed in", "service", "plex", "account", tok.Account)
+		// Then your own server, when it answers from here: linked too (its
+		// history, and what you watch on other devices). None is fine.
 		u, err := plexServerFor(ctx, tok.AccessToken, tok.ClientID)
 		if err != nil {
-			return err
+			s.Log.Info("plex: no server of your own answers here; the account alone is used", "err", err)
+			return nil
 		}
 		ch := api.SetupChange{}
 		ch.Plex = &struct {

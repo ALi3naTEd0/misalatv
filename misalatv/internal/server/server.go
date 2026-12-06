@@ -55,6 +55,7 @@ type Server struct {
 	models    map[string]string // a TV's model by its host, as the network says it
 	plex      *plex.Client      // set by Run when Plex is configured
 	plexNow   plexNow
+	plexAcct  plexAccount
 	splitDone map[string]bool // Netflix splits already made (session/entry)
 	nfTried   map[int64]int   // closed Netflix sessions already looked up by bookmark
 	nf        *netflix.Client // the Netflix connection, when Netflix is on
@@ -148,6 +149,11 @@ func (s *Server) Run(ctx context.Context) error {
 		go func() {
 			defer wg.Done()
 			s.retryIdentifyLoop(ctx)
+		}()
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			s.plexAccountLoop(ctx)
 		}()
 	}
 	if len(s.Config.Sinks) > 0 {
@@ -420,6 +426,13 @@ func (s *Server) autoIdentify(ctx context.Context, sess *model.Session) error {
 			return err
 		}
 		s.Log.Info("identified", "session", sess.ID, "title", it.Title, "season", it.Season, "episode", it.Episode, "by", "plex server")
+		return nil
+	}
+	if it := s.plexAccountMatch(ctx, sess); it != nil {
+		if err := s.Store.Identify(ctx, sess.ID, []model.Item{*it}, s.Config.Sinks, time.Now()); err != nil {
+			return err
+		}
+		s.Log.Info("identified", "session", sess.ID, "title", it.Title, "season", it.Season, "episode", it.Episode, "by", "plex account")
 		return nil
 	}
 	it, how, err := s.Ident.Auto(ctx, sess.UserID, sess)

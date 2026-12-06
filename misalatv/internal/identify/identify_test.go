@@ -236,3 +236,13 @@ func TestAutoAliasWins(t *testing.T) {
 		t.Errorf("YouTube alias %+v %q", it, how)
 	}
 }
+
+// Plex publishes a film's name alone: of two films called Dune the newest
+// is offered, as a guess that waits for you (or a Plex account) to confirm.
+func TestPlexNamesakeIsTheNewestGuessed(t *testing.T) {
+	id := &Identifier{Catalog: catalog()}
+	it, how, err := id.Auto(context.Background(), 1, session("com.plexapp.android", "Dune", 0, 0))
+	if err != nil || it == nil || it.Year != 2021 || how != ByNewest || !how.Guessed() {
+		t.Fatalf("got %+v %q %v", it, how, err)
+	}
+}

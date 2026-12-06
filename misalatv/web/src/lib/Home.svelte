@@ -72,7 +72,11 @@
               <div class="why">
                 {#if s.items.some(i => i.guessed)}
                   {@const g = s.items.find(i => i.guessed)!}
-                  {s.app.name} didn't say which episode: S{g.season} · E{g.episode} is a guess from your progress
+                  {#if g.kind === 'movie'}
+                    {s.app.name} only said the name, and several films have it: {g.year || 'the newest'} is a guess
+                  {:else}
+                    {s.app.name} didn't say which episode: S{g.season} · E{g.episode} is a guess from your progress
+                  {/if}
                 {:else if s.not_in_profile}
                   {time(s.started_at)} · {minutes(s.played_secs)} · not in your {s.not_in_profile} profile: probably someone else's
                 {:else if !s.items.length}

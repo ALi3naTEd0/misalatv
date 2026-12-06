@@ -84,6 +84,7 @@ type metadata struct {
 	ViewedAt             int64  `json:"viewedAt"`
 	Duration             int64  `json:"duration"`
 	ViewOffset           int64  `json:"viewOffset"`
+	LastViewedAt         int64  `json:"lastViewedAt"` // this account's last play of it, Unix seconds
 	GUID                 string `json:"guid"`
 	Guid                 []struct {
 		ID string `json:"id"`
@@ -202,6 +203,53 @@ func (c *Client) identity(ctx context.Context, e *metadata, cache map[string]*me
 		id.TMDB, _, id.IMDb = md.ids() // a movie's TVDB id is not used
 	}
 	return id
+}
+
+// Watching finds what this account played on this server between from and
+// to titled title: the box's Plex app publishes only the title, which TMDB
+// may have several of (two films called Hope), but the server notes when
+// each account last played each item. A movie, or an episode by its own
+// title or its show's, counts when its last play falls in the window.
+func (c *Client) Watching(ctx context.Context, title string, from, to time.Time) ([]model.Identity, error) {
+	var mc struct {
+		Hub []struct {
+			Type     string     `json:"type"`
+			Metadata []metadata `json:"Metadata"`
+		} `json:"Hub"`
+	}
+	if err := c.get(ctx, "/hubs/search?limit=30&includeGuids=1&query="+url.QueryEscape(title), &mc); err != nil {
+		return nil, err
+	}
+	in := func(m metadata) bool {
+		return m.LastViewedAt >= from.Unix() && m.LastViewedAt <= to.Unix()
+	}
+	same := func(a string) bool { return strings.EqualFold(strings.TrimSpace(a), strings.TrimSpace(title)) }
+	cache := map[string]*metadata{}
+	var out []model.Identity
+	for _, h := range mc.Hub {
+		for _, m := range h.Metadata {
+			switch m.Type {
+			case "movie", "episode":
+				if (same(m.Title) || m.Type == "episode" && same(m.GrandparentTitle)) && in(m) {
+					out = append(out, c.identity(ctx, &m, cache))
+				}
+			case "show":
+				if !same(m.Title) {
+					continue
+				}
+				var eps struct{ Metadata []metadata }
+				if err := c.get(ctx, "/library/metadata/"+url.PathEscape(m.RatingKey)+"/allLeaves", &eps); err != nil {
+					continue
+				}
+				for _, e := range eps.Metadata {
+					if in(e) {
+						out = append(out, c.identity(ctx, &e, cache))
+					}
+				}
+			}
+		}
+	}
+	return out, nil
 }
 
 // Plays implements source.Importer: this account's viewings that Plex

@@ -120,7 +120,7 @@ export interface SetupState {
   region: string
   country: string
   tmdb: { set: boolean; built_in: boolean }
-  plex: { on: boolean; url: string; found: boolean; error?: string }
+  plex: { on: boolean; url: string; found: boolean; account?: boolean; error?: string }
   netflix: boolean
   trakt: SinkSetup
   simkl: SinkSetup

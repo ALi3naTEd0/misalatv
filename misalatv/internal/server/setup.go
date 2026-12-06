@@ -63,6 +63,9 @@ func (s *Server) setupState(ctx context.Context, cfg *config.Config) api.SetupSt
 		st.Plex.On = cfg.Secret("MISALATV_PLEX_TOKEN", "PLEX_TOKEN") != ""
 	}
 	st.Plex.Found = plexAnswers(ctx, st.Plex.URL) == nil
+	if t, err := auth.Load(cfg.TokenDir(), "plex"); err == nil && t != nil {
+		st.Plex.Account = true
+	}
 
 	st.Trakt.On = slices.Contains(cfg.Sinks, "trakt")
 	if _, err := traktScrobbler(ctx); err == nil {
@@ -140,6 +143,9 @@ func (s *Server) ApplySetup(ctx context.Context, ch api.SetupChange) (api.SetupS
 	if p := ch.Plex; p != nil {
 		if p.Off {
 			cfg.Plex = nil
+			if err := auth.Remove(cfg.TokenDir(), "plex"); err != nil { // the account too: Disconnect means all of Plex
+				return api.SetupState{}, err
+			}
 		} else {
 			u := strings.TrimRight(strings.TrimSpace(p.URL), "/")
 			if u == "" {

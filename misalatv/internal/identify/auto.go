@@ -359,8 +359,38 @@ func (id *Identifier) auto(ctx context.Context, userID int64, s *model.Session) 
 		// you watch it from the start (see deliver's promotion)
 		return id.guessNext(ctx, userID, t.TMDB)
 	}
+
+	// 6. Only a name, and several films have exactly it ("Hope", 2013 and
+	// 2026): the newest is the likeliest, shown as a guess you confirm (a
+	// connected Plex account replaces it with the exact one). Plex only:
+	// its app publishes nothing but the name, and its library is yours;
+	// elsewhere a doubt still waits for you.
+	if sub == "" && GuessNewestApps[s.App.ID] {
+		films, err := id.named(ctx, title, Movie)
+		if err != nil || len(films) < 2 {
+			return nil, "", err
+		}
+		newest := films[0]
+		for _, f := range films[1:] {
+			if f.Year > newest.Year {
+				newest = f
+			}
+		}
+		if newest.Year == 0 {
+			return nil, "", nil
+		}
+		it, err := id.Item(ctx, Movie, newest.TMDB, 0, 0)
+		if err != nil {
+			return nil, "", err
+		}
+		return &it, ByNewest, nil
+	}
 	return nil, "", nil
 }
+
+// GuessNewestApps publish a film's name alone, with nothing else to tell
+// namesakes apart: there the newest is offered as a guess.
+var GuessNewestApps = map[string]bool{"com.plexapp.android": true}
 
 // episodeOfNamesake is, among the shows called name, the episode called
 // epName of the only one that has it; nil when none or several do.

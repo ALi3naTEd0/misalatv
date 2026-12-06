@@ -340,17 +340,28 @@
   <section class="step">
     <div class="num"></div>
     <div class="body">
-      <h2><Logo slug="plex" size={26} /> Plex {#if setup.plex.on}<span class="check">✓</span>{/if}</h2>
+      <h2><Logo slug="plex" size={26} /> Plex {#if setup.plex.on || setup.plex.account}<span class="check">✓</span>{/if}</h2>
       {#if setup.plex.on}
         <p class="ok">✓ Your Plex server is linked: exact titles, and what you watch on any device.</p>
+        <p class="tip">Plex on your TV box is matched exactly too, on your server and on any server shared with you.</p>
         <p class="tip">No webhook and no Plex Pass: MiSalaTV asks Plex itself, with your Plex token. Every few seconds it reads what is playing
           (the <b>Now playing</b> card and your Discord status), and every 5 minutes it brings in what Plex recorded as watched, from Plex's own
           database on this computer. Those go to Trakt and Simkl as they are, because Plex already marked them as watched.</p>
         <div class="row"><button class="ghost" disabled={saving === 'plex'} onclick={() => save('plex', { plex: { off: true } }, 'Plex disconnected')}>Disconnect</button></div>
+      {:else if setup.plex.account}
+        <p class="ok">✓ Your Plex account is connected: what you play in Plex on your TV box gets its exact title, from the server it plays from (yours or one shared with you, even far away).</p>
+        <p class="tip">The Plex app on the box only says a name ("Hope"); Plex notes what your account played and when, so MiSalaTV picks the right one.
+          {setup.plex.found ? 'A Plex server also answers on this computer: if it is yours, Connect again links it too, for what you watch on other devices.' : ''}</p>
+        <div class="row">
+          {#if setup.plex.found}<button class="primary" onclick={() => (signingIn = { key: 'plex', name: 'Plex' })}>Connect again</button>{/if}
+          <button class="ghost" disabled={saving === 'plex'} onclick={() => save('plex', { plex: { off: true } }, 'Plex disconnected')}>Disconnect</button>
+        </div>
       {:else}
-        <p class="tip">Plex on your TV box is already read like any other app: nothing to set up. {setup.plex.found ? 'MiSalaTV also found a Plex server on this computer.' : 'If you have your own Plex server, linking it is optional.'}
-          It adds the exact title of everything you watch on it, and what you watch on devices MiSalaTV cannot read (your phone, the web, other TVs).
-          Connect signs in with a code on plex.tv/link, like a Plex app on a TV: no password, no token to look for, no webhook or Plex Pass.</p>
+        <p class="tip">Plex on your TV box is already read like any other app, with nothing to set up. But the box only says a name: when two titles share it
+          ("Hope", 2013 and 2026), MiSalaTV guesses the newest and waits for you to confirm.</p>
+        <p class="tip"><b>Connect Plex</b> to get the exact title every time, from the server you play from, yours or one shared with you, here or far away.
+          If you have your own server on this computer it is linked too: you also get what you watch on devices MiSalaTV cannot read (your phone, the web, other TVs).
+          You sign in with a code on plex.tv/link, like a Plex app on a TV: no password, no token to look for, no webhook or Plex Pass.</p>
         <div class="row">
           <button class="primary" onclick={() => (signingIn = { key: 'plex', name: 'Plex' })}>Connect Plex</button>
           {#if !plexAsk}<button class="ghost" onclick={() => (plexAsk = true)}>Use a token instead</button>{/if}

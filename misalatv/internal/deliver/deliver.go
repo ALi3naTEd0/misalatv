@@ -83,7 +83,7 @@ func (d *Deliverer) WatchedInOrder(w store.Watch) (model.Item, bool) {
 		return model.Item{}, false
 	}
 	it := w.Items[0]
-	if it.RuntimeMinutes == 0 || it.RuntimeEstimated {
+	if it.Kind != model.KindEpisode || it.RuntimeMinutes == 0 || it.RuntimeEstimated { // a guessed film is one of namesakes: watching it says nothing
 		return model.Item{}, false
 	}
 	ratio := d.MinRatio
@@ -104,6 +104,9 @@ func (d *Deliverer) WatchedInOrder(w store.Watch) (model.Item, bool) {
 func (d *Deliverer) Eligible(w store.Watch) (bool, string) {
 	for _, it := range w.Items {
 		if it.Guessed {
+			if it.Kind == model.KindMovie {
+				return false, "Guessed among films with the same name: confirm it with Identify to send it"
+			}
 			return false, "Episode guessed from your progress: confirm it with Identify to send it"
 		}
 	}

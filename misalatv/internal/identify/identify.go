@@ -66,11 +66,12 @@ const (
 	ByContinuation Method = "continuation" // the show you were watching in this app, episode confirmed by name
 	ByService      Method = "service"      // the only title with those words on the app's service in your country
 	ByProgress     Method = "progress"     // the episode is a guess (next after your last one): confirm before sending
+	ByNewest       Method = "newest"       // several films with that exact name: the newest, a guess to confirm
 )
 
 // Guessed reports whether the item is a guess the user should confirm
 // before it is sent anywhere.
-func (m Method) Guessed() bool { return m == ByProgress }
+func (m Method) Guessed() bool { return m == ByProgress || m == ByNewest }
 
 // Ref is an ID or link pasted into the search box.
 type Ref struct {

@@ -1,0 +1,234 @@
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/ALi3naTEd0/misalatv/internal/auth"
+	"github.com/ALi3naTEd0/misalatv/internal/identify"
+	"github.com/ALi3naTEd0/misalatv/internal/model"
+	"github.com/ALi3naTEd0/misalatv/internal/source/plex"
+)
+
+// The Plex app on the box publishes only a title ("Hope"). There are three
+// ways to know which one it was:
+//
+//  1. Nothing connected: the identifier guesses (the newest film with that
+//     name) and waits for you to confirm.
+//  2. Your Plex account connected: every server it can play from (yours or
+//     shared with you, here or far away) notes when your account last
+//     played each item; the one played during the session is the answer.
+//  3. Your own server linked on this computer: its history and live plays
+//     too (plexOnBox, the importer).
+//
+// This file is level 2.
+
+// plexAccount caches the servers your Plex account reaches.
+type plexAccount struct {
+	mu      sync.Mutex
+	token   string
+	at      time.Time
+	servers []*plex.Client
+}
+
+// plexAccountToken is the token of your Plex sign-in: MiSalaTV's own, else
+// the one the linked server uses (a sign-in also gave it).
+func (s *Server) plexAccountToken() string {
+	s.mu.Lock()
+	dir := s.Config.TokenDir()
+	px := s.plex
+	s.mu.Unlock()
+	if t, err := auth.Load(dir, "plex"); err == nil && t != nil && t.AccessToken != "" {
+		return t.AccessToken
+	}
+	if px != nil {
+		return px.Token
+	}
+	return ""
+}
+
+// plexAccountServers lists the servers your Plex account can play from,
+// each with the token that account has there, asking plex.tv at most every
+// half hour.
+func (s *Server) plexAccountServers(ctx context.Context) []*plex.Client {
+	tok := s.plexAccountToken()
+	if tok == "" {
+		return nil
+	}
+	a := &s.plexAcct
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.token == tok && time.Since(a.at) < 30*time.Minute {
+		return a.servers
+	}
+	clientID, err := s.installID(ctx)
+	if err != nil {
+		return a.servers
+	}
+	rs, err := plexResources(ctx, tok, clientID)
+	if err != nil {
+		s.Log.Warn("plex account", "err", err)
+		a.at = time.Now().Add(-25 * time.Minute) // try again in five
+		return a.servers
+	}
+	var out []*plex.Client
+	for _, r := range rs {
+		if !strings.Contains(r.Provides, "server") || r.AccessToken == "" {
+			continue
+		}
+		if u := plexReachable(ctx, r.Connections); u != "" {
+			out = append(out, &plex.Client{URL: u, Token: r.AccessToken})
+		}
+	}
+	a.token, a.at, a.servers = tok, time.Now(), out
+	s.Log.Info("plex account", "servers", len(out))
+	return out
+}
+
+type plexResource struct {
+	Name        string `json:"name"`
+	Provides    string `json:"provides"`
+	Owned       bool   `json:"owned"`
+	AccessToken string `json:"accessToken"`
+	Connections []plexConnection
+}
+
+type plexConnection struct {
+	URI   string `json:"uri"`
+	Local bool   `json:"local"`
+	Relay bool   `json:"relay"`
+}
+
+// plexResources is what plex.tv lists for an account: servers and players,
+// with the token the account has on each.
+func plexResources(ctx context.Context, token, clientID string) ([]plexResource, error) {
+	req, err := http.NewRequestWithContext(ctx, "GET", "https://clients.plex.tv/api/v2/resources?includeHttps=1&includeRelay=1", nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Accept", "application/json")
+	req.Header.Set("X-Plex-Token", token)
+	req.Header.Set("X-Plex-Client-Identifier", clientID)
+	req.Header.Set("X-Plex-Product", "MiSalaTV")
+	res, err := plexHTTP.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("could not ask plex.tv for your servers: %w", err)
+	}
+	defer res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("plex.tv: %s", res.Status)
+	}
+	var rs []plexResource
+	if err := json.NewDecoder(res.Body).Decode(&rs); err != nil {
+		return nil, fmt.Errorf("plex.tv: %w", err)
+	}
+	return rs, nil
+}
+
+// plexReachable is the first address of a server that answers: on this
+// network, then direct over the internet, then through Plex's relay.
+func plexReachable(ctx context.Context, cs []plexConnection) string {
+	for _, pass := range []func(plexConnection) bool{
+		func(c plexConnection) bool { return c.Local && !c.Relay },
+		func(c plexConnection) bool { return !c.Local && !c.Relay },
+		func(c plexConnection) bool { return c.Relay },
+	} {
+		for _, c := range cs {
+			if pass(c) && plexAnswers(ctx, c.URI) == nil {
+				return c.URI
+			}
+		}
+	}
+	return ""
+}
+
+// plexAccountMatch is the item of a Plex session on the box, from your
+// account's servers: the one item with that name that your account played
+// during the session. nil = not connected, nothing, or more than one.
+func (s *Server) plexAccountMatch(ctx context.Context, sess *model.Session) *model.Item {
+	title := strings.TrimSpace(sess.Hint.Title)
+	if sess.App.ID != plexApp || title == "" {
+		return nil
+	}
+	servers := s.plexAccountServers(ctx)
+	if len(servers) == 0 {
+		return nil
+	}
+	end := time.Now()
+	if sess.EndedAt != nil {
+		end = *sess.EndedAt
+	}
+	from, to := sess.StartedAt.Add(-5*time.Minute), end.Add(5*time.Minute)
+	var found []model.Identity
+	for _, c := range servers {
+		ids, err := c.Watching(ctx, title, from, to)
+		if err != nil {
+			continue // a far server that does not answer now: the others may
+		}
+	next:
+		for _, id := range ids {
+			for _, f := range found {
+				if f.SameTitle(id) {
+					continue next
+				}
+			}
+			found = append(found, id)
+		}
+	}
+	if len(found) != 1 {
+		return nil
+	}
+	return s.plexItem(ctx, found[0])
+}
+
+// plexItem is the item for what a Plex server says was played, with the
+// catalog's details when it has the TMDB ID.
+func (s *Server) plexItem(ctx context.Context, id model.Identity) *model.Item {
+	if s.Ident != nil && id.TMDB != 0 {
+		kind := identify.Movie
+		if id.Kind == model.KindEpisode {
+			kind = identify.Show
+		}
+		if it, err := s.Ident.Item(ctx, kind, id.TMDB, id.Season, id.Episode); err == nil {
+			return &it
+		}
+	}
+	return &model.Item{Identity: id}
+}
+
+// plexAccountLoop looks again, every two minutes, at the last half day's
+// Plex sessions on the box that are unidentified or only guessed: your
+// account's servers note the play as it goes and when it ends.
+func (s *Server) plexAccountLoop(ctx context.Context) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(2 * time.Minute):
+		}
+		if s.plexAccountToken() == "" {
+			continue
+		}
+		list, err := s.Store.Unsure(ctx, []string{plexApp}, time.Now().Add(-12*time.Hour))
+		if err != nil {
+			s.Log.Warn("plex account", "err", err)
+			continue
+		}
+		for _, sess := range list {
+			it := s.plexAccountMatch(ctx, sess)
+			if it == nil {
+				continue
+			}
+			if err := s.Store.Identify(ctx, sess.ID, []model.Item{*it}, s.Config.Sinks, time.Now()); err != nil {
+				s.Log.Warn("identify", "session", sess.ID, "err", err)
+				continue
+			}
+			s.Log.Info("identified", "session", sess.ID, "title", it.Title, "season", it.Season, "episode", it.Episode, "by", "plex account")
+		}
+	}
+}

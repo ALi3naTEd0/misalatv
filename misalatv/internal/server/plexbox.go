@@ -3,7 +3,6 @@ package server
 import (
 	"context"
 
-	"github.com/ALi3naTEd0/misalatv/internal/identify"
 	"github.com/ALi3naTEd0/misalatv/internal/model"
 )
 
@@ -36,15 +35,5 @@ func (s *Server) plexOnBox(ctx context.Context, sess *model.Session) *model.Item
 	if len(with) != 1 {
 		return nil
 	}
-	id := with[0]
-	if s.Ident != nil && id.TMDB != 0 {
-		kind := identify.Movie
-		if id.Kind == model.KindEpisode {
-			kind = identify.Show
-		}
-		if it, err := s.Ident.Item(ctx, kind, id.TMDB, id.Season, id.Episode); err == nil {
-			return &it
-		}
-	}
-	return &model.Item{Identity: id}
+	return s.plexItem(ctx, with[0])
 }

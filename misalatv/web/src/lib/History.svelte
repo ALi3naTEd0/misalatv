@@ -64,6 +64,7 @@
     if (s.hidden === 'short') return { text: 'Hidden: shorter than this app counts', tone: 'muted' }
     if (s.hidden === 'ignored') return { text: 'Hidden by you', tone: 'muted' }
     const g = s.items.find(i => i.guessed)
+    if (g && g.kind === 'movie') return { text: `Several films are called that: ${g.title}${g.year ? ` (${g.year})` : ''} is a guess, confirm it (menu → Change) to send it`, tone: 'warn' }
     if (g) return { text: `Guessed from your progress: confirm S${g.season} E${g.episode} (menu → Change) to send it`, tone: 'warn' }
     if (s.not_in_profile) return { text: `Not in your ${s.not_in_profile} profile: probably someone else's (menu → Not mine)`, tone: 'warn' }
     if (!s.items.length && s.hint?.title) return { text: `The app said “${s.hint.title}”${s.hint.subtitle ? ` · ${s.hint.subtitle}` : ''}`, tone: 'warn' }

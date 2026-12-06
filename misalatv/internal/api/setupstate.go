@@ -42,10 +42,13 @@ type SetupState struct {
 
 // PlexSetup is the Plex server.
 type PlexSetup struct {
-	On    bool   `json:"on"`              // set up, with a token
-	URL   string `json:"url"`             // set, or where one answered
-	Found bool   `json:"found"`           // a server answers at URL
-	Error string `json:"error,omitempty"` // why the last check failed
+	On    bool   `json:"on"`    // set up, with a token
+	URL   string `json:"url"`   // set, or where one answered
+	Found bool   `json:"found"` // a server answers at URL
+	// Account: your Plex account is connected, so a Plex title on the box
+	// is matched exactly on the servers it plays from (yours or shared).
+	Account bool   `json:"account,omitempty"`
+	Error   string `json:"error,omitempty"` // why the last check failed
 }
 
 // SinkSetup is Trakt or Simkl.
