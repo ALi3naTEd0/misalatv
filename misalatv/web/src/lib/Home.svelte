@@ -43,7 +43,8 @@
     api.news().then(n => { fresh = n }).catch(() => {})
     api.watchlist().then(l => { list = l }).catch(() => {})
     const t = setInterval(load, 5 * 60 * 1000)
-    return () => clearInterval(t)
+    addEventListener('history-changed', load) // Up next and the month follow what was just identified
+    return () => { clearInterval(t); removeEventListener('history-changed', load) }
   })
 </script>
 

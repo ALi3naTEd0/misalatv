@@ -281,6 +281,7 @@ func (a *API) nowPlaying(w http.ResponseWriter, r *http.Request) {
 		}
 		out.Sessions = append(out.Sessions, extra...)
 	}
+	out.Rev, _ = a.Store.Revision(r.Context())
 	writeJSON(w, out)
 }
 
@@ -339,6 +340,9 @@ func (a *API) session(w http.ResponseWriter, r *http.Request) {
 type Sessions struct {
 	ServerTime time.Time `json:"server_time"`
 	Sessions   []Session `json:"sessions"`
+	// Rev (on /now) changes when the history changes: an open dashboard
+	// reloads it then instead of waiting for its next round.
+	Rev string `json:"rev,omitempty"`
 }
 
 func (a *API) writeSessions(w http.ResponseWriter, ctx context.Context, list []*model.Session, onlyShown bool) {

@@ -37,7 +37,14 @@ async function poll(fn: () => Promise<void>) {
     else if (++failures >= 2) app.offline = true
   }
 }
-export const loadNow = () => poll(async () => { const r = await api.now(); syncClock(r.server_time); app.now = r.sessions })
+// The history changed (a title identified, a session closed, a send done):
+// reload it now, and tell the screens that load their own data.
+let rev: string | undefined
+export const loadNow = () => poll(async () => {
+  const r = await api.now(); syncClock(r.server_time); app.now = r.sessions
+  if (r.rev && rev && r.rev !== rev) { loadHistory(); dispatchEvent(new Event('history-changed')) }
+  if (r.rev) rev = r.rev
+})
 export const loadHistory = () => poll(async () => {
   app.history = (await api.history(30)).sessions
   app.testHistory = app.status?.devices.some(d => d.test) ? (await api.history(30, true)).sessions : []

@@ -58,7 +58,7 @@ export interface Session {
   paused?: boolean
 }
 
-export interface Sessions { server_time: string; sessions: Session[] }
+export interface Sessions { server_time: string; sessions: Session[]; rev?: string }
 
 /** Settings → misala.tv: the account this MiSalaTV is linked to, or the code to type there. */
 export interface CloudState { state: 'off' | 'waiting' | 'linked'; relay?: boolean; code?: string; expires?: string; account?: string; name?: string; site: string; error?: string }
