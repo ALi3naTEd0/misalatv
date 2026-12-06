@@ -470,7 +470,7 @@ func (s *Server) primeUnmatched(ctx context.Context, lastRead time.Time) int {
 func (s *Server) sessionPaused(sessionID int64) bool {
 	for _, d := range s.deviceTrackers() {
 		if o, sess := d.tr.Last(); sess != nil && sess.ID == sessionID {
-			return o.State == model.StatePaused
+			return o.State != model.StatePlaying // paused, or stopped until it closes
 		}
 	}
 	return false

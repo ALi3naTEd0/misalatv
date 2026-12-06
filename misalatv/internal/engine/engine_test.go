@@ -216,6 +216,22 @@ func TestPauseTimeout(t *testing.T) {
 	}
 }
 
+// Stopping (the player gone, the app still in front) ends the session in
+// minutes; the dashboard kept a stopped Prime episode "playing" for 30.
+func TestStopTimeout(t *testing.T) {
+	r := newRig(t, false)
+	r.play(0, 300, netflix, media("m1"))
+	if s := r.at(300+3*60, model.StateIdle, netflix); s == nil {
+		t.Fatal("closed at exactly the stop timeout")
+	}
+	if s := r.at(301+3*60, model.StateIdle, netflix); s != nil {
+		t.Fatal("still open 3 min after stopping")
+	}
+	if s := r.wantSessions(1)[0]; s.Open {
+		t.Error("session still open")
+	}
+}
+
 func TestWebOSMediaChangeSplitsOnlyAfterMenu(t *testing.T) {
 	r := newRig(t, false)
 	r.play(0, 300, netflix, media("ep1"))

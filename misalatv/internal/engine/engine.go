@@ -25,6 +25,7 @@ type Config struct {
 	MinPlayedByApp map[string]time.Duration // per-app minimum; under it kept hidden as Short (YouTube 20 min)
 	PauseTimeout   time.Duration            // paused or in menus this long ends the session (30 min)
 	CloseGrace     time.Duration            // no recorded app in front this long closes it (60 s)
+	StopTimeout    time.Duration            // the app in front with no player (stopped, back in its menus) this long ends it (3 min)
 	ResumeWindow   time.Duration            // after a restart, keep the open session if seen this recently (10 min)
 	ReopenWithin   time.Duration            // same title back within this continues the session, where media ids are titles (6 h)
 	MaxGap         time.Duration            // a longer gap between observations is not counted as playback (30 s)
@@ -40,6 +41,7 @@ var Defaults = Config{
 	},
 	PauseTimeout: 30 * time.Minute,
 	CloseGrace:   60 * time.Second,
+	StopTimeout:  3 * time.Minute,
 	ResumeWindow: 10 * time.Minute,
 	ReopenWithin: 6 * time.Hour,
 	MaxGap:       30 * time.Second,
@@ -66,6 +68,9 @@ func (c Config) withDefaults() Config {
 	}
 	if c.CloseGrace > 0 {
 		d.CloseGrace = c.CloseGrace
+	}
+	if c.StopTimeout > 0 {
+		d.StopTimeout = c.StopTimeout
 	}
 	if c.ResumeWindow > 0 {
 		d.ResumeWindow = c.ResumeWindow
@@ -332,6 +337,10 @@ func (t *Tracker) observe(ctx context.Context, o model.Observation) (*model.Sess
 		}
 	} else if now.Sub(sess.LastPlayAt) > t.cfg.PauseTimeout {
 		return nil, t.close(ctx, sess, "inactive")
+	} else if o.State == model.StateIdle && now.Sub(sess.LastPlayAt) > t.cfg.StopTimeout {
+		// Stopped, not paused: the app took its player down (Prime's state 0,
+		// no metadata) and sits in its menus. Paused keeps the long timeout.
+		return nil, t.close(ctx, sess, "stopped")
 	} else if err := t.st.Touch(ctx, sess.ID, now, 0, false); err != nil {
 		return nil, err
 	}
