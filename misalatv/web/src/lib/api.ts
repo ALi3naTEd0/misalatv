@@ -56,6 +56,7 @@ export interface Session {
   /** The service whose profile history was read after this ended without it: probably someone else's. */
   not_in_profile?: string
   paused?: boolean
+  ad?: boolean // in an ad break right now
 }
 
 export interface Sessions { server_time: string; sessions: Session[]; rev?: string }

@@ -37,6 +37,7 @@ type Session struct {
 	// source: "plex". It cannot be identified or hidden; the source knows it.
 	Live   string `json:"live,omitempty"`
 	Paused bool   `json:"paused,omitempty"`
+	Ad     bool   `json:"ad,omitempty"` // in an ad break right now
 	// NotInProfile names the service whose profile history was read after
 	// this session ended without it showing up: probably someone else
 	// watched, on another profile.

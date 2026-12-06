@@ -335,6 +335,7 @@ var (
 	reResumed  = regexp.MustCompile(` ([\w.]+)/`)
 	reState    = regexp.MustCompile(`state=PlaybackState \{state=(\d+)`)
 	rePosition = regexp.MustCompile(`position=(-?\d+).*?speed=([\d.]+), updated=(\d+)`)
+	reActions  = regexp.MustCompile(`, actions=(\d+)`)
 	reDesc     = regexp.MustCompile(`description=([^\n]*)`)
 	reBlock    = regexp.MustCompile(`\n    (\S)`)
 )
@@ -384,6 +385,7 @@ func parseState(out string, o *model.Observation) *posSample {
 	o.MediaID = title
 	o.Hint = model.Hint{Title: title, Subtitle: subtitle}
 	o.Position = pos
+	o.Ad = smp != nil && smp.ad
 	return smp
 }
 
@@ -393,6 +395,7 @@ func parseState(out string, o *model.Observation) *posSample {
 type posSample struct {
 	base, speed, updated, at float64
 	playing                  bool
+	ad                       bool // an ad break: "playing", not moving, no seeking
 }
 
 // rebase fixes the position of apps whose timestamp runs on another clock.
@@ -496,6 +499,12 @@ func parseMediaSession(sessions, pkg string, uptimeMS float64) (play, title, sub
 			upd, _ := strconv.ParseFloat(m[3], 64)
 			if p >= 0 {
 				smp = &posSample{base: p, speed: speed, updated: upd, at: uptimeMS, playing: code == 3}
+				// Prime's ad breaks: still "playing", at speed 0, and the
+				// actions lose seeking (SEEK_TO, 256) until the episode is back.
+				if a := reActions.FindStringSubmatch(block); a != nil && code == 3 && speed == 0 {
+					acts, _ := strconv.ParseInt(a[1], 10, 64)
+					smp.ad = acts&256 == 0
+				}
 				// sampled at `updated`: advance to now while playing
 				if code == 3 && uptimeMS > upd {
 					p += (uptimeMS - upd) * speed

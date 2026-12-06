@@ -48,6 +48,8 @@ type API struct {
 	// Paused says whether a recorded session's device is paused right now,
 	// so the dashboard stops its clock.
 	Paused func(sessionID int64) bool
+	// InAd says whether a recorded session is in an ad break right now.
+	InAd func(sessionID int64) bool
 	// UI is the dashboard build served with the API (web.Build).
 	UI string
 	// Live are the live (scrobbling) destinations; DiscordLive reports
@@ -264,6 +266,11 @@ func (a *API) nowPlaying(w http.ResponseWriter, r *http.Request) {
 	if a.Paused != nil {
 		for i := range out.Sessions {
 			out.Sessions[i].Paused = a.Paused(out.Sessions[i].ID)
+		}
+	}
+	if a.InAd != nil {
+		for i := range out.Sessions {
+			out.Sessions[i].Ad = a.InAd(out.Sessions[i].ID)
 		}
 	}
 	if a.LiveExtra != nil { // what plays without a recorded session (Plex)

@@ -19,7 +19,7 @@
   // ticks every second instead of jumping by five.
   const sampled = $derived(session?.live_position_secs ?? session?.position_secs)
   const pos = $derived.by(() => {
-    if (sampled === undefined || !session || session.paused || !session.open) return sampled
+    if (sampled === undefined || !session || session.paused || session.ad || !session.open) return sampled
     const ahead = Math.min(30, Math.max(0, (clock.now - Date.parse(session.last_seen_at)) / 1000))
     const p = sampled + ahead
     return total ? Math.min(total, p) : p
@@ -49,7 +49,7 @@
   <div class="inner">
   <header>
     <div class="when">
-      {#if session}<span class="live" class:paused={session.paused}><span class="dot"></span>{session.paused ? 'PAUSED' : 'NOW PLAYING'}</span>{/if}
+      {#if session}<span class="live" class:paused={session.paused || session.ad}><span class="dot"></span>{session.ad ? 'AD BREAK' : session.paused ? 'PAUSED' : 'NOW PLAYING'}</span>{/if}
     </div>
     <time class="clock">{moment(clock.now)}</time>
   </header>

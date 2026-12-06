@@ -246,3 +246,33 @@ func TestHDRStaysWithItsVideo(t *testing.T) {
 		t.Fatalf("back to the first app with no new start: %q", got)
 	}
 }
+
+// Prime's ad break, as the box showed it (2026-12-06 00:12, LuLaRich 1x4):
+// still "playing", at speed 0, position frozen, seeking taken away. A
+// pause in the episode keeps seeking.
+func TestPrimeAdBreak(t *testing.T) {
+	prime := func(state int, speed string, actions int) string {
+		return `  Sessions Stack - have 1 sessions:
+    PrimeVideo com.amazon.amazonvideo.livingroom/PrimeVideo (userId=0)
+      package=com.amazon.amazonvideo.livingroom
+      active=true
+      state=PlaybackState {state=` + strconv.Itoa(state) + `, position=1658434, buffered position=0, speed=` + speed + `, updated=205906329, actions=` + strconv.Itoa(actions) + `, custom actions=[], active item id=-1, error=null}
+      metadata: size=8, description=PrimeVideo, null, null
+`
+	}
+	const front = " mResumedActivity: ActivityRecord{x u0 com.amazon.amazonvideo.livingroom/.Main t3}"
+	read := func(sessions string) model.Observation {
+		var o model.Observation
+		parseState(stateOut(awake, front, "205910.000 1", sessions), &o)
+		return o
+	}
+	if o := read(prime(3, "0.0", 1049095)); o.State != model.StatePlaying || !o.Ad || *o.Position != 1658434*time.Millisecond {
+		t.Errorf("ad break: %+v", o)
+	}
+	if o := read(prime(3, "1.0", 1049455)); o.Ad {
+		t.Errorf("the episode: %+v", o)
+	}
+	if o := read(prime(3, "0.0", 1049455)); o.Ad {
+		t.Errorf("stalled with seeking: %+v", o)
+	}
+}

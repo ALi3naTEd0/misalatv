@@ -339,8 +339,8 @@ func (t *Tracker) observe(ctx context.Context, o model.Observation) (*model.Sess
 
 	if playing {
 		var add time.Duration
-		if t.prevPlaying && gap > 0 && gap <= t.cfg.MaxGap {
-			add = gap
+		if t.prevPlaying && gap > 0 && gap <= t.cfg.MaxGap && !o.Ad {
+			add = gap // an ad break is not watching
 		}
 		if err := t.st.Touch(ctx, sess.ID, now, add, true); err != nil {
 			return nil, err

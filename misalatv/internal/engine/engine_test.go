@@ -255,6 +255,18 @@ func TestNoTitleSplitsAfterThePlayerGoes(t *testing.T) {
 	r.wantSessions(3)
 }
 
+// An ad break plays but is not watching: its time is not counted.
+func TestAdBreakNotCounted(t *testing.T) {
+	r := newRig(t, true)
+	r.play(0, 600, netflix, media("Dark"))
+	ad := func(o *model.Observation) { o.Ad = true }
+	r.play(605, 725, netflix, media("Dark"), ad)
+	s := r.play(730, 1030, netflix, media("Dark"))
+	if s.Played != 905*time.Second { // 15 min, plus the one poll it took to see the episode back
+		t.Errorf("played %v, want 15m5s without the 2-minute break", s.Played)
+	}
+}
+
 func TestWebOSMediaChangeSplitsOnlyAfterMenu(t *testing.T) {
 	r := newRig(t, false)
 	r.play(0, 300, netflix, media("ep1"))

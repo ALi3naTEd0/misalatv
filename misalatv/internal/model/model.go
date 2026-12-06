@@ -69,6 +69,9 @@ type Observation struct {
 	// PositionUnsure: the position may be far off (its clock not checked
 	// yet). It is shown, but not counted as watched.
 	PositionUnsure bool
+	// Ad: the app is in an ad break (Prime: "playing" at speed 0 with
+	// seeking turned off). Not counted as watched.
+	Ad       bool
 	Duration *time.Duration // length of what plays, nil if unknown
 	Video    *Video         // nil if the device does not report it
 	Identity *Identity      // nil unless the source knows exactly what this is

@@ -476,6 +476,16 @@ func (s *Server) sessionPaused(sessionID int64) bool {
 	return false
 }
 
+// sessionInAd says whether a recorded session's device is in an ad break.
+func (s *Server) sessionInAd(sessionID int64) bool {
+	for _, d := range s.deviceTrackers() {
+		if o, sess := d.tr.Last(); sess != nil && sess.ID == sessionID {
+			return o.State == model.StatePlaying && o.Ad
+		}
+	}
+	return false
+}
+
 func hostOnly(h string) string {
 	if hh, _, err := net.SplitHostPort(h); err == nil {
 		return hh
