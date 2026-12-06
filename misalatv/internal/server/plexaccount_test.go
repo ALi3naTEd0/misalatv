@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/ALi3naTEd0/misalatv/internal/config"
+	"github.com/ALi3naTEd0/misalatv/internal/identify"
 	"github.com/ALi3naTEd0/misalatv/internal/model"
 	"github.com/ALi3naTEd0/misalatv/internal/source/plex"
 )
@@ -48,5 +49,19 @@ func TestPlexAccountMatch(t *testing.T) {
 	sess.App.ID = "com.netflix.ninja"
 	if it := s.plexAccountMatch(ctx, sess); it != nil {
 		t.Errorf("another app was matched: %+v", it)
+	}
+}
+
+// Plex dates some films by their festival premiere: what the server plays
+// is shown with TMDB's name and year, like the box's session, so the
+// Discord status no longer flips between 2023 and 2024.
+func TestPlexPlayTakesTheCatalogYear(t *testing.T) {
+	s := &Server{Ident: &identify.Identifier{Catalog: catalog{}}}
+	got := s.catalogNamed(context.Background(), model.Identity{Kind: model.KindEpisode, Title: "Ozark (US)", Year: 2016, TMDB: 69740, Season: 1, Episode: 2})
+	if got.Title != "Ozark" || got.Year != 2017 || got.Episode != 2 {
+		t.Errorf("got %+v", got)
+	}
+	if got := s.catalogNamed(context.Background(), model.Identity{Title: "Home video", Year: 2001}); got.Title != "Home video" || got.Year != 2001 {
+		t.Errorf("no TMDB ID changed it: %+v", got)
 	}
 }

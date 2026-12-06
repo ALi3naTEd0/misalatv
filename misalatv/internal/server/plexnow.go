@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/ALi3naTEd0/misalatv/internal/api"
+	"github.com/ALi3naTEd0/misalatv/internal/identify"
 	"github.com/ALi3naTEd0/misalatv/internal/model"
 	"github.com/ALi3naTEd0/misalatv/internal/source/plex"
 )
@@ -122,10 +123,34 @@ func (s *Server) plexShowing(ctx context.Context) []plex.Now {
 	var out []plex.Now
 	for _, n := range s.plexPlaying(ctx) {
 		if !plexEnded(n) {
+			n.Identity = s.catalogNamed(ctx, n.Identity)
 			out = append(out, n)
 		}
 	}
 	return out
+}
+
+// catalogNamed gives a title from Plex the name and year TMDB lists for its
+// ID, the ones the box's session and Trakt and Simkl use: Plex may date a
+// film by its festival premiere (Your Fat Friend: Plex 2023, TMDB 2024),
+// and the Discord status flipped between the two.
+func (s *Server) catalogNamed(ctx context.Context, id model.Identity) model.Identity {
+	if s.Ident == nil || id.TMDB == 0 {
+		return id
+	}
+	k := identify.Movie
+	if id.Kind == model.KindEpisode {
+		k = identify.Show
+	}
+	t, err := s.Ident.Catalog.Get(ctx, k, id.TMDB)
+	if err != nil || t.Title == "" {
+		return id
+	}
+	id.Title = t.Title
+	if t.Year != 0 {
+		id.Year = t.Year
+	}
+	return id
 }
 
 func secs(d *time.Duration) *int {
