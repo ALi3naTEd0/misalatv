@@ -316,3 +316,30 @@ func TestStaleSizeIsDropped(t *testing.T) {
 		t.Fatal("dropped the new video's size")
 	}
 }
+
+// The decoder Plex holds open, as the box listed it (2026-12-06): the
+// only place Plex's codec shows while it plays.
+func TestLiveCodec(t *testing.T) {
+	out := `20303
+@@
+    Pid: 16512
+      Name: OMX.amlogic.hevc.decoder.awesome2.secure
+        secure-codec/video-codec:[]:1
+    Pid: 20303
+      Name: c2.android.aac.decoder
+        non-secure-codec/audio-codec:[]:1
+      Name: OMX.amlogic.avc.decoder.awesome2
+        non-secure-codec/video-codec:[]:1
+        battery/video-codec:[]:1
+    Pid: 21386
+`
+	if got := parseLiveCodec(out); got != "H.264" {
+		t.Errorf("Plex: %q, want H.264", got)
+	}
+	if got := parseLiveCodec("16512\n@@\n" + out[strings.Index(out, "@@")+3:]); got != "HEVC" {
+		t.Errorf("Prime: %q", got)
+	}
+	if got := parseLiveCodec("999\n@@\n" + out[strings.Index(out, "@@")+3:]); got != "" {
+		t.Errorf("no decoder open: %q", got)
+	}
+}

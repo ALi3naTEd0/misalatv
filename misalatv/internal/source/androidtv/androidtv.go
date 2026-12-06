@@ -228,6 +228,8 @@ type reader struct {
 	hdrLast    float64
 	hdrApp     string // app it belongs to (the one playing when it was first applied)
 	hdrAt      float64
+	liveCodec  string    // the video decoder the app playing holds open right now
+	liveApp    string    // that app
 	playApp    string    // app playing (or paused) now
 	playSince  float64   // when it started playing, Unix seconds; 0 = before MiSalaTV looked
 	looked     bool      // a first state was read
@@ -282,7 +284,51 @@ func (r *reader) read(c *adbConn, o *model.Observation) error {
 		o.Video.Audio, o.Video.AudioChannels = a, ch
 	}
 	r.applyHDR(o)
+	if o.State == model.StatePlaying && r.liveCodec != "" && r.liveApp == o.App.ID {
+		if o.Video == nil {
+			o.Video = &model.Video{}
+		}
+		o.Video.Codec = r.liveCodec
+	}
 	return nil
+}
+
+var validPkg = regexp.MustCompile(`^[\w.]+$`)
+
+// liveCodecs names the decoders apps open (`dumpsys media.resource_manager`).
+var liveCodecs = []struct{ part, name string }{
+	{"dolby-vision", "Dolby Vision"}, {"dvhe", "Dolby Vision"}, {"avc", "H.264"}, {"h264", "H.264"},
+	{"hevc", "HEVC"}, {"h265", "HEVC"}, {"av1", "AV1"}, {"vp9", "VP9"}, {"mpeg2", "MPEG-2"},
+}
+
+// parseLiveCodec reads the video decoder a process holds open now, from
+// "pidof <app>; echo @@; dumpsys media.resource_manager" (Pid, Name and
+// resource lines): what plays now, unlike media.metrics, which is written
+// when a decoder is released. Plex reads as H.264 here and nowhere else.
+func parseLiveCodec(out string) string {
+	parts := strings.SplitN(out, "@@", 2)
+	if len(parts) < 2 {
+		return ""
+	}
+	pids := strings.Fields(parts[0])
+	in, name := false, ""
+	for _, line := range strings.Split(parts[1], "\n") {
+		line = strings.TrimSpace(line)
+		switch {
+		case strings.HasPrefix(line, "Pid:"):
+			in = slices.Contains(pids, strings.TrimSpace(strings.TrimPrefix(line, "Pid:")))
+		case !in:
+		case strings.HasPrefix(line, "Name:"):
+			name = strings.ToLower(strings.TrimSpace(strings.TrimPrefix(line, "Name:")))
+		case strings.Contains(line, "video-codec") && name != "":
+			for _, c := range liveCodecs {
+				if strings.Contains(name, c.part) {
+					return c.name
+				}
+			}
+		}
+	}
+	return ""
 }
 
 // dropStale forgets the picture size and range the driver logged before
@@ -360,6 +406,12 @@ func (r *reader) formats(c *adbConn) {
 		}
 		for app, a := range parseAudioDecoders(out) {
 			r.audioByApp[app] = a
+		}
+	}
+	r.liveCodec, r.liveApp = "", ""
+	if app := r.playApp; app != "" && validPkg.MatchString(app) {
+		if out, err := c.Shell("pidof "+app+"; echo @@; dumpsys media.resource_manager | grep -E 'Pid:|Name:|-codec'", 20*time.Second); err == nil {
+			r.liveCodec, r.liveApp = parseLiveCodec(out), app
 		}
 	}
 	if out, err := c.Shell(`logcat -d -b kernel -v epoch | grep 'DV: \[' | tail -20`, 20*time.Second); err == nil {
