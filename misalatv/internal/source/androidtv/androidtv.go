@@ -225,6 +225,7 @@ type reader struct {
 	videoApp   string
 	hdr        string // dynamic range of the content now playing
 	hdrLast    float64
+	hdrApp     string    // app it belongs to (the one playing when it was first applied)
 	res        *resEvent // picture size the driver decodes right now (adaptive streaming moves it)
 	resLast    float64
 	resApp     string             // app the live size belongs to (the one playing when it was first applied)
@@ -271,13 +272,27 @@ func (r *reader) read(c *adbConn, o *model.Observation) error {
 		}
 		o.Video.Audio, o.Video.AudioChannels = a, ch
 	}
-	if o.State == model.StatePlaying && r.hdr != "" {
-		if o.Video == nil {
-			o.Video = &model.Video{}
-		}
-		o.Video.HDR = r.hdr
-	}
+	r.applyHDR(o)
 	return nil
+}
+
+// applyHDR gives the playing video the range its driver logged when it
+// started. The driver logs it once per video, so the range belongs to the app
+// that was playing then: another app, or an app with no video of its own on
+// record, gets nothing rather than a range left over from earlier.
+func (r *reader) applyHDR(o *model.Observation) {
+	if o.State != model.StatePlaying || r.hdr == "" {
+		return
+	}
+	if r.hdrApp != "" && r.hdrApp != o.App.ID {
+		r.hdr, r.hdrApp = "", ""
+		return
+	}
+	if o.Video == nil {
+		return
+	}
+	r.hdrApp = o.App.ID
+	o.Video.HDR = r.hdr
 }
 
 func (r *reader) formats(c *adbConn) {
@@ -311,7 +326,7 @@ func (r *reader) formats(c *adbConn) {
 		var evs []hdrEvent
 		evs, r.hdrLast = parseHDR(out, r.hdrLast)
 		if len(evs) > 0 {
-			r.hdr = evs[len(evs)-1].format
+			r.hdr, r.hdrApp = evs[len(evs)-1].format, ""
 		}
 	}
 }

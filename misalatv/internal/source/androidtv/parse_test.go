@@ -216,3 +216,33 @@ func TestTitleChangeOnTheSameStamp(t *testing.T) {
 		t.Fatalf("after a new state: %v", got)
 	}
 }
+
+// The range the driver logged belongs to the video that started then: not to
+// the next app, nor to an app with no video on record (an 11-minute Prime
+// session with no picture size read HDR10 left over from the episode before).
+func TestHDRStaysWithItsVideo(t *testing.T) {
+	r := &reader{hdr: "HDR10"}
+	play := func(app string, video bool) string {
+		o := model.Observation{State: model.StatePlaying, App: model.App{ID: app}}
+		if video {
+			o.Video = &model.Video{Codec: "HEVC"}
+		}
+		r.applyHDR(&o)
+		if o.Video == nil {
+			return ""
+		}
+		return o.Video.HDR
+	}
+	if got := play("prime", false); got != "" {
+		t.Fatalf("no video: %q", got)
+	}
+	if got := play("prime", true); got != "HDR10" {
+		t.Fatalf("its video: %q", got)
+	}
+	if got := play("youtube", true); got != "" {
+		t.Fatalf("another app: %q", got)
+	}
+	if got := play("prime", true); got != "" {
+		t.Fatalf("back to the first app with no new start: %q", got)
+	}
+}
