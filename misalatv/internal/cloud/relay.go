@@ -50,6 +50,10 @@ func (l *Link) Relay(ctx context.Context, h http.Handler) {
 	}
 }
 
+// relayMissed is how many pings in a row may go unanswered (15 s apart)
+// before the connection is taken for dead.
+const relayMissed = 3
+
 func sleep(ctx context.Context, d time.Duration) {
 	select {
 	case <-ctx.Done():
@@ -99,7 +103,8 @@ func (l *Link) relayOnce(ctx context.Context, h http.Handler) error {
 	}
 	// keep-alive: misala.tv answers "pong" without waking up; a connection
 	// that stops answering (misala.tv restarted, a sleeping router) is
-	// closed and opened again within about half a minute
+	// closed and opened again within about a minute. One late or lost pong
+	// is not enough: closing then cut the dashboard off every few minutes.
 	alive := make(chan struct{}, 1)
 	go func() {
 		t := time.NewTicker(15 * time.Second)
@@ -112,7 +117,7 @@ func (l *Link) relayOnce(ctx context.Context, h http.Handler) error {
 			case <-alive:
 				missed = 0
 			case <-t.C:
-				if missed++; missed > 1 || write([]byte("ping")) != nil {
+				if missed++; missed > relayMissed || write([]byte("ping")) != nil {
 					c.CloseNow()
 					return
 				}

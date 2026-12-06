@@ -848,6 +848,22 @@ func (s *Server) primeAllowed() bool {
 	return !errors.Is(s.pv.err, prime.ErrSignedOut) && time.Now().After(s.pv.waitUntil)
 }
 
+// primeBlocked says why primeAllowed is false.
+func (s *Server) primeBlocked() string {
+	s.primeConn.mu.Lock()
+	connecting := s.primeConn.running
+	s.primeConn.mu.Unlock()
+	if connecting {
+		return "the Prime window is open"
+	}
+	s.pv.mu.Lock()
+	defer s.pv.mu.Unlock()
+	if errors.Is(s.pv.err, prime.ErrSignedOut) {
+		return "Amazon signed the session out"
+	}
+	return "Amazon refused; waiting until " + s.pv.waitUntil.Format(time.TimeOnly)
+}
+
 // primeNote keeps what a request to Amazon said.
 func (s *Server) primeNote(err error) {
 	s.pv.mu.Lock()
@@ -875,8 +891,23 @@ func (s *Server) primeNote(err error) {
 // connected, some session from the last week waits and Amazon has not
 // refused or signed the session out.
 func (s *Server) primeLoop(ctx context.Context) {
+	idle := "" // why Prime Video was not read, logged when it changes
 	for {
-		if c := s.primeClient(); c != nil && s.primeAllowed() {
+		why := ""
+		c := s.primeClient()
+		switch {
+		case c == nil:
+			why = "not connected"
+		case !s.primeAllowed():
+			why = s.primeBlocked()
+		}
+		if why != idle {
+			if why != "" {
+				s.Log.Info("Prime Video not read", "why", why)
+			}
+			idle = why
+		}
+		if why == "" {
 			n, asked, err := s.IdentifyPrime(ctx, c)
 			if err != nil {
 				s.Log.Warn("Prime Video", "err", err)
@@ -925,8 +956,10 @@ func (s *Server) IdentifyPrime(ctx context.Context, c *prime.Client) (n int, ask
 	}
 	viewed, err := c.HistoryPaced(ctx)
 	if errors.Is(err, prime.ErrTooSoon) {
+		s.Log.Debug("Prime Video read moments ago")
 		return n, false, nil
 	}
+	s.Log.Info("Prime Video history read", "entries", len(viewed), "waiting", len(pending), "err", err)
 	if err != nil {
 		return n, true, err
 	}
@@ -949,6 +982,9 @@ func (s *Server) IdentifyPrime(ctx context.Context, c *prime.Client) (n int, ask
 			it, err := prime.Resolve(ctx, s.Ident, v)
 			if err != nil {
 				s.Log.Warn("Prime Video", "title", v.Title, "episode", v.EpisodeTitle, "err", err)
+			}
+			if err == nil && it == nil {
+				s.Log.Info("Prime Video title not identified for sure", "session", p.Session.ID, "title", v.Title, "episode", v.EpisodeTitle, "kind", v.Kind)
 			}
 			if err != nil || it == nil {
 				items = nil // all or nothing: a gap would send a wrong list

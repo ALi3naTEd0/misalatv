@@ -28,8 +28,14 @@ addEventListener('hashchange', () => { app.route = parse(); scrollTo(0, 0) })
 
 export function go(r: Route) { location.hash = r === 'home' ? '/' : `/${r}` }
 
+// "Can't reach MiSalaTV" only after two failures in a row: one dropped
+// request (a restart, the relay reconnecting) is not worth the banner
+let failures = 0
 async function poll(fn: () => Promise<void>) {
-  try { await fn(); app.offline = false; app.pairing = false } catch (e) { if (e instanceof NeedsPairing) app.pairing = true; else app.offline = true }
+  try { await fn(); failures = 0; app.offline = false; app.pairing = false } catch (e) {
+    if (e instanceof NeedsPairing) app.pairing = true
+    else if (++failures >= 2) app.offline = true
+  }
 }
 export const loadNow = () => poll(async () => { const r = await api.now(); syncClock(r.server_time); app.now = r.sessions })
 export const loadHistory = () => poll(async () => {
