@@ -276,3 +276,35 @@ func TestPrimeAdBreak(t *testing.T) {
 		t.Errorf("stalled with seeking: %+v", o)
 	}
 }
+
+// A size or range the driver logged before the app started playing is an
+// earlier video's: Plex read a 1080p film as 4K from a 4K file opened eight
+// minutes before (2026-12-06). A pause keeps them; so does what was already
+// playing when MiSalaTV started.
+func TestStaleSizeIsDropped(t *testing.T) {
+	r := &reader{}
+	play := func(state model.PlayState, now float64) {
+		o := model.Observation{State: state, App: model.App{ID: "plex"}}
+		r.dropStale(&o, now)
+	}
+	r.res, r.hdr, r.hdrAt = &resEvent{at: 1000, width: 3840, height: 2160}, "SDR", 1000
+	play(model.StatePlaying, 1010) // playing when MiSalaTV started
+	if r.res == nil || r.hdr == "" {
+		t.Fatal("dropped what was playing at the start")
+	}
+	play(model.StatePaused, 1100)
+	play(model.StatePlaying, 1200)
+	if r.res == nil {
+		t.Fatal("a pause dropped the size")
+	}
+	play(model.StateIdle, 1300) // back to the menu
+	play(model.StatePlaying, 1460)
+	if r.res != nil || r.hdr != "" {
+		t.Fatalf("the earlier video's size %+v and range %q stayed", r.res, r.hdr)
+	}
+	r.res = &resEvent{at: 1465, width: 1920, height: 1080} // the new video's
+	play(model.StatePlaying, 1470)
+	if r.res == nil {
+		t.Fatal("dropped the new video's size")
+	}
+}

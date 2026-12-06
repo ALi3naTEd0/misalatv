@@ -225,7 +225,11 @@ type reader struct {
 	videoApp   string
 	hdr        string // dynamic range of the content now playing
 	hdrLast    float64
-	hdrApp     string    // app it belongs to (the one playing when it was first applied)
+	hdrApp     string // app it belongs to (the one playing when it was first applied)
+	hdrAt      float64
+	playApp    string    // app playing (or paused) now
+	playSince  float64   // when it started playing, Unix seconds; 0 = before MiSalaTV looked
+	looked     bool      // a first state was read
 	res        *resEvent // picture size the driver decodes right now (adaptive streaming moves it)
 	resLast    float64
 	resApp     string             // app the live size belongs to (the one playing when it was first applied)
@@ -249,6 +253,7 @@ func (r *reader) read(c *adbConn, o *model.Observation) error {
 		return err
 	}
 	r.rebase(o, parseState(out, o))
+	r.dropStale(o, float64(time.Now().UnixNano())/1e9)
 	if o.App.ID != "" && r.videoApp == o.App.ID && r.video != nil {
 		v := *r.video
 		o.Video = &v
@@ -274,6 +279,34 @@ func (r *reader) read(c *adbConn, o *model.Observation) error {
 	}
 	r.applyHDR(o)
 	return nil
+}
+
+// dropStale forgets the picture size and range the driver logged before
+// the app in front started playing: they belong to an earlier video (a
+// 4K file opened a minute before a 1080p one read as 4K). The driver logs
+// both once per video start, at most a few seconds after playback starts;
+// a pause keeps them. What was playing when MiSalaTV started keeps them too.
+func (r *reader) dropStale(o *model.Observation, now float64) {
+	active := (o.State == model.StatePlaying || o.State == model.StatePaused) && o.App.ID == r.playApp
+	if o.State == model.StatePlaying && !active {
+		r.playApp, r.playSince = o.App.ID, now
+		if !r.looked {
+			r.playSince = 0
+		}
+	} else if !active {
+		r.playApp = ""
+	}
+	r.looked = true
+	const slack = 20 // seconds: the box's clock against this one's, and the poll
+	if r.playSince == 0 {
+		return
+	}
+	if r.res != nil && r.res.at < r.playSince-slack {
+		r.res = nil
+	}
+	if r.hdr != "" && r.hdrAt < r.playSince-slack {
+		r.hdr, r.hdrApp = "", ""
+	}
 }
 
 // applyHDR gives the playing video the range its driver logged when it
@@ -326,7 +359,8 @@ func (r *reader) formats(c *adbConn) {
 		var evs []hdrEvent
 		evs, r.hdrLast = parseHDR(out, r.hdrLast)
 		if len(evs) > 0 {
-			r.hdr, r.hdrApp = evs[len(evs)-1].format, ""
+			e := evs[len(evs)-1]
+			r.hdr, r.hdrApp, r.hdrAt = e.format, "", e.at
 		}
 	}
 }
