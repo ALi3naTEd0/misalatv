@@ -237,13 +237,17 @@ func (s *Server) scrobbleLoop(ctx context.Context, sc *scrobbler) {
 }
 
 // livePlays is what the box and Plex play or have paused, identified, with
-// a real position and runtime. Plex on the box is Plex's to tell (as for
-// the Discord status), so a title is never told twice.
+// a real position and runtime. Plex on the box is the linked server's to
+// tell while it sees a play (as for the Discord status), so a title is
+// never told twice.
 func (s *Server) livePlays(ctx context.Context) (out []play, hidden []int64) {
 	for _, d := range filterKind(s.deviceTrackers(), "androidtv") {
 		o, sess := d.tr.Last()
 		if sess == nil || notShownOnTV[o.App.ID] || o.PositionUnsure || (o.State != model.StatePlaying && o.State != model.StatePaused) {
 			continue
+		}
+		if o.App.ID == plexApp && s.plexServerSees(ctx) {
+			continue // the linked server tells it below: never twice
 		}
 		// hidden since (not yours): no longer told, and no stop
 		if cur, err := s.Store.Session(ctx, sess.ID); err == nil && cur.Hidden == model.Ignored {

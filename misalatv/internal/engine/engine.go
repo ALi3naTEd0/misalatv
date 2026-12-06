@@ -43,13 +43,12 @@ var Defaults = Config{
 	ResumeWindow: 10 * time.Minute,
 	ReopenWithin: 6 * time.Hour,
 	MaxGap:       30 * time.Second,
-	// tvpresence's lists. Plex is excluded on the box because the Plex
-	// source records it with exact IDs.
+	// Music and Twitch are not viewings. Plex is read on the box like any
+	// app; a linked Plex server adds its exact IDs (see server.plexOnBox).
 	ExcludeApps: map[string]bool{
 		"tv.twitch.tv.starshot.lg":           true,
 		"com.spotify.tv.android":             true,
 		"tv.twitch.android.app":              true,
-		"com.plexapp.android":                true,
 		"com.google.android.youtube.tvmusic": true,
 	},
 }

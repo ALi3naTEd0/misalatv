@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"time"
 
@@ -48,4 +49,47 @@ func (s *Store) AddPlay(ctx context.Context, p source.Play, appID, appName strin
 
 func modelItem(p source.Play) []model.Item {
 	return []model.Item{{Identity: p.Identity, Poster: p.Poster}}
+}
+
+// AttachPlay joins a play a source recorded (Plex's history) to the session
+// a device already recorded of it (Plex on the box), instead of adding a
+// second session: the box's session started before the play was marked
+// watched and was still going within 15 minutes of it. The session takes
+// the play's key, so later imports skip the play, and its exact IDs when
+// the session has another title or none (unless you hid it as not yours).
+// It reports whether a session was found.
+func (s *Store) AttachPlay(ctx context.Context, p source.Play, appID string, sinks []string, now time.Time) (bool, error) {
+	var id int64
+	var hidden string
+	if err := s.db.QueryRowContext(ctx, "SELECT id FROM sessions WHERE source_key = ?", p.SourceKey).Scan(&id); err == nil {
+		return true, nil // joined (or added) before
+	} else if err != sql.ErrNoRows {
+		return false, fmt.Errorf("store: %w", err)
+	}
+	err := s.db.QueryRowContext(ctx, `SELECT id, hidden FROM sessions
+		WHERE app_id = ? AND user_id = (SELECT user_id FROM devices WHERE id = ?) AND source_key LIKE 'live:%'
+		  AND hidden != 'short' AND started_at <= ? AND COALESCE(ended_at, last_seen_at) >= ?
+		ORDER BY ABS(COALESCE(ended_at, last_seen_at) - ?) LIMIT 1`,
+		appID, p.DeviceID, ms(p.EndedAt.Add(10*time.Minute)), ms(p.EndedAt.Add(-15*time.Minute)), ms(p.EndedAt)).Scan(&id, &hidden)
+	if err == sql.ErrNoRows {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("store: %w", err)
+	}
+	if _, err := s.db.ExecContext(ctx, "UPDATE sessions SET source_key = ? WHERE id = ?", p.SourceKey, id); err != nil {
+		return false, fmt.Errorf("store: %w", err)
+	}
+	pid := p.Identity
+	if model.Hidden(hidden) == model.Ignored || pid.Title == "" || (pid.TMDB == 0 && pid.IMDb == "" && pid.TVDB == 0) {
+		return true, nil
+	}
+	its, err := s.Items(ctx, id)
+	if err != nil {
+		return true, err
+	}
+	if len(its) == 1 && its[0].Identity.SameTitle(pid) && !its[0].Guessed {
+		return true, nil
+	}
+	return true, s.Identify(ctx, id, modelItem(p), sinks, now)
 }

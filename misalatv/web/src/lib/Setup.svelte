@@ -342,13 +342,14 @@
     <div class="body">
       <h2><Logo slug="plex" size={26} /> Plex {#if setup.plex.on}<span class="check">✓</span>{/if}</h2>
       {#if setup.plex.on}
-        <p class="ok">✓ Importing what you watch on Plex, on any device.</p>
+        <p class="ok">✓ Your Plex server is linked: exact titles, and what you watch on any device.</p>
         <p class="tip">No webhook and no Plex Pass: MiSalaTV asks Plex itself, with your Plex token. Every few seconds it reads what is playing
           (the <b>Now playing</b> card and your Discord status), and every 5 minutes it brings in what Plex recorded as watched, from Plex's own
           database on this computer. Those go to Trakt and Simkl as they are, because Plex already marked them as watched.</p>
         <div class="row"><button class="ghost" disabled={saving === 'plex'} onclick={() => save('plex', { plex: { off: true } }, 'Plex disconnected')}>Disconnect</button></div>
       {:else}
-        <p class="tip">{setup.plex.found ? 'MiSalaTV found a Plex server on this computer.' : 'If you have a Plex server, MiSalaTV imports what you watch on it, on any device, with the exact title.'}
+        <p class="tip">Plex on your TV box is already read like any other app: nothing to set up. {setup.plex.found ? 'MiSalaTV also found a Plex server on this computer.' : 'If you have your own Plex server, linking it is optional.'}
+          It adds the exact title of everything you watch on it, and what you watch on devices MiSalaTV cannot read (your phone, the web, other TVs).
           Connect signs in with a code on plex.tv/link, like a Plex app on a TV: no password, no token to look for, no webhook or Plex Pass.</p>
         <div class="row">
           <button class="primary" onclick={() => (signingIn = { key: 'plex', name: 'Plex' })}>Connect Plex</button>

@@ -58,7 +58,8 @@ MiSalaTV listens to your **Android TV / Google TV** (a box, or a TV that runs it
 | Source | How | What it knows | Tested |
 |---|---|---|---|
 | Android TV / Google TV box | ADB over the LAN | app, playing/paused, real position, resolution, codec, HDR and audio format, the title when the app publishes it | daily (Mi Box) |
-| Plex | its own API | exact title and IDs, live position | daily |
+| Plex app on the box | like any app, over ADB | the title it shows, position | new |
+| Your Plex server (optional) | its own API | exact title and IDs, live position, any device on your account | daily |
 | Netflix (optional) | your account's viewing activity | the exact episode | daily, through the Android TV box |
 | Prime Video (optional) | your account's watch history | the exact title and episode | daily, through the Android TV box |
 
@@ -155,7 +156,7 @@ Secrets never go in `config.toml`, so it can be shared.
 
 **Settings** in the dashboard scans your network for both (SSDP, DIAL and ADB) and adds them without editing the file.
 
-**Plex:** Settings → Connect Plex. No webhook and no Plex Pass: MiSalaTV asks Plex itself, reading what plays every few seconds and importing what Plex recorded every 5 minutes, from any device on your account. Plex is not captured from the box, to avoid duplicates.
+**Plex:** the Plex app on the box is read like any other app, nothing to set up. If you have your own Plex server, Settings → Connect Plex links it (optional): no webhook and no Plex Pass, MiSalaTV asks Plex itself, reading what plays every few seconds and importing what Plex recorded every 5 minutes, from any device on your account. A viewing on the box stays one viewing: the server's record joins the box's session and gives it the exact IDs.
 
 ## Commands
 

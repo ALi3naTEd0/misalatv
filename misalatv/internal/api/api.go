@@ -260,7 +260,19 @@ func (a *API) nowPlaying(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if a.LiveExtra != nil { // what plays without a recorded session (Plex)
-		out.Sessions = append(out.Sessions, a.LiveExtra(r.Context())...)
+		extra := a.LiveExtra(r.Context())
+		if len(extra) > 0 {
+			// a linked Plex server tells what Plex plays, with exact IDs: the
+			// box's own Plex session is the same viewing
+			kept := out.Sessions[:0]
+			for _, s := range out.Sessions {
+				if s.App.ID != "com.plexapp.android" {
+					kept = append(kept, s)
+				}
+			}
+			out.Sessions = kept
+		}
+		out.Sessions = append(out.Sessions, extra...)
 	}
 	writeJSON(w, out)
 }

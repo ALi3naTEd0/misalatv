@@ -278,10 +278,8 @@ type deviceTracker struct {
 	tr      *engine.Tracker
 }
 
-// notShownOnTV are apps the TV status skips: music, and Plex, which shows
-// from the Plex server with exact IDs instead.
-var notShownOnTV = map[string]bool{"com.plexapp.android": true, "com.spotify.tv.android": true,
-	"com.google.android.youtube.tvmusic": true}
+// notShownOnTV are apps the TV status skips: music.
+var notShownOnTV = map[string]bool{"com.spotify.tv.android": true, "com.google.android.youtube.tvmusic": true}
 
 // presenceLoop updates the Discord status every five seconds: the box
 // first, then Plex on any device.
@@ -319,6 +317,9 @@ func (s *Server) nowPlaying(ctx context.Context, order []deviceTracker, px *plex
 		o, sess := d.tr.Last()
 		if o.App.ID == "" || notShownOnTV[o.App.ID] || (o.State != model.StatePlaying && o.State != model.StatePaused) {
 			continue
+		}
+		if o.App.ID == plexApp && s.plexServerSees(ctx) {
+			continue // the linked server tells it, with exact IDs
 		}
 		n := &presence.Now{App: o.App, State: o.State, Hint: o.Hint, Position: o.Position}
 		if sess != nil {
@@ -413,6 +414,13 @@ func (s *Server) autoIdentify(ctx context.Context, sess *model.Session) error {
 	if len(items) > 0 {
 		return nil
 	}
+	if it := s.plexOnBox(ctx, sess); it != nil {
+		if err := s.Store.Identify(ctx, sess.ID, []model.Item{*it}, s.Config.Sinks, time.Now()); err != nil {
+			return err
+		}
+		s.Log.Info("identified", "session", sess.ID, "title", it.Title, "season", it.Season, "episode", it.Episode, "by", "plex server")
+		return nil
+	}
 	it, how, err := s.Ident.Auto(ctx, sess.UserID, sess)
 	if err != nil {
 		s.Log.Warn("identify", "session", sess.ID, "title", sess.Hint.Title, "err", err)
@@ -501,6 +509,12 @@ func (s *Server) ImportPlex(ctx context.Context, c *plex.Client, days int) (int,
 	}
 	added := 0
 	for _, p := range plays {
+		// watched on the box: that session is the viewing, the play adds its IDs
+		if joined, err := s.Store.AttachPlay(ctx, p, plexApp, s.Config.Sinks, time.Now()); err != nil {
+			return added, err
+		} else if joined {
+			continue
+		}
 		ok, err := s.Store.AddPlay(ctx, p, "plex", "Plex", s.Config.Sinks, time.Now())
 		if err != nil {
 			return added, err
