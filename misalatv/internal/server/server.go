@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"path/filepath"
 	"slices"
 	"sort"
 	"sync"
@@ -762,6 +763,7 @@ type primeState struct {
 	refusals  int           // in a row: the wait grows 10, 20, 30 min
 	confirmed bool          // the profile read is the TV's (you said so, or the only one)
 	kick      chan struct{} // wakes primeLoop (a connect, the Auto button)
+	retried   bool          // took the session again from the browser after this sign-out
 }
 
 // forgetPlayback drops the progress Trakt (or another destination) keeps
@@ -831,7 +833,7 @@ func (s *Server) primeClient() *prime.Client {
 		s.pv.client = &prime.Client{Cookies: prime.SessionCookies(path), SessionPath: path}
 		// The wait after a refusal outlives a restart (connecting again saves
 		// a session without one).
-		s.pv.connected, s.pv.err, s.pv.checked = saved.ConnectedAt, nil, time.Time{}
+		s.pv.connected, s.pv.err, s.pv.checked, s.pv.retried = saved.ConnectedAt, nil, time.Time{}, false
 		s.pv.waitUntil, s.pv.refusals = saved.WaitUntil, saved.Refusals
 		if saved.SignedOutAt.After(saved.ConnectedAt) {
 			s.pv.err = prime.ErrSignedOut // a restart does not ask with it again
@@ -854,6 +856,41 @@ func (s *Server) primeAllowed() bool {
 	s.pv.mu.Lock()
 	defer s.pv.mu.Unlock()
 	return !errors.Is(s.pv.err, prime.ErrSignedOut) && time.Now().After(s.pv.waitUntil)
+}
+
+// primeSignedOut says whether Amazon signed the session out and MiSalaTV
+// has not tried taking it again from its browser yet.
+func (s *Server) primeSignedOut() bool {
+	s.pv.mu.Lock()
+	defer s.pv.mu.Unlock()
+	return errors.Is(s.pv.err, prime.ErrSignedOut) && !s.pv.retried
+}
+
+// reconnectPrime takes the session again from MiSalaTV's browser profile,
+// with no window: what connecting again does when the profile is still
+// signed in, so you do not have to. Tried once per sign-out; when it fails,
+// the dashboard asks you to connect as before.
+func (s *Server) reconnectPrime(ctx context.Context) {
+	s.pv.mu.Lock()
+	s.pv.retried = true
+	s.pv.mu.Unlock()
+	c := &s.primeConn
+	c.mu.Lock()
+	if c.running {
+		c.mu.Unlock()
+		return
+	}
+	c.running = true
+	c.mu.Unlock()
+	defer func() { c.mu.Lock(); c.running = false; c.mu.Unlock() }()
+	rctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+	defer cancel()
+	if err := prime.Reconnect(rctx, filepath.Join(s.DataDir, "prime-browser"), prime.SessionPath(s.DataDir)); err != nil {
+		s.Log.Info("Prime Video: taking the session again from the browser did not work; connect again", "err", err)
+		return
+	}
+	s.Log.Info("Prime Video: session taken again from the browser")
+	s.primeKick()
 }
 
 // primeBlocked says why primeAllowed is false.
@@ -915,6 +952,9 @@ func (s *Server) primeLoop(ctx context.Context) {
 				s.Log.Info("Prime Video not read", "why", why)
 			}
 			idle = why
+		}
+		if c != nil && s.primeSignedOut() {
+			s.reconnectPrime(ctx) // once per sign-out, without a window
 		}
 		if why == "" {
 			n, asked, err := s.IdentifyPrime(ctx, c)

@@ -19,6 +19,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -188,6 +189,21 @@ func Connect(ctx context.Context, profileDir, sessionPath string, pick bool, sta
 }
 
 var errNotSignedIn = errors.New("prime: not signed in")
+
+// Reconnect takes the session again from MiSalaTV's browser profile without
+// opening a window, as Connect does first: after Amazon signed out the
+// session MiSalaTV kept, the profile's own often still works. It fails when
+// the profile is signed out too; then only Connect (a window) helps.
+func Reconnect(ctx context.Context, profileDir, sessionPath string) error {
+	bin, err := chromium.Find()
+	if err != nil {
+		return err
+	}
+	if _, err := os.Stat(profileDir); err != nil {
+		return err
+	}
+	return takeSession(ctx, bin, profileDir, sessionPath, false)
+}
 
 // handBack gives the window's profile the session MiSalaTV kept, when it
 // is newer than the profile's own: every read since connecting renewed
@@ -679,11 +695,30 @@ func (c *Client) keepSession() {
 	if err != nil {
 		return
 	}
+	// What the jar now sends to the site wins over the raw list of what was
+	// set: one answer can renew a token on the site's domain and delete the
+	// same name on the host alone, and saving that delete lost the renewal
+	// (the session worked until a restart, then Amazon signed it out).
+	live := map[string][]string{}
+	if c.jar != nil {
+		if u, err := url.Parse(c.base()); err == nil {
+			for _, k := range c.jar.Cookies(u) {
+				live[k.Name] = append(live[k.Name], k.Value)
+			}
+		}
+	}
 	for name, v := range c.fresh {
 		s.Cookies[name] = v
 	}
 	for name := range c.gone {
-		delete(s.Cookies, name)
+		vs, ok := live[name]
+		if !ok {
+			delete(s.Cookies, name)
+			continue
+		}
+		if f, set := c.fresh[name]; !set || !slices.Contains(vs, f) {
+			s.Cookies[name] = vs[len(vs)-1]
+		}
 	}
 	if !signedInCookies(s.Cookies) {
 		return // Amazon took the sign-in away: keep what there was, to show it

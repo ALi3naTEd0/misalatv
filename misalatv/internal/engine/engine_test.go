@@ -232,21 +232,27 @@ func TestStopTimeout(t *testing.T) {
 	}
 }
 
-// Prime publishes "PrimeVideo" for everything: stopping one title (the
-// player gone) and starting another is two sessions, not one.
-func TestAppNameMediaSplitsAfterThePlayerGoes(t *testing.T) {
+// Prime publishes no title (only "PrimeVideo", dropped by the source):
+// stopping one title (the player gone) and starting another is two
+// sessions, not one.
+func TestNoTitleSplitsAfterThePlayerGoes(t *testing.T) {
 	r := newRig(t, true)
 	const prime = "Prime Video"
-	r.play(0, 900, prime, media("PrimeVideo"))
-	r.at(905, model.StateIdle, prime) // stopped: no metadata
-	r.play(925, 1500, prime, media("PrimeVideo"))
+	r.play(0, 900, prime)
+	r.at(905, model.StateIdle, prime) // stopped: the player is gone
+	r.play(925, 1500, prime)
 	if ss := r.wantSessions(2); ss[0].Open || !ss[1].Open {
 		t.Errorf("sessions %+v", ss)
 	}
 	// a pause keeps the player: still one viewing
-	r.at(1505, model.StatePaused, prime, media("PrimeVideo"))
-	r.play(1510, 1800, prime, media("PrimeVideo"))
+	r.at(1505, model.StatePaused, prime)
+	r.play(1510, 1800, prime)
 	r.wantSessions(2)
+	// an app that names its titles splits on the title, as before
+	r.play(1805, 2100, netflix, media("Dark"))
+	r.at(2105, model.StateIdle, netflix)
+	r.play(2110, 2400, netflix, media("Dark"))
+	r.wantSessions(3)
 }
 
 func TestWebOSMediaChangeSplitsOnlyAfterMenu(t *testing.T) {
