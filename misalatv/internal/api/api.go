@@ -40,6 +40,8 @@ type API struct {
 	// LiveExtra adds what plays without a recorded session (Plex) to
 	// /api/v1/now; nil = none.
 	LiveExtra func(ctx context.Context) []Session
+	// PlexLinked says whether a Plex server is linked now (nil: always).
+	PlexLinked func() bool
 	// AutoIdentify runs automatic identification for one session now (the
 	// Auto button); nil = not offered.
 	AutoIdentify func(ctx context.Context, sessionID int64) (AutoResult, error)
@@ -232,6 +234,11 @@ func (a *API) status(w http.ResponseWriter, r *http.Request) {
 		tests[d.ID] = d // the same loop for both profiles
 	}
 	for _, d := range tests {
+		// LG webOS and Roku are no longer read, and a Plex server you
+		// unlinked is gone: their sessions stay in the history, unlisted here
+		if d.Kind == "webos" || d.Kind == "roku" || (d.Kind == "plex" && a.PlexLinked != nil && !a.PlexLinked()) {
+			continue
+		}
 		_, mine := devs[d.ID]
 		dv := Device{ID: d.ID, Kind: d.Kind, Name: d.Name, Test: !mine}
 		if x, ok := states[d.ID]; ok {

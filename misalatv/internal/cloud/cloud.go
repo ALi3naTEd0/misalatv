@@ -216,6 +216,11 @@ func (l *Link) poll(ctx context.Context, secret string) {
 		}
 		switch r.State {
 		case "linked":
+			// the code is spent: drop it before anything else can read the
+			// state (unlinked right after, it must say off, not the old code)
+			l.mu.Lock()
+			l.waiting = nil
+			l.mu.Unlock()
 			bg := context.Background()
 			if err := l.Settings.Set(bg, keyConnector, r.Connector); err != nil {
 				l.log().Warn("misala.tv link not saved", "err", err)

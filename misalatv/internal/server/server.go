@@ -1112,6 +1112,11 @@ func (s *Server) serveHTTP(ctx context.Context, wg *sync.WaitGroup, addr string)
 		StartSignIn: s.StartSignIn, SignInStatus: s.SignInStatus, SignOut: s.SignOut}
 	a.Setup = api.SetupHooks{Needed: s.SetupNeeded, State: s.SetupState, Apply: s.ApplySetup}
 	a.LiveExtra = s.PlexSessions
+	a.PlexLinked = func() bool {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		return s.plex != nil
+	}
 	a.AutoIdentify = s.AutoIdentifySession
 	a.ProfileRead = s.profileRead
 	listSinks, _ := deliver.Sinks(s.Config)

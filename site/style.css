@@ -205,6 +205,10 @@ h1 { font-size: clamp(42px, 6vw, 72px); font-weight: 700; }
 .flow-svg text { fill: var(--text-2); font-size: 14px; font-weight: 600; }
 .flow-svg .wm { font-weight: 800; letter-spacing: -.01em; }
 .flow-svg .dev text { fill: var(--text); }
+/* optional: a Plex server you link, read directly */
+.flow-svg .dev.opt rect { stroke-dasharray: 5 4; fill: transparent; }
+.flow-svg .dev.opt text { fill: var(--muted, #9aa0aa); }
+.flow-svg .wire.opt { stroke-dasharray: 5 5; }
 .flow-svg .out.mine text { fill: #cdeae5; }
 .flow-svg .hub rect { fill: #0f1a19; stroke: rgba(45,212,191,.55); stroke-width: 1.5; filter: drop-shadow(0 0 28px rgba(45,212,191,.28)); }
 .flow-svg .hub-t { fill: var(--text); font-family: var(--display); font-weight: 700; }
