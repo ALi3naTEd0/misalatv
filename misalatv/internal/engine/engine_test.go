@@ -232,6 +232,23 @@ func TestStopTimeout(t *testing.T) {
 	}
 }
 
+// Prime publishes "PrimeVideo" for everything: stopping one title (the
+// player gone) and starting another is two sessions, not one.
+func TestAppNameMediaSplitsAfterThePlayerGoes(t *testing.T) {
+	r := newRig(t, true)
+	const prime = "Prime Video"
+	r.play(0, 900, prime, media("PrimeVideo"))
+	r.at(905, model.StateIdle, prime) // stopped: no metadata
+	r.play(925, 1500, prime, media("PrimeVideo"))
+	if ss := r.wantSessions(2); ss[0].Open || !ss[1].Open {
+		t.Errorf("sessions %+v", ss)
+	}
+	// a pause keeps the player: still one viewing
+	r.at(1505, model.StatePaused, prime, media("PrimeVideo"))
+	r.play(1510, 1800, prime, media("PrimeVideo"))
+	r.wantSessions(2)
+}
+
 func TestWebOSMediaChangeSplitsOnlyAfterMenu(t *testing.T) {
 	r := newRig(t, false)
 	r.play(0, 300, netflix, media("ep1"))

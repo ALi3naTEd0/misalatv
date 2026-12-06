@@ -12,6 +12,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"strings"
 	"sync"
 	"time"
 
@@ -242,6 +243,16 @@ func (t *Tracker) observe(ctx context.Context, o model.Observation) (*model.Sess
 	// New content in the same app. Only after going back to the menu, unless
 	// the media id is a title: credits, ads and autoplay change webOS's id
 	// without being new content (autoplay has its own split, "next episode").
+	// An app that publishes its own name instead of a title (Prime: always
+	// "PrimeVideo") shows new content only by taking its player down: after
+	// that, playing again is a new viewing (LuLaRich, then The Odyssey, read
+	// as one session).
+	if sess != nil && playing && t.leftPlayer && o.MediaID != "" && o.MediaID == sess.MediaID && namesApp(o.MediaID, o.App.Name) {
+		if err := t.close(ctx, sess, "new content"); err != nil {
+			return nil, err
+		}
+		sess = nil
+	}
 	if sess != nil && o.MediaID != "" && o.MediaID != sess.MediaID {
 		if sess.MediaID != "" && (t.leftPlayer || t.dev.TitleMediaIDs) {
 			if err := t.close(ctx, sess, "new content"); err != nil {
@@ -262,7 +273,7 @@ func (t *Tracker) observe(ctx context.Context, o model.Observation) (*model.Sess
 		if !playing {
 			return nil, nil
 		}
-		if t.dev.TitleMediaIDs && o.MediaID != "" {
+		if t.dev.TitleMediaIDs && o.MediaID != "" && !namesApp(o.MediaID, o.App.Name) { // an app's name is no title to pick up again
 			if sess, err = t.st.ReopenRecent(ctx, t.dev.ID, o.App.ID, o.MediaID, t.cfg.ReopenWithin, now); err != nil {
 				return nil, err
 			}
@@ -390,4 +401,11 @@ func (t *Tracker) autoplay(ctx context.Context, sess *model.Session, prev, pos t
 	}
 	t.emit(Event{Kind: AutoNext, Session: ns.ID, Reason: fmt.Sprintf("S%dE%d", next.Season, next.Episode)})
 	return ns
+}
+
+// namesApp says whether a media id is only the app's name ("PrimeVideo" for
+// Prime Video), not a title.
+func namesApp(mediaID, app string) bool {
+	norm := func(x string) string { return strings.ToLower(strings.ReplaceAll(x, " ", "")) }
+	return app != "" && norm(mediaID) == norm(app)
 }
