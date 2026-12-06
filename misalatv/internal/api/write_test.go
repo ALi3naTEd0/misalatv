@@ -246,3 +246,25 @@ func TestNowIncludesLivePlex(t *testing.T) {
 		t.Fatalf("%d %s", rec.Code, body)
 	}
 }
+
+// Correcting a session takes the wrong title's progress back out of the
+// destinations; confirming the same title leaves it.
+func TestCorrectionForgetsTheWrongTitlesProgress(t *testing.T) {
+	a, _, _ := rig(t)
+	var forgot []model.Item
+	a.ForgetPlayback = func(items []model.Item) { forgot = append(forgot, items...) }
+	do(a, "POST", "/api/v1/sessions/1/identify", `{"kind":"movie","tmdb":603}`)
+	if len(forgot) != 0 {
+		t.Fatalf("a first identification forgot %+v", forgot)
+	}
+	do(a, "POST", "/api/v1/sessions/1/identify", `{"kind":"movie","tmdb":603}`)
+	if len(forgot) != 0 {
+		t.Fatalf("the same title again forgot %+v", forgot)
+	}
+	if rec := do(a, "POST", "/api/v1/sessions/1/identify", `{"kind":"tv","tmdb":277831,"season":1,"episodes":[4]}`); rec.Code != 200 {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	if len(forgot) != 1 || forgot[0].TMDB != 603 {
+		t.Errorf("forgot %+v, want the film", forgot)
+	}
+}

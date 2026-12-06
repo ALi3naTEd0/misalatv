@@ -210,9 +210,15 @@ func (a *API) identifySession(w http.ResponseWriter, r *http.Request) {
 			items = append(items, it)
 		}
 	}
+	before, _ := a.Store.Items(ctx, sess.ID)
 	if err := a.Store.Identify(ctx, sess.ID, items, a.Sinks, a.now()); err != nil {
 		a.fail(w, err)
 		return
+	}
+	// A correction: the wrong title may have sent "watching now" progress
+	// (a live session matched to the wrong title); take it back out.
+	if gone := replacedItems(before, items); len(gone) > 0 && a.ForgetPlayback != nil {
+		a.ForgetPlayback(gone)
 	}
 	if req.Remember {
 		match := sess.Hint.Title
@@ -228,6 +234,24 @@ func (a *API) identifySession(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	a.writeOne(w, r, sess.ID)
+}
+
+// replacedItems are the items of before that after does not keep (a
+// different movie or episode).
+func replacedItems(before, after []model.Item) []model.Item {
+	var gone []model.Item
+	for _, b := range before {
+		kept := false
+		for _, n := range after {
+			if b.Identity.SameTitle(n.Identity) {
+				kept = true
+			}
+		}
+		if !kept {
+			gone = append(gone, b)
+		}
+	}
+	return gone
 }
 
 func (a *API) identifyError(w http.ResponseWriter, err error) {
