@@ -4,6 +4,29 @@ import { titleOf } from './format'
 
 export function identify(s: Session) { app.identifying = s }
 
+/** Sessions the Auto button is working on, so it shows a spinner. */
+export const autoBusy = $state<Record<number, boolean>>({})
+
+/**
+ * Run automatic identification for this session now: Netflix's activity,
+ * Prime Video's history (as soon as Amazon's pacing allows) or TMDB with
+ * what the app published. Says why when it cannot.
+ */
+export async function autoIdentify(s: Session) {
+  if (!s.id || autoBusy[s.id]) return
+  autoBusy[s.id] = true
+  try {
+    const r = await api.autoIdentify(s.id)
+    if (r.session) replaceSession(r.session)
+    if (r.identified) toast(`Identified: ${titleOf(r.session ?? s)}`)
+    else toast(r.message || 'Not identified: pick it by hand')
+  } catch (e) {
+    toast(`Could not ask: ${(e as Error).message}`)
+  } finally {
+    delete autoBusy[s.id]
+  }
+}
+
 export async function setHidden(s: Session, hidden: boolean) {
   try {
     replaceSession(await api.setHidden(s.id, hidden))

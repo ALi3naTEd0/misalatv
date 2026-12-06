@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import { api, type ForYou as Pick, type ListItem, type Insights, type News as Fresh, type UpNext as Next } from './api'
-  import { confirmGuess, identify, notMine, setHidden } from './actions'
+  import { autoBusy, autoIdentify, confirmGuess, identify, notMine, setHidden } from './actions.svelte'
   import { clock } from './clock.svelte'
   import { serviceColor } from './colors'
   import { hrs, minutes, reviewLine, time, titleOf } from './format'
@@ -89,6 +89,7 @@
                   <button class="no" onclick={() => identify(s)}>It was me</button>
                 {:else}
                   <button class="yes" onclick={() => identify(s)}>{s.items.length ? 'Change' : 'Identify'}</button>
+                  {#if !s.items.length}<button class="no" title="Look it up again now: Netflix activity, Prime Video history or TMDB" disabled={autoBusy[s.id]} onclick={() => autoIdentify(s)}>{autoBusy[s.id] ? 'Asking…' : 'Auto'}</button>{/if}
                 {/if}
                 {#if !s.items.some(i => i.guessed) && !s.not_in_profile}<button class="no" onclick={() => setHidden(s, true)}>Hide</button>{/if}
               </div>

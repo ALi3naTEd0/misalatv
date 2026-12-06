@@ -3,7 +3,7 @@
   import { api, type Episode, type Result, type Session, type Show } from './api'
   import { current, minutes, sinkName, time } from './format'
   import { app, loadHistory, loadNow, replaceSession, toast } from './store.svelte'
-  import { setHidden } from './actions'
+  import { setHidden } from './actions.svelte'
 
   let { session }: { session: Session } = $props()
 

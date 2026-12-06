@@ -380,6 +380,7 @@ func (s *Server) ConnectPrime(pick bool) error {
 			return
 		}
 		c.message = "Connected"
+		s.primeKick() // read the history as soon as pacing allows
 	}()
 	return nil
 }

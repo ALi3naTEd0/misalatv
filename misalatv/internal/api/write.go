@@ -277,6 +277,42 @@ func (a *API) hideSession(w http.ResponseWriter, r *http.Request) {
 }
 
 // sessionFor loads the {id} session of the local user, or answers 404.
+// AutoResult is what the Auto button found: identified, waiting for a
+// read that comes later (Prime Video's pacing), or why not.
+type AutoResult struct {
+	Identified bool     `json:"identified"`
+	Pending    bool     `json:"pending,omitempty"`
+	Message    string   `json:"message,omitempty"`
+	Session    *Session `json:"session,omitempty"`
+}
+
+func (a *API) autoIdentify(w http.ResponseWriter, r *http.Request) {
+	if a.AutoIdentify == nil {
+		http.NotFound(w, r)
+		return
+	}
+	sess, ok := a.sessionFor(w, r)
+	if !ok {
+		return
+	}
+	res, err := a.AutoIdentify(r.Context(), sess.ID)
+	if err != nil {
+		a.fail(w, err)
+		return
+	}
+	if res.Identified {
+		fresh, err := a.Store.Session(r.Context(), sess.ID)
+		if err == nil {
+			if devs, err2 := a.knownDevices(r.Context()); err2 == nil {
+				if v, err3 := a.view(r.Context(), fresh, devs); err3 == nil {
+					res.Session = &v
+				}
+			}
+		}
+	}
+	writeJSON(w, res)
+}
+
 func (a *API) sessionFor(w http.ResponseWriter, r *http.Request) (*model.Session, bool) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil {

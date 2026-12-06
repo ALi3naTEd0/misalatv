@@ -251,6 +251,7 @@ export interface Result { kind: 'movie' | 'tv'; tmdb: number; title: string; ori
 export interface Show { tmdb: number; title: string; year?: number; poster?: string; seasons: { number: number; episodes: number }[] }
 export interface Episode { number: number; name?: string; runtime_min?: number; air_date?: string; watched?: boolean }
 
+export interface AutoResult { identified: boolean; pending?: boolean; message?: string; session?: Session }
 export interface IdentifyRequest { kind: 'movie' | 'tv'; tmdb: number; season?: number; episodes?: number[]; remember?: boolean }
 
 export interface RatingView { rating: number; source?: string }
@@ -303,6 +304,7 @@ export const api = {
   show: (tmdb: number) => get<Show>(`/api/v1/shows/${tmdb}`),
   season: (tmdb: number, n: number) => get<Episode[]>(`/api/v1/shows/${tmdb}/seasons/${n}`),
   identify: (id: number, req: IdentifyRequest) => call<Session>('POST', `/api/v1/sessions/${id}/identify`, req),
+  autoIdentify: (id: number) => call<AutoResult>('POST', `/api/v1/sessions/${id}/auto`),
   setHidden: (id: number, hidden: boolean, notMine = false) => call<Session>('POST', `/api/v1/sessions/${id}/hidden`, { hidden, not_mine: notMine }),
   setPrice: (key: string, price: number, currency: string, period: string) =>
     call<Services>('PUT', `/api/v1/services/${encodeURIComponent(key)}`, { price, currency, period }),

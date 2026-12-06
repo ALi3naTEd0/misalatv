@@ -837,3 +837,21 @@ func ms(v any) time.Time {
 	}
 	return time.Time{}
 }
+
+// NextRead is the earliest time HistoryPaced will ask Amazon again: MinGap
+// after the last read by this client or by a connect (saved LastRead).
+func (c *Client) NextRead() time.Time {
+	c.mu.Lock()
+	last := c.lastAt
+	if c.last == nil {
+		last = time.Time{}
+	}
+	c.mu.Unlock()
+	if sv, err := LoadSaved(c.SessionPath); c.SessionPath != "" && err == nil && sv.LastRead.After(last) {
+		last = sv.LastRead
+	}
+	if last.IsZero() {
+		return time.Time{}
+	}
+	return last.Add(MinGap)
+}

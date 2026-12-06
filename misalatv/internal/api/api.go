@@ -40,6 +40,9 @@ type API struct {
 	// LiveExtra adds what plays without a recorded session (Plex) to
 	// /api/v1/now; nil = none.
 	LiveExtra func(ctx context.Context) []Session
+	// AutoIdentify runs automatic identification for one session now (the
+	// Auto button); nil = not offered.
+	AutoIdentify func(ctx context.Context, sessionID int64) (AutoResult, error)
 	// Paused says whether a recorded session's device is paused right now,
 	// so the dashboard stops its clock.
 	Paused func(sessionID int64) bool
@@ -99,6 +102,7 @@ func (a *API) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/history", a.history)
 	mux.HandleFunc("GET /api/v1/sessions/{id}", a.session)
 	mux.HandleFunc("POST /api/v1/sessions/{id}/identify", a.identifySession)
+	mux.HandleFunc("POST /api/v1/sessions/{id}/auto", a.autoIdentify)
 	mux.HandleFunc("POST /api/v1/sessions/{id}/hidden", a.hideSession)
 	mux.HandleFunc("GET /api/v1/search", a.search)
 	mux.HandleFunc("GET /api/v1/shows/{tmdb}", a.show)

@@ -59,6 +59,7 @@ type Server struct {
 	nfTried   map[int64]int   // closed Netflix sessions already looked up by bookmark
 	nf        *netflix.Client // the Netflix connection, when Netflix is on
 	nfRead    time.Time       // when the Netflix viewing activity was last read
+	nfRun     sync.Mutex      // held while IdentifyNetflix runs
 	trackers  []deviceTracker // one per TV or box, guarded by mu
 	runCtx    context.Context
 	wg        *sync.WaitGroup
@@ -599,6 +600,8 @@ func (s *Server) netflixLoop(ctx context.Context, c *netflix.Client) {
 // IdentifyNetflix matches unidentified Netflix sessions of the last week
 // with the viewing activity and identifies the ones it is sure about.
 func (s *Server) IdentifyNetflix(ctx context.Context, c *netflix.Client) (int, error) {
+	s.nfRun.Lock() // the loop and the Auto button never read at once
+	defer s.nfRun.Unlock()
 	pending, err := s.Store.Unidentified(ctx, netflix.Apps, time.Now().AddDate(0, 0, -7))
 	if err != nil {
 		return 0, err
@@ -751,9 +754,10 @@ type primeState struct {
 	active    string
 	profiles  []string
 	err       error
-	waitUntil time.Time // Amazon refused: no requests before this
-	refusals  int       // in a row: the wait grows 10, 20, 30 min
-	confirmed bool      // the profile read is the TV's (you said so, or the only one)
+	waitUntil time.Time     // Amazon refused: no requests before this
+	refusals  int           // in a row: the wait grows 10, 20, 30 min
+	confirmed bool          // the profile read is the TV's (you said so, or the only one)
+	kick      chan struct{} // wakes primeLoop (a connect, the Auto button)
 }
 
 // forgetPlayback drops the progress Trakt (or another destination) keeps
@@ -892,6 +896,7 @@ func (s *Server) primeNote(err error) {
 // refused or signed the session out.
 func (s *Server) primeLoop(ctx context.Context) {
 	idle := "" // why Prime Video was not read, logged when it changes
+	kick := s.primeKicks()
 	for {
 		why := ""
 		c := s.primeClient()
@@ -922,6 +927,18 @@ func (s *Server) primeLoop(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-time.After(2 * time.Minute):
+		case <-kick:
+			// asked now (a connect, the Auto button): still never sooner
+			// than MinGap after the last read
+			if c := s.primeClient(); c != nil {
+				if d := time.Until(c.NextRead()); d > 0 {
+					select {
+					case <-ctx.Done():
+						return
+					case <-time.After(d + time.Second):
+					}
+				}
+			}
 		}
 	}
 }
@@ -1091,6 +1108,7 @@ func (s *Server) serveHTTP(ctx context.Context, wg *sync.WaitGroup, addr string)
 		StartSignIn: s.StartSignIn, SignInStatus: s.SignInStatus, SignOut: s.SignOut}
 	a.Setup = api.SetupHooks{Needed: s.SetupNeeded, State: s.SetupState, Apply: s.ApplySetup}
 	a.LiveExtra = s.PlexSessions
+	a.AutoIdentify = s.AutoIdentifySession
 	a.ProfileRead = s.profileRead
 	listSinks, _ := deliver.Sinks(s.Config)
 	a.Lists = func() []sink.Lister {
