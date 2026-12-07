@@ -104,7 +104,15 @@ h1 { font-size: clamp(42px, 6vw, 72px); font-weight: 700; }
 .works { padding-top: 8px; padding-bottom: 40px; text-align: center; }
 .works p { margin: 0 0 14px; font-size: 12px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
 .works ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-.works li { padding: 8px 14px; border-radius: 99px; border: 1px solid var(--line); color: var(--text-2); font-size: 14px; background: var(--panel-2); }
+.works li { display: inline-flex; align-items: center; gap: 7px; padding: 8px 14px; border-radius: 99px; border: 1px solid var(--line); color: var(--text-2); font-size: 14px; background: var(--panel-2); }
+.works .ic { width: 16px; height: 16px; flex: none; }
+.wrow-w { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 0 auto 16px; max-width: 980px; }
+.wrow-w .wh { font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); opacity: .8; }
+.works .wnote { margin: 4px auto 0; max-width: 640px; font-size: 12.5px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--muted); }
+.osh { display: flex; align-items: center; gap: 12px; }
+.osi { width: 30px; height: 30px; flex: none; }
+.minis { display: flex; justify-content: center; gap: 8px; margin-top: 2px; }
+.minis .mini { width: 18px; height: 18px; opacity: .85; }
 
 /* features */
 .features { display: flex; flex-direction: column; gap: 110px; padding-top: 80px; padding-bottom: 100px; }
