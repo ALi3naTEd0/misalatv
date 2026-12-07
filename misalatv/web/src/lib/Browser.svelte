@@ -7,7 +7,7 @@
 
   let browser = $state('') // the extension's browser, once it says hello
   let looked = $state(false)
-  let state = $state<'idle' | 'linking' | 'linked' | 'error'>('idle')
+  let phase = $state<'idle' | 'linking' | 'linked' | 'error'>('idle')
   let error = $state('')
 
   onMount(() => {
@@ -17,8 +17,8 @@
     }
     const linked = (e: MessageEvent) => {
       if (e.source !== window) return
-      if (e.data?.type === 'misalatv:linked') state = 'linked'
-      if (e.data?.type === 'misalatv:failed') { state = 'error'; error = String(e.data.error || 'The extension could not keep the link') }
+      if (e.data?.type === 'misalatv:linked') phase = 'linked'
+      if (e.data?.type === 'misalatv:failed') { phase = 'error'; error = String(e.data.error || 'The extension could not keep the link') }
     }
     addEventListener('message', hello)
     addEventListener('message', linked)
@@ -28,13 +28,13 @@
   })
 
   async function link() {
-    state = 'linking'; error = ''
+    phase = 'linking'; error = ''
     try {
       const { token } = await api.linkBrowser(browser)
       postMessage({ type: 'misalatv:token', token }, location.origin)
-      setTimeout(() => { if (state === 'linking') { state = 'error'; error = 'The extension did not answer. Reload this page and try again.' } }, 3000)
+      setTimeout(() => { if (phase === 'linking') { phase = 'error'; error = 'The extension did not answer. Reload this page and try again.' } }, 3000)
     } catch (e) {
-      state = 'error'; error = e instanceof Error ? e.message : String(e)
+      phase = 'error'; error = e instanceof Error ? e.message : String(e)
     }
   }
 </script>
@@ -46,14 +46,14 @@
 
   <section class="card">
     {#if browser}
-      {#if state === 'linked'}
+      {#if phase === 'linked'}
         <h2>{browser} is linked</h2>
         <p>Play something on a streaming site: it shows up in Now playing within seconds. {browser} is listed under Settings → Your devices, where test mode works as for a TV.</p>
       {:else}
         <h2>Link {browser}</h2>
         <p>The extension is installed. Link it to this MiSalaTV to start.</p>
-        <button class="primary" onclick={link} disabled={state === 'linking'}>{state === 'linking' ? 'Linking…' : `Link ${browser}`}</button>
-        {#if state === 'error'}<p class="err" role="alert">{error}</p>{/if}
+        <button class="primary" onclick={link} disabled={phase === 'linking'}>{phase === 'linking' ? 'Linking…' : `Link ${browser}`}</button>
+        {#if phase === 'error'}<p class="err" role="alert">{error}</p>{/if}
       {/if}
     {:else if looked}
       <h2>Install the extension</h2>
