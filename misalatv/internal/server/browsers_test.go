@@ -48,12 +48,16 @@ func TestBrowserExtension(t *testing.T) {
 	if w := do(browserEventsPath, "chrome-extension://abcdef", "nope", ev); w.Code != http.StatusUnauthorized {
 		t.Fatalf("bad token: %d", w.Code)
 	}
-	if w := do(browserEventsPath, "chrome-extension://abcdef", tok, ev); w.Code != http.StatusOK {
-		t.Fatalf("report: %d %s", w.Code, w.Body)
-	}
+	// The new browser's source may not be listening yet (slow on Windows),
+	// so the report is sent again, as the extension does every few seconds.
 	tr := s.deviceTrackers()[0].tr
-	deadline := time.Now().Add(3 * time.Second)
-	for {
+	deadline := time.Now().Add(10 * time.Second)
+	for i := 0; ; i++ {
+		if i%20 == 0 {
+			if w := do(browserEventsPath, "chrome-extension://abcdef", tok, ev); w.Code != http.StatusOK {
+				t.Fatalf("report: %d %s", w.Code, w.Body)
+			}
+		}
 		if o, _ := tr.Last(); o.App.ID == "web.youtube" && o.Hint.Title == "A video" {
 			break
 		}
