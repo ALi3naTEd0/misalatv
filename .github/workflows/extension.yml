@@ -77,7 +77,8 @@ jobs:
 
           Then the extension's button → Link to MiSalaTV → Link.
           EOF
-          files=$(ls extension/dist/*.zip extension/dist/*.xpi 2>/dev/null)
-          gh release create "extension-v$ver" $files \
+          shopt -s nullglob
+          files=(extension/dist/*.zip extension/dist/*.xpi)
+          gh release create "extension-v$ver" "${files[@]}" \
             --repo "$GITHUB_REPOSITORY" --title "MiSalaTV browser extension $ver" \
             --notes-file notes.md --latest=false
