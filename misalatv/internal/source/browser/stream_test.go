@@ -1,0 +1,54 @@
+package browser
+
+import (
+	"testing"
+	"time"
+)
+
+func TestStreamTypes(t *testing.T) {
+	video := []struct{ typ, name, hdr string }{
+		{`video/mp4; codecs="avc1.640028"`, "H.264", "SDR"},
+		{`video/mp4; codecs="hev1.2.6.L150.90"`, "HEVC", ""}, // 10-bit: HDR10 or not, unsaid
+		{`video/mp4; codecs="hvc1.1.6.L93.90"`, "HEVC", "SDR"},
+		{`video/mp4; codecs="dvh1.05.06"`, "Dolby Vision", "DV"},
+		{`video/webm; codecs="vp09.02.51.10.01.09.16.09.00"`, "VP9", "HDR10"},
+		{`video/webm; codecs="vp09.00.51.08.01.01.01.01.00"`, "VP9", "SDR"},
+		{`video/webm; codecs="vp9"`, "VP9", "SDR"},
+		{`video/mp4; codecs="av01.0.12M.10.0.110.09.18.09.0"`, "AV1", "HLG"},
+		{`video/mp4; codecs="av01.0.08M.08"`, "AV1", "SDR"},
+		{`video/mp4;codecs=avc1.4d401f,mp4a.40.2`, "H.264", "SDR"},
+		{`video/mp4`, "", ""},
+		{`text/plain; codecs="x"`, "", ""},
+	}
+	for _, c := range video {
+		if n, h := videoCodec(c.typ); n != c.name || h != c.hdr {
+			t.Errorf("%s: %q %q, want %q %q", c.typ, n, h, c.name, c.hdr)
+		}
+	}
+	audio := map[string]string{
+		`audio/mp4; codecs="ec-3"`:      "Dolby Digital+",
+		`audio/mp4; codecs="mp4a.40.2"`: "AAC",
+		`audio/webm; codecs="opus"`:     "Opus",
+		`audio/mp4; codecs="ac-3"`:      "Dolby Digital",
+		`audio/mp4`:                     "",
+	}
+	for typ, want := range audio {
+		if got := audioCodec(typ); got != want {
+			t.Errorf("%s: %q, want %q", typ, got, want)
+		}
+	}
+}
+
+func TestObservationWithStream(t *testing.T) {
+	e := Event{State: "playing", Site: "netflix", Title: "X", Duration: 600, Position: 1,
+		Width: 1280, Height: 720,
+		VideoType: `video/mp4; codecs="vp09.00.31.08"`, AudioType: `audio/mp4; codecs="mp4a.40.2"`}
+	o, _ := e.Observation(1, time.Now())
+	if v := o.Video; v == nil || v.Codec != "VP9" || v.HDR != "SDR" || v.Audio != "AAC" || v.Width != 1280 {
+		t.Fatalf("%+v", o.Video)
+	}
+	e.Width, e.Height, e.VideoType, e.AudioType = 0, 0, "", ""
+	if o, _ := e.Observation(1, time.Now()); o.Video != nil {
+		t.Fatalf("nothing known: %+v", o.Video)
+	}
+}

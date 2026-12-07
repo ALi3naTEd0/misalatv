@@ -137,6 +137,8 @@
     if (v && !v.ended && v.currentTime > 0) state = v.paused ? 'paused' : 'playing'
     let md = null // what the page publishes, copied over by page.js
     try { md = JSON.parse(document.documentElement.dataset.misalatvMedia || 'null') } catch {}
+    let stream = {} // the stream's declared types, noted by page.js
+    try { stream = JSON.parse(document.documentElement.dataset.misalatvStream || '{}') || {} } catch {}
     const id = mediaId()
     const fromPage = pageTitle(id)
     const ev = {
@@ -151,6 +153,8 @@
       ad: isAd(),
       width: v ? v.videoWidth : 0,
       height: v ? v.videoHeight : 0,
+      video_type: stream.video || '',
+      audio_type: stream.audio || '',
     }
     try {
       chrome.runtime.sendMessage({ type: 'report', ev }).catch(() => {})

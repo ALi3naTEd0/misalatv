@@ -32,6 +32,10 @@ type Event struct {
 	Ad       bool    `json:"ad"`
 	Width    int     `json:"width"` // the video as it is decoded
 	Height   int     `json:"height"`
+	// the stream's types as the page declares them to the browser:
+	// 'video/mp4; codecs="hvc1.2.4.L150"'
+	VideoType string `json:"video_type"`
+	AudioType string `json:"audio_type"`
 }
 
 // Sites are the streaming sites the extension reads, by the key it sends,
@@ -97,8 +101,13 @@ func (e Event) Observation(deviceID int64, at time.Time) (model.Observation, boo
 		o.Position = &p
 	}
 	o.Ad = e.Ad
+	v := model.Video{Audio: audioCodec(e.AudioType)}
+	v.Codec, v.HDR = videoCodec(e.VideoType)
 	if e.Width > 0 && e.Height > 0 {
-		o.Video = &model.Video{Width: e.Width, Height: e.Height}
+		v.Width, v.Height = e.Width, e.Height
+	}
+	if v != (model.Video{}) {
+		o.Video = &v
 	}
 	return o, true
 }
