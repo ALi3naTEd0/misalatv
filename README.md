@@ -4,7 +4,7 @@
 
 # MiSalaTV
 
-**Everything you watch on TV, logged by itself.**<br>
+**All your streaming, on the TV or in the browser, in one place.**<br>
 Your history stays at home. Trakt and Simkl get it by ID. Your phone opens it from anywhere.
 
 [![Release](https://img.shields.io/github/v/release/ALi3naTEd0/misalatv?include_prereleases&label=beta&color=2dd4bf)](https://github.com/ALi3naTEd0/misalatv/releases)
