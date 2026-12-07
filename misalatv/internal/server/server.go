@@ -323,8 +323,11 @@ func filterKind(ts []deviceTracker, kinds ...string) []deviceTracker {
 	return out
 }
 
-// nowPlaying is what the Discord status shows, or nil.
+// nowPlaying is what the Discord status shows, or nil: what plays on any
+// device or on Plex before anything paused (a browser tab left paused
+// does not hide the TV), and a pause only while its session is open.
 func (s *Server) nowPlaying(ctx context.Context, order []deviceTracker, px *plex.Client) *presence.Now {
+	var paused *presence.Now
 	for _, d := range order {
 		o, sess := d.tr.Last()
 		if o.App.ID == "" || notShownOnTV[o.App.ID] || (o.State != model.StatePlaying && o.State != model.StatePaused) {
@@ -333,6 +336,9 @@ func (s *Server) nowPlaying(ctx context.Context, order []deviceTracker, px *plex
 		if o.App.ID == plexApp && s.plexServerSees(ctx) {
 			continue // the linked server tells it, with exact IDs
 		}
+		if o.State == model.StatePaused && (sess == nil || paused != nil) {
+			continue // a pause whose session closed, or not the first one
+		}
 		n := &presence.Now{App: o.App, State: o.State, Hint: o.Hint, Position: o.Position}
 		if sess != nil {
 			n.Played = sess.Played
@@ -340,8 +346,19 @@ func (s *Server) nowPlaying(ctx context.Context, order []deviceTracker, px *plex
 				n.Item = &its[len(its)-1]
 			}
 		}
-		return n
+		if o.State == model.StatePlaying {
+			return n
+		}
+		paused = n
 	}
+	if pn := s.plexPresence(ctx, px); pn != nil && (pn.State == model.StatePlaying || paused == nil) {
+		return pn
+	}
+	return paused
+}
+
+// plexPresence is what your Plex server says plays, or nil.
+func (s *Server) plexPresence(ctx context.Context, px *plex.Client) *presence.Now {
 	if px == nil {
 		return nil
 	}
