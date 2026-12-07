@@ -67,3 +67,16 @@ func TestTaglineIsNoTitle(t *testing.T) {
 		t.Fatalf("%+v %q", o.Hint, o.MediaID)
 	}
 }
+
+// Sites' taglines in other languages are no title either.
+func TestTaglineInOtherLanguages(t *testing.T) {
+	for _, s := range []string{"Regardez des films et séries", "Filme und Serien ansehen", "Assista filmes e séries",
+		"Смотрите фильмы и сериалы", "Prime Video: Watch movies and TV"} {
+		if !reTagline.MatchString(s) {
+			t.Errorf("%q is not seen as a tagline", s)
+		}
+	}
+	if reTagline.MatchString("Dark") {
+		t.Error("a title is seen as a tagline")
+	}
+}

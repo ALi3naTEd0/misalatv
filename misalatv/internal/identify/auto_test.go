@@ -348,7 +348,15 @@ func TestAutoDubTag(t *testing.T) {
 	}
 	for in, want := range map[string]string{"Madre (Doblado)": "Madre", "Dark [Dubbed]": "Dark", "(Doblado)": "(Doblado)", "Sub Zero": "Sub Zero",
 		"The Lord of the Rings: The Rings of Power - Season 3": "The Lord of the Rings: The Rings of Power",
-		"Dark: Temporada 2": "Dark", "Season 3": "Season 3"} {
+		"Dark: Temporada 2": "Dark", "Season 3": "Season 3",
+		// other languages
+		"Lupin (VF)": "Lupin", "Dark (Dublado)": "Dark", "Dark [OmU]": "Dark", "Gomorra (Doppiato)": "Gomorra",
+		"Muhteşem Yüzyıl - Türkçe Dublaj": "Muhteşem Yüzyıl", "Слово пацана (Дубляж)": "Слово пацана",
+		"進撃の巨人 (吹替版)": "進撃の巨人", "Dark 2. Staffel": "Dark", "La casa de papel 3ª temporada": "La casa de papel",
+		"Lupin - Saison 2": "Lupin", "Haikyu!! 2nd Season": "Haikyu!!", "進撃の巨人 シーズン2": "進撃の巨人",
+		"鬼灭之刃 第2季": "鬼灭之刃", "오징어 게임 시즌 2": "오징어 게임", "Слово пацана, сезон 1": "Слово пацана",
+		"Dark - Season 2 (Dubbed)": "Dark", "Babylon Berlin": "Babylon Berlin", "Ocean's 11": "Ocean's 11",
+		"Vo": "Vo", "Lupin (Ｖ Ｆ)": "Lupin (V F)"} {
 		if got := dropLangTag(in); got != want {
 			t.Errorf("%q → %q, want %q", in, got, want)
 		}

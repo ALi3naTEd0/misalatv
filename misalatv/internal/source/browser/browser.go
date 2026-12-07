@@ -130,7 +130,12 @@ func (e Event) Observation(deviceID int64, at time.Time) (model.Observation, boo
 
 // reTagline is a site's tagline taken for a title (Prime's home page:
 // "Watch movies, TV shows, sports, and live TV").
-var reTagline = regexp.MustCompile(`(?i)movies, tv shows|películas y series|series y películas`)
+// The same in the languages Prime and other sites speak.
+var reTagline = regexp.MustCompile(`(?i)movies, tv shows|movies and tv|películas y series|series y películas|` +
+	`filmes e séries|séries e filmes|films et séries|séries et films|filme und serien|serien und filme|` +
+	`film e serie|serie tv e film|films en series|filmer och serier|film og serier|film og tv-serier|elokuvia ja sarjoja|` +
+	`filmy i seriale|filmek és sorozatok|filmler ve diziler|фильмы и сериалы|映画やドラマ|映画、ドラマ|电影和电视剧|電影和電視劇|영화와 tv|` +
+	`الأفلام والمسلسلات`)
 
 var reViXEpisode = regexp.MustCompile(`(?i)^(.+?),\s*(?:capítulo|capitulo|episodio)\s+(\d{1,4})\s+temporada\s+(\d{1,3})$`)
 

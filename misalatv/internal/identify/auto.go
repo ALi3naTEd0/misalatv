@@ -200,18 +200,50 @@ func otherSplits(h model.Hint) []model.Hint {
 	return out
 }
 
-// reLangTag is a dub or subtitle tag after a title: "Madre (Doblado)".
-var reLangTag = regexp.MustCompile(`(?i)\s*[\(\[](?:doblad[oa]|doblaje|subtitulad[oa]|dubbed|subtitled|dub|sub|español|espanol|latino|castellano)[\)\]]\s*$`)
+// Dub and subtitle tags, by language: "Madre (Doblado)", "Dark [Dubbed]",
+// "Lupin (VF)", "Dark (Dublado)", "進撃の巨人 (吹替版)", "Film - Türkçe Dublaj".
+const langWords = `doblad[oa]|doblaje|subtitulad[oa]|español|espanol|latino|castellano|latam|` +
+	`dubbed|subtitled|dub|sub|subs|english|dual audio|` +
+	`dublad[oa]|legendad[oa]|português|portugues|` +
+	`vf|vff|vfq|vo|vost|vostfr|doublée?|sous-titrée?|français|francais|` +
+	`synchronisiert|deutsch|omu|ov|doppiato|sottotitolato|italiano|ita|` +
+	`nagesynchroniseerd|ondertiteld|lektor|napisy|dubbing|türkçe dublaj|dublaj|altyazılı|` +
+	`дубляж|озвучка|субтитры|русский|` +
+	`吹替版?|吹き替え版?|字幕版?|日本語吹替|配音版?|国语|國語|粤语|粵語|中字|더빙|자막|` +
+	`مدبلج|مترجم|हिंदी|hindi`
 
-// reSeasonTail is the season after a show's name: "The Rings of Power -
-// Season 3" (Prime's page title), "Dark: Temporada 2".
-var reSeasonTail = regexp.MustCompile(`(?i)\s*[-–—:]\s*(?:season|temporada|saison|staffel|stagione)\s+\d{1,3}\s*$`)
+// reLangTag is a dub or subtitle tag after a title, in brackets or after a
+// dash.
+var reLangTag = regexp.MustCompile(`(?i)(?:\s*[\(\[（【](?:` + langWords + `)[\)\]）】]|\s+[-–—|]\s*(?:` + langWords + `))\s*$`)
 
+// reSeasonTail is the season after a show's name, in the languages of
+// seasonWords and those that write it otherwise: "The Rings of Power -
+// Season 3" (Prime's page title), "Dark: Temporada 2", "Dark 2. Staffel",
+// "La casa de papel 3ª temporada", "進撃の巨人 シーズン2", "鬼灭之刃 第2季",
+// "오징어 게임 시즌 2". Group 1 is where the name ends.
+var reSeasonTail = regexp.MustCompile(`(?i)(\S)\s*[-–—:|,]?\s*(?:` +
+	`(?:` + seasonWords + `)\s*\d{1,3}|\d{1,3}\s*(?:ª|a\.?|º|o\.?|\.|st|nd|rd|th|e|ème|re|-я|-й)?\s*(?:` + seasonWords + `)|` +
+	`シーズン\s*\d{1,3}|第\s*\d{1,3}\s*[季期部]|시즌\s*\d{1,3}|الموسم\s*\d{1,3}|עונה\s*\d{1,3}|ซีซั่น\s*\d{1,3}|(?:सीज\x{093C}?न|सीजन)\s*\d{1,3})` +
+	`\s*[\)\]）]?\s*$`)
+
+// dropLangTag takes dub and subtitle tags and the season off a name; a name
+// that is nothing else is kept.
 func dropLangTag(s string) string {
-	if t := reSeasonTail.ReplaceAllString(reLangTag.ReplaceAllString(s, ""), ""); t != "" {
-		return t
+	t := foldText(s)
+	for {
+		u := reLangTag.ReplaceAllString(t, "")
+		if m := reSeasonTail.FindStringSubmatchIndex(u); m != nil {
+			u = u[:m[3]]
+		}
+		if u == t {
+			break
+		}
+		t = u
 	}
-	return s
+	if t = strings.TrimSpace(t); t == "" {
+		return s
+	}
+	return t
 }
 
 // reTitleYear is a title that ends in its year: "Rocketman (2019)".
