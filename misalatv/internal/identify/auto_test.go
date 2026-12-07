@@ -341,7 +341,9 @@ func TestAutoDubTag(t *testing.T) {
 	if err != nil || it == nil || it.TMDB != 67841 || it.Season != 1 || it.Episode != 1 {
 		t.Fatalf("%+v %v", it, err)
 	}
-	for in, want := range map[string]string{"Madre (Doblado)": "Madre", "Dark [Dubbed]": "Dark", "(Doblado)": "(Doblado)", "Sub Zero": "Sub Zero"} {
+	for in, want := range map[string]string{"Madre (Doblado)": "Madre", "Dark [Dubbed]": "Dark", "(Doblado)": "(Doblado)", "Sub Zero": "Sub Zero",
+		"The Lord of the Rings: The Rings of Power - Season 3": "The Lord of the Rings: The Rings of Power",
+		"Dark: Temporada 2": "Dark", "Season 3": "Season 3"} {
 		if got := dropLangTag(in); got != want {
 			t.Errorf("%q → %q, want %q", in, got, want)
 		}

@@ -203,8 +203,12 @@ func otherSplits(h model.Hint) []model.Hint {
 // reLangTag is a dub or subtitle tag after a title: "Madre (Doblado)".
 var reLangTag = regexp.MustCompile(`(?i)\s*[\(\[](?:doblad[oa]|doblaje|subtitulad[oa]|dubbed|subtitled|dub|sub|español|espanol|latino|castellano)[\)\]]\s*$`)
 
+// reSeasonTail is the season after a show's name: "The Rings of Power -
+// Season 3" (Prime's page title), "Dark: Temporada 2".
+var reSeasonTail = regexp.MustCompile(`(?i)\s*[-–—:]\s*(?:season|temporada|saison|staffel|stagione)\s+\d{1,3}\s*$`)
+
 func dropLangTag(s string) string {
-	if t := reLangTag.ReplaceAllString(s, ""); t != "" {
+	if t := reSeasonTail.ReplaceAllString(reLangTag.ReplaceAllString(s, ""), ""); t != "" {
 		return t
 	}
 	return s
@@ -235,7 +239,8 @@ func (id *Identifier) auto(ctx context.Context, userID int64, s *model.Session) 
 		}
 	}
 
-	// "Madre (Doblado)" (Tubi): the dub or subtitle tag is not the name
+	// "Madre (Doblado)" (Tubi), "… - Season 3" (Prime): a dub or
+	// subtitle tag, or the season, is not the name
 	title, sub, name = dropLangTag(title), dropLangTag(sub), dropLangTag(name)
 
 	// 1. Aliases, for every name the device gave.

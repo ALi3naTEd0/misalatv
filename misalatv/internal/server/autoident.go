@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/ALi3naTEd0/misalatv/internal/api"
@@ -26,6 +27,15 @@ func (s *Server) AutoIdentifySession(ctx context.Context, id int64) (api.AutoRes
 	}
 	if ok, err := done(); err != nil || ok {
 		return api.AutoResult{Identified: ok}, err
+	}
+	// In a browser the page says the title and episode (Prime's player,
+	// Netflix's): asked first, before the account's history
+	if strings.HasPrefix(sess.App.ID, "web.") && sess.Hint.Title != "" && s.Ident != nil {
+		if err := s.autoIdentify(ctx, sess); err == nil {
+			if ok, err := done(); err != nil || ok {
+				return api.AutoResult{Identified: ok}, err
+			}
+		}
 	}
 	switch {
 	case slices.Contains(netflix.Apps, sess.App.ID):
