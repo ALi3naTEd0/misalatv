@@ -412,12 +412,13 @@ func (t *Tracker) autoplay(ctx context.Context, sess *model.Session, prev, pos t
 
 // finer: the same title said more exactly, as a page says it once it has
 // loaded: "Rocketman" then "Rocketman (2019)", or now with its episode.
+// Nothing else is put in place of the first title.
 func finer(now, was model.Hint) bool {
+	if was.Episode == 0 && now.Episode > 0 && (strings.HasPrefix(now.Title, was.Title) || strings.HasPrefix(was.Title, now.Title)) {
+		return true // "Show, capítulo 1 temporada 1" read as the show's S1 E1
+	}
 	if !strings.HasPrefix(now.Title, was.Title) {
 		return false
-	}
-	if was.Episode == 0 && now.Episode > 0 {
-		return true
 	}
 	return now.Episode == was.Episode && now.Season == was.Season && reYearTail.MatchString(now.Title[len(was.Title):])
 }

@@ -10,6 +10,8 @@ package browser
 import (
 	"context"
 	"math"
+	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -79,6 +81,12 @@ func (e Event) Observation(deviceID int64, at time.Time) (model.Observation, boo
 	}
 	o.App = model.App{ID: AppID(e.Site), Name: name}
 	o.Hint = model.Hint{Title: clean(e.Title), Subtitle: clean(e.Artist)}
+	if m := reViXEpisode.FindStringSubmatch(o.Hint.Title); m != nil && e.Episode == 0 {
+		// "La Familia P. Luche, capítulo 1 temporada 1" (ViX's page title)
+		o.Hint.Title = strings.TrimSpace(m[1])
+		e.Episode, _ = strconv.Atoi(m[2])
+		e.Season, _ = strconv.Atoi(m[3])
+	}
 	if e.Episode > 0 && e.Episode < 10000 && e.Season >= 0 && e.Season < 1000 {
 		o.Hint.Season, o.Hint.Episode = e.Season, e.Episode
 	}
@@ -111,6 +119,8 @@ func (e Event) Observation(deviceID int64, at time.Time) (model.Observation, boo
 	}
 	return o, true
 }
+
+var reViXEpisode = regexp.MustCompile(`(?i)^(.+?),\s*(?:capítulo|capitulo|episodio)\s+(\d{1,4})\s+temporada\s+(\d{1,3})$`)
 
 func clean(s string) string {
 	s = strings.TrimSpace(s)

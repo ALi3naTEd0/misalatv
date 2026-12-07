@@ -52,3 +52,11 @@ func TestObservationWithStream(t *testing.T) {
 		t.Fatalf("nothing known: %+v", o.Video)
 	}
 }
+
+func TestViXEpisodeTitle(t *testing.T) {
+	e := Event{State: "playing", Site: "vix", Title: "La Familia P. Luche, capítulo 3 temporada 2"}
+	o, _ := e.Observation(1, time.Now())
+	if o.Hint.Title != "La Familia P. Luche" || o.Hint.Season != 2 || o.Hint.Episode != 3 {
+		t.Fatalf("%+v", o.Hint)
+	}
+}
