@@ -65,3 +65,15 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
 })
 
 chrome.tabs.onRemoved.addListener(id => tabs.delete(id))
+
+// A "!" on the button while a streaming site is not allowed (Firefox asks
+// the user for each one; see the popup's "Allow" button).
+async function badge() {
+  const sites = chrome.runtime.getManifest().content_scripts[0].matches.map(m => m.replace(/^(https:\/\/[^/]+)\/.*$/, '$1/*')).filter((m, i, a) => a.indexOf(m) === i)
+  const ok = await chrome.permissions.contains({ origins: sites }).catch(() => true)
+  chrome.action.setBadgeText({ text: ok ? '' : '!' })
+  if (!ok) chrome.action.setBadgeBackgroundColor({ color: '#ff8a80' })
+}
+chrome.permissions.onAdded.addListener(badge)
+chrome.permissions.onRemoved.addListener(badge)
+badge()
