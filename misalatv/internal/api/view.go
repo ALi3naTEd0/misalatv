@@ -122,7 +122,7 @@ func (a *API) view(ctx context.Context, s *model.Session, devs map[int64]store.D
 		PlayedSecs: int(s.Played.Seconds()), PositionSec: secs(s.Position), LiveSec: secs(s.LivePosition),
 		Quality: QualityOf(s.Video), Items: []Item{}, AutoNextFrom: s.AutoNextFrom,
 	}
-	if h := s.Hint; h != (model.Hint{}) {
+	if h := s.Hint; h.Title != "" || h.Subtitle != "" || h.Season != 0 || h.Episode != 0 {
 		v.Hint = &Hint{Title: h.Title, Subtitle: h.Subtitle, Season: h.Season, Episode: h.Episode}
 	}
 	items, err := a.Store.Items(ctx, s.ID)

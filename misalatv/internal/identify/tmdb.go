@@ -483,6 +483,63 @@ func (c *TMDB) AltTitles(ctx context.Context, k Kind, id int) ([]string, error) 
 	return out, nil
 }
 
+// PeopleCatalog finds the films a person made. *TMDB is one.
+type PeopleCatalog interface {
+	PersonMovies(ctx context.Context, name string) ([]Title, error)
+}
+
+// PersonMovies are the films of the person TMDB knows by exactly that name
+// (the most popular one, when several share it): as director and in the
+// cast. Nil when no one has that name.
+func (c *TMDB) PersonMovies(ctx context.Context, name string) ([]Title, error) {
+	var found struct {
+		Results []struct {
+			ID   int    `json:"id"`
+			Name string `json:"name"`
+		} `json:"results"`
+	}
+	if err := c.getIn(ctx, "", "/search/person", url.Values{"query": {name}, "include_adult": {"false"}}, &found); err != nil {
+		return nil, err
+	}
+	want, id := store.NormalizeTitle(name), 0
+	for _, p := range found.Results {
+		if store.NormalizeTitle(p.Name) == want {
+			id = p.ID
+			break
+		}
+	}
+	if id == 0 {
+		return nil, nil
+	}
+	var credits struct {
+		Cast []listing `json:"cast"`
+		Crew []struct {
+			listing
+			Job string `json:"job"`
+		} `json:"crew"`
+	}
+	if err := c.get(ctx, fmt.Sprintf("/person/%d/movie_credits", id), nil, &credits); err != nil {
+		return nil, err
+	}
+	var out []Title
+	seen := map[int]bool{}
+	add := func(l listing) {
+		if !seen[l.ID] {
+			seen[l.ID] = true
+			out = append(out, l.title(Movie))
+		}
+	}
+	for _, l := range credits.Cast {
+		add(l)
+	}
+	for _, l := range credits.Crew {
+		if l.Job == "Director" {
+			add(l.listing)
+		}
+	}
+	return out, nil
+}
+
 // Find looks a title up by an external ID: source is "imdb_id" or "tvdb_id".
 func (c *TMDB) Find(ctx context.Context, id, source string) ([]Title, error) {
 	var r struct {

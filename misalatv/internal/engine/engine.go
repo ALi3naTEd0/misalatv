@@ -417,6 +417,9 @@ func finer(now, was model.Hint) bool {
 	if was.Episode == 0 && now.Episode > 0 && (strings.HasPrefix(now.Title, was.Title) || strings.HasPrefix(was.Title, now.Title)) {
 		return true // "Show, capítulo 1 temporada 1" read as the show's S1 E1
 	}
+	if now.Title == was.Title && now.Season == was.Season && now.Episode == was.Episode {
+		return len(was.People) == 0 && len(now.People) > 0 // who made it, said later
+	}
 	if !strings.HasPrefix(now.Title, was.Title) {
 		return false
 	}

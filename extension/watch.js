@@ -107,7 +107,11 @@
     const film = items.find(x => is(x, 'Movie'))
     if (film && film.name) {
       const y = String(film.datePublished || film.dateCreated || '').match(/^((?:19|20)\d\d)/)
-      return { title: strip(film.name) + (y ? ` (${y[1]})` : '') }
+      // its director, then its leads: a translated title TMDB does not
+      // know is found by them and the year ("Amor, romance y chocolate")
+      const names = (v) => [].concat(v || []).map(p => (typeof p === 'string' ? p : p && p.name) || '').filter(Boolean)
+      const people = [...names(film.director), ...names(film.actor).slice(0, 3)].map(strip).slice(0, 6)
+      return { title: strip(film.name) + (y ? ` (${y[1]})` : ''), people }
     }
     const one = items.find(x => is(x, 'TVSeries', 'VideoObject'))
     return one && one.name ? { title: strip(one.name) } : null
@@ -186,6 +190,7 @@
       title: (md && md.title) || fromPage.title || '',
       artist: (md && md.artist) || fromPage.artist || '',
       album: (md && md.album) || '',
+      people: fromPage.people || [],
       season: fromPage.season || 0,
       episode: fromPage.episode || 0,
       position: v ? v.currentTime : -1,

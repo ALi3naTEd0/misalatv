@@ -333,6 +333,11 @@ func (id *Identifier) auto(ctx context.Context, userID int64, s *model.Session) 
 	if err != nil {
 		return nil, "", err
 	}
+	if mv == nil && year != 0 && len(h.People) > 0 && !hasEp {
+		if mv, err = id.byPeople(ctx, h.People, year); err != nil {
+			return nil, "", err
+		}
+	}
 	// "Episode 1" over a show's name is a new series' unnamed episode, never
 	// the film that happens to be called that.
 	if mv != nil && (sub == "" || (!isPlaceholder(title) && id.unknownShow(ctx, sub))) {
@@ -524,11 +529,109 @@ func (id *Identifier) Unique(ctx context.Context, n string, k Kind, year int) (*
 		} else {
 			hits = pick(1)
 		}
+		if len(hits) == 0 {
+			// "Amigos con Derechos" (2011) is No Strings Attached, which the
+			// search lists under its English name: the films of that year
+			// it found are checked by their other names
+			return id.namedInYear(ctx, n, k, year)
+		}
 	}
 	if len(hits) != 1 {
 		return nil, nil // none, or a remake / two shows with that name: ask
 	}
 	return hits[0], nil
+}
+
+// namedInYear is the one title of kind k from year (one year off when none
+// is exact) among the first the search finds, that goes by n in another
+// language; nil when none or several.
+func (id *Identifier) namedInYear(ctx context.Context, n string, k Kind, year int) (*Title, error) {
+	ac, ok := id.Catalog.(AltTitleCatalog)
+	if !ok {
+		return nil, nil
+	}
+	found, err := id.Catalog.Search(ctx, n)
+	if err != nil {
+		return nil, err
+	}
+	want := store.NormalizeTitle(n)
+	for off := 0; off <= 1; off++ {
+		var hits []*Title
+		checked := 0
+		for i, t := range found {
+			if t.Kind != k || t.Year < year-off || t.Year > year+off || checked == 3 {
+				continue
+			}
+			checked++
+			alt, err := ac.AltTitles(ctx, k, t.TMDB)
+			if err != nil {
+				continue
+			}
+			found[i].AltNames = addNames(found[i].AltNames, alt...)
+			if found[i].Named(want) {
+				hits = append(hits, &found[i])
+			}
+		}
+		if len(hits) == 1 {
+			return hits[0], nil
+		}
+		if len(hits) > 1 {
+			return nil, nil
+		}
+	}
+	return nil, nil
+}
+
+// byPeople is the one film from year (one year off when none is exact)
+// that the people a page names made together: its director, then its lead
+// actors. A translated title TMDB does not know ("Amor, romance y
+// chocolate", 2019, Jonathan Wright) is found by them. Nil when they do not
+// point at one film.
+func (id *Identifier) byPeople(ctx context.Context, people []string, year int) (*Title, error) {
+	pc, ok := id.Catalog.(PeopleCatalog)
+	if !ok || year == 0 {
+		return nil, nil
+	}
+	var each [][]Title // the films of the first three people TMDB knows
+	for _, p := range people {
+		if len(each) == 3 {
+			break
+		}
+		films, err := pc.PersonMovies(ctx, p)
+		if err != nil {
+			return nil, err
+		}
+		if films != nil { // nil: no one by that name on TMDB
+			each = append(each, films)
+		}
+	}
+	for off := 0; off <= 1 && len(each) > 0; off++ {
+		var common map[int]Title
+		for _, films := range each {
+			mine := map[int]Title{}
+			for _, f := range films {
+				if f.Year >= year-off && f.Year <= year+off {
+					mine[f.TMDB] = f
+				}
+			}
+			if common == nil {
+				common = mine
+				continue
+			}
+			for k := range common {
+				if _, ok := mine[k]; !ok {
+					delete(common, k)
+				}
+			}
+		}
+		if len(common) > 1 {
+			return nil, nil
+		}
+		for _, f := range common {
+			return &f, nil
+		}
+	}
+	return nil, nil
 }
 
 // episodeOf builds the episode of a known show: by number when the device

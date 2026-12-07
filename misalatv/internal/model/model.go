@@ -28,6 +28,10 @@ type Hint struct {
 	Subtitle string // channel, tagline; YouTube hides real titles here
 	Season   int    // 0 if unknown
 	Episode  int    // 0 if unknown
+	// People are the film's director and lead actors when the page says
+	// them (schema.org on Pluto, Tubi): a translated title that TMDB does
+	// not know is found by them and its year.
+	People []string
 }
 
 // Video is the format the device decoded.

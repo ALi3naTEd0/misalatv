@@ -354,3 +354,56 @@ func TestAutoDubTag(t *testing.T) {
 		}
 	}
 }
+
+// peopleCatalog is altCatalog plus the films each person made.
+type peopleCatalog struct {
+	*altCatalog
+	films map[string][]Title
+}
+
+func (p *peopleCatalog) PersonMovies(_ context.Context, name string) ([]Title, error) {
+	return p.films[name], nil
+}
+
+// Pages in Spanish name films by their Latin American title, which TMDB may
+// not list: the year, the other names of that year's films, and the people
+// the page names find it.
+func TestAutoTranslatedFilm(t *testing.T) {
+	other := Title{Kind: Movie, TMDB: 815513, Title: "Friends With Benefits", Year: 2015, AltNames: []string{"Amigos con derechos"}}
+	nsa := Title{Kind: Movie, TMDB: 41630, Title: "No Strings Attached", Year: 2011}
+	choc := Title{Kind: Movie, TMDB: 572154, Title: "Love, Romance & Chocolate", Year: 2019}
+	another := Title{Kind: Movie, TMDB: 600001, Title: "A Hallmark Film", Year: 2019}
+	fc := &fakeCatalog{
+		titles: map[string]Title{"movie:41630": nsa, "movie:815513": other, "movie:572154": choc, "movie:600001": another},
+		searches: map[string][]Title{
+			"Amigos con Derechos":       {other, nsa},
+			"Amor, romance y chocolate": nil,
+		},
+	}
+	cat := &peopleCatalog{
+		altCatalog: &altCatalog{fakeCatalog: fc, alt: map[int][]string{41630: {"Amigos con derechos", "Sin compromiso"}}},
+		films: map[string][]Title{
+			"Jonathan Wright": {choc, {Kind: Movie, TMDB: 1, Title: "Earlier", Year: 2015}},
+			"Lacey Chabert":   {choc, another},
+		},
+	}
+	id := &Identifier{Catalog: cat}
+	pluto := func(title string, people ...string) *model.Session {
+		return &model.Session{App: model.App{ID: "web.pluto"}, Hint: model.Hint{Title: title, People: people}}
+	}
+	ctx := context.Background()
+	if it, _, err := id.Auto(ctx, store.LocalUserID, pluto("Amigos con Derechos (2011)")); err != nil || it == nil || it.TMDB != 41630 {
+		t.Fatalf("by its other name in that year: %+v %v", it, err)
+	}
+	if it, _, err := id.Auto(ctx, store.LocalUserID, pluto("Amor, romance y chocolate (2019)", "Jonathan Wright", "Lacey Chabert")); err != nil || it == nil || it.TMDB != 572154 {
+		t.Fatalf("by its director and lead: %+v %v", it, err)
+	}
+	// the lead alone made two films that year: not sure, ask
+	if it, _, err := id.Auto(ctx, store.LocalUserID, pluto("Amor, romance y chocolate (2019)", "Lacey Chabert")); err != nil || it != nil {
+		t.Fatalf("two films that year: %+v %v", it, err)
+	}
+	// no year from the page: the people are not enough
+	if it, _, err := id.Auto(ctx, store.LocalUserID, pluto("Amor, romance y chocolate", "Jonathan Wright")); err != nil || it != nil {
+		t.Fatalf("no year: %+v %v", it, err)
+	}
+}

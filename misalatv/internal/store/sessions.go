@@ -19,7 +19,7 @@ var ErrNoSession = errors.New("store: no such session")
 const sessionCols = `id, user_id, device_id, source_key, app_id, app_name, started_at, last_seen_at,
 	last_play_at, ended_at, played_ms, state, hidden, media_id, hint_title, hint_extra,
 	hint_season, hint_episode, position_ms, live_position_ms, video_codec, video_width,
-	video_height, video_hdr, video_hdr_ms, auto_next_from, audio_codec, audio_channels, audio_kbps`
+	video_height, video_hdr, video_hdr_ms, auto_next_from, audio_codec, audio_channels, audio_kbps, hint_people`
 
 type rowScanner interface{ Scan(dest ...any) error }
 
@@ -32,11 +32,12 @@ func scanSession(r rowScanner) (*model.Session, error) {
 		state, hidden, codec, hdr, hdrJSON   string
 		audio                                string
 		audioCh, audioKbps                   int
+		people                               string
 	)
 	err := r.Scan(&s.ID, &s.UserID, &s.DeviceID, &s.SourceKey, &s.App.ID, &s.App.Name,
 		&started, &seen, &lastPlay, &ended, &playedMS, &state, &hidden, &s.MediaID,
 		&s.Hint.Title, &s.Hint.Subtitle, &hintSeason, &hintEp, &pos, &live, &codec,
-		&width, &height, &hdr, &hdrJSON, &autoNext, &audio, &audioCh, &audioKbps)
+		&width, &height, &hdr, &hdrJSON, &autoNext, &audio, &audioCh, &audioKbps, &people)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNoSession
 	}
@@ -52,6 +53,9 @@ func scanSession(r rowScanner) (*model.Session, error) {
 	s.Open = state == "open"
 	s.Hidden = model.Hidden(hidden)
 	s.Hint.Season, s.Hint.Episode = int(hintSeason.Int64), int(hintEp.Int64)
+	if people != "" {
+		s.Hint.People = strings.Split(people, "\n")
+	}
 	s.Position, s.LivePosition = msPtr(pos), msPtr(live)
 	if codec != "" || width.Valid || hdr != "" || audio != "" {
 		s.Video = &model.Video{Codec: codec, Width: int(width.Int64), Height: int(height.Int64), HDR: hdr,
@@ -146,8 +150,9 @@ func (s *Store) SetMedia(ctx context.Context, id int64, mediaID string) error {
 
 // SetHint records what the device says is playing; it pre-fills identification.
 func (s *Store) SetHint(ctx context.Context, id int64, h model.Hint) error {
-	return s.exec(ctx, `UPDATE sessions SET hint_title = ?, hint_extra = ?, hint_season = ?, hint_episode = ?
-		WHERE id = ? AND state = 'open'`, h.Title, h.Subtitle, nullInt(h.Season), nullInt(h.Episode), id)
+	return s.exec(ctx, `UPDATE sessions SET hint_title = ?, hint_extra = ?, hint_season = ?, hint_episode = ?,
+		hint_people = ? WHERE id = ? AND state = 'open'`, h.Title, h.Subtitle, nullInt(h.Season), nullInt(h.Episode),
+		strings.Join(h.People, "\n"), id)
 }
 
 // SetPosition records a real playback position: the live one, and the

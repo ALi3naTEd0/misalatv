@@ -137,6 +137,15 @@ func (c *Cache) Availability(ctx context.Context, k identify.Kind, id int) (map[
 	return through(c, ctx, fmt.Sprintf("where:%s:%d", k, id), func() (map[string]identify.Where, error) { return ac.Availability(ctx, k, id) })
 }
 
+// PersonMovies passes through when the catalog has them (TMDB does).
+func (c *Cache) PersonMovies(ctx context.Context, name string) ([]identify.Title, error) {
+	pc, ok := c.Inner.(identify.PeopleCatalog)
+	if !ok {
+		return nil, nil
+	}
+	return through(c, ctx, "people:"+name, func() ([]identify.Title, error) { return pc.PersonMovies(ctx, name) })
+}
+
 // AltTitles passes through when the catalog has them (TMDB does).
 func (c *Cache) AltTitles(ctx context.Context, k identify.Kind, id int) ([]string, error) {
 	ac, ok := c.Inner.(identify.AltTitleCatalog)

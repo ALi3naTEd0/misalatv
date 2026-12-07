@@ -37,7 +37,10 @@ type Event struct {
 	// the stream's types as the page declares them to the browser:
 	// 'video/mp4; codecs="hvc1.2.4.L150"'
 	VideoType string `json:"video_type"`
-	AudioType string `json:"audio_type"`
+	// People: the film's director, then its lead actors, when the page
+	// names them (schema.org)
+	People    []string `json:"people"`
+	AudioType string   `json:"audio_type"`
 }
 
 // Sites are the streaming sites the extension reads, by the key it sends,
@@ -95,6 +98,11 @@ func (e Event) Observation(deviceID int64, at time.Time) (model.Observation, boo
 	}
 	if o.Hint.Title == name || reTagline.MatchString(o.Hint.Title) {
 		o.Hint.Title = "" // a site that names only itself, or says its tagline
+	}
+	for _, p := range e.People {
+		if p = clean(p); p != "" && len(o.Hint.People) < 6 && !strings.Contains(p, "\n") {
+			o.Hint.People = append(o.Hint.People, p)
+		}
 	}
 	o.MediaID = clean(e.MediaID)
 	if o.MediaID == "" {
