@@ -47,10 +47,30 @@ const mine = /Windows/.test(ua) ? 'windows' : /Mac OS X/.test(ua) && !/iPhone|iP
 const oses = document.querySelector('.oses')
 const myCard = mine && document.querySelector(`.os[data-os="${mine}"]`)
 if (myCard) { myCard.classList.add('mine'); oses.prepend(myCard) }
-fetch('https://api.github.com/repos/ALi3naTEd0/misalatv/releases?per_page=5')
+// The extension has its own releases ("extension-v0.1.10"): the Firefox
+// card takes the signed .xpi when there is one, else the zip.
+const extFiles = { chrome: [/^misalatv-chrome-.*\.zip$/], firefox: [/^misalatv-firefox-.*\.xpi$/, /^misalatv-firefox-.*\.zip$/] }
+const isFirefox = /Firefox\//.test(ua)
+const exts = document.querySelector('.exts')
+const myExt = document.querySelector(`.ext[data-ext="${isFirefox ? 'firefox' : 'chrome'}"]`)
+if (exts && myExt) { myExt.classList.add('mine'); exts.prepend(myExt) }
+fetch('https://api.github.com/repos/ALi3naTEd0/misalatv/releases?per_page=30')
   .then((r) => (r.ok ? r.json() : []))
   .then((list) => {
-    const rel = list.find((r) => !r.draft)
+    list = list.filter((r) => !r.draft)
+    const ext = list.find((r) => r.tag_name.startsWith('extension-'))
+    if (ext) {
+      for (const [name, res] of Object.entries(extFiles)) {
+        const a = res.map((re) => ext.assets.find((x) => re.test(x.name))).find(Boolean)
+        const card = document.querySelector(`.ext[data-ext="${name}"]`)
+        if (!a || !card) continue
+        card.href = a.browser_download_url
+        const dl = card.querySelector('.dl')
+        dl.textContent = `Download ${ext.tag_name.replace('extension-', '')}${a.name.endsWith('.xpi') ? '' : ' · zip'}`
+        dl.hidden = false
+      }
+    }
+    const rel = list.find((r) => !r.tag_name.startsWith('extension-'))
     if (!rel) return
     for (const [os, re] of Object.entries(files)) {
       const a = rel.assets.find((x) => re.test(x.name))

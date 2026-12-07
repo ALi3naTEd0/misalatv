@@ -259,6 +259,7 @@ blockquote { margin: 0 auto; max-width: 820px; font-family: var(--display); font
 /* install */
 .install { text-align: center; padding-bottom: 110px; }
 .oses { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin: 36px auto 18px; max-width: 900px; }
+.oses.exts { grid-template-columns: repeat(2, 1fr); max-width: 600px; }
 .os { display: flex; flex-direction: column; gap: 6px; text-decoration: none; color: var(--text); transition: border-color 0.15s, transform 0.15s; }
 .os b { font-family: var(--display); font-size: 22px; }
 .os:hover { border-color: var(--accent); transform: translateY(-2px); color: var(--text); }
@@ -293,7 +294,7 @@ footer p { max-width: 820px; }
   .hero { padding-top: 40px; }
   .hero-demo { min-height: 420px; }
   .extras { grid-template-columns: 1fr 1fr; }
-  .steps, .oses { grid-template-columns: 1fr; }
+  .steps, .oses, .oses.exts { grid-template-columns: 1fr; }
   .nav nav { display: none; }
   .nav .btn { margin-left: auto; }
 }

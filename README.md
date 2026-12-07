@@ -31,6 +31,7 @@ Your history stays at home. Trakt and Simkl get it by ID. Your phone opens it fr
 [Install](#install) •
 [Open it anywhere](#open-it-anywhere) •
 [Devices](#devices) •
+[Browser extension](#browser-extension) •
 [Commands](#commands) •
 [Docs](#docs) •
 [License](#license)
@@ -39,7 +40,7 @@ Your history stays at home. Trakt and Simkl get it by ID. Your phone opens it fr
 
 ---
 
-MiSalaTV listens to your **Android TV / Google TV** (a box, or a TV that runs it) and **Plex**, works out what you watched (even from apps that never say, like Netflix and Prime Video), keeps it in a local database, and sends it to **Trakt** and **Simkl** by ID. It runs on your computer, with a dashboard in the browser, and your history never leaves it. An optional free account on misala.tv opens the dashboard from anywhere; it passes requests to your computer and keeps nothing.
+MiSalaTV listens to your **Android TV / Google TV** (a box, or a TV that runs it), **Plex** and, with its extension, **your browser**, works out what you watched (even from apps that never say, like Netflix and Prime Video), keeps it in a local database, and sends it to **Trakt** and **Simkl** by ID. It runs on your computer, with a dashboard in the browser, and your history never leaves it. An optional free account on misala.tv opens the dashboard from anywhere; it passes requests to your computer and keeps nothing.
 
 > **Beta.** Tested every day on an Android TV box (Mi Box) and Plex. TVs that run Google TV (Sony, TCL, Hisense, Philips…) should work the same way, but have not been tried yet. LG webOS and Roku are not supported: they say only which app is open, or nothing at all. Reports from other devices are welcome.
 
@@ -158,7 +159,18 @@ Secrets never go in `config.toml`, so it can be shared.
 
 **Plex:** the Plex app on the box is read like any other app, nothing to set up. If you have your own Plex server, Settings → Connect Plex links it (optional): no webhook and no Plex Pass, MiSalaTV asks Plex itself, reading what plays every few seconds and importing what Plex recorded every 5 minutes, from any device on your account. A viewing on the box stays one viewing: the server's record joins the box's session and gives it the exact IDs.
 
-## Commands
+## Browser extension
+
+The extension adds what you watch on streaming sites in the browser to the same history: Netflix, Prime Video, YouTube, HBO Max, Disney+, Tubi, Pluto TV, ViX, USA Network and more, with the stream's quality (codec, HDR when the stream says it, audio). The browser shows up in Devices like a TV, with its own test mode. It reads only those sites: no history, cookies or other tabs. Titles that a page gives in another language are found by their other names on TMDB, and by the director and cast the page publishes.
+
+Each version is published as an `extension-v…` [release](https://github.com/ALi3naTEd0/misalatv/releases), also linked from the website:
+
+- **Chrome, Edge, Brave, Vivaldi, Opera:** unzip `misalatv-chrome-….zip`, open `chrome://extensions`, turn on Developer mode and **Load unpacked** the folder. It stays.
+- **Firefox, Zen, LibreWolf, Floorp (128+):** open `misalatv-firefox-….xpi` and accept. Until a version is signed by Mozilla, load the zip in `about:debugging` → **Load Temporary Add-on**; it lasts until the browser closes. Firefox asks for each site: when the button shows a **!**, its menu has **Allow all streaming sites**.
+- Then the extension's button → **Link to MiSalaTV** → **Link**.
+
+Building it: `node build.mjs` in [`extension/`](extension/) writes both builds and their zips; see [extension/README.md](extension/README.md).
+
 
 ```
 misalatv server [-listen addr]    listen to the TVs, import Plex, serve the dashboard

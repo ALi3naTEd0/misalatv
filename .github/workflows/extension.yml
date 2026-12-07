@@ -1,0 +1,83 @@
+name: extension
+
+# The browser extension, released on its own: when extension/manifest.json
+# gets a new version on main, this builds it for Chromium (Chrome, Edge,
+# Brave, Vivaldi, Opera) and Firefox (and Zen, LibreWolf, Floorp), and
+# publishes them as the GitHub release "extension-v<version>", which the
+# landing links to.
+#
+# Firefox only keeps an extension Mozilla signed. With the AMO_JWT_ISSUER
+# and AMO_JWT_SECRET secrets (addons.mozilla.org → Developer Hub → Manage
+# API Keys) the Firefox build is signed as "unlisted": automatic, free, not
+# shown on the store, and installed with one click from the release. Without
+# them the release has the Firefox zip only (a temporary add-on).
+
+on:
+  push:
+    branches: [main]
+    paths: ["extension/manifest.json"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: extension
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: Version
+        id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ver=$(node -p "require('./extension/manifest.json').version")
+          echo "ver=$ver" >> "$GITHUB_OUTPUT"
+          if gh release view "extension-v$ver" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "extension-v$ver is already released"
+            echo "done=1" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Build
+        if: steps.v.outputs.done != '1'
+        working-directory: extension
+        run: node build.mjs
+      - name: Sign for Firefox (unlisted)
+        if: steps.v.outputs.done != '1'
+        working-directory: extension
+        env:
+          AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
+          AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+        run: |
+          if [ -z "$AMO_JWT_ISSUER" ] || [ -z "$AMO_JWT_SECRET" ]; then
+            echo "No AMO keys: the Firefox build stays unsigned"
+            exit 0
+          fi
+          npx --yes web-ext@8 sign --channel=unlisted --source-dir dist/firefox --artifacts-dir dist/signed \
+            --api-key "$AMO_JWT_ISSUER" --api-secret "$AMO_JWT_SECRET"
+          mv dist/signed/*.xpi "dist/misalatv-firefox-${{ steps.v.outputs.ver }}.xpi"
+      - name: Publish
+        if: steps.v.outputs.done != '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ver=${{ steps.v.outputs.ver }}
+          cat > notes.md <<EOF
+          The MiSalaTV browser extension $ver: what you watch on streaming sites goes to your MiSalaTV history, like what you watch on TV.
+
+          **Chrome, Edge, Brave, Vivaldi, Opera:** download \`misalatv-chrome-$ver.zip\` and unzip it. Open \`chrome://extensions\`, turn on Developer mode, then Load unpacked → the unzipped folder.
+
+          **Firefox, Zen, LibreWolf, Floorp:** open \`misalatv-firefox-$ver.xpi\` in the browser and accept. Without the .xpi (not signed yet): \`about:debugging\` → This Firefox → Load Temporary Add-on → the zip; it lasts until the browser closes.
+
+          Then the extension's button → Link to MiSalaTV → Link.
+          EOF
+          files=$(ls extension/dist/*.zip extension/dist/*.xpi 2>/dev/null)
+          gh release create "extension-v$ver" $files \
+            --repo "$GITHUB_REPOSITORY" --title "MiSalaTV browser extension $ver" \
+            --notes-file notes.md --latest=false
