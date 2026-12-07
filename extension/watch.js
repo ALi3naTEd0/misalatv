@@ -18,6 +18,7 @@
     [/(^|\.)mubi\.com$/, 'mubi'],
     [/(^|\.)vix\.com$/, 'vix'],
     [/(^|\.)pluto\.tv$/, 'pluto'],
+    [/(^|\.)usanetwork\.com$/, 'usanetwork'],
   ]
   const site = (SITES.find(([re]) => re.test(location.hostname)) || [])[1]
   if (!site) return

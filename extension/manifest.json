@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "MiSalaTV",
-  "version": "0.1.8",
+  "version": "0.1.9",
   "description": "Adds what you watch on Netflix, Prime Video, YouTube, HBO Max, Disney+ and other streaming sites to your MiSalaTV history.",
   "homepage_url": "https://github.com/ALi3naTEd0/misalatv",
   "icons": {
@@ -53,7 +53,8 @@
         "https://mubi.com/*",
         "https://vix.com/*",
         "https://www.vix.com/*",
-        "https://pluto.tv/*"
+        "https://pluto.tv/*",
+        "https://www.usanetwork.com/*"
       ],
       "js": [
         "watch.js"
@@ -85,7 +86,8 @@
         "https://mubi.com/*",
         "https://vix.com/*",
         "https://www.vix.com/*",
-        "https://pluto.tv/*"
+        "https://pluto.tv/*",
+        "https://www.usanetwork.com/*"
       ],
       "js": [
         "page.js"

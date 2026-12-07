@@ -32,6 +32,7 @@ var known = []struct {
 	{[]string{"pluto"}, ServiceInfo{Key: "pluto", Name: "Pluto TV", Free: "ads"}},
 	{[]string{"vix"}, ServiceInfo{Key: "vix", Name: "ViX"}},
 	{[]string{"mubi"}, ServiceInfo{Key: "mubi", Name: "MUBI"}},
+	{[]string{"usanetwork"}, ServiceInfo{Key: "usanetwork", Name: "USA Network"}},
 }
 
 // notAService says whether an app is not one you watch on: JustWatch, the
