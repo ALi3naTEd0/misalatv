@@ -152,3 +152,30 @@ form.addEventListener('submit', async (ev) => {
     msg.textContent = 'No connection. Try again.'; msg.className = 'acc-msg small err'
   } finally { send.disabled = false }
 })
+
+// How it works: the funnel is the same from a TV or from the browser; the
+// switch changes the screen in the middle and the steps under it.
+const flow = document.querySelector('#how .flow')
+const sources = {
+  tv: { icon: '#lg-googletv', wide: 'Google TV · Android TV', narrow: 'Google · Android TV', label: 'on your TVs' },
+  browser: { icon: '#lg-browser', wide: 'Browser · Chrome, Firefox', narrow: 'Chrome · Firefox', label: 'in your browser' },
+}
+const stepsHow = [...document.querySelectorAll('#how .steps li[data-browser]')]
+stepsHow.forEach((li) => { li.dataset.tv = li.innerHTML })
+document.querySelectorAll('.flowswitch button').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const src = sources[btn.dataset.src]
+    document.querySelectorAll('.flowswitch button').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)))
+    flow.classList.add('swapping')
+    setTimeout(() => {
+      flow.querySelectorAll('.flow-svg').forEach((svg) => {
+        const dev = svg.querySelector('.dev:not(.opt)')
+        dev.querySelector('use').setAttribute('href', src.icon)
+        dev.querySelector('text').textContent = svg.classList.contains('narrow') ? src.narrow : src.wide
+        svg.setAttribute('aria-label', `Streaming apps ${src.label} and Plex flow into MiSalaTV at home, which sends your history to Trakt, Simkl and Discord.`)
+      })
+      stepsHow.forEach((li) => { li.innerHTML = btn.dataset.src === 'browser' ? li.dataset.browser : li.dataset.tv })
+      flow.classList.remove('swapping')
+    }, 250)
+  })
+})

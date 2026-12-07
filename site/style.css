@@ -482,3 +482,10 @@ footer p { max-width: 820px; }
   .scene-card, .beat, .ring .arc, .mini-bar i { transition: none; }
   .story *, .reveal.in * { animation: none !important; }
 }
+
+/* How it works: the same funnel from the TV or from the browser */
+.flowswitch { display: flex; justify-content: center; gap: 4px; margin: 22px auto 0; padding: 4px; width: max-content; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); }
+.flowswitch button { border: 0; background: none; color: var(--muted); font: inherit; font-size: 14px; font-weight: 700; padding: 8px 16px; border-radius: 999px; cursor: pointer; transition: background .15s, color .15s; }
+.flowswitch button[aria-pressed="true"] { background: var(--accent); color: #0b0c0f; }
+.flow-svg .dev text, .flow-svg .dev use { transition: opacity .25s; }
+.flow.swapping .dev:not(.opt) text, .flow.swapping .dev:not(.opt) use { opacity: 0; }
