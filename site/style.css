@@ -497,3 +497,11 @@ footer p { max-width: 820px; }
 .flowswitch button[aria-pressed="true"] { background: var(--accent); color: #0b0c0f; }
 .flow-svg .dev text, .flow-svg .dev use { transition: opacity .25s; }
 .flow.swapping .dev:not(.opt) text, .flow.swapping .dev:not(.opt) use { opacity: 0; }
+
+/* footer links: GitHub and Sponsor */
+.foot-links { display: flex; gap: 10px; flex-wrap: wrap; }
+.flink { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 99px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text-2); text-decoration: none; font-weight: 600; font-size: 14px; transition: border-color .15s, color .15s; }
+.flink svg { width: 16px; height: 16px; fill: currentColor; }
+.flink:hover { border-color: var(--accent); color: var(--text); }
+.flink.sponsor svg { fill: #db61a2; }
+.flink.sponsor:hover { border-color: #db61a2; }
