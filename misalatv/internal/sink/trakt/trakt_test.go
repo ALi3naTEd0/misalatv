@@ -3,9 +3,11 @@ package trakt
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -212,5 +214,45 @@ func TestForgetPlayback(t *testing.T) {
 	}
 	if len(deleted) != 1 || deleted[0] != "/sync/playback/7" {
 		t.Fatalf("deleted %v", deleted)
+	}
+}
+
+// Trakt gives what you watched 100 at a time (2026-12): every page is read,
+// and a server that ignores the page is read once.
+func TestSeenReadsEveryPage(t *testing.T) {
+	ignore := false
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/sync/watched/movies" {
+			w.Write([]byte(`[]`))
+			return
+		}
+		page, _ := strconv.Atoi(r.URL.Query().Get("page"))
+		from, n := (page-1)*100, 100
+		if ignore {
+			from, n = 0, 150
+		} else if page == 2 {
+			n = 50
+		} else if page > 2 {
+			n = 0
+		}
+		var b strings.Builder
+		b.WriteString("[")
+		for i := 0; i < n; i++ {
+			if i > 0 {
+				b.WriteString(",")
+			}
+			fmt.Fprintf(&b, `{"movie":{"ids":{"tmdb":%d}}}`, from+i+1)
+		}
+		b.WriteString("]")
+		w.Write([]byte(b.String()))
+	}))
+	defer srv.Close()
+	tr := &Trakt{ClientID: "cid", BaseURL: srv.URL, Token: func(context.Context) (string, error) { return "tok", nil }}
+	for _, ig := range []bool{false, true} {
+		ignore = ig
+		seen, err := tr.Seen(context.Background())
+		if err != nil || len(seen) != 150 || !seen["movie:150"] {
+			t.Fatalf("ignore=%v: %d %v", ig, len(seen), err)
+		}
 	}
 }
