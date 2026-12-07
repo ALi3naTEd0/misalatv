@@ -115,6 +115,6 @@ While you use the dashboard through misala.tv, its pages and data pass through C
 | Remote access | `misalatv/internal/server/remote.go` |
 | Dashboard (Svelte) | `misalatv/web/`, built into `misalatv/internal/web/dist` |
 | Worker, D1 migrations, relay | `cloud/` |
-| Landing page | `site/` (served by the Worker, and by GitHub Pages) |
+| Landing page | `site/`, served by the Worker (`wrangler deploy` in `cloud/`) |
 
 The diagrams are SVG files in `docs/img/`. They follow the reader's light or dark theme.

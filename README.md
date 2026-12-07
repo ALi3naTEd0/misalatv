@@ -7,14 +7,15 @@
 **All your streaming, on the TV or in the browser, in one place.**<br>
 Your history stays at home. Trakt and Simkl get it by ID. Your phone opens it from anywhere.
 
-[![Release](https://img.shields.io/github/v/release/ALi3naTEd0/misalatv?include_prereleases&label=beta&color=2dd4bf)](https://github.com/ALi3naTEd0/misalatv/releases)
+[![Release](https://img.shields.io/github/v/release/ALi3naTEd0/misalatv?include_prereleases&filter=v*&label=beta&color=2dd4bf)](https://github.com/ALi3naTEd0/misalatv/releases)
 [![Downloads](https://img.shields.io/github/downloads/ALi3naTEd0/misalatv/total?color=2dd4bf)](https://github.com/ALi3naTEd0/misalatv/releases)
 [![Go](https://img.shields.io/github/go-mod/go-version/ALi3naTEd0/misalatv?filename=misalatv%2Fgo.mod)](misalatv/go.mod)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Last commit](https://img.shields.io/github/last-commit/ALi3naTEd0/misalatv)](https://github.com/ALi3naTEd0/misalatv/commits/main)
 [![Stars](https://img.shields.io/github/stars/ALi3naTEd0/misalatv?style=flat)](https://github.com/ALi3naTEd0/misalatv/stargazers)
+[![Sponsor](https://img.shields.io/badge/sponsor-%E2%9D%A4-db61a2?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/ALi3naTEd0)
 
-[**Website**](https://misalatv-api.edfortuny-66a.workers.dev) · [**Download**](#install) · [**Create an account**](https://misalatv-api.edfortuny-66a.workers.dev/#account) · [**How it works**](docs/architecture.md)
+[**Website**](https://misalatv-api.edfortuny-66a.workers.dev) · [**Download**](#install) · [**Create an account**](https://misalatv-api.edfortuny-66a.workers.dev/#account) · [**How it works**](docs/architecture.md) · [**Sponsor**](https://github.com/sponsors/ALi3naTEd0)
 
 <br>
 
