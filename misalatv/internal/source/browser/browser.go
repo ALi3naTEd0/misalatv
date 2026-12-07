@@ -25,6 +25,8 @@ type Event struct {
 	Title    string  `json:"title"`    // the media session's title
 	Artist   string  `json:"artist"`   // its artist: the show, or the channel on YouTube
 	Album    string  `json:"album"`
+	Season   int     `json:"season"`   // when the page says it (Netflix "S2:E3", schema.org)
+	Episode  int     `json:"episode"`  // 0 when unknown
 	Position float64 `json:"position"` // seconds; negative when unknown
 	Duration float64 `json:"duration"` // seconds; 0 when unknown (live)
 	Ad       bool    `json:"ad"`
@@ -73,6 +75,9 @@ func (e Event) Observation(deviceID int64, at time.Time) (model.Observation, boo
 	}
 	o.App = model.App{ID: AppID(e.Site), Name: name}
 	o.Hint = model.Hint{Title: clean(e.Title), Subtitle: clean(e.Artist)}
+	if e.Episode > 0 && e.Episode < 10000 && e.Season >= 0 && e.Season < 1000 {
+		o.Hint.Season, o.Hint.Episode = e.Season, e.Episode
+	}
 	if o.Hint.Subtitle == "" {
 		o.Hint.Subtitle = clean(e.Album)
 	}

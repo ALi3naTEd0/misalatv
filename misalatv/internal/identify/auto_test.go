@@ -306,3 +306,24 @@ func TestAutoCommaInTheEpisodeName(t *testing.T) {
 		t.Fatalf("another split finds the episode: %+v %v", it, err)
 	}
 }
+
+func TestAutoTitleWithItsYear(t *testing.T) {
+	id, _ := autoRig(t)
+	c := id.Catalog.(*fakeCatalog)
+	old := Title{Kind: Movie, TMDB: 9001, Title: "Rocketman", Year: 1997}
+	elton := Title{Kind: Movie, TMDB: 504608, Title: "Rocketman", Year: 2019}
+	for _, x := range []Title{old, elton} {
+		c.titles[string(x.Kind)+":"+itoa(x.TMDB)] = x
+	}
+	c.searches["Rocketman"] = []Title{old, elton}
+	pluto := func(title string) *model.Session {
+		return &model.Session{App: model.App{ID: "web.pluto"}, Hint: model.Hint{Title: title}}
+	}
+	if it, _, err := id.Auto(context.Background(), store.LocalUserID, pluto("Rocketman")); err != nil || it != nil {
+		t.Fatalf("two films and no year: %+v %v", it, err)
+	}
+	it, how, err := id.Auto(context.Background(), store.LocalUserID, pluto("Rocketman (2019)"))
+	if err != nil || it == nil || it.TMDB != 504608 || how != ByMatch {
+		t.Fatalf("with the year: %+v %q %v", it, how, err)
+	}
+}

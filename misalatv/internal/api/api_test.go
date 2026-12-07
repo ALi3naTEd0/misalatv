@@ -97,6 +97,17 @@ func TestNowShowsWhenItEnds(t *testing.T) {
 	if s.Paused {
 		t.Error("paused without a Paused hook")
 	}
+	// A browser's video says its own length: it wins over TMDB's runtime.
+	a.LiveDuration = func(id int64) *time.Duration { d := 50 * time.Minute; return &d }
+	rec = httptest.NewRecorder()
+	a.Handler().ServeHTTP(rec, httptest.NewRequest("GET", "/api/v1/now", nil))
+	got = Sessions{}
+	json.Unmarshal(rec.Body.Bytes(), &got)
+	if s := got.Sessions[0]; s.DurationSecs == nil || *s.DurationSecs != 3000 || s.Progress == nil || *s.Progress != 0.4 ||
+		!s.EndsAt.Equal(now.Add(30*time.Minute)) {
+		t.Errorf("browser length: %s", rec.Body)
+	}
+	a.LiveDuration = nil
 	// Paused on the TV: the dashboard stops its clock.
 	a.Paused = func(id int64) bool { return id == sess.ID }
 	rec = httptest.NewRecorder()

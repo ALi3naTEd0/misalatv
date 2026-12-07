@@ -200,6 +200,9 @@ func otherSplits(h model.Hint) []model.Hint {
 	return out
 }
 
+// reTitleYear is a title that ends in its year: "Rocketman (2019)".
+var reTitleYear = regexp.MustCompile(`^(.+?)\s*\(((?:19|20)\d\d)\)$`)
+
 func (id *Identifier) auto(ctx context.Context, userID int64, s *model.Session) (*model.Item, Method, error) {
 	h := s.Hint
 	title, sub := strings.TrimSpace(h.Title), strings.TrimSpace(h.Subtitle)
@@ -300,9 +303,15 @@ func (id *Identifier) auto(ctx context.Context, userID int64, s *model.Session) 
 		return nil, "", nil
 	}
 
-	// 3. A film by its exact name.
+	// 3. A film by its exact name, and its year when the device says it
+	// ("Rocketman (2019)": a browser page's own data).
 	// A subtitle that names a show means the title is an episode's name.
-	mv, err := id.Unique(ctx, title, Movie, 0)
+	year := 0
+	if m := reTitleYear.FindStringSubmatch(title); m != nil {
+		title = strings.TrimSpace(m[1])
+		year, _ = strconv.Atoi(m[2])
+	}
+	mv, err := id.Unique(ctx, title, Movie, year)
 	if err != nil {
 		return nil, "", err
 	}

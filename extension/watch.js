@@ -22,15 +22,31 @@
   const site = (SITES.find(([re]) => re.test(location.hostname)) || [])[1]
   if (!site) return
 
-  // the main video: the largest one that has something loaded
+  // Where a site plays its titles: elsewhere a video is a preview (Netflix's
+  // and YouTube's home pages play trailers and previews on their own).
+  const WATCH = {
+    netflix: /^\/watch\//,
+    youtube: /^\/(watch|live\/)/,
+    hbomax: /^\/video\/watch\//,
+    crunchyroll: /\/watch\//,
+    vix: /\/video\//,
+    disneyplus: /\/(play|video)\//,
+    tubi: /\/(movies|tv-shows|series)\//,
+    pluto: /\/(movies|series|on-demand)\//,
+  }
+
+  // the main video: the largest one that has something loaded and fills a
+  // good part of the window (not a corner preview)
   function mainVideo() {
+    if (WATCH[site] && !WATCH[site].test(location.pathname)) return null
     let best = null, area = 0
     for (const v of document.querySelectorAll('video')) {
       const r = v.getBoundingClientRect(), a = r.width * r.height
       if (v.readyState > 0 && a > area) { best = v; area = a }
     }
-    // YouTube plays muted previews on its home page: only /watch counts
-    if (site === 'youtube' && !/^\/(watch|live\/)/.test(location.pathname)) return null
+    if (!best || area < 0.25 * innerWidth * innerHeight) return null
+    // Prime plays its trailers muted behind the page; its player has sound
+    if (site === 'primevideo' && best.muted) return null
     return best
   }
 
@@ -38,6 +54,7 @@
     const u = new URL(location.href)
     if (site === 'netflix') return (u.pathname.match(/\/watch\/(\d+)/) || [])[1] || ''
     if (site === 'youtube') return u.searchParams.get('v') || (u.pathname.match(/^\/live\/([\w-]+)/) || [])[1] || ''
+    if (WATCH[site]) return u.pathname.replace(/\/+$/, '') // the title's own page
     return ''
   }
 
@@ -47,18 +64,71 @@
   }
 
   // Netflix's player names the title only while its controls show: keep it
-  let seen = { id: '', title: '', show: '' }
-  function pageTitle(id) {
-    if (site !== 'netflix') return {}
-    if (seen.id !== id) seen = { id, title: '', show: '' }
+  let seen = { id: '', show: '', season: 0, episode: 0, title: '' }
+  function netflixTitle(id) {
+    if (seen.id !== id) seen = { id, show: '', season: 0, episode: 0, title: '' }
     const box = document.querySelector('[data-uia="video-title"]')
     if (box) {
       const h = box.querySelector('h4')
       const parts = [...box.querySelectorAll('span')].map(s => s.textContent.trim()).filter(Boolean)
-      if (h) { seen.show = h.textContent.trim(); seen.title = parts.join(' ') }
-      else seen.title = box.textContent.trim()
+      if (h) {
+        seen.show = h.textContent.trim()
+        const m = (parts[0] || '').match(/^(?:S(\d+):)?E(\d+)$/)
+        if (m) {
+          seen.season = +(m[1] || 1); seen.episode = +m[2]
+          seen.title = parts.slice(1).join(' ')
+        } else seen.title = parts.join(' ')
+      } else seen.title = box.textContent.trim()
     }
-    return seen.show ? { title: seen.title || seen.show, artist: seen.show } : { title: seen.title }
+    if (seen.show) return { title: seen.title || seen.show, artist: seen.show, season: seen.season, episode: seen.episode }
+    return { title: seen.title }
+  }
+
+  // What the page says it is, for sites without a media session: its
+  // schema.org data, else its title without the site's own words.
+  const strip = t => t.replace(/[\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim()
+  function fromSchema() {
+    const items = []
+    for (const s of document.querySelectorAll('script[type="application/ld+json"]')) {
+      try {
+        const d = JSON.parse(s.textContent)
+        for (const x of [].concat(d)) items.push(x, ...[].concat(x['@graph'] || []))
+      } catch {}
+    }
+    const is = (x, ...t) => t.some(k => [].concat(x['@type'] || []).includes(k))
+    const ep = items.find(x => is(x, 'TVEpisode', 'Episode'))
+    if (ep && ep.name) {
+      const show = ep.partOfSeries && ep.partOfSeries.name
+      const season = ep.partOfSeason && +ep.partOfSeason.seasonNumber
+      return { title: strip(ep.name), artist: show ? strip(show) : '', season: season || 0, episode: +ep.episodeNumber || 0 }
+    }
+    // a film's year tells namesakes apart ("Rocketman (2019)"); a video's
+    // upload date is not its year
+    const film = items.find(x => is(x, 'Movie'))
+    if (film && film.name) {
+      const y = String(film.datePublished || film.dateCreated || '').match(/^((?:19|20)\d\d)/)
+      return { title: strip(film.name) + (y ? ` (${y[1]})` : '') }
+    }
+    const one = items.find(x => is(x, 'TVSeries', 'VideoObject'))
+    return one && one.name ? { title: strip(one.name) } : null
+  }
+  function fromTitle() {
+    let t = strip((document.querySelector('meta[property="og:title"]') || {}).content || document.title || '')
+    // "Black Clover | E1 - Asta y Yuno" (Crunchyroll)
+    const ep = t.match(/^(.+?)\s*\|\s*(?:S(\d+)\s*)?E(\d+)\s*-\s*(.+)$/)
+    if (ep) return { title: ep[4], artist: ep[1], season: +(ep[2] || 1), episode: +ep[3] }
+    t = t.replace(/^Prime Video:\s*/i, '')
+      .split(/\s+[|•]\s+|\s+-\s+(?=(?:Películas|Series|Watch|Ver)\b)/)[0]
+      .replace(/^(Ver|Watch|Mira)\s+/i, '')
+      .replace(/\s+(gratis en línea|gratis online|free online|online|en línea)$/i, '')
+      .replace(/\s+por ViX$/i, '')
+      .trim()
+    return t ? { title: t } : {}
+  }
+  function pageTitle(id) {
+    if (site === 'netflix') return netflixTitle(id)
+    if (site === 'youtube') return {} // its media session says it all
+    return fromSchema() || fromTitle()
   }
 
   function report() {
@@ -74,6 +144,8 @@
       title: (md && md.title) || fromPage.title || '',
       artist: (md && md.artist) || fromPage.artist || '',
       album: (md && md.album) || '',
+      season: fromPage.season || 0,
+      episode: fromPage.episode || 0,
       position: v ? v.currentTime : -1,
       duration: v && isFinite(v.duration) ? v.duration : 0,
       ad: isAd(),

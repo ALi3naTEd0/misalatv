@@ -49,6 +49,7 @@ export interface Session {
   quality?: Quality
   items: Item[]
   progress?: number
+  duration_secs?: number // the video's length as the device says it (a browser), while open
   ends_at?: string
   auto_next_from?: number
   /** Not recorded but read live from a source ("plex", id 0): cannot be identified or hidden. */

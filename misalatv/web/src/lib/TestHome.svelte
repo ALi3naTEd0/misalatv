@@ -5,21 +5,25 @@
   // store.svelte.ts and App.svelte, and its link in Nav.svelte.
   import { onMount } from 'svelte'
   import { api, type Session } from './api'
-  import { app, loadHistory } from './store.svelte'
+  import { app } from './store.svelte'
   import { minutes, shortDate, time, titleOf } from './format'
   import NowPlaying from './NowPlaying.svelte'
 
   let now = $state<Session[]>([])
+  let past = $state<Session[]>([])
   async function load() {
     try { now = (await api.now(true)).sessions } catch { /* offline: the banner says so */ }
   }
+  async function loadPast() {
+    try { past = (await api.history(30, true)).sessions } catch {}
+  }
   onMount(() => {
-    load(); loadHistory()
-    const t = setInterval(load, 5000)
-    return () => clearInterval(t)
+    load(); loadPast()
+    const t = [setInterval(load, 5000), setInterval(loadPast, 30000)]
+    return () => t.forEach(clearInterval)
   })
   const tests = $derived(app.status?.devices.filter(d => d.test) ?? [])
-  const recent = $derived(app.testHistory.filter(s => !s.open).slice(0, 30))
+  const recent = $derived(past.filter(s => !s.open).slice(0, 30))
 </script>
 
 <div class="page">

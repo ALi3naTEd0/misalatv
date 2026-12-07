@@ -28,6 +28,10 @@ func TestObservation(t *testing.T) {
 	if o.MediaID != "Part 1" || o.Hint.Subtitle != "Telemarketers" || o.Position == nil || *o.Position != 0 {
 		t.Fatalf("got %+v", o)
 	}
+	o, _ = Event{State: "playing", Site: "netflix", MediaID: "82023392", Title: "Episode 1", Artist: "Pride and Prejudice", Season: 1, Episode: 1}.Observation(7, at)
+	if o.Hint.Season != 1 || o.Hint.Episode != 1 || o.Hint.Subtitle != "Pride and Prejudice" {
+		t.Fatalf("netflix: %+v", o.Hint)
+	}
 	if o, ok := (Event{State: "idle"}).Observation(7, at); !ok || o.State != model.StateIdle || o.App.ID != "" {
 		t.Fatalf("idle: %+v", o)
 	}

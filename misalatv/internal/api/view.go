@@ -29,6 +29,10 @@ type Session struct {
 	// Progress is 0-1 of the current item's runtime, from the live position
 	// while open, else the furthest one. Omitted without a runtime.
 	Progress *float64 `json:"progress,omitempty"`
+	// DurationSecs is the length of what plays as the device says it, while
+	// open (the browser's video): exacter than TMDB's runtime, and known for
+	// titles TMDB has none for.
+	DurationSecs *int `json:"duration_secs,omitempty"`
 	// EndsAt is when what plays now will finish by the server's clock: now
 	// plus what is left. Only for an open session with a known runtime.
 	EndsAt       *time.Time `json:"ends_at,omitempty"`
@@ -144,8 +148,17 @@ func (a *API) view(ctx context.Context, s *model.Session, devs map[int64]store.D
 	}
 	// Progress and the end time follow the last item: on autoplay splits and
 	// multi-episode sessions, it is the one playing.
+	var total time.Duration
 	if n := len(v.Items); n > 0 && v.Items[n-1].RuntimeMin > 0 {
-		total := time.Duration(v.Items[n-1].RuntimeMin) * time.Minute
+		total = time.Duration(v.Items[n-1].RuntimeMin) * time.Minute
+	}
+	if s.Open && a.LiveDuration != nil {
+		if d := a.LiveDuration(s.ID); d != nil && *d >= time.Minute {
+			total = *d
+			v.DurationSecs = secs(d)
+		}
+	}
+	if total > 0 {
 		pos := s.Position
 		if s.Open && s.LivePosition != nil {
 			pos = s.LivePosition

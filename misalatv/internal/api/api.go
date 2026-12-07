@@ -50,6 +50,9 @@ type API struct {
 	Paused func(sessionID int64) bool
 	// InAd says whether a recorded session is in an ad break right now.
 	InAd func(sessionID int64) bool
+	// LiveDuration is the length of what an open session plays, from its
+	// device, when the device says it exactly (a browser's video); nil else.
+	LiveDuration func(sessionID int64) *time.Duration
 	// UI is the dashboard build served with the API (web.Build).
 	UI string
 	// Live are the live (scrobbling) destinations; DiscordLive reports

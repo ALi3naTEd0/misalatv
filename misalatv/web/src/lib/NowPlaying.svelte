@@ -13,7 +13,8 @@
 
   const it = $derived(session && current(session))
   const slug = $derived(session && slugFor(session.app.id, session.app.name))
-  const total = $derived(it?.runtime_min ? it.runtime_min * 60 : undefined)
+  // the video's own length when the device says it (a browser), else TMDB's runtime
+  const total = $derived(session?.duration_secs ?? (it?.runtime_min ? it.runtime_min * 60 : undefined))
   // The box is read every few seconds; between reads the clock keeps going
   // from the last sample (at most 30 s ahead, in case reads stop), so it
   // ticks every second instead of jumping by five.
@@ -104,7 +105,7 @@
               <span class="pct">{pct}%</span>
             </div>
             <div class="meta">
-              <span>{clockTime(pos)} / {it?.runtime_estimated ? '~' : ''}{clockTime(total)}</span>
+              <span>{clockTime(pos)} / {it?.runtime_estimated && !session.duration_secs ? '~' : ''}{clockTime(total)}</span>
               <span>
                 {#if session.ends_at}Ends at <strong>{time(session.ends_at)}</strong> · {/if}
                 {Math.round((left ?? 0) / 60)} min left
