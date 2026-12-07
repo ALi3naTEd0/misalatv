@@ -65,3 +65,19 @@ func TestSourceGoesOffWhenQuiet(t *testing.T) {
 		t.Fatal("a device without a source took a report")
 	}
 }
+
+func TestSourceOffWithoutReports(t *testing.T) {
+	s := &Source{Hub: &Hub{}, DeviceID: 3, Silence: 60 * time.Millisecond}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	got := make(chan model.Observation, 8)
+	go s.Run(ctx, func(o model.Observation) { got <- o })
+	select {
+	case o := <-got:
+		if o.State != model.StateOff {
+			t.Fatalf("got %+v", o)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("a browser that never reports never went off")
+	}
+}

@@ -256,7 +256,11 @@ func (a *API) status(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *API) nowPlaying(w http.ResponseWriter, r *http.Request) {
-	sessions, err := a.Store.OpenSessions(r.Context(), store.LocalUserID)
+	user, test := store.LocalUserID, r.URL.Query().Get("profile") == "test" // devices in test mode
+	if test {
+		user = store.TestUserID
+	}
+	sessions, err := a.Store.OpenSessions(r.Context(), user)
 	if err != nil {
 		a.fail(w, err)
 		return
@@ -276,7 +280,7 @@ func (a *API) nowPlaying(w http.ResponseWriter, r *http.Request) {
 			out.Sessions[i].Ad = a.InAd(out.Sessions[i].ID)
 		}
 	}
-	if a.LiveExtra != nil { // what plays without a recorded session (Plex)
+	if a.LiveExtra != nil && !test { // what plays without a recorded session (Plex)
 		extra := a.LiveExtra(r.Context())
 		if len(extra) > 0 {
 			// a linked Plex server tells what Plex plays, with exact IDs: the

@@ -294,7 +294,7 @@ const get = <T>(path: string) => call<T>('GET', path)
 
 export const api = {
   status: () => get<Status>('/api/v1/status'),
-  now: () => get<Sessions>('/api/v1/now'),
+  now: (test = false) => get<Sessions>(`/api/v1/now${test ? '?profile=test' : ''}`),
   history: (days: number, test = false) => get<Sessions>(`/api/v1/history?days=${days}${test ? '&profile=test' : ''}`),
   insights: (days: number) => get<Insights>(`/api/v1/insights?days=${days}`),
   upNext: () => get<UpNext[]>('/api/v1/upnext'),

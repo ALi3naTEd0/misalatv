@@ -172,8 +172,9 @@ func (s *Source) Run(ctx context.Context, emit func(model.Observation)) error {
 	defer s.Hub.leave(s.DeviceID, ch)
 	tick := time.NewTicker(quiet / 3)
 	defer tick.Stop()
-	var last time.Time
-	off := true
+	// a session left open (MiSalaTV restarted while a tab played) closes
+	// too if the browser says nothing
+	last, off := time.Now(), false
 	for {
 		select {
 		case <-ctx.Done():
