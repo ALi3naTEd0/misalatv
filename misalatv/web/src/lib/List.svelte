@@ -11,6 +11,7 @@
   let error = $state('')
   let tab = $state<Tab>('all')
   let source = $state('')
+  let kind = $state<'' | 'movie' | 'show'>('')
   let filter = $state('')
 
   // add a title by searching TMDB
@@ -40,7 +41,8 @@
   const labels: [Tab, string][] = [['all', 'All'], ['now', 'You can watch'], ['new', 'Just arrived'], ['elsewhere', 'Not on them yet']]
   const sources = $derived([...new Set((items ?? []).flatMap(it => it.from))])
   const counts = $derived(Object.fromEntries(labels.map(([t]) => [t, (items ?? []).filter(groups[t]).length])) as Record<Tab, number>)
-  const shown = $derived((items ?? []).filter(it => groups[tab](it) && (!source || it.from.includes(source)) &&
+  const srcCount = (s: string) => (items ?? []).filter(it => it.from.includes(s)).length
+  const shown = $derived((items ?? []).filter(it => groups[tab](it) && (!source || it.from.includes(source)) && (!kind || it.kind === kind) &&
     (!filter || it.title.toLowerCase().includes(filter.toLowerCase()))))
   const onList = (kind: string, tmdb: number) => (items ?? []).some(it => it.kind === kind && it.tmdb === tmdb)
 
@@ -76,6 +78,11 @@
   }
 </script>
 
+{#snippet mark(s: string, size: number)}
+  {#if s === 'misalatv'}<img class="own" src="favicon.svg" alt="MiSalaTV" width={size} height={size} />
+  {:else}<Logo slug={s} {size} fallback={NAMES[s] ?? s} />{/if}
+{/snippet}
+
 <div class="page">
   <header>
     <div>
@@ -106,16 +113,28 @@
       <button aria-pressed={tab === t} class:on={tab === t} onclick={() => (tab = t)}>{label} <span>{counts[t]}</span></button>
     {/each}
     <span class="grow"></span>
-    {#if sources.length > 1}
-      <select bind:value={source} aria-label="From which list">
-        <option value="">Every list</option>
-        {#each sources as s (s)}<option value={s}>{NAMES[s] ?? s}</option>{/each}
-      </select>
-    {/if}
     <label class="search small">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
       <input bind:value={filter} placeholder="Find on your list…" aria-label="Find on your list" />
     </label>
+  </div>
+
+  <div class="refine">
+    {#if sources.length > 1}
+      <div class="seg" role="group" aria-label="Saved on">
+        <button aria-pressed={!source} class:on={!source} onclick={() => (source = '')}>Every list</button>
+        {#each sources as s (s)}
+          <button aria-pressed={source === s} class:on={source === s} onclick={() => (source = source === s ? '' : s)}>
+            {@render mark(s, 18)}{NAMES[s] ?? s} <span>{srcCount(s)}</span>
+          </button>
+        {/each}
+      </div>
+    {/if}
+    <div class="seg" role="group" aria-label="Kind">
+      {#each [['', 'All'], ['movie', 'Movies'], ['show', 'Series']] as [k, label] (k)}
+        <button aria-pressed={kind === k} class:on={kind === k} onclick={() => (kind = k as typeof kind)}>{label}</button>
+      {/each}
+    </div>
   </div>
 
   {#if error}
@@ -142,7 +161,10 @@
           {/if}
           <div class="t">{it.title}{it.year ? ` (${it.year})` : ''}</div>
           <div class="where">{whereText(it)}{isNew(it) ? ` · since ${ago(it.arrived!)}` : ''}</div>
-          <div class="from">{it.kind === 'show' ? 'Series' : 'Movie'} · {it.from.map(f => NAMES[f] ?? f).join(', ')}</div>
+          <div class="from" title="Saved on {it.from.map(f => NAMES[f] ?? f).join(', ')}">
+            <span>{it.kind === 'show' ? 'Series' : 'Movie'}</span>
+            <span class="marks">{#each it.from as f (f)}{@render mark(f, 14)}{/each}</span>
+          </div>
         </article>
       {/each}
     </div>
@@ -195,6 +217,15 @@
   @media (hover: none) { .x { opacity: 0.8; } }
   .t { margin-top: 8px; font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .where { font-size: 12px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .from { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .from { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 3px; font-size: 12px; color: var(--muted); }
+  .marks { display: flex; gap: 3px; }
+  .own { border-radius: 4px; flex: none; }
+  .refine { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: -8px; }
+  .seg { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; border-radius: 12px; background: var(--panel); border: 1px solid #2e323b; }
+  .seg button { display: inline-flex; align-items: center; gap: 7px; min-height: 32px; padding: 0 12px; border: 0; border-radius: 9px;
+    background: none; color: var(--text-2); font: inherit; font-size: 13px; cursor: pointer; }
+  .seg button span { opacity: 0.6; }
+  .seg button:hover:not(.on) { background: rgba(255, 255, 255, 0.05); }
+  .seg button.on { background: #2e323b; color: var(--text); }
   @media (max-width: 760px) { .page { padding: 20px 16px 40px; } .adder { flex-basis: 100%; } }
 </style>
