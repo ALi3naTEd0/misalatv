@@ -4,7 +4,8 @@ name: extension
 # gets a new version on main, this builds it for Chromium (Chrome, Edge,
 # Brave, Vivaldi, Opera) and Firefox (and Zen, LibreWolf, Floorp), and
 # publishes them as the GitHub release "extension-v<version>", which the
-# landing links to.
+# landing links to (a pre-release while MiSalaTV is in beta, so it is never
+# GitHub's "latest").
 #
 # Firefox only keeps an extension Mozilla signed. With the AMO_JWT_ISSUER
 # and AMO_JWT_SECRET secrets (addons.mozilla.org → Developer Hub → Manage
@@ -81,4 +82,4 @@ jobs:
           files=(extension/dist/*.zip extension/dist/*.xpi)
           gh release create "extension-v$ver" "${files[@]}" \
             --repo "$GITHUB_REPOSITORY" --title "MiSalaTV browser extension $ver" \
-            --notes-file notes.md --latest=false
+            --notes-file notes.md --prerelease

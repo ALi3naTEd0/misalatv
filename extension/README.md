@@ -34,8 +34,8 @@ has **Allow all streaming sites**.
 
 Raise `version` in `manifest.json` and push to main: the `extension`
 workflow builds both and publishes the GitHub release
-`extension-v<version>` (not marked latest, so the server's releases stay
-first), which the website links to.
+`extension-v<version>` (a pre-release, so it is never GitHub's "latest"),
+which the website links to.
 
 Firefox keeps only extensions Mozilla signed. With the repository secrets
 `AMO_JWT_ISSUER` and `AMO_JWT_SECRET` (addons.mozilla.org → Developer Hub →
