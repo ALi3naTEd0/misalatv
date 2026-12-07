@@ -438,3 +438,22 @@ func TestHintKeepsFirst(t *testing.T) {
 		t.Errorf("hint %q, want the first one kept", s.Hint.Title)
 	}
 }
+
+// A page that says its film's year once it has loaded: the session keeps
+// the exacter title, so a namesake can be told apart; another title does
+// not replace the first.
+func TestHintGetsExacter(t *testing.T) {
+	r := newRig(t, true)
+	plain := func(title string) obsOpt {
+		return func(o *model.Observation) { o.Hint = model.Hint{Title: title} }
+	}
+	r.at(0, model.StatePlaying, "web.pluto", media("/movies/1"), plain("Rocketman"))
+	s := r.at(5, model.StatePlaying, "web.pluto", media("/movies/1"), plain("Rocketman (2019)"))
+	if s == nil || s.Hint.Title != "Rocketman (2019)" {
+		t.Fatalf("hint: %+v", s)
+	}
+	s = r.at(10, model.StatePlaying, "web.pluto", media("/movies/1"), plain("Rocketman (2019) - Trailer"))
+	if s.Hint.Title != "Rocketman (2019)" {
+		t.Fatalf("replaced by %q", s.Hint.Title)
+	}
+}

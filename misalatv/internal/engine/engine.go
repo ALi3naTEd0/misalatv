@@ -12,6 +12,8 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"regexp"
+	"strings"
 	"sync"
 	"time"
 
@@ -295,7 +297,7 @@ func (t *Tracker) observe(ctx context.Context, o model.Observation) (*model.Sess
 		t.prevPlaying = false // the interval before this one was not playback
 	}
 
-	if o.Hint.Title != "" && sess.Hint.Title == "" {
+	if o.Hint.Title != "" && (sess.Hint.Title == "" || finer(o.Hint, sess.Hint)) {
 		if err := t.st.SetHint(ctx, sess.ID, o.Hint); err != nil {
 			return nil, err
 		}
@@ -407,3 +409,17 @@ func (t *Tracker) autoplay(ctx context.Context, sess *model.Session, prev, pos t
 	t.emit(Event{Kind: AutoNext, Session: ns.ID, Reason: fmt.Sprintf("S%dE%d", next.Season, next.Episode)})
 	return ns
 }
+
+// finer: the same title said more exactly, as a page says it once it has
+// loaded: "Rocketman" then "Rocketman (2019)", or now with its episode.
+func finer(now, was model.Hint) bool {
+	if !strings.HasPrefix(now.Title, was.Title) {
+		return false
+	}
+	if was.Episode == 0 && now.Episode > 0 {
+		return true
+	}
+	return now.Episode == was.Episode && now.Season == was.Season && reYearTail.MatchString(now.Title[len(was.Title):])
+}
+
+var reYearTail = regexp.MustCompile(`^ \((?:19|20)\d\d\)$`)
