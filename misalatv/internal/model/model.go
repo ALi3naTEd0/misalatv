@@ -3,7 +3,11 @@
 // each item has been sent (Delivery).
 package model
 
-import "time"
+import (
+	"fmt"
+	"strings"
+	"time"
+)
 
 // PlayState is what a device says it is doing.
 type PlayState string
@@ -32,6 +36,12 @@ type Hint struct {
 	// them (schema.org on Pluto, Tubi): a translated title that TMDB does
 	// not know is found by them and its year.
 	People []string
+}
+
+// Key is the whole hint as one string: a hint that grows (the episode, the
+// people arrive after the title) is a new key, worth identifying again.
+func (h Hint) Key() string {
+	return fmt.Sprintf("%s\x00%s\x00%d\x00%d\x00%s", h.Title, h.Subtitle, h.Season, h.Episode, strings.Join(h.People, "\n"))
 }
 
 // Video is the format the device decoded.

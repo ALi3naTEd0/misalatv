@@ -402,7 +402,7 @@ func (s *Server) follow(ctx context.Context, name string, src source.Source, tr 
 			if sess.Position != nil {
 				mark = *sess.Position / (10 * time.Minute)
 			}
-			key := fmt.Sprintf("%d\x00%s\x00%d", sess.ID, sess.Hint.Title, mark)
+			key := fmt.Sprintf("%d\x00%s\x00%d", sess.ID, sess.Hint.Key(), mark)
 			if !tried[key] && time.Now().After(retryAt) {
 				tried[key] = true
 				if err := s.autoIdentify(ctx, sess); err != nil && ctx.Err() == nil {
@@ -478,7 +478,7 @@ func (s *Server) retryIdentifyLoop(ctx context.Context) {
 			continue
 		}
 		for _, sess := range list {
-			key := fmt.Sprintf("%d\x00%s\x00%s", sess.ID, sess.Hint.Title, sess.Hint.Subtitle)
+			key := fmt.Sprintf("%d\x00%s", sess.ID, sess.Hint.Key())
 			if time.Since(tried[key]) < time.Hour {
 				continue
 			}
