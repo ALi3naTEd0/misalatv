@@ -327,3 +327,23 @@ func TestAutoTitleWithItsYear(t *testing.T) {
 		t.Fatalf("with the year: %+v %q %v", it, how, err)
 	}
 }
+
+// Tubi names a dubbed show "Madre (Doblado)": the tag is not its name.
+func TestAutoDubTag(t *testing.T) {
+	id, _ := autoRig(t)
+	c := id.Catalog.(*fakeCatalog)
+	madre := Title{Kind: Show, TMDB: 67841, Title: "Madre", Year: 2016, Seasons: []Season{{Number: 1, Episodes: 20}}}
+	c.titles[string(madre.Kind)+":67841"] = madre
+	c.seasons["67841:1"] = []Episode{{Number: 1, Name: "Zeynep y Melek"}}
+	c.searches["Madre"] = []Title{madre}
+	s := &model.Session{App: model.App{ID: "web.tubi"}, Hint: model.Hint{Title: "Madre (Doblado) S01:E01 - Zeynep y Melek"}}
+	it, _, err := id.Auto(context.Background(), store.LocalUserID, s)
+	if err != nil || it == nil || it.TMDB != 67841 || it.Season != 1 || it.Episode != 1 {
+		t.Fatalf("%+v %v", it, err)
+	}
+	for in, want := range map[string]string{"Madre (Doblado)": "Madre", "Dark [Dubbed]": "Dark", "(Doblado)": "(Doblado)", "Sub Zero": "Sub Zero"} {
+		if got := dropLangTag(in); got != want {
+			t.Errorf("%q → %q, want %q", in, got, want)
+		}
+	}
+}

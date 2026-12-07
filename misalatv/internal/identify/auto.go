@@ -200,6 +200,16 @@ func otherSplits(h model.Hint) []model.Hint {
 	return out
 }
 
+// reLangTag is a dub or subtitle tag after a title: "Madre (Doblado)".
+var reLangTag = regexp.MustCompile(`(?i)\s*[\(\[](?:doblad[oa]|doblaje|subtitulad[oa]|dubbed|subtitled|dub|sub|español|espanol|latino|castellano)[\)\]]\s*$`)
+
+func dropLangTag(s string) string {
+	if t := reLangTag.ReplaceAllString(s, ""); t != "" {
+		return t
+	}
+	return s
+}
+
 // reTitleYear is a title that ends in its year: "Rocketman (2019)".
 var reTitleYear = regexp.MustCompile(`^(.+?)\s*\(((?:19|20)\d\d)\)$`)
 
@@ -224,6 +234,9 @@ func (id *Identifier) auto(ctx context.Context, userID int64, s *model.Session) 
 			name = ""
 		}
 	}
+
+	// "Madre (Doblado)" (Tubi): the dub or subtitle tag is not the name
+	title, sub, name = dropLangTag(title), dropLangTag(sub), dropLangTag(name)
 
 	// 1. Aliases, for every name the device gave.
 	if id.Aliases != nil {
