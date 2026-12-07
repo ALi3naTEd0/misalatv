@@ -93,8 +93,8 @@ func (e Event) Observation(deviceID int64, at time.Time) (model.Observation, boo
 	if o.Hint.Subtitle == "" {
 		o.Hint.Subtitle = clean(e.Album)
 	}
-	if o.Hint.Title == name { // a site that names only itself
-		o.Hint.Title = ""
+	if o.Hint.Title == name || reTagline.MatchString(o.Hint.Title) {
+		o.Hint.Title = "" // a site that names only itself, or says its tagline
 	}
 	o.MediaID = clean(e.MediaID)
 	if o.MediaID == "" {
@@ -119,6 +119,10 @@ func (e Event) Observation(deviceID int64, at time.Time) (model.Observation, boo
 	}
 	return o, true
 }
+
+// reTagline is a site's tagline taken for a title (Prime's home page:
+// "Watch movies, TV shows, sports, and live TV").
+var reTagline = regexp.MustCompile(`(?i)movies, tv shows|películas y series|series y películas`)
 
 var reViXEpisode = regexp.MustCompile(`(?i)^(.+?),\s*(?:capítulo|capitulo|episodio)\s+(\d{1,4})\s+temporada\s+(\d{1,3})$`)
 

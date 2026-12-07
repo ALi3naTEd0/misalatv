@@ -60,3 +60,10 @@ func TestViXEpisodeTitle(t *testing.T) {
 		t.Fatalf("%+v", o.Hint)
 	}
 }
+
+func TestTaglineIsNoTitle(t *testing.T) {
+	e := Event{State: "playing", Site: "primevideo", Title: "movies, TV shows, sports, and live TV"}
+	if o, _ := e.Observation(1, time.Now()); o.Hint.Title != "" || o.MediaID != "" {
+		t.Fatalf("%+v %q", o.Hint, o.MediaID)
+	}
+}

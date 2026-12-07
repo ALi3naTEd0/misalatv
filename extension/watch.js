@@ -113,7 +113,12 @@
     return one && one.name ? { title: strip(one.name) } : null
   }
   function fromTitle() {
-    let t = strip((document.querySelector('meta[property="og:title"]') || {}).content || document.title || '')
+    // og:title, unless it is the site's own tagline (Prime keeps its home
+    // page's while a show plays; the tab's title names the show)
+    const generic = /movies, TV shows|películas y series|series y películas/i
+    const og = (document.querySelector('meta[property="og:title"]') || {}).content || ''
+    let t = strip(og && !generic.test(og) ? og : document.title || '')
+    if (generic.test(t)) t = ''
     // "Black Clover | E1 - Asta y Yuno" (Crunchyroll)
     const ep = t.match(/^(.+?)\s*\|\s*(?:S(\d+)\s*)?E(\d+)\s*-\s*(.+)$/)
     if (ep) return { title: ep[4], artist: ep[1], season: +(ep[2] || 1), episode: +ep[3] }

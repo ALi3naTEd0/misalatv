@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "MiSalaTV",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "Adds what you watch on Netflix, Prime Video, YouTube, HBO Max, Disney+ and other streaming sites to your MiSalaTV history.",
   "homepage_url": "https://github.com/ALi3naTEd0/misalatv",
   "icons": {
