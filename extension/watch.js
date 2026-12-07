@@ -130,7 +130,42 @@
       .trim()
     return t ? { title: t } : {}
   }
+  // Prime's player says which episode plays only while its controls show
+  // (the "Now playing" card of its episode row: "S1 E1", "The Circle"), so
+  // it is noted when it appears and kept while the same video plays.
+  let primeEp = null // { season, episode, dur }
+  function primeNote() {
+    const st = [...document.querySelectorAll('.atvweb-inplayback-carousel-card-status')]
+      .find((e) => /now playing|reproduciendo|en reproducci/i.test(e.textContent))
+    if (!st) return
+    let card = st.parentElement // the smallest box with its own title is the card
+    while (card && !card.querySelector('.atvweb-inplayback-carousel-card-title')) card = card.parentElement
+    const t = card && card.querySelector('.atvweb-inplayback-carousel-card-title')
+    const m = t && t.textContent.match(/(?:S|T)\s*(\d+)\s*[:.,]?\s*E(?:p\.?)?\s*(\d+)/i)
+    if (!m) return
+    const v = mainVideo()
+    if (!v) return
+    primeEp = { season: +m[1], episode: +m[2], dur: v && isFinite(v.duration) ? Math.round(v.duration) : 0 }
+  }
+  if (site === 'primevideo') {
+    let queued = false
+    new MutationObserver(() => {
+      if (queued) return
+      queued = true
+      setTimeout(() => { queued = false; primeNote() }, 500)
+    }).observe(document.documentElement, { childList: true, subtree: true })
+  }
+  function primeTitle() {
+    const v = mainVideo()
+    const dur = v && isFinite(v.duration) ? Math.round(v.duration) : 0
+    // another episode: a video of another length (ads and previews are short,
+    // and Prime's ads are inside the episode's own stream)
+    if (primeEp && dur > 600 && primeEp.dur > 600 && Math.abs(dur - primeEp.dur) > 2) primeEp = null
+    const base = fromTitle() // "Prime Video: La Oficina": the show
+    return primeEp && base.title ? { title: base.title, season: primeEp.season, episode: primeEp.episode } : base
+  }
   function pageTitle(id) {
+    if (site === 'primevideo') return primeTitle()
     if (site === 'netflix') return netflixTitle(id)
     if (site === 'youtube') return {} // its media session says it all
     return fromSchema() || fromTitle()
