@@ -20,9 +20,10 @@
     } catch { return false }
   }
 
-  const name = browserName()
-  isMiSalaTV().then(ok => {
+  isMiSalaTV().then(async ok => {
     if (!ok) return
+    let name = browserName()
+    try { name = (await chrome.runtime.sendMessage({ type: 'name' })) || name } catch {}
     document.documentElement.dataset.misalatvExtension = name
     postMessage({ type: 'misalatv:hello', browser: name }, location.origin)
     addEventListener('message', async e => {

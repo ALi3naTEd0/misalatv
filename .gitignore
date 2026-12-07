@@ -7,3 +7,6 @@ config.toml
 # personal watch-history output of tvsync_reconcile.py
 reconcile/
 skill/local.md
+
+# extension builds (node extension/build.mjs)
+extension/dist/

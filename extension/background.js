@@ -51,6 +51,13 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     push(prev !== msg.ev.state)
   } else if (msg.type === 'gone' && sender.tab) {
     tabs.delete(sender.tab.id)
+  } else if (msg.type === 'name') {
+    // Firefox and its forks say their own name (Zen, LibreWolf, Floorp);
+    // Chromium's are told apart by link.js
+    const info = globalThis.browser && browser.runtime.getBrowserInfo
+    if (!info) return
+    info().then(i => reply(i && i.name), () => reply(null))
+    return true
   } else if (msg.type === 'link') {
     chrome.storage.local.set({ server: msg.server, token: msg.token, status: 'linked' }).then(() => reply(true))
     return true
