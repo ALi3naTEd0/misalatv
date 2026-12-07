@@ -326,6 +326,11 @@ func TestAutoTitleWithItsYear(t *testing.T) {
 	if err != nil || it == nil || it.TMDB != 504608 || how != ByMatch {
 		t.Fatalf("with the year: %+v %q %v", it, how, err)
 	}
+	// a translated title that TMDB knows only as another year's film
+	c.searches["Amigos con Derechos"] = []Title{{Kind: Movie, TMDB: 815513, Title: "Friends With Benefits", Year: 2015, AltNames: []string{"Amigos con derechos"}}}
+	if it, _, err := id.Auto(context.Background(), store.LocalUserID, pluto("Amigos con Derechos (2011)")); err != nil || it != nil {
+		t.Fatalf("a film of another year: %+v %v", it, err)
+	}
 }
 
 // Tubi names a dubbed show "Madre (Doblado)": the tag is not its name.

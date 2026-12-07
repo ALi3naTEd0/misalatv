@@ -372,6 +372,9 @@ func (id *Identifier) auto(ctx context.Context, userID int64, s *model.Session) 
 		if t == nil {
 			continue
 		}
+		if year != 0 && t.Kind == Movie && t.Year != 0 && (t.Year < year-1 || t.Year > year+1) {
+			continue // the page said another year: a namesake on the service
+		}
 		if t.Kind == Movie {
 			it, err := id.Item(ctx, Movie, t.TMDB, 0, 0)
 			if err != nil {
@@ -502,14 +505,25 @@ func (id *Identifier) Unique(ctx context.Context, n string, k Kind, year int) (*
 	if err != nil {
 		return nil, err
 	}
-	if len(hits) > 1 && year != 0 {
-		var same []*Title
-		for _, h := range hits {
-			if h.Year == year {
-				same = append(same, h)
+	if year != 0 {
+		// The year the device said holds even for a single hit: a page in
+		// Spanish may name a film by its translation, which TMDB knows as
+		// another film's ("Amigos con Derechos (2011)" found only a 2015
+		// one). One year off counts when none is exact (festival dates).
+		pick := func(off int) []*Title {
+			var same []*Title
+			for _, h := range hits {
+				if h.Year >= year-off && h.Year <= year+off {
+					same = append(same, h)
+				}
 			}
+			return same
 		}
-		hits = same
+		if same := pick(0); len(same) > 0 {
+			hits = same
+		} else {
+			hits = pick(1)
+		}
 	}
 	if len(hits) != 1 {
 		return nil, nil // none, or a remake / two shows with that name: ask
