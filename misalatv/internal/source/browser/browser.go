@@ -167,7 +167,9 @@ type Source struct {
 func (s *Source) Kind() string { return "browser" }
 
 // Run passes on the browser's reports, and says it is off when they stop
-// (the browser closed, the computer went to sleep).
+// (the browser closed, the computer went to sleep). It keeps saying so, as
+// a TV that is polled does: the engine closes a session only once "off"
+// has lasted its grace period.
 func (s *Source) Run(ctx context.Context, emit func(model.Observation)) error {
 	quiet := s.Silence
 	if quiet <= 0 {
@@ -179,17 +181,16 @@ func (s *Source) Run(ctx context.Context, emit func(model.Observation)) error {
 	defer tick.Stop()
 	// a session left open (MiSalaTV restarted while a tab played) closes
 	// too if the browser says nothing
-	last, off := time.Now(), false
+	last := time.Now()
 	for {
 		select {
 		case <-ctx.Done():
 			return nil
 		case o := <-ch:
-			last, off = time.Now(), false
+			last = time.Now()
 			emit(o)
 		case now := <-tick.C:
-			if !off && now.Sub(last) > quiet {
-				off = true
+			if now.Sub(last) > quiet {
 				emit(model.Observation{DeviceID: s.DeviceID, At: now, State: model.StateOff})
 			}
 		}

@@ -65,6 +65,16 @@ func TestSourceGoesOffWhenQuiet(t *testing.T) {
 	case <-time.After(time.Second):
 		t.Fatal("never went off")
 	}
+	// and says so again: the engine closes the session only once off has
+	// lasted its grace (a session stayed open when it said it once)
+	select {
+	case o := <-got:
+		if o.State != model.StateOff {
+			t.Fatalf("again: %+v", o)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("said off only once")
+	}
 	if h.Send(model.Observation{DeviceID: 9}) {
 		t.Fatal("a device without a source took a report")
 	}
