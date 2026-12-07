@@ -38,6 +38,7 @@ var Defaults = Config{
 	MinPlayedByApp: map[string]time.Duration{
 		"com.google.android.youtube.tv": 20 * time.Minute,
 		"youtube.leanback.v4":           20 * time.Minute,
+		"web.youtube":                   20 * time.Minute,
 	},
 	PauseTimeout: 30 * time.Minute,
 	CloseGrace:   60 * time.Second,

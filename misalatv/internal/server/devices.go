@@ -36,7 +36,7 @@ func (s *Server) startDevice(ctx context.Context, wg *sync.WaitGroup, d config.D
 	if err != nil {
 		return err
 	}
-	tr, err := engine.NewTracker(ctx, s.Store, engine.Device{ID: id, TitleMediaIDs: d.Kind == "androidtv"},
+	tr, err := engine.NewTracker(ctx, s.Store, engine.Device{ID: id, TitleMediaIDs: d.Kind == "androidtv" || d.Kind == "browser"},
 		engine.Config{}, time.Now(), s.Log.With("device", d.Name))
 	if err != nil {
 		return err

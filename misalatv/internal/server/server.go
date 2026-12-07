@@ -30,6 +30,7 @@ import (
 	"github.com/ALi3naTEd0/misalatv/internal/sink"
 	"github.com/ALi3naTEd0/misalatv/internal/source"
 	"github.com/ALi3naTEd0/misalatv/internal/source/androidtv"
+	"github.com/ALi3naTEd0/misalatv/internal/source/browser"
 	"github.com/ALi3naTEd0/misalatv/internal/source/plex"
 	"github.com/ALi3naTEd0/misalatv/internal/store"
 	"github.com/ALi3naTEd0/misalatv/internal/web"
@@ -71,6 +72,8 @@ type Server struct {
 	primeConn  connectState // Connect Prime Video from the dashboard
 	pv         primeState   // the Prime Video session and what it last said
 	signIns    signIns      // Trakt / Simkl sign-ins from the dashboard
+	browserHub browser.Hub  // the browser extension's reports, to each browser's source
+	browserMu  sync.Mutex   // the browsers' tokens
 	discord    *presence.Runner
 	// Restart makes Run return so the command starts again with the saved
 	// settings (the setup assistant); nil = changes wait for a restart.
@@ -105,6 +108,8 @@ func (s *Server) source(d config.Device, id int64) source.Source {
 	}
 	moved := func(host, hwid string) { s.deviceMoved(d.Kind, d.Name, host, hwid) }
 	switch d.Kind {
+	case "browser":
+		return &browser.Source{Hub: &s.browserHub, DeviceID: id}
 	default:
 		return &androidtv.Source{Addr: d.Host, DeviceID: id, KeyPath: d.KeyFile, Log: s.Log.With("device", d.Name),
 			Serial: d.ID, Moved: moved,
@@ -295,7 +300,7 @@ func (s *Server) presenceLoop(ctx context.Context, r *presence.Runner, px *plex.
 	for {
 		// read each time: devices added from the dashboard join without a restart
 		trackers := s.deviceTrackers()
-		order := filterKind(trackers, "androidtv")
+		order := filterKind(trackers, "androidtv", "browser")
 		r.Show(s.nowPlaying(ctx, order, px), time.Now())
 		select {
 		case <-ctx.Done():
@@ -308,10 +313,10 @@ func (s *Server) presenceLoop(ctx context.Context, r *presence.Runner, px *plex.
 
 // filterKind keeps the devices of one kind that are yours: a device in test
 // mode is never shown on Discord nor followed live by Trakt or Simkl.
-func filterKind(ts []deviceTracker, kind string) []deviceTracker {
+func filterKind(ts []deviceTracker, kinds ...string) []deviceTracker {
 	var out []deviceTracker
 	for _, t := range ts {
-		if t.kind == kind && !t.test {
+		if slices.Contains(kinds, t.kind) && !t.test {
 			out = append(out, t)
 		}
 	}
@@ -1248,6 +1253,7 @@ func (s *Server) serveHTTP(ctx context.Context, wg *sync.WaitGroup, addr string)
 	}
 	mux := http.NewServeMux()
 	rm.routes(mux)
+	s.browserRoutes(mux)
 	cloudRoutes(mux, cl)
 	mux.Handle("/api/", a.Handler())
 	mux.Handle("/", web.Handler())

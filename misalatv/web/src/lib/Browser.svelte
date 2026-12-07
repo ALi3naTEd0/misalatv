@@ -1,0 +1,78 @@
+<script lang="ts">
+  // Linking the browser extension: the extension's helper on this page says
+  // it is here (and which browser), the page asks MiSalaTV for a token and
+  // hands it over. No code to copy.
+  import { onMount } from 'svelte'
+  import { api } from './api'
+
+  let browser = $state('') // the extension's browser, once it says hello
+  let looked = $state(false)
+  let state = $state<'idle' | 'linking' | 'linked' | 'error'>('idle')
+  let error = $state('')
+
+  onMount(() => {
+    const hello = (e: MessageEvent) => {
+      if (e.source !== window || e.data?.type !== 'misalatv:hello') return
+      browser = String(e.data.browser || 'Browser')
+    }
+    const linked = (e: MessageEvent) => {
+      if (e.source !== window) return
+      if (e.data?.type === 'misalatv:linked') state = 'linked'
+      if (e.data?.type === 'misalatv:failed') { state = 'error'; error = String(e.data.error || 'The extension could not keep the link') }
+    }
+    addEventListener('message', hello)
+    addEventListener('message', linked)
+    browser = document.documentElement.dataset.misalatvExtension ?? ''
+    const t = setTimeout(() => { looked = true }, 800)
+    return () => { removeEventListener('message', hello); removeEventListener('message', linked); clearTimeout(t) }
+  })
+
+  async function link() {
+    state = 'linking'; error = ''
+    try {
+      const { token } = await api.linkBrowser(browser)
+      postMessage({ type: 'misalatv:token', token }, location.origin)
+      setTimeout(() => { if (state === 'linking') { state = 'error'; error = 'The extension did not answer. Reload this page and try again.' } }, 3000)
+    } catch (e) {
+      state = 'error'; error = e instanceof Error ? e.message : String(e)
+    }
+  }
+</script>
+
+<div class="page">
+  <h1>Your browser</h1>
+  <p class="lead">With the MiSalaTV extension, what you watch on Netflix, Prime Video, YouTube, HBO Max, Disney+ and other sites
+    in this browser goes to your history like what you watch on TV. It reads only what plays on those sites.</p>
+
+  <section class="card">
+    {#if browser}
+      {#if state === 'linked'}
+        <h2>{browser} is linked</h2>
+        <p>Play something on a streaming site: it shows up in Now playing within seconds. {browser} is listed under Settings → Your devices, where test mode works as for a TV.</p>
+      {:else}
+        <h2>Link {browser}</h2>
+        <p>The extension is installed. Link it to this MiSalaTV to start.</p>
+        <button class="primary" onclick={link} disabled={state === 'linking'}>{state === 'linking' ? 'Linking…' : `Link ${browser}`}</button>
+        {#if state === 'error'}<p class="err" role="alert">{error}</p>{/if}
+      {/if}
+    {:else if looked}
+      <h2>Install the extension</h2>
+      <p>Open this page in Chrome, Edge or Brave with the MiSalaTV extension installed, then come back here.</p>
+    {:else}
+      <p>Looking for the extension…</p>
+    {/if}
+  </section>
+</div>
+
+<style>
+  .page { padding: 32px 40px 56px; max-width: 820px; width: 100%; margin: 0 auto; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px; }
+  h1 { margin: 0; font-size: 28px; }
+  .lead { margin: 0; color: var(--text-2); font-size: 15px; line-height: 1.5; }
+  .card { padding: 22px 24px; border-radius: 18px; background: #16181d; border: 1px solid #23262e; display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
+  h2 { margin: 0; font-size: 18px; }
+  p { margin: 0; color: var(--text-2); line-height: 1.5; }
+  .primary { min-height: 44px; padding: 0 20px; border-radius: 11px; border: 0; background: var(--accent); color: #0e0f12; font-weight: 700; font-size: 15px; cursor: pointer; }
+  .primary:disabled { opacity: .6; cursor: default; }
+  .err { color: #ff8a80; }
+  @media (max-width: 640px) { .page { padding: 24px 16px 40px; } }
+</style>

@@ -241,7 +241,7 @@ func (s *Server) scrobbleLoop(ctx context.Context, sc *scrobbler) {
 // tell while it sees a play (as for the Discord status), so a title is
 // never told twice.
 func (s *Server) livePlays(ctx context.Context) (out []play, hidden []int64) {
-	for _, d := range filterKind(s.deviceTrackers(), "androidtv") {
+	for _, d := range filterKind(s.deviceTrackers(), "androidtv", "browser") {
 		o, sess := d.tr.Last()
 		if sess == nil || notShownOnTV[o.App.ID] || o.PositionUnsure || (o.State != model.StatePlaying && o.State != model.StatePaused) {
 			continue

@@ -10,6 +10,7 @@
   import Nav from './lib/Nav.svelte'
   import Services from './lib/Services.svelte'
   import About from './lib/About.svelte'
+  import Browser from './lib/Browser.svelte'
   import Setup from './lib/Setup.svelte'
   import Pair from './lib/Pair.svelte'
   import PairAsk from './lib/PairAsk.svelte'
@@ -25,7 +26,7 @@
   $effect(() => {
     if (!sentToSetup && app.status) { sentToSetup = true; if (app.status.setup_needed && app.route === 'home') go('setup') }
   })
-  const titles = { home: 'MiSalaTV', history: 'History · MiSalaTV', list: 'Your list · MiSalaTV', where: 'Where to watch · MiSalaTV', insights: 'Insights · MiSalaTV', recap: 'Your year · MiSalaTV', services: 'Your services · MiSalaTV', about: 'About · MiSalaTV', setup: 'Settings · MiSalaTV' }
+  const titles = { home: 'MiSalaTV', history: 'History · MiSalaTV', list: 'Your list · MiSalaTV', where: 'Where to watch · MiSalaTV', insights: 'Insights · MiSalaTV', recap: 'Your year · MiSalaTV', services: 'Your services · MiSalaTV', about: 'About · MiSalaTV', browser: 'Your browser · MiSalaTV', setup: 'Settings · MiSalaTV' }
   $effect(() => { document.title = titles[app.route] })
 </script>
 
@@ -44,6 +45,7 @@
     {:else if app.route === 'where'}<Where />
     {:else if app.route === 'services'}<Services />
     {:else if app.route === 'about'}<About />
+    {:else if app.route === 'browser'}<Browser />
     {:else if app.route === 'setup'}<Setup />
     {:else}<Home />{/if}
   </main>

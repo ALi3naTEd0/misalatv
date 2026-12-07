@@ -38,6 +38,7 @@ type Aliases interface {
 var DefaultNoGuessApps = map[string]bool{
 	"com.google.android.youtube.tv": true,
 	"youtube.leanback.v4":           true,
+	"web.youtube":                   true,
 }
 
 // Identifier resolves titles to items.

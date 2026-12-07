@@ -32,6 +32,8 @@ func guard(next http.Handler, extra []string) http.Handler {
 		}
 	}
 	cop := http.NewCrossOriginProtection()
+	// the browser extension reports from its own origin, with a token
+	cop.AddInsecureBypassPattern("POST " + browserEventsPath)
 	inner := cop.Handler(next)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !hostAllowed(r.Host, allowed) {

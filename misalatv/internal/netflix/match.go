@@ -10,7 +10,7 @@ import (
 )
 
 // Apps are the Netflix apps on the devices MiSalaTV listens to.
-var Apps = []string{"com.netflix.ninja", "netflix"}
+var Apps = []string{"com.netflix.ninja", "netflix", "web.netflix"}
 
 // Window is how far a TV session's start may be from when Netflix says the
 // title started (the TV notices playback a little later, or the title was

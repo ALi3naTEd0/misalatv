@@ -28,7 +28,7 @@ import (
 )
 
 // Apps are the Prime Video app ids on the devices MiSalaTV watches.
-var Apps = []string{"com.amazon.amazonvideo.livingroom", "amazon", "primevideo"}
+var Apps = []string{"com.amazon.amazonvideo.livingroom", "amazon", "primevideo", "web.primevideo"}
 
 // Saved is the Prime Video session MiSalaTV owns. It lives in a 0600 file
 // next to the database and is only ever sent to primevideo.com.

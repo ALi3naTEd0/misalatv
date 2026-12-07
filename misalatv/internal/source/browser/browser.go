@@ -1,0 +1,191 @@
+// Package browser is the source for MiSalaTV's browser extension: Chrome,
+// Edge, Brave or Firefox on a computer report what a streaming site plays
+// (from the page's media session and its video), and MiSalaTV treats that
+// browser as one more device.
+//
+// The extension pushes; the server hands each report to the device's
+// Source through a Hub.
+package browser
+
+import (
+	"context"
+	"math"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/ALi3naTEd0/misalatv/internal/model"
+)
+
+// Event is what the extension reports about the tab that plays.
+type Event struct {
+	State    string  `json:"state"`    // playing, paused or idle
+	Site     string  `json:"site"`     // one of Sites' keys
+	MediaID  string  `json:"media_id"` // the site's id of what plays (Netflix /watch/<id>, YouTube ?v=)
+	Title    string  `json:"title"`    // the media session's title
+	Artist   string  `json:"artist"`   // its artist: the show, or the channel on YouTube
+	Album    string  `json:"album"`
+	Position float64 `json:"position"` // seconds; negative when unknown
+	Duration float64 `json:"duration"` // seconds; 0 when unknown (live)
+	Ad       bool    `json:"ad"`
+	Width    int     `json:"width"` // the video as it is decoded
+	Height   int     `json:"height"`
+}
+
+// Sites are the streaming sites the extension reads, by the key it sends,
+// with their name. The app id MiSalaTV records is "web." + key, so the
+// rules for each service (where it streams, Netflix and Prime from your
+// account) apply as on a TV.
+var Sites = map[string]string{
+	"netflix":     "Netflix",
+	"primevideo":  "Prime Video",
+	"youtube":     "YouTube",
+	"hbomax":      "HBO Max",
+	"disneyplus":  "Disney+",
+	"tubi":        "Tubi",
+	"crunchyroll": "Crunchyroll",
+	"appletv":     "Apple TV",
+	"paramount":   "Paramount+",
+	"peacock":     "Peacock",
+	"hulu":        "Hulu",
+	"mubi":        "MUBI",
+	"vix":         "ViX",
+	"pluto":       "Pluto TV",
+}
+
+// AppID is the app id a site's sessions are recorded with.
+func AppID(site string) string { return "web." + site }
+
+// Observation turns a report into what the engine reads. ok is false for
+// a site MiSalaTV does not know.
+func (e Event) Observation(deviceID int64, at time.Time) (model.Observation, bool) {
+	o := model.Observation{DeviceID: deviceID, At: at, State: model.StateIdle}
+	if e.State != "playing" && e.State != "paused" {
+		return o, true
+	}
+	name, ok := Sites[e.Site]
+	if !ok {
+		return o, false
+	}
+	o.State = model.StatePlaying
+	if e.State == "paused" {
+		o.State = model.StatePaused
+	}
+	o.App = model.App{ID: AppID(e.Site), Name: name}
+	o.Hint = model.Hint{Title: clean(e.Title), Subtitle: clean(e.Artist)}
+	if o.Hint.Subtitle == "" {
+		o.Hint.Subtitle = clean(e.Album)
+	}
+	if o.Hint.Title == name { // a site that names only itself
+		o.Hint.Title = ""
+	}
+	o.MediaID = clean(e.MediaID)
+	if o.MediaID == "" {
+		o.MediaID = o.Hint.Title
+	}
+	if e.Duration > 0 && !math.IsInf(e.Duration, 0) && e.Duration < 24*3600 {
+		d := time.Duration(e.Duration * float64(time.Second))
+		o.Duration = &d
+	}
+	if e.Position >= 0 && !math.IsNaN(e.Position) && o.Duration != nil {
+		p := time.Duration(e.Position * float64(time.Second))
+		o.Position = &p
+	}
+	o.Ad = e.Ad
+	if e.Width > 0 && e.Height > 0 {
+		o.Video = &model.Video{Width: e.Width, Height: e.Height}
+	}
+	return o, true
+}
+
+func clean(s string) string {
+	s = strings.TrimSpace(s)
+	if len(s) > 300 {
+		s = s[:300]
+	}
+	return s
+}
+
+// Hub passes the extension's reports to each browser's Source.
+type Hub struct {
+	mu   sync.Mutex
+	subs map[int64]chan model.Observation
+}
+
+// Send hands an observation to the browser's source; false if it is not
+// running (the device was just removed) or is behind.
+func (h *Hub) Send(o model.Observation) bool {
+	h.mu.Lock()
+	ch := h.subs[o.DeviceID]
+	h.mu.Unlock()
+	if ch == nil {
+		return false
+	}
+	select {
+	case ch <- o:
+		return true
+	default:
+		return false
+	}
+}
+
+func (h *Hub) join(id int64) chan model.Observation {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.subs == nil {
+		h.subs = map[int64]chan model.Observation{}
+	}
+	ch := make(chan model.Observation, 64)
+	h.subs[id] = ch
+	return ch
+}
+
+func (h *Hub) leave(id int64, ch chan model.Observation) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.subs[id] == ch {
+		delete(h.subs, id)
+	}
+}
+
+// Silence is how long a browser may go without reporting before it counts
+// as closed: the extension reports every few seconds while a tab plays.
+const Silence = 45 * time.Second
+
+// Source is one browser with the extension.
+type Source struct {
+	Hub      *Hub
+	DeviceID int64
+	Silence  time.Duration // 0 = Silence
+}
+
+func (s *Source) Kind() string { return "browser" }
+
+// Run passes on the browser's reports, and says it is off when they stop
+// (the browser closed, the computer went to sleep).
+func (s *Source) Run(ctx context.Context, emit func(model.Observation)) error {
+	quiet := s.Silence
+	if quiet <= 0 {
+		quiet = Silence
+	}
+	ch := s.Hub.join(s.DeviceID)
+	defer s.Hub.leave(s.DeviceID, ch)
+	tick := time.NewTicker(quiet / 3)
+	defer tick.Stop()
+	var last time.Time
+	off := true
+	for {
+		select {
+		case <-ctx.Done():
+			return nil
+		case o := <-ch:
+			last, off = time.Now(), false
+			emit(o)
+		case now := <-tick.C:
+			if !off && now.Sub(last) > quiet {
+				off = true
+				emit(model.Observation{DeviceID: s.DeviceID, At: now, State: model.StateOff})
+			}
+		}
+	}
+}

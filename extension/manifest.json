@@ -1,0 +1,103 @@
+{
+  "manifest_version": 3,
+  "name": "MiSalaTV",
+  "version": "0.1.1",
+  "description": "Adds what you watch on Netflix, Prime Video, YouTube, HBO Max, Disney+ and other streaming sites to your MiSalaTV history.",
+  "homepage_url": "https://github.com/ALi3naTEd0/misalatv",
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "permissions": [
+    "storage"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1/*",
+    "http://localhost/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.netflix.com/*",
+        "https://www.primevideo.com/*",
+        "https://www.amazon.com/gp/video/*",
+        "https://www.amazon.com.mx/gp/video/*",
+        "https://www.amazon.co.uk/gp/video/*",
+        "https://www.amazon.de/gp/video/*",
+        "https://www.amazon.es/gp/video/*",
+        "https://www.amazon.com.br/gp/video/*",
+        "https://www.youtube.com/*",
+        "https://play.hbomax.com/*",
+        "https://play.max.com/*",
+        "https://www.disneyplus.com/*",
+        "https://tubitv.com/*",
+        "https://www.crunchyroll.com/*",
+        "https://tv.apple.com/*",
+        "https://www.paramountplus.com/*",
+        "https://www.peacocktv.com/*",
+        "https://www.hulu.com/*",
+        "https://mubi.com/*",
+        "https://vix.com/*",
+        "https://www.vix.com/*",
+        "https://pluto.tv/*"
+      ],
+      "js": [
+        "watch.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://www.netflix.com/*",
+        "https://www.primevideo.com/*",
+        "https://www.amazon.com/gp/video/*",
+        "https://www.amazon.com.mx/gp/video/*",
+        "https://www.amazon.co.uk/gp/video/*",
+        "https://www.amazon.de/gp/video/*",
+        "https://www.amazon.es/gp/video/*",
+        "https://www.amazon.com.br/gp/video/*",
+        "https://www.youtube.com/*",
+        "https://play.hbomax.com/*",
+        "https://play.max.com/*",
+        "https://www.disneyplus.com/*",
+        "https://tubitv.com/*",
+        "https://www.crunchyroll.com/*",
+        "https://tv.apple.com/*",
+        "https://www.paramountplus.com/*",
+        "https://www.peacocktv.com/*",
+        "https://www.hulu.com/*",
+        "https://mubi.com/*",
+        "https://vix.com/*",
+        "https://www.vix.com/*",
+        "https://pluto.tv/*"
+      ],
+      "js": [
+        "page.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "http://127.0.0.1/*",
+        "http://localhost/*"
+      ],
+      "js": [
+        "link.js"
+      ],
+      "run_at": "document_start"
+    }
+  ]
+}

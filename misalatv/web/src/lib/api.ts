@@ -301,6 +301,7 @@ export const api = {
   forYou: () => get<ForYou[]>('/api/v1/foryou'),
   news: () => get<News[]>('/api/v1/news'),
   recap: (year: number) => get<Recap>(`/api/v1/recap?year=${year}`),
+  linkBrowser: (name: string) => call<{ token: string }>('POST', '/api/v1/browser/link', { name }),
   hideForYou: (kind: string, tmdb: number) => call<void>('POST', `/api/v1/foryou/${kind}/${tmdb}/hide`),
   watchlist: () => get<ListItem[]>('/api/v1/watchlist'),
   where: (kind: string, tmdb: number) => get<WhereTo>(`/api/v1/where/${kind}/${tmdb}`),

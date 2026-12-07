@@ -62,6 +62,12 @@ var logoDomains = map[string]string{
 	"com.crunchyroll.crunchyroid": "www.crunchyroll.com",
 	"com.izzi.tv":                 "www.izzi.mx", "tv.mirada.iris.android.inspire.izzitv.byod": "www.izzi.mx",
 	"plex": "www.plex.tv", "com.plexapp.android": "www.plex.tv",
+	// the browser extension's sites
+	"web.netflix": "www.netflix.com", "web.primevideo": "www.primevideo.com", "web.youtube": "www.youtube.com",
+	"web.hbomax": "www.hbomax.com", "web.disneyplus": "www.disneyplus.com", "web.tubi": "tubitv.com",
+	"web.crunchyroll": "www.crunchyroll.com", "web.appletv": "tv.apple.com", "web.paramount": "www.paramountplus.com",
+	"web.peacock": "www.peacocktv.com", "web.hulu": "www.hulu.com", "web.mubi": "mubi.com", "web.vix": "vix.com",
+	"web.pluto": "pluto.tv",
 }
 
 // hboLogo is the HBO Max app's own icon (Play Store): hbomax.com's favicon
@@ -71,7 +77,7 @@ const hboLogo = "https://play-lh.googleusercontent.com/wKJ5hN5CmSBWXPBVYYuRENzcE
 // logoURLs are logos given directly, for apps whose site's favicon is not
 // their logo. They win over logoDomains.
 var logoURLs = map[string]string{
-	"com.wbd.stream": hboLogo, "com.hbo.hbomax": hboLogo, "com.hbo.hbonow": hboLogo,
+	"com.wbd.stream": hboLogo, "com.hbo.hbomax": hboLogo, "com.hbo.hbonow": hboLogo, "web.hbomax": hboLogo,
 }
 
 // Logo is an app's logo URL, or "" for apps without a known site.

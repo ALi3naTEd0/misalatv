@@ -1,0 +1,33 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+    body { margin: 0; width: 300px; font: 14px/1.45 system-ui, sans-serif; background: #0b0c0f; color: #e8e9ec; }
+    main { padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+    header { display: flex; align-items: center; gap: 10px; }
+    header img { width: 28px; height: 28px; }
+    h1 { margin: 0; font-size: 16px; }
+    p { margin: 0; color: #a6a9b3; }
+    .now { padding: 10px 12px; border-radius: 10px; background: #16181d; border: 1px solid #23262e; }
+    .now b { color: #e8e9ec; display: block; }
+    button { min-height: 36px; border-radius: 9px; border: 0; background: #7cf2c4; color: #0e0f12; font-weight: 700; cursor: pointer; }
+    details { color: #a6a9b3; }
+    input { width: 100%; box-sizing: border-box; margin-top: 6px; padding: 6px 8px; border-radius: 7px; border: 1px solid #2c303a; background: #111317; color: #e8e9ec; }
+    .ok { color: #7cf2c4; } .bad { color: #ff8a80; }
+  </style>
+</head>
+<body>
+  <main>
+    <header><img src="icons/icon-48.png" alt=""><h1>MiSalaTV</h1></header>
+    <p id="state">…</p>
+    <div class="now" id="now" hidden></div>
+    <button id="link">Link to MiSalaTV</button>
+    <details>
+      <summary>MiSalaTV's address</summary>
+      <input id="server" spellcheck="false">
+    </details>
+  </main>
+  <script src="popup.js"></script>
+</body>
+</html>

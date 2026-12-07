@@ -160,7 +160,7 @@ func (rm *remote) saveLocked() {
 func (rm *remote) gate(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p := r.URL.Path
-		if !strings.HasPrefix(p, "/api/") || p == "/api/v1/pair" || strings.HasPrefix(p, "/api/v1/pair/") || rm.allowed(r) {
+		if !strings.HasPrefix(p, "/api/") || p == "/api/v1/pair" || p == browserEventsPath || strings.HasPrefix(p, "/api/v1/pair/") || rm.allowed(r) {
 			next.ServeHTTP(w, r)
 			return
 		}
