@@ -41,8 +41,10 @@
   const labels: [Tab, string][] = [['all', 'All'], ['now', 'You can watch'], ['new', 'Just arrived'], ['elsewhere', 'Not on them yet']]
   const sources = $derived([...new Set((items ?? []).flatMap(it => it.from))])
   const counts = $derived(Object.fromEntries(labels.map(([t]) => [t, (items ?? []).filter(groups[t]).length])) as Record<Tab, number>)
+  // a list that emptied (its last title watched) no longer filters: its chip is gone
+  const from = $derived(sources.includes(source) ? source : '')
   const srcCount = (s: string) => (items ?? []).filter(it => it.from.includes(s)).length
-  const shown = $derived((items ?? []).filter(it => groups[tab](it) && (!source || it.from.includes(source)) && (!kind || it.kind === kind) &&
+  const shown = $derived((items ?? []).filter(it => groups[tab](it) && (!from || it.from.includes(from)) && (!kind || it.kind === kind) &&
     (!filter || it.title.toLowerCase().includes(filter.toLowerCase()))))
   const onList = (kind: string, tmdb: number) => (items ?? []).some(it => it.kind === kind && it.tmdb === tmdb)
 
@@ -122,7 +124,7 @@
   <div class="refine">
     {#if sources.length > 1}
       <div class="seg" role="group" aria-label="Saved on">
-        <button aria-pressed={!source} class:on={!source} onclick={() => (source = '')}>Every list</button>
+        <button aria-pressed={!from} class:on={!from} onclick={() => (source = '')}>Every list</button>
         {#each sources as s (s)}
           <button aria-pressed={source === s} class:on={source === s} onclick={() => (source = source === s ? '' : s)}>
             {@render mark(s, 18)}{NAMES[s] ?? s} <span>{srcCount(s)}</span>
