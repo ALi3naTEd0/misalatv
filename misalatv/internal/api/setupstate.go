@@ -38,6 +38,9 @@ type SetupState struct {
 	} `json:"discord"`
 	// WatchedPercent is how much of the runtime counts as watched (80, 85, 90).
 	WatchedPercent int `json:"watched_percent"`
+	// VPN: you can set your connection to another country, so a service's
+	// catalog there counts as yours (your list, Where to watch).
+	VPN bool `json:"vpn"`
 }
 
 // PlexSetup is the Plex server.
@@ -89,6 +92,7 @@ type SetupChange struct {
 	LiveTrakt      *bool `json:"live_trakt"`
 	LiveSimkl      *bool `json:"live_simkl"`
 	WatchedPercent *int  `json:"watched_percent"`
+	VPN            *bool `json:"vpn"`
 	Done           bool  `json:"done"` // the assistant was finished
 }
 

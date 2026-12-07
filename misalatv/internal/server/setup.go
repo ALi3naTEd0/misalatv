@@ -78,6 +78,9 @@ func (s *Server) setupState(ctx context.Context, cfg *config.Config) api.SetupSt
 		st.Simkl.Available, st.Simkl.Via = true, "your Simkl folder"
 	}
 	st.WatchedPercent = int(100*cfg.WatchedRatio() + 0.5)
+	if v, _ := s.Store.Setting(ctx, store.LocalUserID, api.SettingVPN, ""); v == "1" {
+		st.VPN = true
+	}
 	st.Discord.On = cfg.Presence == "on"
 	s.mu.Lock()
 	st.Discord.Connected = st.Discord.On && s.discord.Connected()
@@ -226,6 +229,15 @@ func (s *Server) ApplySetup(ctx context.Context, ch api.SetupChange) (api.SetupS
 			return api.SetupState{}, api.ErrSetup{Msg: "watched at 80, 85 or 90 %"}
 		}
 		cfg.WatchedPercent, restart = *p, true
+	}
+	if v := ch.VPN; v != nil { // read on each request: no restart
+		val := ""
+		if *v {
+			val = "1"
+		}
+		if err := s.Store.SetSetting(ctx, store.LocalUserID, api.SettingVPN, val); err != nil {
+			return api.SetupState{}, err
+		}
 	}
 	if len(cfg.Sinks) > 0 {
 		cfg.ReadOnly = false

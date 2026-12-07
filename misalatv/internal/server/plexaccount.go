@@ -34,6 +34,7 @@ type plexAccount struct {
 	token   string
 	at      time.Time
 	servers []*plex.Client
+	owned   []*plex.Client // of those, yours
 }
 
 // plexAccountToken is the token of your Plex sign-in: MiSalaTV's own, else
@@ -76,16 +77,20 @@ func (s *Server) plexAccountServers(ctx context.Context) []*plex.Client {
 		a.at = time.Now().Add(-25 * time.Minute) // try again in five
 		return a.servers
 	}
-	var out []*plex.Client
+	var out, owned []*plex.Client
 	for _, r := range rs {
 		if !strings.Contains(r.Provides, "server") || r.AccessToken == "" {
 			continue
 		}
 		if u := plexReachable(ctx, r.Connections); u != "" {
-			out = append(out, &plex.Client{URL: u, Token: r.AccessToken})
+			c := &plex.Client{URL: u, Token: r.AccessToken}
+			out = append(out, c)
+			if r.Owned {
+				owned = append(owned, c)
+			}
 		}
 	}
-	a.token, a.at, a.servers = tok, time.Now(), out
+	a.token, a.at, a.servers, a.owned = tok, time.Now(), out, owned
 	s.Log.Info("plex account", "servers", len(out))
 	return out
 }
@@ -231,4 +236,42 @@ func (s *Server) plexAccountLoop(ctx context.Context) {
 			s.Log.Info("identified", "session", sess.ID, "title", it.Title, "season", it.Season, "episode", it.Episode, "by", "plex account")
 		}
 	}
+}
+
+// inPlex is what your own Plex server has, by TMDB ID: on your list it is
+// already yours. Your linked server, else the ones your account owns;
+// servers shared with you are not yours to keep.
+func (s *Server) inPlex(ctx context.Context) map[string]bool {
+	s.mu.Lock()
+	px := s.plex
+	s.mu.Unlock()
+	var servers []*plex.Client
+	if px != nil {
+		servers = []*plex.Client{px}
+	} else if s.plexAccountServers(ctx) != nil {
+		s.plexAcct.mu.Lock()
+		servers = s.plexAcct.owned
+		s.plexAcct.mu.Unlock()
+	}
+	out := map[string]bool{}
+	var mu sync.Mutex
+	var wg sync.WaitGroup
+	for _, c := range servers {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			lib, err := c.Library(ctx)
+			if err != nil {
+				s.Log.Warn("your list: plex library", "server", c.URL, "err", err)
+				return
+			}
+			mu.Lock()
+			defer mu.Unlock()
+			for k := range lib {
+				out[k] = true
+			}
+		}()
+	}
+	wg.Wait()
+	return out
 }

@@ -128,6 +128,8 @@ export interface SetupState {
   discord: { on: boolean; connected: boolean }
   /** How much of the runtime counts as watched: 80, 85 or 90. */
   watched_percent: number
+  /** You use a VPN: other countries' catalogs of your services count. */
+  vpn: boolean
 }
 export interface SetupChange {
   language?: string
@@ -141,6 +143,7 @@ export interface SetupChange {
   live_trakt?: boolean
   live_simkl?: boolean
   watched_percent?: number
+  vpn?: boolean
   done?: boolean
 }
 export interface PrimeStatus { saved: boolean; saved_at?: string; works: boolean; profiles?: string[]; reading?: string; profile?: string; confirmed: boolean; unmatched: number; picking: boolean; connecting: boolean; message?: string; error?: string }
@@ -244,10 +247,14 @@ export interface ListItem {
   /** When one of your services got it, if after MiSalaTV first looked. */
   arrived?: string
   new_on?: string
+  /** Yours only in other countries (the US first): with a VPN. */
+  vpn?: (ServiceInfo & { countries: string[] })[]
+  /** Already on your own Plex server. */
+  plex?: boolean
 }
 
 export interface WhereRow { provider: number; name: string; logo?: string; yours?: boolean; stream?: string[]; free?: string[]; buy?: string[] }
-export interface WhereTo { region?: string; rows: WhereRow[]; links?: Record<string, string> }
+export interface WhereTo { region?: string; vpn?: boolean; rows: WhereRow[]; links?: Record<string, string> }
 export interface Result { kind: 'movie' | 'tv'; tmdb: number; title: string; original_title?: string; year?: number; poster?: string; overview?: string }
 export interface Show { tmdb: number; title: string; year?: number; poster?: string; seasons: { number: number; episodes: number }[] }
 export interface Episode { number: number; name?: string; runtime_min?: number; air_date?: string; watched?: boolean }

@@ -25,10 +25,22 @@ type ListItem struct {
 	Overview string        `json:"overview,omitempty"`
 	From     []string      `json:"from"`     // misalatv, trakt, simkl, plex
 	Services []ServiceInfo `json:"services"` // yours that have it now, in your country
+	// VPN are yours that have it only in other countries: yours to watch
+	// with a VPN set to one of them.
+	VPN []VPNOffer `json:"vpn,omitempty"`
+	// Plex: already on your own Plex server.
+	Plex bool `json:"plex,omitempty"`
 	// Arrived is when the newest of those got it, if after MiSalaTV first
 	// looked: the news ("now on Netflix"). Omitted when it was there all along.
 	Arrived *time.Time `json:"arrived,omitempty"`
 	NewOn   string     `json:"new_on,omitempty"` // that service's name
+}
+
+// VPNOffer is one of your services that has a title in other countries,
+// the US first.
+type VPNOffer struct {
+	ServiceInfo
+	Countries []string `json:"countries"`
 }
 
 const (
@@ -44,13 +56,31 @@ type listCache struct {
 	last map[string][]sink.Wanted // each list's last good read, for when it fails
 }
 
+// SettingVPN is "1" when you use a VPN (Settings).
+const SettingVPN = "vpn"
+
+// usesVPN says whether you can set your connection to another country.
+func (a *API) usesVPN(ctx context.Context) bool {
+	v, _ := a.Store.Setting(ctx, store.LocalUserID, SettingVPN, "")
+	return v == "1"
+}
+
 func (a *API) watchlist(w http.ResponseWriter, r *http.Request) {
 	out, err := a.computeList(r.Context(), r.URL.Query().Get("fresh") == "1")
 	if err != nil {
 		a.fail(w, err)
 		return
 	}
-	writeJSON(w, out)
+	vpn := a.usesVPN(r.Context())
+	list := make([]ListItem, len(out))
+	for i, it := range out {
+		if !vpn { // other countries are not yours: not "with a VPN"
+			it.VPN = nil
+		}
+		list[i] = it
+	}
+	a.sortList(list)
+	writeJSON(w, list)
 }
 
 func listKind(s string) (identify.Kind, bool) {
@@ -205,6 +235,10 @@ func (a *API) computeList(ctx context.Context, fresh bool) ([]ListItem, error) {
 		return nil, err
 	}
 	prov, _ := cat.(identify.ProviderCatalog)
+	inPlex := map[string]bool{}
+	if a.InPlex != nil {
+		inPlex = a.InPlex(ctx)
+	}
 	merged := map[string]int{} // index in out
 	for i, e := range all {
 		if i >= listMax {
@@ -245,6 +279,8 @@ func (a *API) computeList(ctx context.Context, fresh bool) ([]ListItem, error) {
 					if hasProvider(where[a.Ident.Region], h.ids) {
 						it.Services = append(it.Services, h.info)
 						keys = append(keys, h.info.Key)
+					} else if cs := elsewhere(where, a.Ident.Region, h.ids); len(cs) > 0 {
+						it.VPN = append(it.VPN, VPNOffer{h.info, cs})
 					}
 				}
 				if since, err := a.Store.Arrivals(ctx, store.LocalUserID, e.Kind, e.TMDB, keys, a.now()); err == nil {
@@ -258,18 +294,27 @@ func (a *API) computeList(ctx context.Context, fresh bool) ([]ListItem, error) {
 				}
 			}
 		}
+		it.Plex = inPlex[key]
 		merged[key] = len(out)
 		out = append(out, it)
 	}
-	// just arrived first, then what you can watch now, then the rest
+	a.wl.out, a.wl.at = out, a.now() // in the lists' own order: sorted per read
+	return out, nil
+}
+
+// sortList puts what just arrived first, then what you can watch now, then
+// on Plex or with a VPN, then the rest.
+func (a *API) sortList(out []ListItem) {
 	rank := func(it ListItem) int {
 		switch {
 		case it.Arrived != nil && a.now().Sub(*it.Arrived) <= listFresh:
 			return 0
 		case len(it.Services) > 0:
 			return 1
+		case it.Plex || len(it.VPN) > 0:
+			return 2
 		}
-		return 2
+		return 3
 	}
 	sort.SliceStable(out, func(i, j int) bool {
 		ri, rj := rank(out[i]), rank(out[j])
@@ -281,6 +326,22 @@ func (a *API) computeList(ctx context.Context, fresh bool) ([]ListItem, error) {
 		}
 		return false // the lists' own order (MiSalaTV's newest first)
 	})
-	a.wl.out, a.wl.at = out, a.now()
-	return out, nil
+}
+
+// elsewhere are the countries other than yours where a service has a
+// title, the US first (the usual VPN), then by code.
+func elsewhere(where map[string][]int, region string, ids []int) []string {
+	var out []string
+	for c, have := range where {
+		if c != region && hasProvider(have, ids) {
+			out = append(out, c)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if (out[i] == "US") != (out[j] == "US") {
+			return out[i] == "US"
+		}
+		return out[i] < out[j]
+	})
+	return out
 }

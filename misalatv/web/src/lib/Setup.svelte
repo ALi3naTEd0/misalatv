@@ -229,6 +229,11 @@
         <input class="short" bind:value={country} maxlength="2" placeholder="MX" aria-label="Country (two letters)" />
         <button class="primary" type="submit" disabled={saving === 'lang'}>{saving === 'lang' ? 'Saving…' : 'Save'}</button>
       </form>
+      <label class="live vpn" title="With a VPN you can watch your services' catalogs in other countries">
+        <input type="checkbox" role="switch" checked={setup.vpn} disabled={saving === 'vpn'}
+          onchange={(e) => save('vpn', { vpn: e.currentTarget.checked }, e.currentTarget.checked ? 'Other countries count: with your VPN' : 'Only your country counts')} />
+        <span>I use a VPN <small>· your list and Where to watch also count your services in other countries</small></span>
+      </label>
     </div>
   </section>
 
@@ -649,6 +654,8 @@
   .added { font-size: 13px; color: var(--sent-fg); }
   input, select { min-height: 42px; padding: 0 12px; border-radius: 10px; background: #0e0f12; border: 1px solid #2e323b; color: var(--text); font: inherit; font-size: 14px; min-width: 0; }
   .fa input { width: 180px; }
+  .vpn { margin-top: 12px; }
+  .vpn small { font-weight: 400; color: var(--muted); }
   .manual { display: flex; flex-wrap: wrap; gap: 8px; }
   .manual input { flex: 1 1 180px; }
   code { font-size: 13px; color: var(--text); }

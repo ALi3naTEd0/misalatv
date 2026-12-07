@@ -64,6 +64,9 @@ type API struct {
 	// Seen lists what your destinations say you watched ("movie:1",
 	// "show:2"), from before MiSalaTV recorded; nil = none.
 	Seen func(ctx context.Context) map[string]bool
+	// InPlex lists what is on your own Plex server ("movie:1", "show:2");
+	// nil = none.
+	InPlex func(ctx context.Context) map[string]bool
 
 	// ProfileRead says which profile history an app's sessions are matched
 	// against ("Netflix", "Prime Video") and when it was last read; "" =

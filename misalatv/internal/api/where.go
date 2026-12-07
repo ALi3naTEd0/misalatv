@@ -23,6 +23,7 @@ type WhereRow struct {
 // service's catalog anywhere is yours to watch.
 type WhereTo struct {
 	Region string            `json:"region,omitempty"` // your country
+	VPN    bool              `json:"vpn,omitempty"`    // you use one (Settings)
 	Rows   []WhereRow        `json:"rows"`
 	Links  map[string]string `json:"links,omitempty"` // TMDB's page per country
 }
@@ -55,7 +56,9 @@ func (a *API) where(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	writeJSON(w, whereTo(got, a.Ident.Region, mine))
+	out := whereTo(got, a.Ident.Region, mine)
+	out.VPN = a.usesVPN(r.Context())
+	writeJSON(w, out)
 }
 
 func whereTo(got map[string]identify.Where, region string, mine map[int]bool) WhereTo {

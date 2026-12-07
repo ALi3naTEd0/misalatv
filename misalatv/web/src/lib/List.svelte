@@ -23,14 +23,21 @@
     .then(l => { items = l; error = '' }).catch(e => (error = (e as Error).message))
   load()
 
+  const watchable = (it: ListItem) => it.services.length > 0 || !!it.plex || !!it.vpn?.length
+  function whereText(it: ListItem) {
+    const parts = it.services.map(s => s.name)
+    if (it.plex) parts.push('Your Plex')
+    for (const v of it.vpn ?? []) parts.push(`${v.name} with a VPN (${v.countries.slice(0, 2).join(', ')}${v.countries.length > 2 ? '…' : ''})`)
+    return parts.join(', ') || 'Not on your services'
+  }
   const isNew = (it: ListItem) => !!it.arrived && Date.now() - Date.parse(it.arrived) <= FRESH
   const groups: Record<Tab, (it: ListItem) => boolean> = {
     all: () => true,
-    now: it => it.services.length > 0,
+    now: watchable,
     new: isNew,
-    elsewhere: it => it.services.length === 0,
+    elsewhere: it => !watchable(it),
   }
-  const labels: [Tab, string][] = [['all', 'All'], ['now', 'On your services'], ['new', 'Just arrived'], ['elsewhere', 'Not on them yet']]
+  const labels: [Tab, string][] = [['all', 'All'], ['now', 'You can watch'], ['new', 'Just arrived'], ['elsewhere', 'Not on them yet']]
   const sources = $derived([...new Set((items ?? []).flatMap(it => it.from))])
   const counts = $derived(Object.fromEntries(labels.map(([t]) => [t, (items ?? []).filter(groups[t]).length])) as Record<Tab, number>)
   const shown = $derived((items ?? []).filter(it => groups[tab](it) && (!source || it.from.includes(source)) &&
@@ -120,17 +127,21 @@
   {:else}
     <div class="grid">
       {#each shown as it (it.kind + it.tmdb)}
-        <article class:dim={!it.services.length}>
+        <article class:dim={!watchable(it)}>
           <a class="poster" href={link(it)} target="_blank" rel="noopener" title={it.overview}>
             {#if it.poster}<img src={it.poster} alt="" loading="lazy" />{:else}<span class="pt">{it.title}</span>{/if}
-            <span class="logos">{#each it.services as s (s.key)}<Logo slug={s.key} size={24} fallback={s.name} />{/each}</span>
+            <span class="logos">
+              {#each it.services as s (s.key)}<Logo slug={s.key} size={24} fallback={s.name} />{/each}
+              {#if it.plex}<Logo slug="plex" size={24} fallback="Plex" />{/if}
+              {#each it.vpn ?? [] as v (v.key)}<span class="vpn" title="{v.name} with a VPN: {v.countries.join(', ')}"><Logo slug={v.key} size={24} fallback={v.name} /><b>VPN</b></span>{/each}
+            </span>
             {#if isNew(it)}<span class="new">New on {it.new_on}</span>{/if}
           </a>
           {#if it.from.includes('misalatv')}
             <button class="x" type="button" aria-label="Take {it.title} off your list" title="Take off your list" onclick={() => remove(it)}>×</button>
           {/if}
           <div class="t">{it.title}{it.year ? ` (${it.year})` : ''}</div>
-          <div class="where">{it.services.length ? it.services.map(s => s.name).join(', ') : 'Not on your services'}{isNew(it) ? ` · since ${ago(it.arrived!)}` : ''}</div>
+          <div class="where">{whereText(it)}{isNew(it) ? ` · since ${ago(it.arrived!)}` : ''}</div>
           <div class="from">{it.kind === 'show' ? 'Series' : 'Movie'} · {it.from.map(f => NAMES[f] ?? f).join(', ')}</div>
         </article>
       {/each}
@@ -173,6 +184,9 @@
   .poster img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   .pt { font-family: var(--display); font-weight: 700; font-size: 16px; position: relative; }
   .logos { position: absolute; top: 8px; left: 8px; display: flex; gap: 5px; filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.5)); }
+  .vpn { position: relative; display: flex; }
+  .vpn b { position: absolute; right: -4px; bottom: -5px; padding: 0 3px; border-radius: 4px; background: #e8eaf0; color: #0e0f12;
+    font-size: 8px; line-height: 12px; font-weight: 800; }
   .new { position: absolute; left: 8px; bottom: 8px; padding: 3px 8px; border-radius: 999px; background: #2fbf71; color: #06130b;
     font-size: 11px; font-weight: 700; }
   .x { position: absolute; top: 6px; right: 6px; width: 26px; height: 26px; border-radius: 50%; border: 0; cursor: pointer;

@@ -43,6 +43,12 @@ type Client struct {
 }
 
 func (c *Client) get(ctx context.Context, path string, out any) error {
+	return c.getWithin(ctx, 20*time.Second, path, out)
+}
+
+// getWithin is get with a longer wait, for a whole library from a server
+// far away.
+func (c *Client) getWithin(ctx context.Context, wait time.Duration, path string, out any) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(c.URL, "/")+path, nil)
 	if err != nil {
 		return err
@@ -51,7 +57,7 @@ func (c *Client) get(ctx context.Context, path string, out any) error {
 	req.Header.Set("X-Plex-Token", c.Token)
 	hc := c.HTTP
 	if hc == nil {
-		hc = &http.Client{Timeout: 20 * time.Second}
+		hc = &http.Client{Timeout: wait}
 	}
 	resp, err := hc.Do(req)
 	if err != nil {

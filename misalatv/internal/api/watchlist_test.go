@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"path/filepath"
 	"testing"
 	"time"
@@ -114,5 +115,50 @@ func TestSharedServiceIsYours(t *testing.T) {
 	do(a, "PUT", "/api/v1/services/prime", `{"price":129,"currency":"MXN"}`)
 	if v, _ := st.Setting(ctx, store.LocalUserID, "shared:prime", ""); v != "" {
 		t.Fatal("still shared")
+	}
+}
+
+// A title only on Netflix in other countries is yours with a VPN (the US
+// first); one on a Plex server you play from is yours too. Both come before
+// what you cannot watch.
+func TestListPlexAndVPN(t *testing.T) {
+	ctx := context.Background()
+	st, err := store.Open(ctx, filepath.Join(t.TempDir(), "c.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { st.Close() })
+	now := time.Date(2026, 12, 6, 20, 0, 0, 0, time.UTC)
+	st.SetSubscription(ctx, store.LocalUserID, "netflix", &store.Subscription{PriceCents: 100, Currency: "MXN", Period: "month"}, now)
+	cat := &recCatalog{where: map[string]map[string][]int{"movie:31": {"MX": {9}, "GB": {8}, "US": {8}, "BR": {8}}}}
+	a := &API{Store: st, Ident: &identify.Identifier{Catalog: findCatalog{cat}, Region: "MX"}, Now: func() time.Time { return now }}
+	st.SetSetting(ctx, store.LocalUserID, SettingVPN, "1")
+	a.InPlex = func(context.Context) map[string]bool { return map[string]bool{"movie:32": true} }
+	a.Lists = func() []sink.Lister {
+		return []sink.Lister{fakeList{"trakt", []sink.Wanted{{Kind: "movie", TMDB: 30}, {Kind: "movie", TMDB: 31}, {Kind: "movie", TMDB: 32}}}}
+	}
+	var got []ListItem
+	json.Unmarshal(do(a, "GET", "/api/v1/watchlist", "").Body.Bytes(), &got)
+	if len(got) != 3 || got[2].TMDB != 30 || got[2].Plex || len(got[2].VPN) != 0 {
+		t.Fatalf("order: %+v", got)
+	}
+	for _, it := range got {
+		switch it.TMDB {
+		case 31:
+			if len(it.Services) != 0 || len(it.VPN) != 1 || it.VPN[0].Key != "netflix" || fmt.Sprint(it.VPN[0].Countries) != "[US BR GB]" {
+				t.Fatalf("with a VPN: %+v", it)
+			}
+		case 32:
+			if !it.Plex {
+				t.Fatalf("on Plex: %+v", it)
+			}
+		}
+	}
+	// without a VPN, other countries are not yours
+	st.SetSetting(ctx, store.LocalUserID, SettingVPN, "")
+	got = nil
+	json.Unmarshal(do(a, "GET", "/api/v1/watchlist", "").Body.Bytes(), &got)
+	if len(got) != 3 || got[0].TMDB != 32 || got[1].TMDB != 30 || got[2].TMDB != 31 || len(got[2].VPN) != 0 {
+		t.Fatalf("no VPN: %+v", got)
 	}
 }

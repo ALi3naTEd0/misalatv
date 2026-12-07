@@ -73,7 +73,7 @@
       {#if r.logo}<img src={r.logo} alt="" />{:else}<span class="ph"></span>{/if}
       <div>
         <div class="name">{r.name}</div>
-        {#if r.yours}<span class="tag">You have it{here(r) ? '' : ' · with a VPN'}</span>{/if}
+        {#if r.yours}<span class="tag" class:far={!here(r) && !where?.vpn}>{here(r) ? 'You have it' : where?.vpn ? 'You have it · with a VPN' : `Yours, but not in ${where?.region ?? 'your country'}`}</span>{/if}
       </div>
     </div>
     <div class="hows">
@@ -87,7 +87,7 @@
 <div class="page">
   <header>
     <h1>Where to watch</h1>
-    <div class="sub">Every country at once: if it streams elsewhere, a VPN gets you there. Data from TMDB and JustWatch.</div>
+    <div class="sub">Every country at once{where && !where.vpn ? '' : ': if it streams elsewhere, a VPN gets you there'}. Data from TMDB and JustWatch.</div>
   </header>
 
   <label class="search">
@@ -184,6 +184,7 @@
   .who img, .who .ph { width: 54px; height: 54px; border-radius: 12px; flex: none; background: #2a2d35; }
   .name { font-weight: 700; font-size: 18px; }
   .tag { display: inline-block; margin-top: 5px; padding: 3px 9px; border-radius: 999px; background: #2fbf71; color: #06130b; font-size: 12px; font-weight: 700; }
+  .tag.far { background: #3a3e48; color: var(--text-2); }
   .hows { display: flex; flex-direction: column; gap: 10px; min-width: 0; justify-content: center; }
   .how { display: flex; gap: 10px; align-items: baseline; }
   .lbl { flex: none; width: 130px; font-size: 14px; color: var(--muted); }

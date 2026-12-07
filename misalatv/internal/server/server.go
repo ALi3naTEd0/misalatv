@@ -1188,6 +1188,7 @@ func (s *Server) serveHTTP(ctx context.Context, wg *sync.WaitGroup, addr string)
 		}
 		return out
 	}
+	a.InPlex = s.inPlex
 	if len(s.Config.Sinks) > 0 {
 		sinks, _ := deliver.Sinks(s.Config) // their errors are logged where they send
 		a.ForgetPlayback = func(items []model.Item) { go s.forgetPlayback(sinks, items) }
