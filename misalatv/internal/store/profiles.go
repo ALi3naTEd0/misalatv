@@ -5,9 +5,12 @@ import (
 	"fmt"
 )
 
-// MoveDevice puts a device, and every session it recorded, in another
-// profile: your own (LocalUserID) or the test one (TestUserID), so what a
-// device in test mode plays never mixes with your history, stats or sends.
+// MoveDevice puts a device in another profile: your own (LocalUserID) or
+// the test one (TestUserID). From then on what it plays goes there; what it
+// already recorded stays where it was recorded, so leaving test mode does
+// not pour test plays into your history, stats or sends (nor taking a TV
+// into test mode pull your history out). Its open session is closed: a
+// session belongs to one profile.
 func (s *Store) MoveDevice(ctx context.Context, kind, name string, to int64) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -23,7 +26,7 @@ func (s *Store) MoveDevice(ctx context.Context, kind, name string, to int64) err
 	if _, err := tx.ExecContext(ctx, "UPDATE devices SET user_id = ? WHERE id = ?", to, id); err != nil {
 		return fmt.Errorf("store: %w", err)
 	}
-	if _, err := tx.ExecContext(ctx, "UPDATE sessions SET user_id = ? WHERE device_id = ?", to, id); err != nil {
+	if _, err := tx.ExecContext(ctx, "UPDATE sessions SET ended_at = last_seen_at WHERE device_id = ? AND ended_at IS NULL", id); err != nil {
 		return fmt.Errorf("store: %w", err)
 	}
 	return tx.Commit()

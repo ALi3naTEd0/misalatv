@@ -37,6 +37,7 @@ type API struct {
 	Setup          SetupHooks
 	Log            *slog.Logger
 	Now            func() time.Time // tests set it
+	TestMode       bool             // the test_mode setting
 	// LiveExtra adds what plays without a recorded session (Plex) to
 	// /api/v1/now; nil = none.
 	LiveExtra func(ctx context.Context) []Session
@@ -163,7 +164,10 @@ type Status struct {
 	Sinks      []string  `json:"sinks"`
 	ReadOnly   bool      `json:"read_only"`
 	Devices    []Device  `json:"devices"`
-	Identify   bool      `json:"identify"` // search and identify work (a TMDB key is set)
+	// TestMode: Settings shows each device's "Test mode" switch (the
+	// test_mode setting, or a device already in test mode).
+	TestMode bool `json:"test_mode,omitempty"`
+	Identify bool `json:"identify"` // search and identify work (a TMDB key is set)
 	// Discord is the Discord status: "on" (shown), "dry-run" (worked out,
 	// not shown, while the old dashboard owns it) or "off".
 	Discord string `json:"discord"`
@@ -225,6 +229,7 @@ func (a *API) status(w http.ResponseWriter, r *http.Request) {
 	if a.Cloud != nil {
 		st.Cloud = a.Cloud(r.Context())
 	}
+	st.TestMode = a.TestMode
 	if st.Discord == "" {
 		st.Discord = "off"
 	}
@@ -253,6 +258,7 @@ func (a *API) status(w http.ResponseWriter, r *http.Request) {
 			dv.State = &x
 		}
 		st.Devices = append(st.Devices, dv)
+		st.TestMode = st.TestMode || dv.Test
 	}
 	sort.Slice(st.Devices, func(i, j int) bool { return st.Devices[i].ID < st.Devices[j].ID })
 	writeJSON(w, st)

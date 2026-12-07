@@ -14,6 +14,7 @@ presence = "on"               # Discord status: "on", "off", "dry-run"
 discord_client_id = ""        # "" = MiSalaTV's own Discord application
 netflix = false               # identify Netflix from your account's activity (`misalatv connect netflix`)
 env_files = ["~/.config/misalatv/.env"]   # KEY=value lines: MISALATV_TMDB_KEY, MISALATV_PLEX_TOKEN, SIMKL_CLIENT_ID
+# test_mode = true            # Settings shows a "Test mode" switch per device: what it plays stays apart (a new device or app you are trying)
 
 # One block per Android TV / Google TV box (or TV). The pairing key is written on first connection.
 [[device]]

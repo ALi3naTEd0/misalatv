@@ -1229,6 +1229,7 @@ func (s *Server) serveHTTP(ctx context.Context, wg *sync.WaitGroup, addr string)
 	a.InAd = s.sessionInAd
 	a.LiveDuration = s.sessionDuration
 	a.UI = web.Build()
+	a.TestMode = s.Config.TestMode
 	if !s.Config.ReadOnly {
 		a.Live = s.Config.Live
 	}

@@ -68,6 +68,10 @@ type Config struct {
 	// ReadOnly: destinations are only checked, never written to (the
 	// parallel run, while tvpresence still sends).
 	ReadOnly bool `toml:"read_only"`
+	// TestMode shows the per-device "Test mode" switch in Settings, for
+	// trying a new device or app (an Apple TV, a friend's TV) apart from
+	// your history. Off, it shows only while a device is in test mode.
+	TestMode bool `toml:"test_mode,omitempty"`
 	// Trakt and Simkl credentials, until MiSalaTV's own sign-in: for now
 	// trakt-scrobbler's token and your Simkl folder. The client IDs are
 	// public API keys; the tokens stay in their files.

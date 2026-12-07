@@ -95,7 +95,7 @@
     busyTest = d.id
     try {
       await api.setDeviceTest(d.id, test)
-      toast(test ? `${d.name} is in test mode: its sessions stay apart. MiSalaTV restarts…` : `${d.name} counts as yours again. MiSalaTV restarts…`)
+      toast(test ? `${d.name} is in test mode: its sessions stay apart. MiSalaTV restarts…` : `${d.name} counts as yours from now on; what it played in test mode stays apart. MiSalaTV restarts…`)
       setTimeout(() => { loadStatus(); loadHistory() }, 2500)
     } catch (e) { toast((e as Error).message) } finally { busyTest = undefined }
   }
@@ -274,10 +274,12 @@
                 {:else if d.state.state === 'playing' || d.state.state === 'paused'}Connected · {d.state.app ?? d.state.state}
                 {:else}Connected{/if}
               </span>
+              {#if app.status?.test_mode}<!-- test_mode = true in config.toml, or a device in test mode -->
               <label class="testsw" title="Keep what it plays apart from your history: nothing goes to Trakt, Simkl or Discord. You see it in History → Test devices">
                 <input type="checkbox" checked={!!d.test} disabled={busyTest === d.id} onchange={e => setTest(d, (e.currentTarget as HTMLInputElement).checked)} />
                 Test mode
               </label>
+              {/if}
             </li>
           {/each}
         </ul>

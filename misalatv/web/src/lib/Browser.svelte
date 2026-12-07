@@ -48,7 +48,7 @@
     {#if browser}
       {#if phase === 'linked'}
         <h2>{browser} is linked</h2>
-        <p>Play something on a streaming site: it shows up in Now playing within seconds. {browser} is listed under Settings → Your devices, where test mode works as for a TV.</p>
+        <p>Play something on a streaming site: it shows up in Now playing within seconds. {browser} is listed under Settings → Your devices, like a TV.</p>
       {:else}
         <h2>Link {browser}</h2>
         <p>The extension is installed. Link it to this MiSalaTV to start.</p>

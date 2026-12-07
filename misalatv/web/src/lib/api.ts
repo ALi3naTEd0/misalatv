@@ -66,6 +66,8 @@ export interface Sessions { server_time: string; sessions: Session[]; rev?: stri
 export interface CloudState { state: 'off' | 'waiting' | 'linked'; relay?: boolean; code?: string; expires?: string; account?: string; name?: string; site: string; error?: string }
 export interface Status {
   version: string
+  /** Settings shows each device's Test mode switch (test_mode in config.toml, or a device in test mode). */
+  test_mode?: boolean
   server_time: string
   sinks: string[]
   read_only: boolean
