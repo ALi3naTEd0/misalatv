@@ -139,7 +139,7 @@
           <div class="text">
             <div class="title">{titleOf(s)}</div>
             <div class="line">
-              {#if it}{s.items.length > 1 ? s.items.map(i => `E${i.episode}`).join(' · ') : episodeLine(it) || 'Movie'}{#if it.year}<span class="yr">{` · ${it.year}`}</span>{/if}{:else}Not identified{/if}
+              {#if it}{s.items.length > 1 ? s.items.map(i => `E${i.episode}`).join(' · ') : episodeLine(it) || 'Movie'}{#if it.kind === 'episode' && it.year}<span class="yr">{` · ${it.year}`}</span>{/if}{:else}Not identified{/if}
             </div>
             <div class="meta">
               <Logo slug={slugFor(s.app.id, s.app.name)} size={16} fallback={s.app.name} />
