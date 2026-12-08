@@ -179,3 +179,21 @@ document.querySelectorAll('.flowswitch button').forEach((btn) => {
     }, 250)
   })
 })
+
+// the shelf keeps going: a copy of each row closes the loop, and Pause stops
+// both it and the hero's wall (moving content must be stoppable)
+document.querySelectorAll('.mq-track').forEach((t) => {
+  for (const img of [...t.children]) {
+    const c = img.cloneNode(true)
+    c.alt = ''
+    c.setAttribute('aria-hidden', 'true')
+    t.appendChild(c)
+  }
+})
+const pause = document.querySelector('.mq-pause')
+pause?.addEventListener('click', () => {
+  const on = pause.getAttribute('aria-pressed') !== 'true'
+  pause.setAttribute('aria-pressed', String(on))
+  pause.querySelector('.txt').textContent = on ? 'Play' : 'Pause'
+  document.querySelectorAll('.mq, .wall').forEach((el) => el.classList.toggle('paused', on))
+})
