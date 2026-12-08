@@ -1,6 +1,8 @@
 <script lang="ts">
   import { api, type ForYou } from './api'
   import Logo from './Logo.svelte'
+  import Fold from './Fold.svelte'
+  import { folded } from './fold.svelte'
   import { toast } from './store.svelte'
   let { items = $bindable(), onlist }: { items: ForYou[]; onlist?: () => void } = $props()
 
@@ -23,10 +25,10 @@
 {#if items.length}
   <section aria-labelledby="foryou-h">
     <div class="head">
-      <h2 id="foryou-h">For you</h2>
-      <span>Like what you finished, not seen yet, on services you have</span>
+      <h2 id="foryou-h"><Fold id="foryou" controls="foryou-grid">For you</Fold></h2>
+      {#if !folded('foryou')}<span>Like what you finished, not seen yet, on services you have</span>{/if}
     </div>
-    <div class="grid">
+    <div class="grid" id="foryou-grid" hidden={folded('foryou')}>
       {#each items.slice(0, 8) as f (f.kind + f.tmdb)}
         <article>
           <a class="poster" href={link(f)} target="_blank" rel="noopener" title={f.overview}>
@@ -47,9 +49,10 @@
 {/if}
 
 <style>
-  .head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 16px; }
+  .head { display: flex; min-height: 30px; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 16px; }
   h2 { margin: 0; font-size: 24px; }
   .head span { font-size: 13px; color: var(--muted); }
+  .grid[hidden] { display: none; }
   .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
   article { position: relative; min-width: 0; }
   .poster { position: relative; aspect-ratio: 2 / 3; border-radius: 14px; overflow: hidden; background: #2a2d35; color: inherit; text-decoration: none;

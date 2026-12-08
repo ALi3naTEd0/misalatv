@@ -1,16 +1,18 @@
 <script lang="ts">
   import type { UpNext } from './api'
   import Logo from './Logo.svelte'
+  import Fold from './Fold.svelte'
+  import { folded } from './fold.svelte'
   let { items }: { items: UpNext[] } = $props()
 </script>
 
 {#if items.length}
   <section aria-labelledby="next-h">
     <div class="head">
-      <h2 id="next-h">Up next</h2>
-      <span>The next episode of what you are watching, and where you watch it</span>
+      <h2 id="next-h"><Fold id="upnext" controls="next-grid">Up next</Fold></h2>
+      {#if !folded('upnext')}<span>The next episode of what you are watching, and where you watch it</span>{/if}
     </div>
-    <div class="grid">
+    <div class="grid" id="next-grid" hidden={folded('upnext')}>
       {#each items.slice(0, 4) as n (n.tmdb)}
         <article>
           <div class="poster">
@@ -27,9 +29,10 @@
 {/if}
 
 <style>
-  .head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 16px; }
+  .head { display: flex; min-height: 30px; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 16px; }
   h2 { margin: 0; font-size: 24px; }
   .head span { font-size: 13px; color: var(--muted); }
+  .grid[hidden] { display: none; }
   .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
   .poster { position: relative; aspect-ratio: 2 / 3; border-radius: 14px; overflow: hidden; background: #2a2d35;
     box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.05); display: flex; align-items: flex-end; padding: 12px; }

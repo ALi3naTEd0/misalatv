@@ -1,6 +1,8 @@
 <script lang="ts">
   import { api, type ListItem } from './api'
   import Logo from './Logo.svelte'
+  import Fold from './Fold.svelte'
+  import { folded } from './fold.svelte'
   import { toast } from './store.svelte'
   let { items = $bindable() }: { items: ListItem[] } = $props()
 
@@ -25,10 +27,10 @@
 {#if watchable.length}
   <section aria-labelledby="list-h">
     <div class="head">
-      <h2 id="list-h">From your list</h2>
+      <h2 id="list-h"><Fold id="list" controls="list-grid">From your list</Fold></h2>
       <span>On services you have now{elsewhere ? ` · ${elsewhere} more are not on them yet` : ''} · <a href="#/list">See all →</a></span>
     </div>
-    <div class="grid">
+    <div class="grid" id="list-grid" hidden={folded('list')}>
       {#each watchable.slice(0, 8) as it (it.kind + it.tmdb)}
         <article>
           <a class="poster" href={link(it)} target="_blank" rel="noopener" title={it.overview}>
@@ -51,9 +53,10 @@
 {/if}
 
 <style>
-  .head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 16px; }
+  .head { display: flex; min-height: 30px; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 16px; }
   h2 { margin: 0; font-size: 24px; }
   .head span { font-size: 13px; color: var(--muted); }
+  .grid[hidden] { display: none; }
   .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
   article { position: relative; min-width: 0; }
   .poster { position: relative; aspect-ratio: 2 / 3; border-radius: 14px; overflow: hidden; background: #2a2d35; color: inherit; text-decoration: none;

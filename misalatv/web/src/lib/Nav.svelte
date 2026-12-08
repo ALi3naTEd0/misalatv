@@ -2,6 +2,8 @@
   import { app, go, guesses, toIdentify, type Route } from './store.svelte'
   import { sinkName } from './format'
   import Logo from './Logo.svelte'
+  import Fold from './Fold.svelte'
+  import { folded } from './fold.svelte'
 
   const count = $derived(toIdentify(app.history).length + guesses(app.history).length)
   const STATE: Record<string, string> = { playing: 'Playing', paused: 'Paused', idle: 'On', off: 'Off', waiting: 'Not connected' }
@@ -50,7 +52,8 @@
 
   {#if app.status}
     <div class="side">
-      <div class="label">Devices</div>
+      <div class="label"><Fold id="nav-devices" controls="nav-devices">Devices</Fold></div>
+      <div id="nav-devices" hidden={folded('nav-devices')}>
       {#each app.status.devices.filter(d => d.kind !== 'plex') as d (d.id)}
         <div class="dev">
           <span class="dot {dotClass(d.id)}"></span>
@@ -59,16 +62,20 @@
         </div>
       {/each}
       <a class="add" href="#/setup">+ Add a TV or box</a>
+      </div>
       {#if app.status.devices.some(d => d.kind === 'plex')}
-        <div class="label">Library</div>
+        <div class="label"><Fold id="nav-library" controls="nav-library">Library</Fold></div>
+        <div id="nav-library" hidden={folded('nav-library')}>
         <a class="dev link" href="#/setup" title="What plays on Plex, on any device, comes from your Plex server">
           <Logo slug="plex" size={24} fallback="Plex" />
           <span class="grow">Plex</span>
           <span class="state">{app.now.some(x => x.device.kind === 'plex') ? 'Playing' : 'Connected'}</span>
         </a>
+        </div>
       {/if}
       {#if app.status.sinks.length || app.status.discord !== 'off'}
-        <div class="label">Sends to</div>
+        <div class="label"><Fold id="nav-sends" controls="nav-sends">Sends to</Fold></div>
+        <div id="nav-sends" hidden={folded('nav-sends')}>
         {#each app.status.sinks as k (k)}
           <a class="dev link" href="#/setup" title="Connect or change {sinkName(k)} in Settings">
             <Logo slug={k} size={24} fallback={k} />
@@ -85,6 +92,7 @@
             {:else if app.status.discord_live}<span class="livebadge" title="Live: your Discord status shows what you watch">live</span>{/if}
           </a>
         {/if}
+        </div>
       {/if}
       <div class="label">Account</div>
       {#if app.status.cloud?.state === 'linked'}
@@ -133,7 +141,7 @@
   .dot.playing, .dot.paused { background: var(--ok); }
   .dot.idle { background: #6ea8fe; }
   .dot.waiting { background: var(--accent); }
-  .add { padding: 6px 12px; font-size: 13px; color: var(--muted); text-decoration: none; }
+  .add { display: block; padding: 6px 12px; font-size: 13px; color: var(--muted); text-decoration: none; }
   .add:hover { color: var(--accent); }
   .state { font-size: 12px; color: var(--muted); }
   .ver { margin-top: auto; padding: 24px 12px 0; font-size: 11px; color: #5b616c; text-decoration: none; }
