@@ -273,3 +273,20 @@ func TestPickedUpAWeekLater(t *testing.T) {
 		})
 	}
 }
+
+func TestUnsendableAlreadyThereShowsSent(t *testing.T) {
+	r := newRig(t)
+	there := r.tvSession(1, 0, 45, false)   // runtime unknown, but the live scrobble marked it
+	notThere := r.tvSession(2, 0, 45, false) // runtime unknown, not there: waits for you
+	m := &memSink{has: map[int]bool{1: true}}
+	d := &Deliverer{Store: r.st, Sinks: []sink.Sink{m}}
+	d.Run(r.ctx)
+	if r.status(there) != model.Added || r.status(notThere) != model.Pending || len(m.pushed) != 0 {
+		t.Errorf("there=%s notThere=%s pushed=%v", r.status(there), r.status(notThere), m.pushed)
+	}
+	checked := m.checked
+	d.Run(r.ctx) // not looked up again right away
+	if m.checked != checked {
+		t.Errorf("looked up again: %d → %d", checked, m.checked)
+	}
+}

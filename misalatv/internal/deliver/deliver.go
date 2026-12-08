@@ -44,6 +44,28 @@ type Deliverer struct {
 	Rewatch time.Duration
 	Log     *slog.Logger
 	Now     func() time.Time
+
+	peekMu sync.Mutex
+	peeked map[string]time.Time // item:sink → last look at one not sent on its own
+}
+
+// peekEvery is how often an item that is not sent on its own (runtime
+// unknown, an estimate…) is looked up there anyway: if it is already in
+// your history (the live scrobble, or you marked it), it shows as sent.
+const peekEvery = 6 * time.Hour
+
+func (d *Deliverer) peekDue(itemID int64, sinkName string, now time.Time) bool {
+	d.peekMu.Lock()
+	defer d.peekMu.Unlock()
+	if d.peeked == nil {
+		d.peeked = map[string]time.Time{}
+	}
+	k := fmt.Sprintf("%d:%s", itemID, sinkName)
+	if t, ok := d.peeked[k]; ok && now.Sub(t) < peekEvery {
+		return false
+	}
+	d.peeked[k] = now
+	return true
 }
 
 func (d *Deliverer) now() time.Time {
@@ -234,7 +256,7 @@ func (d *Deliverer) Run(ctx context.Context) (Report, error) {
 
 func (d *Deliverer) runSink(ctx context.Context, sk sink.Sink, watches []store.Watch, rep Report) error {
 	name, now := sk.Name(), d.now()
-	var due []sink.Entry
+	var due, peek []sink.Entry
 	watchOf := map[int64]store.Watch{}
 	rewatch := d.Rewatch
 	if rewatch == 0 {
@@ -276,10 +298,25 @@ func (d *Deliverer) runSink(ctx context.Context, sk sink.Sink, watches []store.W
 			}
 			if !ok {
 				d.Store.SetDeliveryNote(ctx, it.ID, name, note, now)
+				if !it.Guessed && d.peekDue(it.ID, name, now) {
+					peek = append(peek, sink.Entry{Item: it, WatchedAt: times[it.ID]})
+				}
 				continue
 			}
 			due = append(due, sink.Entry{Item: it, WatchedAt: times[it.ID]})
 			watchOf[it.ID] = w
+		}
+	}
+	if len(peek) > 0 { // only a look: what is there already counts as sent
+		res, err := sk.Check(ctx, peek)
+		if err != nil {
+			return err
+		}
+		for _, r := range res {
+			if r.Status == model.Added {
+				d.Store.SetDelivery(ctx, r.ItemID, name, model.Added, "", now)
+				rep.add(name, model.Added)
+			}
 		}
 	}
 	if len(due) > 0 {
