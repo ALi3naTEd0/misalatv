@@ -12,7 +12,7 @@ export interface Quality {
   audio?: string
 }
 
-export interface Link { site: 'imdb' | 'tmdb' | 'trakt'; name: string; url: string }
+export interface Link { site: 'imdb' | 'tmdb' | 'trakt' | 'simkl'; name: string; url: string }
 
 export interface Delivery { status: string; error?: string; updated_at: string }
 

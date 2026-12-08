@@ -38,13 +38,16 @@ func TestQualityInPlainWords(t *testing.T) {
 
 func TestLinksFromIDs(t *testing.T) {
 	ep := LinksOf(model.Identity{Kind: model.KindEpisode, TMDB: 277831, IMDb: "tt1", Season: 1, Episode: 4})
-	if len(ep) != 3 || ep[1].URL != "https://www.themoviedb.org/tv/277831/season/1/episode/4" ||
+	if len(ep) != 4 || ep[3].URL != "https://api.simkl.com/redirect?to=Simkl&tmdb=277831&type=show" || ep[1].URL != "https://www.themoviedb.org/tv/277831/season/1/episode/4" ||
 		ep[2].URL != "https://trakt.tv/search/tmdb/277831?id_type=show" || ep[0].Site != "imdb" {
 		t.Errorf("episode: %+v", ep)
 	}
 	mv := LinksOf(model.Identity{Kind: model.KindMovie, TMDB: 603})
-	if len(mv) != 2 || mv[0].URL != "https://www.themoviedb.org/movie/603" {
+	if len(mv) != 3 || mv[0].URL != "https://www.themoviedb.org/movie/603" {
 		t.Errorf("movie: %+v", mv)
+	}
+	if im := LinksOf(model.Identity{Kind: model.KindMovie, IMDb: "tt0113277"}); len(im) != 2 || im[1].URL != "https://api.simkl.com/redirect?to=Simkl&imdb=tt0113277" {
+		t.Errorf("imdb only: %+v", im)
 	}
 	if n := LinksOf(model.Identity{Kind: model.KindMovie, Title: "x"}); len(n) != 0 {
 		t.Errorf("no ids: %+v", n)
@@ -91,7 +94,7 @@ func TestNowShowsWhenItEnds(t *testing.T) {
 	if s.EndsAt == nil || !s.EndsAt.Equal(now.Add(40*time.Minute)) {
 		t.Errorf("ends at %v, want %v", s.EndsAt, now.Add(40*time.Minute))
 	}
-	if len(s.Items) != 1 || s.Items[0].Deliveries["trakt"].Status != "pending" || len(s.Items[0].Links) != 2 {
+	if len(s.Items) != 1 || s.Items[0].Deliveries["trakt"].Status != "pending" || len(s.Items[0].Links) != 3 {
 		t.Errorf("items: %+v", s.Items)
 	}
 	if s.Paused {

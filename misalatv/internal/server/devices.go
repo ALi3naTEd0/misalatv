@@ -495,6 +495,9 @@ func (s *Server) sessionDuration(sessionID int64) *time.Duration {
 				x := *o.Duration
 				return &x
 			}
+			if o.App.ID == plexApp {
+				return s.plexLength(sessionID)
+			}
 			return nil
 		}
 	}
@@ -563,4 +566,23 @@ func (s *Server) learnModels(ctx context.Context) {
 		case <-time.After(wait):
 		}
 	}
+}
+
+// plexLength is the exact length of the file Plex plays for a box session
+// (TMDB lists whole, nominal minutes: the bar ran ahead or behind).
+func (s *Server) plexLength(sessionID int64) *time.Duration {
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	its, err := s.Store.Items(ctx, sessionID)
+	if err != nil || len(its) == 0 {
+		return nil
+	}
+	it := its[len(its)-1]
+	for _, n := range s.plexShowing(ctx) {
+		if n.Duration > 0 && it.SameTitle(n.Identity) {
+			d := n.Duration
+			return &d
+		}
+	}
+	return nil
 }

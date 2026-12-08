@@ -295,6 +295,10 @@ func LinksOf(id model.Identity) []Link {
 		}
 		links = append(links, Link{Site: "trakt", Name: "Trakt",
 			URL: fmt.Sprintf("https://trakt.tv/search/tmdb/%d?id_type=%s", id.TMDB, kind)})
+		links = append(links, Link{Site: "simkl", Name: "Simkl",
+			URL: fmt.Sprintf("https://api.simkl.com/redirect?to=Simkl&tmdb=%d&type=%s", id.TMDB, kind)})
+	} else if id.IMDb != "" && id.Kind == model.KindMovie {
+		links = append(links, Link{Site: "simkl", Name: "Simkl", URL: "https://api.simkl.com/redirect?to=Simkl&imdb=" + id.IMDb})
 	}
 	return links
 }

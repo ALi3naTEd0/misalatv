@@ -149,3 +149,25 @@ func TestScrobblerForgetsAHiddenSessionWithoutAStop(t *testing.T) {
 		t.Fatalf("got %s", got)
 	}
 }
+
+func TestScrobblerTellsWatched(t *testing.T) {
+	ctx := context.Background()
+	f := &fakeLive{}
+	var got []string
+	sc := &scrobbler{sinks: []sink.Live{f}, threshold: 80, log: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		watched: func(_ context.Context, id int64, sk string) { got = append(got, fmt.Sprintf("%d %s", id, sk)) }}
+	t0 := time.Date(2026, 12, 1, 20, 0, 0, 0, time.UTC)
+	a := ep(3, "A")
+	sc.update(ctx, []play{{device: "plex:box", session: 7, item: a, state: model.StatePlaying, progress: 0}}, t0)
+	sc.update(ctx, []play{{device: "plex:box", session: 7, item: a, state: model.StatePlaying, progress: 95}}, t0.Add(time.Minute))
+	sc.update(ctx, nil, t0.Add(2*time.Minute))
+	// Plex alone (nothing recorded): nothing to settle
+	b := ep(4, "B")
+	b.ID = 0
+	sc.update(ctx, []play{{device: "plex:tv", item: b, state: model.StatePlaying, progress: 0}}, t0.Add(3*time.Minute))
+	sc.update(ctx, []play{{device: "plex:tv", item: b, state: model.StatePlaying, progress: 95}}, t0.Add(4*time.Minute))
+	sc.update(ctx, nil, t0.Add(5*time.Minute))
+	if strings.Join(got, "|") != "3 trakt" {
+		t.Fatalf("got %v", got)
+	}
+}

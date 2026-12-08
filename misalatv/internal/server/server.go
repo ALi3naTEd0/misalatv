@@ -179,6 +179,11 @@ func (s *Server) Run(ctx context.Context) error {
 			}
 			if len(live) > 0 {
 				sc := &scrobbler{sinks: live, threshold: 100 * s.Config.WatchedRatio(), log: s.Log.With("part", "scrobble")}
+				sc.watched = func(ctx context.Context, itemID int64, sinkName string) {
+					if err := s.Store.MarkWatchedLive(ctx, itemID, sinkName, time.Now()); err != nil {
+						s.Log.Warn("mark watched (live)", "err", err)
+					}
+				}
 				d.Live = sc.Following
 				wg.Add(1)
 				go func() {

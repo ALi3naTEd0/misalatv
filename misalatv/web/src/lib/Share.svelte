@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Item, Session } from './api'
-  import { shareText, shareURL, targets } from './share'
+  import { shareText, shareURL, storyCard, targets } from './share'
+  import { episodeLine, titleOf } from './format'
 
   // what plays (session, item), or any post (text, link)
   let { session, item, post, link = '', label = 'Share what you are watching' }:
@@ -16,6 +17,29 @@
   async function more() {
     try { await navigator.share(url ? { text, url } : { text }) } catch { /* closed */ }
     dialog.close()
+  }
+  // Instagram has no web compose page: it takes a picture. A story-sized
+  // card of what plays goes to the phone's share sheet, where Instagram
+  // offers Story, Reel, Chats and Feed; elsewhere it is saved to post.
+  let igNote = $state('')
+  async function instagram() {
+    if (!session) return
+    igNote = 'Making the picture…'
+    const blob = await storyCard({ title: item ? item.title : titleOf(session), line: item ? episodeLine(item) : (session.hint?.subtitle ?? ''),
+      where: `on ${session.app.name}`, poster: item?.poster })
+    if (!blob) { igNote = 'Could not make the picture'; return }
+    const file = new File([blob], 'misalatv-now-watching.png', { type: 'image/png' })
+    if (native && navigator.canShare?.({ files: [file] })) {
+      try { await navigator.share({ files: [file], text }); igNote = ''; dialog.close() } catch { igNote = '' }
+      return
+    }
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(blob)
+    a.download = file.name
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000)
+    try { await navigator.clipboard.writeText(url ? `${text} ${url}` : text) } catch { /* no clipboard */ }
+    igNote = 'Picture saved (text copied): post it from Instagram as a story, reel or message.'
   }
   async function copy() {
     try {
@@ -39,9 +63,11 @@
       {#each list as t (t.name)}
         <a href={t.href} target="_blank" rel="noopener noreferrer" onclick={() => dialog.close()}>{t.name}</a>
       {/each}
+      {#if session}<button onclick={instagram}>Instagram</button>{/if}
       <button onclick={copy}>{copied ? 'Copied ✓' : 'Copy'}</button>
       {#if native}<button onclick={more}>More…</button>{/if}
     </div>
+    {#if igNote}<p class="note" role="status">{igNote}</p>{/if}
     <button class="close" onclick={() => dialog.close()}>Close</button>
   </div>
 </dialog>
@@ -62,6 +88,7 @@
     background: rgba(255, 255, 255, 0.07); border: 0; color: var(--text); font-size: 14px; font-weight: 600;
     text-decoration: none; }
   .grid a:hover, .grid button:hover { background: rgba(255, 255, 255, 0.14); }
+  .note { margin: 0; font-size: 13px; color: #a995b6; }
   .close { min-height: 40px; border: 0; border-radius: 10px; background: transparent; color: #a995b6; font-size: 13px; }
   @media (max-width: 640px) {
     dialog { margin: auto 16px 16px; width: auto; max-width: none; }

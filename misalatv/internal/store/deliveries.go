@@ -270,3 +270,18 @@ func (s *Store) EnsureDeliveries(ctx context.Context, sinks []string, since, now
 func (s *Store) ConfirmGuess(ctx context.Context, itemID int64) error {
 	return s.exec(ctx, "UPDATE items SET guessed = 0 WHERE id = ?", itemID)
 }
+
+// MarkWatchedLive records that the live scrobble already marked an item as
+// watched there: nothing is left to send for it.
+func (s *Store) MarkWatchedLive(ctx context.Context, itemID int64, sink string, now time.Time) error {
+	return s.exec(ctx, `UPDATE deliveries SET status = 'added', error = '', attempts = 0, updated_at = ?
+		WHERE item_id = ? AND sink = ? AND status IN ('pending', 'ready', 'error', 'not_found')`,
+		ms(now), itemID, sink)
+}
+
+// SetRuntime fills in an item's runtime from the player itself (Plex knows
+// how long its file is) where none is known or it is only an estimate.
+func (s *Store) SetRuntime(ctx context.Context, itemID int64, minutes int) error {
+	return s.exec(ctx, `UPDATE items SET runtime_min = ?, runtime_estimated = 0
+		WHERE id = ? AND (runtime_min IS NULL OR runtime_min = 0 OR runtime_estimated = 1)`, minutes, itemID)
+}

@@ -23,6 +23,9 @@ type scrobbler struct {
 	sinks     []sink.Live
 	threshold float64 // percent that counts as watched (80–100)
 	log       *slog.Logger
+	// watched is told when a destination counted a recorded item as
+	// watched, so its delivery shows as sent.
+	watched func(ctx context.Context, itemID int64, sink string)
 
 	mu        sync.Mutex
 	plays     map[string]*livePlay // by device
@@ -172,6 +175,9 @@ func (sc *scrobbler) update(ctx context.Context, now []play, at time.Time) {
 			case err != nil:
 				sc.log.Warn("scrobble", "to", sk.Name(), "action", c.action, "title", c.p.item.Title, "err", err)
 			case watched:
+				if sc.watched != nil && c.p.session != 0 && c.p.item.ID != 0 {
+					sc.watched(ctx, c.p.item.ID, sk.Name())
+				}
 				sc.log.Info("watched (live)", "to", sk.Name(), "title", c.p.item.Title, "season", c.p.item.Season,
 					"episode", c.p.item.Episode, "progress", math.Round(progress))
 			case c.action == "start":
@@ -241,12 +247,20 @@ func (s *Server) scrobbleLoop(ctx context.Context, sc *scrobbler) {
 // tell while it sees a play (as for the Discord status), so a title is
 // never told twice.
 func (s *Server) livePlays(ctx context.Context) (out []play, hidden []int64) {
+	type boxPlex struct {
+		session int64
+		item    model.Item
+	}
+	var onBox []boxPlex // Plex on the box, told by the server: the same viewing
 	for _, d := range filterKind(s.deviceTrackers(), "androidtv", "browser") {
 		o, sess := d.tr.Last()
 		if sess == nil || notShownOnTV[o.App.ID] || o.PositionUnsure || (o.State != model.StatePlaying && o.State != model.StatePaused) {
 			continue
 		}
 		if o.App.ID == plexApp && s.plexServerSees(ctx) {
+			if its, err := s.Store.Items(ctx, sess.ID); err == nil && len(its) > 0 {
+				onBox = append(onBox, boxPlex{sess.ID, its[len(its)-1]})
+			}
 			continue // the linked server tells it below: never twice
 		}
 		// hidden since (not yours): no longer told, and no stop
@@ -268,9 +282,24 @@ func (s *Server) livePlays(ctx context.Context) (out []play, hidden []int64) {
 			continue
 		}
 		it := model.Item{Identity: p.Identity, RuntimeMinutes: int(p.Duration.Minutes())}
+		var session int64
+		// the box recorded this same viewing: it is that session's item,
+		// whose delivery the live stop settles, and Plex knows its length
+		for _, b := range onBox {
+			if b.item.Guessed || !b.item.SameTitle(p.Identity) {
+				continue
+			}
+			session, it.ID = b.session, b.item.ID
+			if (b.item.RuntimeMinutes == 0 || b.item.RuntimeEstimated) && it.RuntimeMinutes > 0 {
+				if err := s.Store.SetRuntime(ctx, b.item.ID, it.RuntimeMinutes); err != nil {
+					s.Log.Warn("runtime from plex", "err", err)
+				}
+			}
+			break
+		}
 		off := p.Offset
 		if pr, ok := progressOf(it, &off); ok {
-			out = append(out, play{device: "plex:" + p.Device, item: it, state: p.State, progress: pr})
+			out = append(out, play{device: "plex:" + p.Device, session: session, item: it, state: p.State, progress: pr})
 		}
 	}
 	return out, hidden

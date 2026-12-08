@@ -81,12 +81,15 @@ func (s *Server) PlexSessions(ctx context.Context) []api.Session {
 		if s.Ident != nil && (it.TMDB != 0 || it.IMDb != "") {
 			poster = s.Ident.Poster(ctx, model.Item{Identity: it})
 		}
-		off := n.Offset
+		off, seen := n.Offset, time.Now()
+		if pos, at, ok := s.boxPosition(ctx, it); ok {
+			off, seen = pos, at
+		}
 		v := api.Session{
 			Device:     api.Device{ID: px.DeviceID, Kind: "plex", Name: n.Device},
 			App:        api.App{ID: "plex", Name: "Plex"},
 			StartedAt:  time.Now().Add(-off).Truncate(time.Second),
-			LastSeenAt: time.Now().Truncate(time.Second),
+			LastSeenAt: seen,
 			Open:       true,
 			Live:       "plex",
 			Paused:     n.State == model.StatePaused,
@@ -97,10 +100,12 @@ func (s *Server) PlexSessions(ctx context.Context) []api.Session {
 				IDs: api.IDs{TMDB: it.TMDB, TVDB: it.TVDB, IMDb: it.IMDb}, Links: api.LinksOf(it), Deliveries: map[string]api.Delivery{}}},
 		}
 		if n.Duration > 0 {
+			d := n.Duration
+			v.DurationSecs = secs(&d) // to the second: TMDB-style whole minutes put the bar off
 			p := min(1, max(0, float64(off)/float64(n.Duration)))
 			v.Progress = &p
 			if !v.Paused && off < n.Duration {
-				end := time.Now().Add(n.Duration - off).Truncate(time.Second)
+				end := seen.Add(n.Duration - off).Truncate(time.Second)
 				v.EndsAt = &end
 			}
 		}
@@ -159,4 +164,22 @@ func secs(d *time.Duration) *int {
 	}
 	n := int(d.Seconds())
 	return &n
+}
+
+// boxPosition is where the box's Plex app is in the same title: the box
+// reads it every few seconds, while Plex's own offset is the player's last
+// report to the server (up to ten seconds old), so the bar jumped back.
+func (s *Server) boxPosition(ctx context.Context, id model.Identity) (time.Duration, time.Time, bool) {
+	for _, d := range filterKind(s.deviceTrackers(), "androidtv") {
+		o, sess := d.tr.Last()
+		if sess == nil || o.App.ID != plexApp || o.Position == nil || o.PositionUnsure || time.Since(o.At) > 30*time.Second {
+			continue
+		}
+		its, err := s.Store.Items(ctx, sess.ID)
+		if err != nil || len(its) == 0 || !its[len(its)-1].SameTitle(id) {
+			continue
+		}
+		return *o.Position, o.At, true
+	}
+	return 0, time.Time{}, false
 }
