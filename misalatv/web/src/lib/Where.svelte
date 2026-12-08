@@ -6,6 +6,9 @@
   // Where a title streams, in every country at once: with a VPN, any
   // country's catalog of a service you have is yours to watch.
   let q = $state('')
+  let box: HTMLInputElement | undefined = $state()
+  // ready to type as soon as the page opens, without a click
+  $effect(() => { if (box) requestAnimationFrame(() => box?.focus({ preventScroll: true })) })
   let results = $state<Result[]>([])
   let searching = $state(false)
   let searchError = $state('')
@@ -92,8 +95,7 @@
 
   <label class="search">
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
-    <!-- svelte-ignore a11y_autofocus -->
-    <input bind:value={q} placeholder="A movie or show, an IMDb id or a TMDB link…" aria-label="Search a movie or show" autofocus />
+    <input bind:this={box} bind:value={q} placeholder="A movie or show, an IMDb id or a TMDB link…" aria-label="Search a movie or show" />
     {#if searching}<span class="spin" aria-hidden="true"></span>{/if}
   </label>
 

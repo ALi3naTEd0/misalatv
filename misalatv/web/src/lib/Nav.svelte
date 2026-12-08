@@ -17,13 +17,13 @@
     { r: 'home', label: 'Home', icon: 'M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z' },
     { r: 'history', label: 'History', icon: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2' },
     { r: 'list', label: 'Your list', icon: 'M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z' },
-    { r: 'where', label: 'Where to watch', icon: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-4.3-4.3' },
     { r: 'insights', label: 'Insights', icon: 'M4 20V10M10 20V4M16 20v-7M22 20H2' },
     { r: 'services', label: 'Services', icon: 'M2 7a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2zM2 10h20' },
     // TEMP: the test devices' home (see TestHome.svelte), while one is in test mode
     ...(app.status?.devices.some(d => d.test) ? [{ r: 'test' as Route, label: 'Test', icon: 'M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3' }] : []),
     // where devices, Plex, Netflix, Trakt and Simkl are connected
     { r: 'setup', label: 'Settings', icon: 'M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M16 4v4M10 10v4M18 16v4' },
+    { r: 'where', label: 'Where to watch', icon: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-4.3-4.3' },
   ])
   function toIdentifyTab() { sessionStorage.setItem('history-tab', 'identify'); go('history'); dispatchEvent(new Event('history-tab')) }
 </script>
@@ -94,7 +94,8 @@
         {/if}
         </div>
       {/if}
-      <div class="label">Account</div>
+      <div class="label"><Fold id="nav-account" controls="nav-account">Account</Fold></div>
+      <div id="nav-account" hidden={folded('nav-account')}>
       {#if app.status.cloud?.state === 'linked'}
         <a class="dev link" href="#/setup" title={app.status.cloud.relay ? `${app.status.cloud.name || 'This computer'} is linked to ${app.status.cloud.account} on misala.tv: open it from there, anywhere` : 'Linked; connecting to misala.tv…'}>
           <span class="dot {app.status.cloud.relay ? 'playing' : 'waiting'}"></span>
@@ -108,6 +109,7 @@
           <span class="state">{app.status.cloud?.state === 'waiting' ? 'Waiting for the code' : 'Connect'}</span>
         </a>
       {/if}
+      </div>
       <a class="ver" href="#/about" class:on={app.route === 'about'}>About MiSalaTV · {app.status.version}</a>
     </div>
   {/if}

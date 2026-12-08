@@ -67,7 +67,10 @@
       </div>
 
       <div class="info">
-        <QualityChips q={session.quality} />
+        <div class="qrow">
+          <QualityChips q={session.quality} />
+          {#if it?.year}<span class="year" title="Year">{it.year}</span>{/if}
+        </div>
         <h1>{titleOf(session)}</h1>
         {#if it}
           {#if episodeLine(it)}<div class="ep">{episodeLine(it)}</div>{/if}
@@ -198,4 +201,6 @@
     .hero { padding: 20px 16px 28px; }
     .poster { flex-basis: 150px; }
   }
+  .qrow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .year { margin-left: auto; font-size: 13px; font-weight: 600; color: var(--muted); letter-spacing: 0.04em; font-variant-numeric: tabular-nums; }
 </style>
