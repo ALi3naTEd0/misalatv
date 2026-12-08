@@ -23,7 +23,6 @@
     ...(app.status?.devices.some(d => d.test) ? [{ r: 'test' as Route, label: 'Test', icon: 'M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3' }] : []),
     // where devices, Plex, Netflix, Trakt and Simkl are connected
     { r: 'setup', label: 'Settings', icon: 'M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M16 4v4M10 10v4M18 16v4' },
-    { r: 'where', label: 'Where to watch', icon: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-4.3-4.3' },
   ])
   function toIdentifyTab() { sessionStorage.setItem('history-tab', 'identify'); go('history'); dispatchEvent(new Event('history-tab')) }
 </script>
@@ -32,6 +31,12 @@
   <a class="brand" href="#/" aria-label="MiSalaTV home">
     <img src="favicon.svg" alt="" width="34" height="34" />
     <span>MiSalaTV</span>
+  </a>
+  <!-- Where to watch reads as a search box: it looks anything up, not a page of yours -->
+  <a class="find" class:active={app.route === 'where'} href="#/where" aria-current={app.route === 'where' ? 'page' : undefined}
+    title="Where to watch: search any movie or show">
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+    <span class="lbl">Where to watch…</span>
   </a>
   <div class="links">
     {#each links as l (l.r)}
@@ -124,6 +129,11 @@
     border-right: 1px solid #1e2027; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
   .brand { display: flex; align-items: center; gap: 10px; padding: 0 10px 24px; text-decoration: none; color: var(--text); }
   .brand span { font-family: var(--display); font-weight: 700; font-size: 20px; letter-spacing: -0.02em; }
+  .find { display: flex; align-items: center; gap: 10px; min-height: 42px; margin: 0 0 14px; padding: 0 14px; border-radius: 999px;
+    color: var(--muted); text-decoration: none; font-size: 14px; background: #15171c; border: 1px solid #2a2d35;
+    transition: border-color 0.15s, color 0.15s, box-shadow 0.15s; }
+  .find svg { color: var(--accent); flex: none; }
+  .find:hover, .find.active { color: var(--text); border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
   .links { display: flex; flex-direction: column; gap: 6px; }
   .item { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: 10px;
     color: #b4b9c2; text-decoration: none; font-weight: 500; font-size: 15px; background: none; border: 0; text-align: left; }
@@ -153,6 +163,7 @@
       flex-direction: row; align-items: center; padding: 10px 12px; border-right: 0; border-bottom: 1px solid #1e2027; gap: 4px; }
     .brand { padding: 0 6px 0 0; }
     .brand span, .lbl, .side { display: none; }
+    .find { order: 2; margin: 0; min-height: 40px; padding: 0 11px; }
     .links { flex-direction: row; gap: 2px; flex: 1; justify-content: flex-end; }
     .item { padding: 0 11px; }
   }

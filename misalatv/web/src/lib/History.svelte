@@ -139,7 +139,7 @@
           <div class="text">
             <div class="title">{titleOf(s)}</div>
             <div class="line">
-              {#if it}{s.items.length > 1 ? s.items.map(i => `E${i.episode}`).join(' · ') : episodeLine(it) || 'Movie'}{:else}Not identified{/if}
+              {#if it}{s.items.length > 1 ? s.items.map(i => `E${i.episode}`).join(' · ') : episodeLine(it) || 'Movie'}{#if it.year}<span class="yr">{` · ${it.year}`}</span>{/if}{:else}Not identified{/if}
             </div>
             <div class="meta">
               <Logo slug={slugFor(s.app.id, s.app.name)} size={16} fallback={s.app.name} />
@@ -226,6 +226,7 @@
   .text { flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
   .title { font-family: var(--display); font-weight: 700; font-size: 20px; letter-spacing: -0.015em; line-height: 1.2; }
   .line { font-size: 15px; color: var(--text-2); }
+  .yr { color: var(--muted); font-variant-numeric: tabular-nums; }
   .meta { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--muted); flex-wrap: wrap; }
   .note { margin-top: 3px; font-size: 13px; }
   .note.info { color: var(--sent-fg); }
