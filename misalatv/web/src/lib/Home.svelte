@@ -34,17 +34,25 @@
   const top = $derived(month ? Math.max(...month.services.map(s => s.hours), 1) : 1)
 
   onMount(() => {
-    const load = async () => {
-      try { [next, month] = await Promise.all([api.upNext(), api.insights(30)]) } catch { /* the banner says offline */ }
+    const load = () => {
+      // apart, so one slow answer does not keep the other from showing
+      api.upNext().then(n => { next = n }).catch(() => {})
+      api.insights(30).then(m => { month = m }).catch(() => {})
+    }
+    // suggestions take a while the first time (TMDB, then cached for hours): not in load's way.
+    // A shelf that failed or came back empty (Trakt or Simkl slow, the service just restarted)
+    // is asked for again on the next round, so it shows up without reloading the page.
+    const shelves = () => {
+      if (!picks.length) api.forYou().then(p => { if (p.length) picks = p }).catch(() => {})
+      if (!fresh.length) api.news().then(n => { if (n.length) fresh = n }).catch(() => {})
+      if (!list.length) api.watchlist().then(l => { if (l.length) list = l }).catch(() => {})
     }
     load()
-    // suggestions take a while the first time (TMDB, then cached for hours): not in load's way
-    api.forYou().then(p => { picks = p }).catch(() => {})
-    api.news().then(n => { fresh = n }).catch(() => {})
-    api.watchlist().then(l => { list = l }).catch(() => {})
+    shelves()
     const t = setInterval(load, 5 * 60 * 1000)
+    const s = setInterval(shelves, 60 * 1000)
     addEventListener('history-changed', load) // Up next and the month follow what was just identified
-    return () => { clearInterval(t); removeEventListener('history-changed', load) }
+    return () => { clearInterval(t); clearInterval(s); removeEventListener('history-changed', load) }
   })
 </script>
 
