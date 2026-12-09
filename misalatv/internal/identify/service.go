@@ -139,7 +139,7 @@ func (id *Identifier) onService(ctx context.Context, s *model.Session, title str
 		cands = cands[:20] // a word that common narrows nothing; keep the calls bounded
 	}
 	want := store.NormalizeTitle(foldText(title))
-	var here, exactHere, elsewhere, unknown []Title
+	var here, exactHere, elsewhere, unknown, loose []Title
 	for _, t := range cands {
 		prov, err := pc.Providers(ctx, t.Kind, t.TMDB)
 		if err != nil {
@@ -153,6 +153,13 @@ func (id *Identifier) onService(ctx context.Context, s *model.Session, title str
 				exactHere = append(exactHere, t)
 			}
 		case !exact:
+			// A translated name TMDB does not list, of a show it has no
+			// services for yet (new on Disney+): kept when every one of
+			// the title's names is in it ("Por la fuerza: ¿Qué le pasó a
+			// Todd Stermer?" for "Overkill: What Happened to Todd Stermer?").
+			if len(prov) == 0 && t.Kind == Show && len(words) > 0 && sharesAllWords(t, words) {
+				loose = append(loose, t)
+			}
 		case onAny(prov, ids):
 			elsewhere = append(elsewhere, t)
 		case len(prov) == 0:
@@ -188,10 +195,23 @@ func (id *Identifier) onService(ctx context.Context, s *model.Session, title str
 		}
 		left = append(left, t)
 	}
+	if len(left) == 0 && len(loose) == 1 {
+		return &loose[0], nil // a show: its episode stays a guess you confirm
+	}
 	if len(left) != 1 {
 		return nil, nil
 	}
 	return &left[0], nil
+}
+
+// sharesAllWords: the candidate's name has every one of these words whole.
+func sharesAllWords(t Title, words []string) bool {
+	for _, w := range words {
+		if !sharesTerm(t, w) {
+			return false
+		}
+	}
+	return true
 }
 
 // onAny: the service carries it in some country.

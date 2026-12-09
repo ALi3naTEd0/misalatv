@@ -110,3 +110,35 @@ func TestAutoServiceByElimination(t *testing.T) {
 		t.Fatalf("want Seized (2026) on HBO Max abroad, got %+v", it)
 	}
 }
+
+// A new Disney+ docuseries TMDB lists by its English name only, with no
+// services yet: the one show holding the Spanish title's names is it, and
+// a film or a show missing one of them is not.
+func TestOnServiceUnlistedShow(t *testing.T) {
+	overkill := Title{Kind: Show, TMDB: 345210, Title: "Overkill: What Happened to Todd Stermer?", Year: 2026}
+	q := "Por la fuerza: ¿Qué le pasó a Todd Stermer?"
+	fc := &fakeCatalog{searches: map[string][]Title{"Stermer": {overkill}}}
+	pc := &providerCatalog{fakeCatalog: fc, where: map[string]map[string][]int{}}
+	id := &Identifier{Catalog: pc, Region: "MX"}
+	ctx := context.Background()
+	got, err := id.onService(ctx, disney(q), q)
+	if err != nil || got == nil || got.TMDB != 345210 {
+		t.Fatalf("want Overkill, got %+v %v", got, err)
+	}
+	// on another service in Mexico: not it
+	pc.where["tv:345210"] = map[string][]int{"MX": {8}}
+	if got, _ := id.onService(ctx, disney(q), q); got != nil {
+		t.Fatalf("on Netflix, still picked %+v", got)
+	}
+	delete(pc.where, "tv:345210")
+	// two such shows: ask
+	fc.searches["Stermer"] = []Title{overkill, {Kind: Show, TMDB: 7, Title: "The Stermer Files"}}
+	if got, _ := id.onService(ctx, disney(q), q); got != nil {
+		t.Fatalf("two shows, still picked %+v", got)
+	}
+	// a film is never taken on a word alone
+	fc.searches["Stermer"] = []Title{{Kind: Movie, TMDB: 8, Title: "Stermer"}}
+	if got, _ := id.onService(ctx, disney(q), q); got != nil {
+		t.Fatalf("film on a word: %+v", got)
+	}
+}
