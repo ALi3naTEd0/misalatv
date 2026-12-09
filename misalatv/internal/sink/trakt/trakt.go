@@ -554,3 +554,38 @@ func (t *Trakt) all(ctx context.Context, path string, h map[string]string, out a
 	}
 	return json.Unmarshal(b, out)
 }
+
+// Page is the address of a title's own page on trakt.tv (an episode's when
+// season and episode are given), found by its TMDB id; kind is "movie" or
+// "show". Trakt's site has no address by TMDB id other than a search.
+func (t *Trakt) Page(ctx context.Context, kind string, tmdb, season, episode int) (string, error) {
+	if kind != "movie" && kind != "show" {
+		return "", fmt.Errorf("trakt page: kind %q", kind)
+	}
+	h, err := t.headers(ctx, false)
+	if err != nil {
+		return "", err
+	}
+	var res []map[string]json.RawMessage // {"type": "movie", "movie": {...}}
+	if err := t.Do(ctx, "GET", fmt.Sprintf("%s/search/tmdb/%d?type=%s", t.base(), tmdb, kind), h, nil, &res, false); err != nil {
+		return "", err
+	}
+	for _, r := range res {
+		var it struct {
+			IDs struct {
+				Slug string `json:"slug"`
+			} `json:"ids"`
+		}
+		if json.Unmarshal(r[kind], &it) != nil {
+			continue
+		}
+		if slug := it.IDs.Slug; slug != "" {
+			u := "https://trakt.tv/" + kind + "s/" + url.PathEscape(slug)
+			if kind == "show" && season > 0 && episode > 0 {
+				u += fmt.Sprintf("/seasons/%d/episodes/%d", season, episode)
+			}
+			return u, nil
+		}
+	}
+	return "", errors.New("trakt page: not found")
+}

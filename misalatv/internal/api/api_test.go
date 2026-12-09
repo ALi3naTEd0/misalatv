@@ -3,6 +3,9 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
 	"net/http/httptest"
 	"path/filepath"
 	"testing"
@@ -39,7 +42,7 @@ func TestQualityInPlainWords(t *testing.T) {
 func TestLinksFromIDs(t *testing.T) {
 	ep := LinksOf(model.Identity{Kind: model.KindEpisode, TMDB: 277831, IMDb: "tt1", Season: 1, Episode: 4})
 	if len(ep) != 4 || ep[3].URL != "https://api.simkl.com/redirect?to=Simkl&tmdb=277831&type=show" || ep[1].URL != "https://www.themoviedb.org/tv/277831/season/1/episode/4" ||
-		ep[2].URL != "https://trakt.tv/search/tmdb/277831?id_type=show" || ep[0].Site != "imdb" {
+		ep[2].URL != "api/v1/open/trakt?type=show&tmdb=277831&s=1&e=4" || ep[0].Site != "imdb" {
 		t.Errorf("episode: %+v", ep)
 	}
 	mv := LinksOf(model.Identity{Kind: model.KindMovie, TMDB: 603})
@@ -129,5 +132,35 @@ func TestNowShowsWhenItEnds(t *testing.T) {
 	a.Handler().ServeHTTP(rec, httptest.NewRequest("GET", "/api/v1/sessions/999", nil))
 	if rec.Code != 404 {
 		t.Errorf("missing session: %d", rec.Code)
+	}
+}
+
+func TestOpenTrakt(t *testing.T) {
+	calls := 0
+	a := &API{TraktPage: func(ctx context.Context, kind string, tmdb, s, e int) (string, error) {
+		calls++
+		if tmdb == 1 {
+			return "", errors.New("not found")
+		}
+		return fmt.Sprintf("https://trakt.tv/%ss/x/seasons/%d/episodes/%d", kind, s, e), nil
+	}}
+	h := a.Handler()
+	get := func(q string) string {
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest("GET", "/api/v1/open/trakt?"+q, nil))
+		if w.Code != http.StatusFound {
+			t.Fatalf("%s: %d", q, w.Code)
+		}
+		return w.Header().Get("Location")
+	}
+	if u := get("type=show&tmdb=2&s=1&e=4"); u != "https://trakt.tv/shows/x/seasons/1/episodes/4" {
+		t.Errorf("page %q", u)
+	}
+	get("type=show&tmdb=2&s=1&e=4")
+	if calls != 1 {
+		t.Errorf("looked up %d times, want once", calls)
+	}
+	if u := get("type=movie&tmdb=1"); u != "https://trakt.tv/search/tmdb/1?id_type=movie" {
+		t.Errorf("fallback %q", u)
 	}
 }

@@ -42,3 +42,18 @@ func TestScrobbleEpisode(t *testing.T) {
 		t.Fatal("a start's 409 is an error")
 	}
 }
+
+func TestPage(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/search/tmdb/1399" || r.URL.Query().Get("type") != "show" || r.Header.Get("Authorization") != "" {
+			t.Errorf("request %s %v", r.URL, r.Header)
+		}
+		w.Write([]byte(`[{"type":"show","score":1000,"show":{"title":"Game of Thrones","ids":{"trakt":1390,"slug":"game-of-thrones","tmdb":1399}}}]`))
+	}))
+	defer srv.Close()
+	tr := &Trakt{ClientID: "cid", BaseURL: srv.URL}
+	u, err := tr.Page(context.Background(), "show", 1399, 1, 4)
+	if err != nil || u != "https://trakt.tv/shows/game-of-thrones/seasons/1/episodes/4" {
+		t.Errorf("page %q %v", u, err)
+	}
+}

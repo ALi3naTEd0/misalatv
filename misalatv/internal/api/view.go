@@ -293,8 +293,13 @@ func LinksOf(id model.Identity) []Link {
 		if id.Kind == model.KindEpisode {
 			kind = "show"
 		}
-		links = append(links, Link{Site: "trakt", Name: "Trakt",
-			URL: fmt.Sprintf("https://trakt.tv/search/tmdb/%d?id_type=%s", id.TMDB, kind)})
+		// relative to the dashboard (at home /, through misala.tv /c/<id>/):
+		// MiSalaTV finds the title's own page on trakt.tv (openTrakt)
+		tu := fmt.Sprintf("api/v1/open/trakt?type=%s&tmdb=%d", kind, id.TMDB)
+		if ep {
+			tu += fmt.Sprintf("&s=%d&e=%d", id.Season, id.Episode)
+		}
+		links = append(links, Link{Site: "trakt", Name: "Trakt", URL: tu})
 		links = append(links, Link{Site: "simkl", Name: "Simkl",
 			URL: fmt.Sprintf("https://api.simkl.com/redirect?to=Simkl&tmdb=%d&type=%s", id.TMDB, kind)})
 	} else if id.IMDb != "" && id.Kind == model.KindMovie {

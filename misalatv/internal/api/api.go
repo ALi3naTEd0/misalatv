@@ -91,7 +91,12 @@ type API struct {
 	// you turn it on in Settings.
 	Raters func() []sink.Rater
 
+	// TraktPage finds a title's own page on trakt.tv (see openTrakt); nil
+	// = Trakt's search page.
+	TraktPage func(ctx context.Context, kind string, tmdb, season, episode int) (string, error)
+
 	fy  forYouCache
+	tp  traktPages
 	rc  ratingsCache
 	ij  sync.Mutex
 	job *importJob
@@ -110,6 +115,7 @@ func (a *API) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/v1/status", a.status)
 	mux.HandleFunc("GET /api/v1/now", a.nowPlaying)
+	mux.HandleFunc("GET /api/v1/open/trakt", a.openTrakt)
 	mux.HandleFunc("GET /api/v1/history", a.history)
 	mux.HandleFunc("GET /api/v1/sessions/{id}", a.session)
 	mux.HandleFunc("POST /api/v1/sessions/{id}/identify", a.identifySession)

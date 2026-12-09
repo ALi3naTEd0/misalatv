@@ -28,6 +28,7 @@ import (
 	"github.com/ALi3naTEd0/misalatv/internal/presence"
 	"github.com/ALi3naTEd0/misalatv/internal/prime"
 	"github.com/ALi3naTEd0/misalatv/internal/sink"
+	"github.com/ALi3naTEd0/misalatv/internal/sink/trakt"
 	"github.com/ALi3naTEd0/misalatv/internal/source"
 	"github.com/ALi3naTEd0/misalatv/internal/source/androidtv"
 	"github.com/ALi3naTEd0/misalatv/internal/source/browser"
@@ -1219,6 +1220,11 @@ func (s *Server) serveHTTP(ctx context.Context, wg *sync.WaitGroup, addr string)
 	if len(s.Config.Sinks) > 0 {
 		sinks, _ := deliver.Sinks(s.Config) // their errors are logged where they send
 		a.ForgetPlayback = func(items []model.Item) { go s.forgetPlayback(sinks, items) }
+		for _, sk := range sinks {
+			if tr, ok := sk.(*trakt.Trakt); ok {
+				a.TraktPage = tr.Page
+			}
+		}
 		a.Raters = func() []sink.Rater {
 			var out []sink.Rater
 			for _, sk := range sinks {
