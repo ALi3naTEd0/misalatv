@@ -414,7 +414,7 @@ func (r *reader) formats(c *adbConn) {
 			r.liveCodec, r.liveApp = parseLiveCodec(out), app
 		}
 	}
-	if out, err := c.Shell(`logcat -d -b kernel -v epoch | grep 'DV: \[' | tail -20`, 20*time.Second); err == nil {
+	if out, err := c.Shell(`logcat -d -b kernel -v epoch | grep -E 'DV: \[|hdmitx_set_drm_pkt: tf=' | tail -20`, 20*time.Second); err == nil {
 		var evs []hdrEvent
 		evs, r.hdrLast = parseHDR(out, r.hdrLast)
 		if len(evs) > 0 {
@@ -623,6 +623,9 @@ var (
 	reCodecField = regexp.MustCompile(`android\.media\.mediacodec\.([\w-]+)=([^,)]+)`)
 	reCodecApp   = regexp.MustCompile(`\((\S+), \d+, \d+\)`)
 	reHDR        = regexp.MustCompile(`^\s*(\d+\.\d+).*DV: \[[^,]*,[^,]*,\s*\d+,\s*([A-Za-z0-9+]+)`)
+	reDRM        = regexp.MustCompile(`^\s*(\d+\.\d+).*hdmitx_set_drm_pkt: tf=(\d+),`)
+	// drmTF names the HDMI transfer function (CTA-861): 16 = PQ, 18 = HLG.
+	drmTF = map[string]string{"16": "HDR10", "18": "HLG"}
 )
 
 type decoder struct {
@@ -715,19 +718,33 @@ type hdrEvent struct {
 
 // parseHDR reads the content's dynamic range from the Amlogic video driver
 // (`DV: [..]` in the kernel log, once per video start): the source format,
-// unlike the HDMI output, which the box keeps in HDR.
+// unlike the HDMI output, which the box keeps in HDR. Android 14 no longer
+// logs that line but switches the HDMI output with the content, so there
+// the HDMI packet's transfer function (`hdmitx_set_drm_pkt: tf=16`) says
+// it; it's read only when no `DV:` line is there.
 func parseHDR(out string, last float64) ([]hdrEvent, float64) {
 	var res []hdrEvent
+	re, drm := reHDR, !strings.Contains(out, "DV: [")
+	if drm {
+		re = reDRM
+	}
 	for _, line := range strings.Split(out, "\n") {
-		m := reHDR.FindStringSubmatch(line)
+		m := re.FindStringSubmatch(line)
 		if m == nil {
 			continue
 		}
 		at, _ := strconv.ParseFloat(m[1], 64)
-		if at > last {
-			last = at
-			res = append(res, hdrEvent{at: at, format: strings.ToUpper(m[2])})
+		if at <= last {
+			continue
 		}
+		last = at
+		f := strings.ToUpper(m[2])
+		if drm {
+			if f = drmTF[m[2]]; f == "" {
+				f = "SDR"
+			}
+		}
+		res = append(res, hdrEvent{at: at, format: f})
 	}
 	return res, last
 }

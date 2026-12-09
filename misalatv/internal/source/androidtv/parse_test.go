@@ -116,6 +116,24 @@ func TestParseHDR(t *testing.T) {
 	}
 }
 
+// Android 14 drops the DV line; the HDMI packet's transfer function says it.
+func TestParseHDRAndroid14(t *testing.T) {
+	out := `                 1796794285.225     0     0 I [0 T61    dh] [hdmitx: ] hdmitx_set_drm_pkt: tf=16, cf=9, colormetry=0
+                 1796794285.225     0     0 I [0 T61    dh] [hdmitx: ] SDR->HDR enter mute
+                 1796794370.743     0     0 I [0 T17191 dh] [hdmitx: ] hdmitx_set_drm_pkt: tf=1, cf=1, colormetry=0
+                 1796794370.743     0     0 I [0 T17191 dh] [hdmitx: ] hdmitx_set_drm_pkt: HDR->SDR, DRM_DB[0]=2
+                 1796794561.083     0     0 I [0 T240   dh] [hdmitx: ] hdmitx_set_drm_pkt: tf=18, cf=9, colormetry=0`
+	evs, last := parseHDR(out, 0)
+	if len(evs) != 3 || evs[0].format != "HDR10" || evs[1].format != "SDR" || evs[2].format != "HLG" || last != 1796794561.083 {
+		t.Fatalf("events %+v last %v", evs, last)
+	}
+	// With a DV line there (up to Android 11), the HDMI packets are ignored.
+	evs, _ = parseHDR("1764100000.123 kernel: [  10.1] DV: [1, 2, 8, sdr, 0]\n1764100001.0 x hdmitx_set_drm_pkt: tf=16, cf=9", 0)
+	if len(evs) != 1 || evs[0].format != "SDR" {
+		t.Errorf("DV case %+v", evs)
+	}
+}
+
 // YouTube stamps its position with a clock that skips the box's sleep:
 // "0:00 at updated" read as 76 min into a film five minutes in.
 func TestRebaseYouTubeClockSkew(t *testing.T) {
