@@ -148,7 +148,10 @@ type Tracker struct {
 	// Next, if set, returns the episode after an identified one
 	// (identify.Identifier.Next). With it the tracker splits the session
 	// when an app autoplays the next episode; Sinks get its deliveries.
-	Next  func(ctx context.Context, cur model.Item) (model.Item, error)
+	Next func(ctx context.Context, cur model.Item) (model.Item, error)
+	// Fit checks a guessed episode against where it ended: another episode
+	// when only that one's length fits (identify.Identifier.Fit). Nil: none.
+	Fit   func(ctx context.Context, cur model.Item, ended time.Duration) (model.Item, bool)
 	Sinks []string
 }
 
@@ -407,10 +410,24 @@ func (t *Tracker) autoplay(ctx context.Context, sess *model.Session, prev, pos t
 		return nil
 	}
 	cur := items[len(items)-1]
-	runtime := time.Duration(cur.RuntimeMinutes) * time.Minute
 	if cur.Kind != model.KindEpisode {
 		return nil
 	}
+	// A guessed episode is checked against where it ended: when only one
+	// episode's length fits that point and it is another, it was that one.
+	if cur.Guessed && t.Fit != nil {
+		if fit, ok := t.Fit(ctx, cur, prev); ok {
+			fit.Guessed = true // still confirmed by being watched from the start
+			if err := t.st.Identify(ctx, sess.ID, []model.Item{fit}, t.Sinks, now); err != nil {
+				t.log.Warn("autoplay: fit not saved", "session", sess.ID, "err", err)
+			} else {
+				t.log.Info("guessed episode corrected by where it ended", "session", sess.ID,
+					"was", fmt.Sprintf("S%dE%d", cur.Season, cur.Episode), "now", fmt.Sprintf("S%dE%d", fit.Season, fit.Episode), "ended", prev)
+				cur = fit
+			}
+		}
+	}
+	runtime := time.Duration(cur.RuntimeMinutes) * time.Minute
 	if runtime == 0 || cur.RuntimeEstimated {
 		// No length anywhere (a show new on Disney+): a quarter hour and
 		// more played straight through, then back to the start, is the app

@@ -287,3 +287,35 @@ func TestAutoWordOrder(t *testing.T) {
 		t.Errorf("two words: %+v", it)
 	}
 }
+
+// Where a guessed episode ended (the app moved on by itself) says which
+// one it was, when only one episode's length fits.
+func TestFit(t *testing.T) {
+	id := &Identifier{Catalog: catalog()} // S1: E1 62 min, E2 unknown, E10 70 min
+	ctx := context.Background()
+	ep := func(e int) model.Item {
+		return model.Item{Identity: model.Identity{Kind: model.KindEpisode, Title: "The Curse", TMDB: 114655, Season: 1, Episode: e}}
+	}
+	if it, ok := id.Fit(ctx, ep(1), 68*time.Minute); !ok || it.Episode != 10 {
+		t.Errorf("ended at 68 min, guessed E1 (62): want E10 (70), got %+v %v", it, ok)
+	}
+	if _, ok := id.Fit(ctx, ep(1), 60*time.Minute); ok {
+		t.Error("the guess fits: nothing to change")
+	}
+	if _, ok := id.Fit(ctx, ep(1), 40*time.Minute); ok {
+		t.Error("nothing fits: nothing to change")
+	}
+	if _, ok := id.Fit(ctx, ep(2), 68*time.Minute); ok {
+		t.Error("the guess's own length is unknown: it may be it")
+	}
+	// TheTVDB fills E2 (68) as well: two fit, nothing said
+	id.EpisodeRuntimes = []RuntimeSource{{Get: func(_ context.Context, it model.Item) (int, error) {
+		if it.Episode == 2 {
+			return 68, nil
+		}
+		return 0, nil
+	}}}
+	if _, ok := id.Fit(ctx, ep(1), 67*time.Minute); ok {
+		t.Error("two episodes fit: nothing to change")
+	}
+}

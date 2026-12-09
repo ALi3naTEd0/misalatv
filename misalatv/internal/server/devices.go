@@ -46,6 +46,7 @@ func (s *Server) startDevice(ctx context.Context, wg *sync.WaitGroup, d config.D
 	}
 	if s.Ident != nil {
 		tr.Next = s.Ident.Next
+		tr.Fit = s.Ident.Fit
 	}
 	s.mu.Lock()
 	s.trackers = append(s.trackers, deviceTracker{id: id, host: hostOnly(d.Host), kind: d.Kind, name: d.Name, keyFile: d.KeyFile, test: d.Test, tr: tr})

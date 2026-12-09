@@ -157,6 +157,33 @@ func TestAutoplayAfterRestartOnPausedScreen(t *testing.T) {
 	}
 }
 
+// A guessed E1 that ended at 23 min, where only E3 (24 min) fits: it was E3,
+// and the next one is E4.
+func TestAutoplayFitsGuess(t *testing.T) {
+	r := autoplayRig(t)
+	r.tr.Fit = func(_ context.Context, cur model.Item, ended time.Duration) (model.Item, bool) {
+		if ended > 22*time.Minute && ended < 25*time.Minute {
+			return episode(3, 24, false), true
+		}
+		return model.Item{}, false
+	}
+	s := r.playPos(0, 60, 0)
+	guess := episode(1, 45, false)
+	guess.Guessed = true
+	r.identify(s.ID, guess)
+	r.playPos(65, 1380, 65) // 23 min: under 80 % of the guess's 45
+	r.playPos(1385, 1440, 5)
+	ss := r.wantSessions(2)
+	first, _ := r.st.Items(r.ctx, ss[0].ID)
+	next, _ := r.st.Items(r.ctx, ss[1].ID)
+	if len(first) != 1 || first[0].Episode != 3 || !first[0].Guessed {
+		t.Errorf("first: %+v", first)
+	}
+	if len(next) != 1 || next[0].Episode != 4 {
+		t.Errorf("next: %+v", next)
+	}
+}
+
 // Netflix went back to an earlier episode while you were away and you
 // skipped to its end: little was played, so that is not this one finishing.
 func TestAutoplayIgnoresSkipToEnd(t *testing.T) {

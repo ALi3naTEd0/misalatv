@@ -266,3 +266,68 @@ func (id *Identifier) Next(ctx context.Context, cur model.Item) (model.Item, err
 	}
 	return id.Item(ctx, Show, cur.TMDB, s, e)
 }
+
+// fitBefore and fitAfter bound where an episode ends against its listed
+// length: apps move on at the credits (minutes before), and lengths are
+// rounded to the minute.
+const (
+	fitBefore = 4 * time.Minute
+	fitAfter  = time.Minute
+)
+
+// Fit checks a guessed episode against where it ended (the app moved on to
+// the next by itself at ended): the one episode of its season whose length
+// fits that point. It returns that episode when it is another one, and
+// false when the guess fits, nothing fits, or more than one does (two
+// episodes of the same length say nothing).
+func (id *Identifier) Fit(ctx context.Context, cur model.Item, ended time.Duration) (model.Item, bool) {
+	if cur.Kind != model.KindEpisode || cur.TMDB == 0 || cur.Season <= 0 || ended <= 0 {
+		return model.Item{}, false
+	}
+	eps, err := id.Catalog.Season(ctx, cur.TMDB, cur.Season)
+	if err != nil && !errors.Is(err, ErrNotFound) {
+		return model.Item{}, false
+	}
+	lengths := map[int]int{}
+	last := 0
+	for _, e := range eps {
+		lengths[e.Number] = e.Runtime
+		last = max(last, e.Number)
+	}
+	// episodes TMDB does not list yet, when another source has them (a new show)
+	for n := last + 1; n <= last+20 && n <= 60; n++ {
+		probe := cur
+		probe.Season, probe.Episode = cur.Season, n
+		m := id.otherRuntime(ctx, probe)
+		if m == 0 {
+			break
+		}
+		lengths[n] = m
+	}
+	fits := []int{}
+	for n, m := range lengths {
+		if m == 0 {
+			probe := cur
+			probe.Episode = n
+			m = id.otherRuntime(ctx, probe)
+		}
+		if m == 0 {
+			if n == cur.Episode {
+				return model.Item{}, false // the guess's own length is unknown: nothing rules it out
+			}
+			continue
+		}
+		length := time.Duration(m) * time.Minute
+		if ended >= length-fitBefore && ended <= length+fitAfter {
+			fits = append(fits, n)
+		}
+	}
+	if len(fits) != 1 || fits[0] == cur.Episode {
+		return model.Item{}, false
+	}
+	it, err := id.Item(ctx, Show, cur.TMDB, cur.Season, fits[0])
+	if err != nil {
+		return model.Item{}, false
+	}
+	return it, true
+}
