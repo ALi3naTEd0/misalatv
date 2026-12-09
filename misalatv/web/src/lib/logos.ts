@@ -1,5 +1,5 @@
 // Official marks from Simple Icons (CC0 icon data; the marks belong to their owners).
-import { siAppletv, siCrunchyroll, siGoogletv, siJellyfin, siKodi, siLetterboxd, siMubi, siParamountplus, siRoku, siStarz } from 'simple-icons'
+import { siAppletv, siCbc, siChannel4, siCrunchyroll, siGoogletv, siJellyfin, siKodi, siLetterboxd, siMubi, siParamountplus, siRoku, siStarz } from 'simple-icons'
 
 export interface Mark { label: string; tile: string; fill: string; k: number; d: string; vb?: string }
 
@@ -29,6 +29,8 @@ Object.assign(MARKS, {
   jellyfin: fromSI(siJellyfin, '#101418', '#00A4DC'),
   kodi: fromSI(siKodi, '#17B2E7'),
   letterboxd: fromSI(siLetterboxd, '#202830'),
+  cbcgem: { ...fromSI(siCbc, '#E60505', '#FFFFFF', 0.72), label: 'CBC Gem' },
+  channel4: fromSI(siChannel4, '#000000', '#FFFFFF', 0.72),
 })
 
 // Disney+ is not in Simple Icons: its wordmark comes from Wikimedia Commons
@@ -48,6 +50,7 @@ export const WORDS: Record<string, Word> = {
   peacock: { label: 'Peacock', tile: '#000000', fill: '#FFFFFF', text: 'P' },
   pluto: { label: 'Pluto TV', tile: '#FFF200', fill: '#0B0C0F', text: 'pluto' },
   vix: { label: 'ViX', tile: '#FF5A00', fill: '#FFFFFF', text: 'ViX' },
+  usanetwork: { label: 'USA Network', tile: '#0B3D91', fill: '#FFFFFF', text: 'USA' },
 }
 
 /** The mark for an app, by its id or name on any device ("com.netflix.ninja", "netflix", "HBO Max"). */
@@ -66,5 +69,8 @@ export function slugFor(appId: string, appName = ''): string | undefined {
   if (s.includes('pluto')) return 'pluto'
   if (s.includes('vix')) return 'vix'
   if (s.includes('mubi')) return 'mubi'
+  if (s.includes('cbc')) return 'cbcgem'
+  if (s.includes('channel4') || s.includes('channel 4')) return 'channel4'
+  if (s.includes('usanetwork') || s.includes('usatv') || s.includes('usa network')) return 'usanetwork'
   return undefined
 }
