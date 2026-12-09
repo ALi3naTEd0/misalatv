@@ -105,7 +105,14 @@ func (d *Deliverer) WatchedInOrder(w store.Watch) (model.Item, bool) {
 		return model.Item{}, false
 	}
 	it := w.Items[0]
-	if it.Kind != model.KindEpisode || it.RuntimeMinutes == 0 || it.RuntimeEstimated { // a guessed film is one of namesakes: watching it says nothing
+	if it.Kind != model.KindEpisode { // a guessed film is one of namesakes: watching it says nothing
+		return model.Item{}, false
+	}
+	unknown := it.RuntimeMinutes == 0 || it.RuntimeEstimated
+	if unknown && w.FollowedByNext && *w.Session.Position-w.Session.Played <= 3*time.Minute {
+		return it, true // from the start until the app went on to the next one
+	}
+	if it.RuntimeMinutes == 0 || it.RuntimeEstimated {
 		return model.Item{}, false
 	}
 	ratio := d.MinRatio
@@ -133,6 +140,14 @@ func (d *Deliverer) Eligible(w store.Watch) (bool, string) {
 		}
 	}
 	if w.DeviceKind == "plex" {
+		return true, ""
+	}
+	// No length anywhere, but the app went on to the next episode by
+	// itself (the split needs a quarter hour played straight through):
+	// this one ended. With a length the share watched decides, as a split
+	// can also be another title picked from the menu (Netflix).
+	if w.FollowedByNext && len(w.Items) == 1 && w.Items[0].Kind == model.KindEpisode &&
+		(w.Items[0].RuntimeMinutes == 0 || w.Items[0].RuntimeEstimated) {
 		return true, ""
 	}
 	var expected time.Duration

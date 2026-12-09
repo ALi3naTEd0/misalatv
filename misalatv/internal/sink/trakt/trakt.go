@@ -589,3 +589,33 @@ func (t *Trakt) Page(ctx context.Context, kind string, tmdb, season, episode int
 	}
 	return "", errors.New("trakt page: not found")
 }
+
+// EpisodeRuntime is an episode's length in minutes as Trakt lists it, for a
+// show TMDB has no lengths for yet (new on a service): 0 when Trakt has none.
+func (t *Trakt) EpisodeRuntime(ctx context.Context, tmdb, season, episode int) (int, error) {
+	h, err := t.headers(ctx, false)
+	if err != nil {
+		return 0, err
+	}
+	var res []struct {
+		Show struct {
+			IDs struct {
+				Trakt int `json:"trakt"`
+			} `json:"ids"`
+		} `json:"show"`
+	}
+	if err := t.Do(ctx, "GET", fmt.Sprintf("%s/search/tmdb/%d?type=show", t.base(), tmdb), h, nil, &res, false); err != nil {
+		return 0, err
+	}
+	if len(res) == 0 || res[0].Show.IDs.Trakt == 0 {
+		return 0, nil
+	}
+	var ep struct {
+		Runtime int `json:"runtime"`
+	}
+	err = t.Do(ctx, "GET", fmt.Sprintf("%s/shows/%d/seasons/%d/episodes/%d?extended=full", t.base(), res[0].Show.IDs.Trakt, season, episode), h, nil, &ep, false)
+	if err != nil {
+		return 0, err
+	}
+	return ep.Runtime, nil
+}

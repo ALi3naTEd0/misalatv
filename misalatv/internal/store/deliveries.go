@@ -16,6 +16,9 @@ type Watch struct {
 	Session    *model.Session
 	DeviceKind string
 	Items      []model.Item
+	// FollowedByNext: the app went on to the next episode by itself after
+	// this one (an autoplay split), so this one was watched to its end.
+	FollowedByNext bool
 }
 
 // Watches lists closed, shown sessions with items that started after since
@@ -46,6 +49,10 @@ func (s *Store) Watches(ctx context.Context, since, endedBefore time.Time) ([]Wa
 			return nil, err
 		}
 		out[i].Items = its
+		if err := s.db.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM sessions WHERE auto_next_from = ?)",
+			out[i].Session.ID).Scan(&out[i].FollowedByNext); err != nil {
+			return nil, fmt.Errorf("store: %w", err)
+		}
 	}
 	return out, nil
 }
@@ -284,4 +291,27 @@ func (s *Store) MarkWatchedLive(ctx context.Context, itemID int64, sink string, 
 func (s *Store) SetRuntime(ctx context.Context, itemID int64, minutes int) error {
 	return s.exec(ctx, `UPDATE items SET runtime_min = ?, runtime_estimated = 0
 		WHERE id = ? AND (runtime_min IS NULL OR runtime_min = 0 OR runtime_estimated = 1)`, minutes, itemID)
+}
+
+// EpisodesWithoutRuntime lists identified episodes of sessions started
+// after since whose length is unknown or only the show's usual one.
+func (s *Store) EpisodesWithoutRuntime(ctx context.Context, since time.Time) ([]model.Item, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT i.id, i.tmdb, i.season, i.episode FROM items i
+		JOIN sessions s ON s.id = i.session_id
+		WHERE i.replaced_at IS NULL AND i.kind = 'episode' AND i.tmdb > 0 AND i.season > 0 AND i.episode > 0
+		AND (i.runtime_min IS NULL OR i.runtime_min = 0 OR i.runtime_estimated = 1) AND s.started_at > ?
+		ORDER BY i.id`, ms(since))
+	if err != nil {
+		return nil, fmt.Errorf("store: %w", err)
+	}
+	defer rows.Close()
+	var out []model.Item
+	for rows.Next() {
+		it := model.Item{Identity: model.Identity{Kind: model.KindEpisode}}
+		if err := rows.Scan(&it.ID, &it.TMDB, &it.Season, &it.Episode); err != nil {
+			return nil, fmt.Errorf("store: %w", err)
+		}
+		out = append(out, it)
+	}
+	return out, rows.Err()
 }

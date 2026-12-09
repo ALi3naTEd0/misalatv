@@ -57,3 +57,25 @@ func TestPage(t *testing.T) {
 		t.Errorf("page %q %v", u, err)
 	}
 }
+
+func TestEpisodeRuntime(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/search/tmdb/345210":
+			w.Write([]byte(`[{"type":"show","show":{"title":"Overkill","ids":{"trakt":250001,"tmdb":345210}}}]`))
+		case "/shows/250001/seasons/1/episodes/2":
+			if r.URL.Query().Get("extended") != "full" {
+				t.Errorf("not extended: %s", r.URL)
+			}
+			w.Write([]byte(`{"season":1,"number":2,"title":"Two","runtime":44}`))
+		default:
+			t.Errorf("request %s", r.URL)
+			w.WriteHeader(404)
+		}
+	}))
+	defer srv.Close()
+	tr := &Trakt{ClientID: "cid", BaseURL: srv.URL}
+	if m, err := tr.EpisodeRuntime(context.Background(), 345210, 1, 2); err != nil || m != 44 {
+		t.Errorf("runtime %d %v", m, err)
+	}
+}

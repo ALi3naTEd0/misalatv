@@ -16,6 +16,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/ALi3naTEd0/misalatv/internal/model"
 )
@@ -53,6 +54,9 @@ type Identifier struct {
 	// Region is your country (ISO 3166-1, "MX"): Auto narrows a title it
 	// cannot match exactly to what the app's service carries there.
 	Region string
+	// EpisodeRuntime gives an episode's length where TMDB has none or only
+	// the show's usual one (Trakt: a show new on a service). Nil: TMDB only.
+	EpisodeRuntime func(ctx context.Context, tmdb, season, episode int) (int, error)
 }
 
 // ErrNeedsEpisode means a show was picked without saying which episode.
@@ -174,10 +178,39 @@ func (id *Identifier) Item(ctx context.Context, k Kind, tmdbID, season, episode 
 			}
 		}
 	}
+	if it.RuntimeEstimated || it.RuntimeMinutes == 0 {
+		if m := id.otherRuntime(ctx, tmdbID, season, episode); m > 0 {
+			it.RuntimeMinutes, it.RuntimeEstimated = m, false
+		}
+	}
 	if it.RuntimeMinutes == 0 {
 		it.RuntimeEstimated = false
 	}
 	return it, nil
+}
+
+// otherRuntime asks EpisodeRuntime, briefly: a failure there leaves the
+// item as TMDB has it.
+func (id *Identifier) otherRuntime(ctx context.Context, tmdb, season, episode int) int {
+	if id.EpisodeRuntime == nil {
+		return 0
+	}
+	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
+	defer cancel()
+	m, err := id.EpisodeRuntime(ctx, tmdb, season, episode)
+	if err != nil {
+		return 0
+	}
+	return m
+}
+
+// FillRuntime is an episode's length from EpisodeRuntime, for an item
+// identified before any source had it.
+func (id *Identifier) FillRuntime(ctx context.Context, it model.Item) int {
+	if it.Kind != model.KindEpisode || it.TMDB == 0 || it.Season <= 0 || it.Episode <= 0 {
+		return 0
+	}
+	return id.otherRuntime(ctx, it.TMDB, it.Season, it.Episode)
 }
 
 // Next returns the episode after cur: the next number in its season, or the

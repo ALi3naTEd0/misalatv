@@ -366,6 +366,10 @@ func (t *Tracker) observe(ctx context.Context, o model.Observation) (*model.Sess
 	return t.st.Session(ctx, sess.ID)
 }
 
+// unknownRuntimeMin is how much of an episode with no known length must be
+// played straight through for a jump back to the start to be the next one.
+const unknownRuntimeMin = 15 * time.Minute
+
 // autoplay splits the session onto the next episode when the app moved on
 // by itself, which only a real position shows (Android TV): the identified
 // episode was past 80 % of its runtime and playback restarted near zero.
@@ -382,7 +386,19 @@ func (t *Tracker) autoplay(ctx context.Context, sess *model.Session, prev, pos t
 	}
 	cur := items[len(items)-1]
 	runtime := time.Duration(cur.RuntimeMinutes) * time.Minute
-	if cur.Kind != model.KindEpisode || runtime == 0 || cur.RuntimeEstimated || prev < runtime*8/10 {
+	if cur.Kind != model.KindEpisode {
+		return nil
+	}
+	if runtime == 0 || cur.RuntimeEstimated {
+		// No length anywhere (a show new on Disney+): a quarter hour and
+		// more played straight through, then back to the start, is the app
+		// moving on; a rewind to the start is undone on the dashboard.
+		continuous := prev-t.startPos[sess.ID] <= sess.Played*5/4+time.Minute
+		if prev < unknownRuntimeMin || sess.Played < unknownRuntimeMin || !continuous {
+			return nil
+		}
+		runtime = prev
+	} else if prev < runtime*8/10 {
 		return nil
 	}
 	// Real watching, not a skip to the end: Netflix can jump back to an

@@ -170,6 +170,11 @@ func (s *Server) Run(ctx context.Context) error {
 		if len(sinks) > 0 {
 			d := &deliver.Deliverer{Store: s.Store, Sinks: sinks, ReadOnly: s.Config.ReadOnly, Log: s.Log,
 				MinRatio: s.Config.WatchedRatio()}
+			for _, sk := range sinks {
+				if tr, ok := sk.(*trakt.Trakt); ok && s.Ident != nil {
+					s.Ident.EpisodeRuntime = tr.EpisodeRuntime // lengths TMDB does not have yet
+				}
+			}
 			// Live destinations follow playback as it happens; the send at the
 			// end then only checks (and sends what the live stop missed).
 			var live []sink.Live
@@ -1116,13 +1121,39 @@ func (s *Server) IdentifyPrime(ctx context.Context, c *prime.Client) (n int, ask
 	return n, true, nil
 }
 
+// fillRuntimes gives the week's episodes with no known length the one
+// EpisodeRuntime has (Trakt), each asked at most every 6 hours: the
+// progress bar and the send need it.
+func (s *Server) fillRuntimes(ctx context.Context, asked map[int64]time.Time) {
+	if s.Ident == nil || s.Ident.EpisodeRuntime == nil {
+		return
+	}
+	items, err := s.Store.EpisodesWithoutRuntime(ctx, time.Now().AddDate(0, 0, -7))
+	if err != nil {
+		return
+	}
+	for _, it := range items {
+		if time.Since(asked[it.ID]) < 6*time.Hour {
+			continue
+		}
+		asked[it.ID] = time.Now()
+		if m := s.Ident.FillRuntime(ctx, it); m > 0 {
+			if err := s.Store.SetRuntime(ctx, it.ID, m); err == nil {
+				s.Log.Info("episode length from Trakt", "item", it.ID, "tmdb", it.TMDB, "season", it.Season, "episode", it.Episode, "minutes", m)
+			}
+		}
+	}
+}
+
 // deliverLoop checks and sends to the destinations every half minute, so a
 // finished viewing reaches Trakt and Simkl right after it ends.
 func (s *Server) deliverLoop(ctx context.Context, d *deliver.Deliverer) {
 	if d.ReadOnly {
 		s.Log.Info("destinations are read-only: checking, never sending")
 	}
+	asked := map[int64]time.Time{}
 	for {
+		s.fillRuntimes(ctx, asked)
 		rep, err := d.Run(ctx)
 		if err != nil && ctx.Err() == nil {
 			s.Log.Warn("deliveries", "err", err)

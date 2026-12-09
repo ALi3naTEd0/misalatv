@@ -92,8 +92,8 @@ func TestAutoplayNeedsRealWatching(t *testing.T) {
 		jumpTo     int
 	}{
 		"not past 80 %":       {episode(1, 30, false), 1300, 5},
-		"estimated runtime":   {episode(1, 30, true), 1700, 5},
-		"unknown runtime":     {episode(1, 0, false), 1700, 5},
+		"estimated, short":    {episode(1, 30, true), 800, 5},
+		"unknown, short":      {episode(1, 0, false), 800, 5},
 		"movie":               {model.Item{Identity: model.Identity{Kind: model.KindMovie, Title: "M", TMDB: 1}, RuntimeMinutes: 30}, 1700, 5},
 		"restart not at zero": {episode(1, 30, false), 1700, 400},
 	} {
@@ -105,6 +105,20 @@ func TestAutoplayNeedsRealWatching(t *testing.T) {
 			r.playPos(c.watchUntil+5, c.watchUntil+60, c.jumpTo)
 			r.wantSessions(1)
 		})
+	}
+}
+
+// No length anywhere (a show new on Disney+): played straight through past
+// a quarter hour, then back to zero, is the next episode.
+func TestAutoplayUnknownRuntime(t *testing.T) {
+	r := autoplayRig(t)
+	s := r.playPos(0, 60, 0)
+	r.identify(s.ID, episode(1, 0, false))
+	r.playPos(65, 2400, 65)
+	r.playPos(2405, 2460, 5)
+	ss := r.wantSessions(2)
+	if ss[1].AutoNextFrom == nil || *ss[1].AutoNextFrom != ss[0].ID {
+		t.Fatalf("not split: %+v", ss[1])
 	}
 }
 
