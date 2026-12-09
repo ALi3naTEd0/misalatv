@@ -1,6 +1,6 @@
 # The Linux packages (.deb, .rpm, Arch .pkg.tar.zst), built by the release
 # workflow: nfpm package -f packaging/linux/nfpm.yaml -p deb|rpm|archlinux
-# with VERSION, ARCH (amd64|arm64) and BIN (the built binary) set.
+# with VERSION and ARCH (amd64|arm64) set and the binary at build/misalatv.
 name: misalatv
 arch: ${ARCH}
 platform: linux
@@ -20,7 +20,7 @@ vendor: MiSalaTV
 homepage: https://github.com/ALi3naTEd0/misalatv
 license: MIT
 contents:
-  - src: ${BIN}
+  - src: build/misalatv
     dst: /usr/bin/misalatv
     file_info: { mode: 0755 }
   - src: packaging/linux/misalatv-open

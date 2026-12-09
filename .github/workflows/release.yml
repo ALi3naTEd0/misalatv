@@ -17,6 +17,7 @@ permissions:
 
 jobs:
   build:
+    name: Build ${{ matrix.goos }} ${{ matrix.goarch }}
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -71,6 +72,7 @@ jobs:
   # MiSalaTV at login. Built from the two darwin builds above, then
   # installed and started for real on the runner before it is published.
   pkg:
+    name: macOS installer (.pkg)
     needs: build
     runs-on: macos-latest
     steps:
@@ -122,6 +124,7 @@ jobs:
   # The Windows installer: MiSalaTV built without a console window, packed
   # with Inno Setup, then installed, started and uninstalled on the runner.
   winsetup:
+    name: Windows installer (setup.exe)
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
@@ -184,6 +187,7 @@ jobs:
   # The Linux packages: .deb, .rpm and Arch's .pkg.tar.zst for x86-64 and
   # ARM, made with nfpm from the archives above, plus the AUR PKGBUILD.
   linuxpkg:
+    name: Linux packages (.deb .rpm Arch)
     needs: build
     runs-on: ubuntu-latest
     steps:
@@ -205,9 +209,9 @@ jobs:
           mkdir -p pkgs
           for arch in amd64 arm64; do
             tar xzf "dist/misalatv_${ver}_linux_${arch}.tar.gz" -C dist
+            mkdir -p build && cp "dist/misalatv_${ver}_linux_${arch}/misalatv" build/misalatv
             for p in deb rpm archlinux; do
-              VERSION="$ver" ARCH="$arch" BIN="dist/misalatv_${ver}_linux_${arch}/misalatv" \
-                nfpm package -f packaging/linux/nfpm.yaml -p "$p" -t pkgs/
+              VERSION="$ver" ARCH="$arch" nfpm package -f packaging/linux/nfpm.yaml -p "$p" -t pkgs/
             done
           done
           ls -l pkgs
@@ -227,6 +231,7 @@ jobs:
 
   # Each package installed on its own distribution, started, and removed.
   linuxtest:
+    name: Linux install test (${{ matrix.image }})
     needs: linuxpkg
     runs-on: ubuntu-latest
     strategy:
@@ -259,6 +264,7 @@ jobs:
           test ! -e /usr/bin/misalatv
 
   release:
+    name: Publish the release
     needs: [build, pkg, winsetup, linuxtest]
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
