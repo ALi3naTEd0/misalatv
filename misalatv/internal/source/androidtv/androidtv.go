@@ -234,6 +234,7 @@ type reader struct {
 	hdrAt      float64
 	liveCodec  string    // the video decoder the app playing holds open right now
 	liveApp    string    // that app
+	liveAudio  string    // the audio decoder it holds open ("" = none, or passthrough)
 	playApp    string    // app playing (or paused) now
 	playSince  float64   // when it started playing, Unix seconds; 0 = before MiSalaTV looked
 	looked     bool      // a first state was read
@@ -335,6 +336,33 @@ func parseLiveCodec(out string) string {
 	return ""
 }
 
+// parseLiveAudio is the audio decoder the app's processes hold open
+// (`dumpsys media.resource_manager`, as for parseLiveCodec), named by
+// audioByCodec; "" when none.
+func parseLiveAudio(out string) string {
+	parts := strings.SplitN(out, "@@", 2)
+	if len(parts) < 2 {
+		return ""
+	}
+	pids := strings.Fields(parts[0])
+	in, name := false, ""
+	for _, line := range strings.Split(parts[1], "\n") {
+		line = strings.TrimSpace(line)
+		switch {
+		case strings.HasPrefix(line, "Pid:"):
+			in = slices.Contains(pids, strings.TrimSpace(strings.TrimPrefix(line, "Pid:")))
+		case !in:
+		case strings.HasPrefix(line, "Name:"):
+			name = strings.ToLower(strings.TrimSpace(strings.TrimPrefix(line, "Name:")))
+		case strings.Contains(line, "audio-codec") && name != "":
+			if a := audioByCodec(name); a != "" {
+				return a
+			}
+		}
+	}
+	return ""
+}
+
 // dropStale forgets the picture size and range the driver logged before
 // the app in front started playing: they belong to an earlier video (a
 // 4K file opened a minute before a 1080p one read as 4K). The driver logs
@@ -412,10 +440,10 @@ func (r *reader) formats(c *adbConn) {
 			r.audioByApp[app] = a
 		}
 	}
-	r.liveCodec, r.liveApp = "", ""
+	r.liveCodec, r.liveAudio, r.liveApp = "", "", ""
 	if app := r.playApp; app != "" && validPkg.MatchString(app) {
 		if out, err := c.Shell("pidof "+app+"; echo @@; dumpsys media.resource_manager | grep -E 'Pid:|Name:|-codec'", 20*time.Second); err == nil {
-			r.liveCodec, r.liveApp = parseLiveCodec(out), app
+			r.liveCodec, r.liveAudio, r.liveApp = parseLiveCodec(out), parseLiveAudio(out), app
 		}
 	}
 	if out, err := c.Shell(`logcat -d -b kernel -v epoch | grep -E 'DV: \[|hdmitx_set_drm_pkt: tf=' | tail -20`, 20*time.Second); err == nil {
@@ -758,6 +786,11 @@ func parseHDR(out string, last float64) ([]hdrEvent, float64) {
 func (r *reader) audioFor(app string) (string, int) {
 	if r.audio != "" {
 		return r.audio, r.audioCh
+	}
+	if r.liveAudio != "" && r.liveApp == app {
+		// the decoder it holds open now: an app that decodes its own audio
+		// (CBC Gem's AAC) logs it only when playback ends
+		return r.liveAudio, 0
 	}
 	return r.audioByApp[app], 0
 }

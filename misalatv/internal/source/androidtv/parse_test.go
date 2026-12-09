@@ -360,6 +360,12 @@ func TestLiveCodec(t *testing.T) {
 	if got := parseLiveCodec("999\n@@\n" + out[strings.Index(out, "@@")+3:]); got != "" {
 		t.Errorf("no decoder open: %q", got)
 	}
+	if got := parseLiveAudio(out); got != "AAC" {
+		t.Errorf("audio: %q, want AAC", got)
+	}
+	if got := parseLiveAudio("16512\n@@\n" + out[strings.Index(out, "@@")+3:]); got != "" {
+		t.Errorf("no audio decoder: %q", got)
+	}
 }
 
 // Android 14 (the Mi Box after its 2026 update) names the screen's app
