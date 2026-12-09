@@ -317,7 +317,13 @@ func (t *Tracker) observe(ctx context.Context, o model.Observation) (*model.Sess
 	if playing && o.Position != nil && !o.PositionUnsure && t.Next != nil {
 		prev, ok := t.playPos[sess.ID]
 		if !ok && sess.LivePosition != nil {
+			// MiSalaTV restarted: the last sample may already be the next
+			// episode's start (a paused screen); the furthest point is
+			// where playing reached
 			prev, ok = *sess.LivePosition, true
+			if sess.Position != nil && *sess.Position > prev {
+				prev = *sess.Position
+			}
 		}
 		if ok {
 			if next := t.autoplay(ctx, sess, prev, *o.Position, now); next != nil {

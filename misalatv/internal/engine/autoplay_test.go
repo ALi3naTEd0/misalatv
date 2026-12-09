@@ -139,6 +139,24 @@ func TestAutoplayThroughPausedScreen(t *testing.T) {
 	}
 }
 
+// MiSalaTV restarted while the next-episode screen showed the next one's
+// start: the furthest point still says the episode ended.
+func TestAutoplayAfterRestartOnPausedScreen(t *testing.T) {
+	r := autoplayRig(t)
+	s := r.playPos(0, 60, 0)
+	r.identify(s.ID, episode(1, 30, false))
+	r.playPos(65, 1700, 65)
+	r.at(1705, model.StatePaused, netflix, media("The Curse"), pos(0))
+	next := r.tr.Next
+	r.restart(t0.Add(1710 * time.Second))
+	r.tr.Next, r.tr.Sinks = next, []string{"trakt"}
+	r.playPos(1715, 1800, 0)
+	ss := r.wantSessions(2)
+	if ss[1].AutoNextFrom == nil || *ss[1].AutoNextFrom != ss[0].ID {
+		t.Fatalf("not split: %+v", ss[1])
+	}
+}
+
 // Netflix went back to an earlier episode while you were away and you
 // skipped to its end: little was played, so that is not this one finishing.
 func TestAutoplayIgnoresSkipToEnd(t *testing.T) {
