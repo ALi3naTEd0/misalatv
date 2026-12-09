@@ -5,9 +5,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"html"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"regexp"
 	"testing"
 	"time"
 
@@ -148,10 +150,11 @@ func TestOpenTrakt(t *testing.T) {
 	get := func(q string) string {
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, httptest.NewRequest("GET", "/api/v1/open/trakt?"+q, nil))
-		if w.Code != http.StatusFound {
-			t.Fatalf("%s: %d", q, w.Code)
+		m := regexp.MustCompile(`url=([^"]+)"`).FindStringSubmatch(w.Body.String())
+		if w.Code != http.StatusOK || m == nil {
+			t.Fatalf("%s: %d %s", q, w.Code, w.Body)
 		}
-		return w.Header().Get("Location")
+		return html.UnescapeString(m[1])
 	}
 	if u := get("type=show&tmdb=2&s=1&e=4"); u != "https://trakt.tv/shows/x/seasons/1/episodes/4" {
 		t.Errorf("page %q", u)

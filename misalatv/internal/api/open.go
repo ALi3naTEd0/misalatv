@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"fmt"
+	"html"
 	"net/http"
 	"strconv"
 	"sync"
@@ -55,5 +56,15 @@ func (a *API) openTrakt(w http.ResponseWriter, r *http.Request) {
 			dest = u
 		}
 	}
-	http.Redirect(w, r, dest, http.StatusFound)
+	redirect(w, dest)
+}
+
+// redirect sends the browser on with a page that moves by itself, not a
+// 302: the misala.tv relay passes only some headers, and Location is not
+// one of them.
+func redirect(w http.ResponseWriter, dest string) {
+	u := html.EscapeString(dest)
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	fmt.Fprintf(w, `<!doctype html><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta http-equiv="refresh" content="0;url=%s"><title>Trakt</title><a href="%s">Open on Trakt</a>`, u, u)
 }
