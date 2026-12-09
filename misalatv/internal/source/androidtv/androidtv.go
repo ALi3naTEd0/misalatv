@@ -38,6 +38,7 @@ var KnownApps = map[string]string{
 	"com.edde746.plezy":                          "Plezy",
 	"com.nbcu.tve.usatv.androidtv":               "USA Network",
 	"com.channel4.ondemand":                      "Channel 4",
+	"ca.cbc.android.cbctv":                       "CBC Gem",
 	"com.spotify.tv.android":                     "Spotify",
 	"tv.mirada.iris.android.inspire.izzitv.byod": "izzi tv",
 }

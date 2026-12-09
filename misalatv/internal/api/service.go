@@ -34,6 +34,7 @@ var known = []struct {
 	{[]string{"mubi"}, ServiceInfo{Key: "mubi", Name: "MUBI"}},
 	{[]string{"usanetwork", "usatv"}, ServiceInfo{Key: "usanetwork", Name: "USA Network"}},
 	{[]string{"channel4"}, ServiceInfo{Key: "channel4", Name: "Channel 4", Free: "ads"}},
+	{[]string{"cbc"}, ServiceInfo{Key: "cbcgem", Name: "CBC Gem", Free: "ads"}},
 }
 
 // notAService says whether an app is not one you watch on: JustWatch, the

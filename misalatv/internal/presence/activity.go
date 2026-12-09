@@ -67,7 +67,7 @@ var logoDomains = map[string]string{
 	"web.hbomax": "www.hbomax.com", "web.disneyplus": "www.disneyplus.com", "web.tubi": "tubitv.com",
 	"web.crunchyroll": "www.crunchyroll.com", "web.appletv": "tv.apple.com", "web.paramount": "www.paramountplus.com",
 	"web.peacock": "www.peacocktv.com", "web.hulu": "www.hulu.com", "web.mubi": "mubi.com", "web.vix": "vix.com",
-	"web.pluto": "pluto.tv", "web.usanetwork": "www.usanetwork.com", "com.nbcu.tve.usatv.androidtv": "www.usanetwork.com", "com.channel4.ondemand": "www.channel4.com",
+	"web.pluto": "pluto.tv", "web.usanetwork": "www.usanetwork.com", "com.nbcu.tve.usatv.androidtv": "www.usanetwork.com", "com.channel4.ondemand": "www.channel4.com", "ca.cbc.android.cbctv": "gem.cbc.ca",
 }
 
 // hboLogo is the HBO Max app's own icon (Play Store): hbomax.com's favicon
