@@ -593,9 +593,15 @@ func (t *Trakt) Page(ctx context.Context, kind string, tmdb, season, episode int
 // EpisodeRuntime is an episode's length in minutes as Trakt lists it, for a
 // show TMDB has no lengths for yet (new on a service): 0 when Trakt has none.
 func (t *Trakt) EpisodeRuntime(ctx context.Context, tmdb, season, episode int) (int, error) {
+	m, _, err := t.Episode(ctx, tmdb, season, episode)
+	return m, err
+}
+
+// Episode is an episode's length in minutes and its title as Trakt lists them.
+func (t *Trakt) Episode(ctx context.Context, tmdb, season, episode int) (int, string, error) {
 	h, err := t.headers(ctx, false)
 	if err != nil {
-		return 0, err
+		return 0, "", err
 	}
 	var res []struct {
 		Show struct {
@@ -605,17 +611,18 @@ func (t *Trakt) EpisodeRuntime(ctx context.Context, tmdb, season, episode int) (
 		} `json:"show"`
 	}
 	if err := t.Do(ctx, "GET", fmt.Sprintf("%s/search/tmdb/%d?type=show", t.base(), tmdb), h, nil, &res, false); err != nil {
-		return 0, err
+		return 0, "", err
 	}
 	if len(res) == 0 || res[0].Show.IDs.Trakt == 0 {
-		return 0, nil
+		return 0, "", nil
 	}
 	var ep struct {
-		Runtime int `json:"runtime"`
+		Runtime int    `json:"runtime"`
+		Title   string `json:"title"`
 	}
 	err = t.Do(ctx, "GET", fmt.Sprintf("%s/shows/%d/seasons/%d/episodes/%d?extended=full", t.base(), res[0].Show.IDs.Trakt, season, episode), h, nil, &ep, false)
 	if err != nil {
-		return 0, err
+		return 0, "", err
 	}
-	return ep.Runtime, nil
+	return ep.Runtime, ep.Title, nil
 }

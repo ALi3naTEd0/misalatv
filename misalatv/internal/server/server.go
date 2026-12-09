@@ -108,8 +108,8 @@ func New(cfg *config.Config, st *store.Store, log *slog.Logger) *Server {
 		tv := &identify.TVDB{Key: cfg.Secret("MISALATV_TVDB_KEY", "TVDB_API_KEY"), PIN: cfg.Secret("MISALATV_TVDB_PIN", "TVDB_PIN"), Relay: relay}
 		log.Info("TheTVDB on: episode lengths TMDB lacks are asked there", "own_key", tv.Key != "")
 		s.Ident.EpisodeRuntimes = append(s.Ident.EpisodeRuntimes, identify.RuntimeSource{Name: "TheTVDB",
-			Get: func(ctx context.Context, it model.Item) (int, error) {
-				return tv.EpisodeRuntime(ctx, it.TVDB, it.Season, it.Episode)
+			Get: func(ctx context.Context, it model.Item) (identify.EpisodeFacts, error) {
+				return tv.Episode(ctx, it.TVDB, it.Season, it.Episode)
 			}})
 	} else {
 		log.Warn("no TMDB key (MISALATV_TMDB_KEY): sessions are recorded but not identified")
@@ -187,8 +187,9 @@ func (s *Server) Run(ctx context.Context) error {
 			for _, sk := range sinks {
 				if tr, ok := sk.(*trakt.Trakt); ok && s.Ident != nil {
 					s.Ident.EpisodeRuntimes = append(s.Ident.EpisodeRuntimes, identify.RuntimeSource{Name: "Trakt",
-						Get: func(ctx context.Context, it model.Item) (int, error) {
-							return tr.EpisodeRuntime(ctx, it.TMDB, it.Season, it.Episode)
+						Get: func(ctx context.Context, it model.Item) (identify.EpisodeFacts, error) {
+							m, name, err := tr.Episode(ctx, it.TMDB, it.Season, it.Episode)
+							return identify.EpisodeFacts{Runtime: m, Name: name}, err
 						}})
 				}
 			}
@@ -1138,14 +1139,14 @@ func (s *Server) IdentifyPrime(ctx context.Context, c *prime.Client) (n int, ask
 	return n, true, nil
 }
 
-// fillRuntimes gives the week's episodes with no known length the one
-// EpisodeRuntimes have (TheTVDB, Trakt), each asked at most every 6 hours: the
-// progress bar and the send need it.
+// fillRuntimes gives the week's episodes with no known length or name the
+// ones EpisodeRuntimes have (TheTVDB, Trakt), each asked at most every 6
+// hours: the progress bar, the title and the send need them.
 func (s *Server) fillRuntimes(ctx context.Context, asked map[int64]time.Time) {
 	if s.Ident == nil || len(s.Ident.EpisodeRuntimes) == 0 {
 		return
 	}
-	items, err := s.Store.EpisodesWithoutRuntime(ctx, time.Now().AddDate(0, 0, -7))
+	items, err := s.Store.EpisodesMissingFacts(ctx, time.Now().AddDate(0, 0, -7))
 	if err != nil {
 		return
 	}
@@ -1154,9 +1155,15 @@ func (s *Server) fillRuntimes(ctx context.Context, asked map[int64]time.Time) {
 			continue
 		}
 		asked[it.ID] = time.Now()
-		if m, from := s.Ident.FillRuntime(ctx, it); m > 0 {
+		f, from := s.Ident.FillRuntime(ctx, it)
+		if m := f.Runtime; m > 0 && (it.RuntimeMinutes == 0 || it.RuntimeEstimated) {
 			if err := s.Store.SetRuntime(ctx, it.ID, m); err == nil {
 				s.Log.Info("episode length", "from", from, "item", it.ID, "tmdb", it.TMDB, "season", it.Season, "episode", it.Episode, "minutes", m)
+			}
+		}
+		if name := model.EpisodeName(f.Name); name != "" && it.EpisodeTitle == "" {
+			if err := s.Store.SetEpisodeTitle(ctx, it.ID, name); err == nil {
+				s.Log.Info("episode name", "item", it.ID, "season", it.Season, "episode", it.Episode, "name", name)
 			}
 		}
 	}

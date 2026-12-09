@@ -293,13 +293,21 @@ func (s *Store) SetRuntime(ctx context.Context, itemID int64, minutes int) error
 		WHERE id = ? AND (runtime_min IS NULL OR runtime_min = 0 OR runtime_estimated = 1)`, minutes, itemID)
 }
 
-// EpisodesWithoutRuntime lists identified episodes of sessions started
-// after since whose length is unknown or only the show's usual one.
-func (s *Store) EpisodesWithoutRuntime(ctx context.Context, since time.Time) ([]model.Item, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT i.id, i.tmdb, COALESCE(i.tvdb, 0), i.season, i.episode FROM items i
+// SetEpisodeTitle names an episode that had no name.
+func (s *Store) SetEpisodeTitle(ctx context.Context, itemID int64, title string) error {
+	return s.exec(ctx, `UPDATE items SET episode_title = ? WHERE id = ? AND COALESCE(episode_title, '') = ''`, title, itemID)
+}
+
+// EpisodesMissingFacts lists identified episodes of sessions started after
+// since whose length is unknown or only the show's usual one, or that have
+// no name.
+func (s *Store) EpisodesMissingFacts(ctx context.Context, since time.Time) ([]model.Item, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT i.id, i.tmdb, COALESCE(i.tvdb, 0), i.season, i.episode,
+		COALESCE(i.runtime_min, 0), COALESCE(i.runtime_estimated, 0), COALESCE(i.episode_title, '') FROM items i
 		JOIN sessions s ON s.id = i.session_id
 		WHERE i.replaced_at IS NULL AND i.kind = 'episode' AND i.tmdb > 0 AND i.season > 0 AND i.episode > 0
-		AND (i.runtime_min IS NULL OR i.runtime_min = 0 OR i.runtime_estimated = 1) AND s.started_at > ?
+		AND (i.runtime_min IS NULL OR i.runtime_min = 0 OR i.runtime_estimated = 1 OR COALESCE(i.episode_title, '') = '')
+		AND s.started_at > ?
 		ORDER BY i.id`, ms(since))
 	if err != nil {
 		return nil, fmt.Errorf("store: %w", err)
@@ -308,7 +316,7 @@ func (s *Store) EpisodesWithoutRuntime(ctx context.Context, since time.Time) ([]
 	var out []model.Item
 	for rows.Next() {
 		it := model.Item{Identity: model.Identity{Kind: model.KindEpisode}}
-		if err := rows.Scan(&it.ID, &it.TMDB, &it.TVDB, &it.Season, &it.Episode); err != nil {
+		if err := rows.Scan(&it.ID, &it.TMDB, &it.TVDB, &it.Season, &it.Episode, &it.RuntimeMinutes, &it.RuntimeEstimated, &it.EpisodeTitle); err != nil {
 			return nil, fmt.Errorf("store: %w", err)
 		}
 		out = append(out, it)

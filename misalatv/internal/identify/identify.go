@@ -179,9 +179,13 @@ func (id *Identifier) Item(ctx context.Context, k Kind, tmdbID, season, episode 
 			}
 		}
 	}
-	if it.RuntimeEstimated || it.RuntimeMinutes == 0 {
-		if m := id.otherRuntime(ctx, it); m > 0 {
-			it.RuntimeMinutes, it.RuntimeEstimated = m, false
+	if it.RuntimeEstimated || it.RuntimeMinutes == 0 || it.EpisodeTitle == "" {
+		f, _ := id.otherFacts(ctx, it, it.RuntimeEstimated || it.RuntimeMinutes == 0)
+		if f.Runtime > 0 && (it.RuntimeEstimated || it.RuntimeMinutes == 0) {
+			it.RuntimeMinutes, it.RuntimeEstimated = f.Runtime, false
+		}
+		if it.EpisodeTitle == "" {
+			it.EpisodeTitle = model.EpisodeName(f.Name)
 		}
 	}
 	if it.RuntimeMinutes == 0 {
@@ -190,38 +194,59 @@ func (id *Identifier) Item(ctx context.Context, k Kind, tmdbID, season, episode 
 	return it, nil
 }
 
-// RuntimeSource is one place to ask an episode's length: 0 when it has none.
+// EpisodeFacts is what another source says of an episode: its length in
+// minutes and its name, each zero when it has none.
+type EpisodeFacts struct {
+	Runtime int
+	Name    string
+}
+
+// RuntimeSource is one place to ask an episode's length and name (TheTVDB,
+// Trakt), for episodes TMDB has no length or name for yet.
 type RuntimeSource struct {
 	Name string
-	Get  func(ctx context.Context, it model.Item) (int, error)
+	Get  func(ctx context.Context, it model.Item) (EpisodeFacts, error)
 }
 
 // otherRuntime asks each of EpisodeRuntimes in turn, briefly: a failure
 // there leaves the item as TMDB has it.
 func (id *Identifier) otherRuntime(ctx context.Context, it model.Item) int {
-	m, _ := id.otherRuntimeFrom(ctx, it)
-	return m
+	f, _ := id.otherFacts(ctx, it, true)
+	return f.Runtime
 }
 
-func (id *Identifier) otherRuntimeFrom(ctx context.Context, it model.Item) (int, string) {
+// otherFacts asks each source in turn until one has the length (when
+// needRuntime) or else a name; the first name found is kept either way.
+func (id *Identifier) otherFacts(ctx context.Context, it model.Item, needRuntime bool) (EpisodeFacts, string) {
+	var out EpisodeFacts
+	from := ""
 	for _, src := range id.EpisodeRuntimes {
 		c, cancel := context.WithTimeout(ctx, 8*time.Second)
-		m, err := src.Get(c, it)
+		f, err := src.Get(c, it)
 		cancel()
-		if err == nil && m > 0 {
-			return m, src.Name
+		if err != nil {
+			continue
+		}
+		if out.Name == "" {
+			out.Name = f.Name
+		}
+		if out.Runtime == 0 && f.Runtime > 0 {
+			out.Runtime, from = f.Runtime, src.Name
+		}
+		if out.Runtime > 0 || (!needRuntime && out.Name != "") {
+			break
 		}
 	}
-	return 0, ""
+	return out, from
 }
 
-// FillRuntime is an episode's length from EpisodeRuntimes, and where it
-// came from, for an item identified before any source had it.
-func (id *Identifier) FillRuntime(ctx context.Context, it model.Item) (int, string) {
+// FillRuntime is an episode's length and name from EpisodeRuntimes, and
+// where the length came from, for an item identified before any source had it.
+func (id *Identifier) FillRuntime(ctx context.Context, it model.Item) (EpisodeFacts, string) {
 	if it.Kind != model.KindEpisode || it.TMDB == 0 || it.Season <= 0 || it.Episode <= 0 {
-		return 0, ""
+		return EpisodeFacts{}, ""
 	}
-	return id.otherRuntimeFrom(ctx, it)
+	return id.otherFacts(ctx, it, it.RuntimeMinutes == 0 || it.RuntimeEstimated)
 }
 
 // listedElsewhere: another source (TheTVDB) has a length for this episode,

@@ -87,90 +87,103 @@ func (c *TVDB) login(ctx context.Context) (string, error) {
 	return c.token, nil
 }
 
-// EpisodeRuntime is an episode's length in minutes on TheTVDB, by the show's
-// TVDB id and the episode's number in the default (aired) order: 0 when
+// EpisodeRuntime is an episode's length in minutes on TheTVDB: 0 when
 // TheTVDB has none.
 func (c *TVDB) EpisodeRuntime(ctx context.Context, series, season, episode int) (int, error) {
+	f, err := c.Episode(ctx, series, season, episode)
+	return f.Runtime, err
+}
+
+// Episode is an episode's length and name on TheTVDB, by the show's TVDB id
+// and the episode's number in the default (aired) order.
+func (c *TVDB) Episode(ctx context.Context, series, season, episode int) (EpisodeFacts, error) {
 	if series <= 0 {
-		return 0, nil
+		return EpisodeFacts{}, nil
 	}
 	if c.Key == "" {
 		return c.viaRelay(ctx, series, season, episode)
 	}
 	tok, err := c.login(ctx)
 	if err != nil {
-		return 0, err
+		return EpisodeFacts{}, err
 	}
 	q := url.Values{"page": {"0"}, "season": {fmt.Sprint(season)}, "episodeNumber": {fmt.Sprint(episode)}}
 	req, err := http.NewRequestWithContext(ctx, "GET", fmt.Sprintf("%s/series/%d/episodes/default?%s", c.base(), series, q.Encode()), nil)
 	if err != nil {
-		return 0, err
+		return EpisodeFacts{}, err
 	}
 	req.Header.Set("Authorization", "Bearer "+tok)
 	resp, err := c.client().Do(req)
 	if err != nil {
-		return 0, fmt.Errorf("identify: TheTVDB: %w", err)
+		return EpisodeFacts{}, fmt.Errorf("identify: TheTVDB: %w", err)
 	}
 	defer resp.Body.Close()
 	switch resp.StatusCode {
 	case http.StatusOK:
 	case http.StatusNotFound:
-		return 0, nil
+		return EpisodeFacts{}, nil
 	case http.StatusUnauthorized:
 		c.mu.Lock()
 		c.token = "" // log in again next time
 		c.mu.Unlock()
-		return 0, ErrTVDBKey
+		return EpisodeFacts{}, ErrTVDBKey
 	default:
-		return 0, fmt.Errorf("identify: TheTVDB: %s", resp.Status)
+		return EpisodeFacts{}, fmt.Errorf("identify: TheTVDB: %s", resp.Status)
 	}
 	var out struct {
 		Data struct {
 			Episodes []struct {
-				Season  int  `json:"seasonNumber"`
-				Number  int  `json:"number"`
-				Runtime *int `json:"runtime"`
+				Season  int    `json:"seasonNumber"`
+				Number  int    `json:"number"`
+				Runtime *int   `json:"runtime"`
+				Name    string `json:"name"`
 			} `json:"episodes"`
 		} `json:"data"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
-		return 0, fmt.Errorf("identify: TheTVDB: %w", err)
+		return EpisodeFacts{}, fmt.Errorf("identify: TheTVDB: %w", err)
 	}
 	for _, e := range out.Data.Episodes {
-		if e.Season == season && e.Number == episode && e.Runtime != nil {
-			return *e.Runtime, nil
+		if e.Season == season && e.Number == episode {
+			f := EpisodeFacts{Name: e.Name}
+			if e.Runtime != nil {
+				f.Runtime = *e.Runtime
+			}
+			return f, nil
 		}
 	}
-	return 0, nil
+	return EpisodeFacts{}, nil
 }
 
 // viaRelay asks MiSalaTV's cloud, which asks TheTVDB once per episode for
 // everyone: only the show's TVDB id and the episode's numbers are sent.
-func (c *TVDB) viaRelay(ctx context.Context, series, season, episode int) (int, error) {
+func (c *TVDB) viaRelay(ctx context.Context, series, season, episode int) (EpisodeFacts, error) {
 	if c.Relay == "" {
-		return 0, nil
+		return EpisodeFacts{}, nil
 	}
 	q := url.Values{"series": {fmt.Sprint(series)}, "season": {fmt.Sprint(season)}, "episode": {fmt.Sprint(episode)}}
 	req, err := http.NewRequestWithContext(ctx, "GET", strings.TrimRight(c.Relay, "/")+"/tvdb/runtime?"+q.Encode(), nil)
 	if err != nil {
-		return 0, err
+		return EpisodeFacts{}, err
 	}
 	resp, err := c.client().Do(req)
 	if err != nil {
-		return 0, fmt.Errorf("identify: MiSalaTV cloud: %w", err)
+		return EpisodeFacts{}, fmt.Errorf("identify: MiSalaTV cloud: %w", err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return 0, fmt.Errorf("identify: MiSalaTV cloud: %s", resp.Status)
+		return EpisodeFacts{}, fmt.Errorf("identify: MiSalaTV cloud: %s", resp.Status)
 	}
 	var out struct {
-		Runtime *int `json:"runtime"`
+		Runtime *int   `json:"runtime"`
+		Name    string `json:"name"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
-		return 0, fmt.Errorf("identify: MiSalaTV cloud: %w", err)
+		return EpisodeFacts{}, fmt.Errorf("identify: MiSalaTV cloud: %w", err)
 	}
-	if out.Runtime == nil {
-		return 0, nil
+	f := EpisodeFacts{Name: out.Name}
+	if out.Runtime != nil {
+		f.Runtime = *out.Runtime
 	}
-	return *out.Runtime, nil
+	return f, nil
 }

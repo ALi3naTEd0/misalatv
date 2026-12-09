@@ -34,7 +34,7 @@ func TestTVDBEpisodeRuntime(t *testing.T) {
 				w.Write([]byte(`{"data":{"episodes":[{"seasonNumber":1,"number":2,"runtime":null}]}}`))
 				return
 			}
-			w.Write([]byte(`{"data":{"episodes":[{"seasonNumber":1,"number":1,"runtime":43}]}}`))
+			w.Write([]byte(`{"data":{"episodes":[{"seasonNumber":1,"number":1,"runtime":43,"name":"Like a House on Fire"}]}}`))
 		default:
 			w.WriteHeader(404)
 		}
@@ -42,6 +42,9 @@ func TestTVDBEpisodeRuntime(t *testing.T) {
 	defer srv.Close()
 	c := &TVDB{Key: "k", PIN: "p", BaseURL: srv.URL}
 	ctx := context.Background()
+	if f, err := c.Episode(ctx, 485979, 1, 1); err != nil || f.Runtime != 43 || f.Name != "Like a House on Fire" {
+		t.Errorf("E1 facts: %+v %v", f, err)
+	}
 	if m, err := c.EpisodeRuntime(ctx, 485979, 1, 1); err != nil || m != 43 {
 		t.Errorf("E1: %d %v", m, err)
 	}
@@ -60,7 +63,8 @@ func TestTVDBEpisodeRuntime(t *testing.T) {
 	}
 }
 
-// Without a key of your own, MiSalaTV's cloud answers (only the length).
+// Without a key of your own, MiSalaTV's cloud answers (the length, and the
+// name once the cloud sends it).
 func TestTVDBRelay(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
@@ -74,11 +78,14 @@ func TestTVDBRelay(t *testing.T) {
 			w.Write([]byte(`{"runtime":null}`))
 			return
 		}
-		w.Write([]byte(`{"runtime":42}`))
+		w.Write([]byte(`{"runtime":42,"name":"Like a House on Fire"}`))
 	}))
 	defer srv.Close()
 	c := &TVDB{Relay: srv.URL + "/"}
 	ctx := context.Background()
+	if f, err := c.Episode(ctx, 485979, 1, 1); err != nil || f.Runtime != 42 || f.Name != "Like a House on Fire" {
+		t.Errorf("E1: %+v %v", f, err)
+	}
 	if m, err := c.EpisodeRuntime(ctx, 485979, 1, 1); err != nil || m != 42 {
 		t.Errorf("E1: %d %v", m, err)
 	}

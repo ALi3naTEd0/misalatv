@@ -147,13 +147,13 @@ func TestNext(t *testing.T) {
 		t.Errorf("after the last episode: %v", err)
 	}
 	// TMDB lists fewer episodes than a new show has: TheTVDB knows S3E9.
-	id.EpisodeRuntimes = []RuntimeSource{{Name: "TheTVDB", Get: func(_ context.Context, it model.Item) (int, error) {
+	id.EpisodeRuntimes = []RuntimeSource{{Name: "TheTVDB", Get: func(_ context.Context, it model.Item) (EpisodeFacts, error) {
 		if it.Season == 3 && it.Episode == 9 {
-			return 33, nil
+			return EpisodeFacts{Runtime: 33, Name: "Ninth"}, nil
 		}
-		return 0, nil
+		return EpisodeFacts{}, nil
 	}}}
-	if n, err := id.Next(ctx, ep(3, 8)); err != nil || n.Season != 3 || n.Episode != 9 || n.RuntimeMinutes != 33 {
+	if n, err := id.Next(ctx, ep(3, 8)); err != nil || n.Season != 3 || n.Episode != 9 || n.RuntimeMinutes != 33 || n.EpisodeTitle != "Ninth" {
 		t.Errorf("after the last TMDB lists: %+v %v", n, err)
 	}
 	if _, err := id.Next(ctx, ep(3, 9)); !errors.Is(err, ErrNotFound) {
@@ -309,11 +309,11 @@ func TestFit(t *testing.T) {
 		t.Error("the guess's own length is unknown: it may be it")
 	}
 	// TheTVDB fills E2 (68) as well: two fit, nothing said
-	id.EpisodeRuntimes = []RuntimeSource{{Get: func(_ context.Context, it model.Item) (int, error) {
+	id.EpisodeRuntimes = []RuntimeSource{{Get: func(_ context.Context, it model.Item) (EpisodeFacts, error) {
 		if it.Episode == 2 {
-			return 68, nil
+			return EpisodeFacts{Runtime: 68}, nil
 		}
-		return 0, nil
+		return EpisodeFacts{}, nil
 	}}}
 	if _, ok := id.Fit(ctx, ep(1), 67*time.Minute); ok {
 		t.Error("two episodes fit: nothing to change")

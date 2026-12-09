@@ -1,6 +1,6 @@
-// Episode lengths from TheTVDB for every MiSalaTV, with MiSalaTV's own key
-// kept here as a secret: no key ships inside the app. Only the number is
-// answered (the length in minutes, or null), never TheTVDB's own data, and
+// Episode lengths and names from TheTVDB for every MiSalaTV, with
+// MiSalaTV's own key kept here as a secret: no key ships inside the app.
+// Only those two are answered (the length in minutes or null, the name), and
 // each answer is kept in D1 so a thousand homes watching one episode ask
 // TheTVDB once. Nothing about the asker is kept.
 
@@ -36,7 +36,7 @@ function int(v: string | null, max: number): number | undefined {
   return n > 0 && n <= max ? n : undefined
 }
 
-/** GET /tvdb/runtime?series=485979&season=1&episode=1 → {"runtime": 42} */
+/** GET /tvdb/runtime?series=485979&season=1&episode=1 → {"runtime": 42, "name": "…"} */
 export async function tvdbRuntime(req: Request, env: TVDBEnv, url: URL): Promise<Response> {
   const series = int(url.searchParams.get('series'), 99_999_999)
   const season = int(url.searchParams.get('season'), 999)
@@ -44,9 +44,11 @@ export async function tvdbRuntime(req: Request, env: TVDBEnv, url: URL): Promise
   if (!series || !season || !episode) return Response.json({ error: 'series, season and episode are numbers' }, { status: 400 })
   if (!env.TVDB_API_KEY) return Response.json({ error: 'not set up' }, { status: 503 })
 
-  const saved = await env.DB.prepare('SELECT runtime, checked_at FROM tvdb_runtimes WHERE series = ? AND season = ? AND episode = ?')
-    .bind(series, season, episode).first<{ runtime: number | null; checked_at: number }>()
-  if (saved && (saved.runtime || Date.now() - saved.checked_at < MISSING_TTL)) return Response.json({ runtime: saved.runtime })
+  const saved = await env.DB.prepare('SELECT runtime, name, checked_at FROM tvdb_runtimes WHERE series = ? AND season = ? AND episode = ?')
+    .bind(series, season, episode).first<{ runtime: number | null; name: string | null; checked_at: number }>()
+  if (saved && saved.name !== null && (saved.runtime || Date.now() - saved.checked_at < MISSING_TTL)) {
+    return Response.json({ runtime: saved.runtime, name: saved.name })
+  }
 
   const ip = req.headers.get('CF-Connecting-IP') ?? ''
   if (env.TVDB_LIMIT && !(await env.TVDB_LIMIT.limit({ key: `tvdb:${ip}` })).success) {
@@ -54,6 +56,7 @@ export async function tvdbRuntime(req: Request, env: TVDBEnv, url: URL): Promise
   }
 
   let runtime: number | null = null
+  let name = ''
   try {
     const q = new URLSearchParams({ page: '0', season: String(season), episodeNumber: String(episode) })
     let res = await fetch(`${API}/series/${series}/episodes/default?${q}`, { headers: { Authorization: `Bearer ${await login(env)}` } })
@@ -62,17 +65,18 @@ export async function tvdbRuntime(req: Request, env: TVDBEnv, url: URL): Promise
       res = await fetch(`${API}/series/${series}/episodes/default?${q}`, { headers: { Authorization: `Bearer ${await login(env)}` } })
     }
     if (res.ok) {
-      const out = await res.json<{ data?: { episodes?: { seasonNumber: number; number: number; runtime?: number | null }[] } }>()
+      const out = await res.json<{ data?: { episodes?: { seasonNumber: number; number: number; runtime?: number | null; name?: string | null }[] } }>()
       const e = out.data?.episodes?.find(e => e.seasonNumber === season && e.number === episode)
       if (e?.runtime && e.runtime > 0) runtime = e.runtime
+      if (typeof e?.name === 'string') name = e.name.slice(0, 300)
     } else if (res.status !== 404) {
       return Response.json({ error: `TheTVDB ${res.status}` }, { status: 502 })
     }
   } catch (e) {
     return Response.json({ error: 'TheTVDB unreachable' }, { status: 502 })
   }
-  await env.DB.prepare(`INSERT INTO tvdb_runtimes (series, season, episode, runtime, checked_at) VALUES (?, ?, ?, ?, ?)
-    ON CONFLICT (series, season, episode) DO UPDATE SET runtime = excluded.runtime, checked_at = excluded.checked_at`)
-    .bind(series, season, episode, runtime, Date.now()).run()
-  return Response.json({ runtime })
+  await env.DB.prepare(`INSERT INTO tvdb_runtimes (series, season, episode, runtime, name, checked_at) VALUES (?, ?, ?, ?, ?, ?)
+    ON CONFLICT (series, season, episode) DO UPDATE SET runtime = excluded.runtime, name = excluded.name, checked_at = excluded.checked_at`)
+    .bind(series, season, episode, runtime, name, Date.now()).run()
+  return Response.json({ runtime, name })
 }
