@@ -239,7 +239,7 @@ jobs:
       matrix:
         include:
           - { image: "ubuntu:24.04", install: "apt-get update -qq && apt-get install -y -qq curl ./pkgs/*_amd64.deb", remove: "apt-get remove -y misalatv" }
-          - { image: "fedora:latest", install: "dnf install -y -q ./pkgs/*.x86_64.rpm", remove: "dnf remove -y misalatv" }
+          - { image: "fedora:latest", install: "dnf install -y -q util-linux procps-ng ./pkgs/*.x86_64.rpm", remove: "dnf remove -y misalatv" }
           - { image: "archlinux:latest", install: "pacman -Sy --noconfirm curl && pacman -U --noconfirm ./pkgs/*-x86_64.pkg.tar.zst", remove: "pacman -R --noconfirm misalatv" }
     container: ${{ matrix.image }}
     steps:
