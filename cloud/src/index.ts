@@ -5,11 +5,11 @@ import { routes, sameSite } from './auth'
 import { connectorRoutes, pageRoutes, relayConnector, relayDashboard } from './link'
 import { page } from './page'
 import { Relay } from './relay'
+import { tvdbRuntime, type TVDBEnv } from './tvdb'
 
 export { Relay }
 
-export interface Env {
-  DB: D1Database
+export interface Env extends TVDBEnv {
   RELAY: DurableObjectNamespace<Relay>
   ASSETS: Fetcher // the landing page, site/
   RESEND_API_KEY?: string // secret
@@ -31,6 +31,11 @@ export default {
     }
     if (url.pathname === '/account' && req.method === 'GET') {
       return new Response(page, { headers: { ...headers, 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } })
+    }
+    if (url.pathname === '/tvdb/runtime' && req.method === 'GET') {
+      const res = await tvdbRuntime(req, env, url)
+      for (const [k, v] of Object.entries(headers)) res.headers.set(k, v)
+      return res
     }
     if (url.pathname === '/connector/relay') return relayConnector(req, env, url)
     if (url.pathname.startsWith('/c/')) {

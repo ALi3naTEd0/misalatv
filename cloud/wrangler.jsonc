@@ -13,6 +13,8 @@
   "d1_databases": [
     { "binding": "DB", "database_name": "misalatv", "database_id": "cf80db18-f405-4c95-bcf7-89e2e8ddf5dc", "migrations_dir": "migrations" }
   ],
+  // episode lengths from TheTVDB (src/tvdb.ts): asks per home per minute
+  "ratelimits": [{ "name": "TVDB_LIMIT", "namespace_id": "1001", "simple": { "limit": 30, "period": 60 } }],
   "durable_objects": {
     "bindings": [{ "name": "RELAY", "class_name": "Relay" }]
   },

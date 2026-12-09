@@ -14,10 +14,12 @@ import (
 	"path/filepath"
 	"slices"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/ALi3naTEd0/misalatv/internal/api"
+	"github.com/ALi3naTEd0/misalatv/internal/cloud"
 	"github.com/ALi3naTEd0/misalatv/internal/config"
 	"github.com/ALi3naTEd0/misalatv/internal/deliver"
 	"github.com/ALi3naTEd0/misalatv/internal/discover"
@@ -97,18 +99,18 @@ func New(cfg *config.Config, st *store.Store, log *slog.Logger) *Server {
 	if key != "" {
 		s.Ident = &identify.Identifier{Catalog: &identify.TMDB{Key: key, Language: cfg.Language}, Aliases: st,
 			Posters: &identify.IMDb{}, History: st, Region: cfg.Country()}
-		tvKey, tvPIN, own := cfg.Secret("MISALATV_TVDB_KEY", "TVDB_API_KEY"), cfg.Secret("MISALATV_TVDB_PIN", "TVDB_PIN"), true
-		if tvKey == "" {
-			tvKey, tvPIN, own = identify.DefaultTVDBKey, "", false
+		// your own TheTVDB key, or MiSalaTV's through its cloud (the key
+		// never ships in the app)
+		relay := strings.TrimRight(cfg.CloudURL, "/")
+		if relay == "" {
+			relay = cloud.DefaultURL
 		}
-		if tvKey != "" {
-			tv := &identify.TVDB{Key: tvKey, PIN: tvPIN}
-			log.Info("TheTVDB on: episode lengths TMDB lacks are asked there", "own_key", own)
-			s.Ident.EpisodeRuntimes = append(s.Ident.EpisodeRuntimes, identify.RuntimeSource{Name: "TheTVDB",
-				Get: func(ctx context.Context, it model.Item) (int, error) {
-					return tv.EpisodeRuntime(ctx, it.TVDB, it.Season, it.Episode)
-				}})
-		}
+		tv := &identify.TVDB{Key: cfg.Secret("MISALATV_TVDB_KEY", "TVDB_API_KEY"), PIN: cfg.Secret("MISALATV_TVDB_PIN", "TVDB_PIN"), Relay: relay}
+		log.Info("TheTVDB on: episode lengths TMDB lacks are asked there", "own_key", tv.Key != "")
+		s.Ident.EpisodeRuntimes = append(s.Ident.EpisodeRuntimes, identify.RuntimeSource{Name: "TheTVDB",
+			Get: func(ctx context.Context, it model.Item) (int, error) {
+				return tv.EpisodeRuntime(ctx, it.TVDB, it.Season, it.Episode)
+			}})
 	} else {
 		log.Warn("no TMDB key (MISALATV_TMDB_KEY): sessions are recorded but not identified")
 	}

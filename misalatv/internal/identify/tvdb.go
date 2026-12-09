@@ -8,17 +8,20 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"strings"
 	"sync"
 	"time"
 )
 
 // TVDB is a small client for TheTVDB's v4 API, for what TMDB does not have
-// yet: the length of each episode of a show new on a service. The key is
-// MiSalaTV's own (DefaultTVDBKey) or yours, with the PIN a subscriber key
-// needs.
+// yet: the length of each episode of a show new on a service. With your own
+// key (and the PIN a subscriber key needs) it asks TheTVDB; without one it
+// asks Relay, MiSalaTV's cloud, which holds MiSalaTV's key and answers only
+// the length.
 type TVDB struct {
 	Key     string
 	PIN     string
+	Relay   string       // MiSalaTV's cloud, e.g. https://misalatv-api.….workers.dev
 	BaseURL string       // "" = https://api4.thetvdb.com/v4; tests point it at httptest
 	HTTP    *http.Client // nil = a client with a 20 s timeout
 
@@ -26,11 +29,6 @@ type TVDB struct {
 	token   string
 	tokenAt time.Time
 }
-
-// DefaultTVDBKey is MiSalaTV's own TheTVDB key, put into release builds at
-// compile time from a CI secret, like DefaultKey for TMDB. MISALATV_TVDB_KEY
-// overrides it (your own key).
-var DefaultTVDBKey string
 
 // ErrTVDBKey means TheTVDB refused the key or the PIN.
 var ErrTVDBKey = errors.New("identify: TheTVDB rejected the API key")
@@ -93,8 +91,11 @@ func (c *TVDB) login(ctx context.Context) (string, error) {
 // TVDB id and the episode's number in the default (aired) order: 0 when
 // TheTVDB has none.
 func (c *TVDB) EpisodeRuntime(ctx context.Context, series, season, episode int) (int, error) {
-	if c.Key == "" || series <= 0 {
+	if series <= 0 {
 		return 0, nil
+	}
+	if c.Key == "" {
+		return c.viaRelay(ctx, series, season, episode)
 	}
 	tok, err := c.login(ctx)
 	if err != nil {
@@ -141,4 +142,35 @@ func (c *TVDB) EpisodeRuntime(ctx context.Context, series, season, episode int) 
 		}
 	}
 	return 0, nil
+}
+
+// viaRelay asks MiSalaTV's cloud, which asks TheTVDB once per episode for
+// everyone: only the show's TVDB id and the episode's numbers are sent.
+func (c *TVDB) viaRelay(ctx context.Context, series, season, episode int) (int, error) {
+	if c.Relay == "" {
+		return 0, nil
+	}
+	q := url.Values{"series": {fmt.Sprint(series)}, "season": {fmt.Sprint(season)}, "episode": {fmt.Sprint(episode)}}
+	req, err := http.NewRequestWithContext(ctx, "GET", strings.TrimRight(c.Relay, "/")+"/tvdb/runtime?"+q.Encode(), nil)
+	if err != nil {
+		return 0, err
+	}
+	resp, err := c.client().Do(req)
+	if err != nil {
+		return 0, fmt.Errorf("identify: MiSalaTV cloud: %w", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return 0, fmt.Errorf("identify: MiSalaTV cloud: %s", resp.Status)
+	}
+	var out struct {
+		Runtime *int `json:"runtime"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+		return 0, fmt.Errorf("identify: MiSalaTV cloud: %w", err)
+	}
+	if out.Runtime == nil {
+		return 0, nil
+	}
+	return *out.Runtime, nil
 }

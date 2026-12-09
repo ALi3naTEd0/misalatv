@@ -59,3 +59,33 @@ func TestTVDBEpisodeRuntime(t *testing.T) {
 		t.Errorf("bad key: %v", err)
 	}
 }
+
+// Without a key of your own, MiSalaTV's cloud answers (only the length).
+func TestTVDBRelay(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		if r.URL.Path != "/tvdb/runtime" || q.Get("series") != "485979" || q.Get("season") != "1" {
+			t.Errorf("request %s", r.URL)
+		}
+		if r.Header.Get("Authorization") != "" {
+			t.Error("sent credentials to the relay")
+		}
+		if q.Get("episode") == "2" {
+			w.Write([]byte(`{"runtime":null}`))
+			return
+		}
+		w.Write([]byte(`{"runtime":42}`))
+	}))
+	defer srv.Close()
+	c := &TVDB{Relay: srv.URL + "/"}
+	ctx := context.Background()
+	if m, err := c.EpisodeRuntime(ctx, 485979, 1, 1); err != nil || m != 42 {
+		t.Errorf("E1: %d %v", m, err)
+	}
+	if m, err := c.EpisodeRuntime(ctx, 485979, 1, 2); err != nil || m != 0 {
+		t.Errorf("E2: %d %v", m, err)
+	}
+	if m, _ := (&TVDB{}).EpisodeRuntime(ctx, 485979, 1, 1); m != 0 {
+		t.Errorf("no key, no relay: %d", m)
+	}
+}
