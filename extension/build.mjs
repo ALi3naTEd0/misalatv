@@ -2,7 +2,7 @@
 //   node build.mjs  →  dist/chrome/, dist/firefox/ and a zip of each.
 // Chrome takes manifest.json as it is. Firefox (and Zen, LibreWolf,
 // Floorp) runs the background as a script instead of a service worker and
-// needs an add-on id; MAIN-world content scripts need Firefox 128.
+// needs an add-on id and declares what it sends (Firefox 140 asks your consent).
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 
@@ -15,7 +15,15 @@ const targets = {
     ...base,
     background: { scripts: ['background.js'] },
     browser_specific_settings: {
-      gecko: { id: 'extension@misala.tv', strict_min_version: '128.0' },
+      gecko: {
+        id: 'extension@misala.tv',
+        // Firefox asks your consent at install: what plays on streaming
+        // sites (the site, the title, the position) goes to your MiSalaTV
+        // on this computer, which keeps your history and may send it to
+        // Trakt or Simkl if you linked them. Firefox 140 shows that consent.
+        strict_min_version: '140.0',
+        data_collection_permissions: { required: ['browsingActivity', 'websiteContent'] },
+      },
     },
   },
 }
