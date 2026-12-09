@@ -23,10 +23,46 @@ type Simkl struct {
 	Token    func(context.Context) (string, error)
 	BaseURL  string // "" = https://api.simkl.com
 	sink.Client
+}
 
-	mu     sync.Mutex
-	lists  *lists
-	listAt time.Time
+// cache holds your Simkl lists for every Simkl value of the same app (the
+// deliveries, the dashboard's lists and ratings share one read). It is
+// read again only when /sync/activities says something changed: Simkl
+// asks apps to check that first, and the full read is heavy.
+type cache struct {
+	mu        sync.Mutex
+	lists     *lists
+	activity  string    // /sync/activities "all" when lists was read
+	checkedAt time.Time // last /sync/activities call
+	stale     bool      // we changed your lists since
+}
+
+// checkEvery is how often /sync/activities is asked while lists are cached.
+const checkEvery = 5 * time.Minute
+
+var (
+	cachesMu sync.Mutex
+	caches   = map[string]*cache{}
+)
+
+func (s *Simkl) cache() *cache {
+	cachesMu.Lock()
+	defer cachesMu.Unlock()
+	k := s.base() + "|" + s.ClientID
+	c := caches[k]
+	if c == nil {
+		c = &cache{}
+		caches[k] = c
+	}
+	return c
+}
+
+// changed marks your lists as changed by MiSalaTV (a send, a removal, a rating).
+func (s *Simkl) changed() {
+	c := s.cache()
+	c.mu.Lock()
+	c.stale = true
+	c.mu.Unlock()
 }
 
 // Name implements sink.Sink.
@@ -106,18 +142,36 @@ type listEntry struct {
 
 type lists struct{ movies, shows []listEntry }
 
-// all reads your Simkl lists (cached five minutes).
+// all reads your Simkl lists: from the shared cache while /sync/activities
+// says nothing changed, otherwise in full.
 func (s *Simkl) all(ctx context.Context) (*lists, error) {
-	s.mu.Lock()
-	if s.lists != nil && time.Since(s.listAt) < 5*time.Minute {
-		l := s.lists
-		s.mu.Unlock()
-		return l, nil
+	c := s.cache()
+	c.mu.Lock()
+	defer c.mu.Unlock() // one read at a time: the others wait and reuse it
+	if c.lists != nil && !c.stale && time.Since(c.checkedAt) < checkEvery {
+		return c.lists, nil
 	}
-	s.mu.Unlock()
 	h, err := s.auth(ctx)
 	if err != nil {
 		return nil, err
+	}
+	var act struct {
+		All string `json:"all"`
+	}
+	if err := s.Do(ctx, "GET", s.url("/sync/activities", nil), h, nil, &act, false); err != nil {
+		if c.lists != nil && !c.stale {
+			return c.lists, nil // what we have is still the best answer
+		}
+		var rl *sink.RateLimited
+		if errors.As(err, &rl) {
+			return nil, fmt.Errorf("simkl: reading your lists: %w", err)
+		}
+		act.All = "" // no answer: read in full, and check again next time
+	}
+	c.checkedAt = time.Now()
+	if c.lists != nil && act.All != "" && act.All == c.activity {
+		c.stale = false
+		return c.lists, nil
 	}
 	l := &lists{}
 	for _, typ := range []string{"movies", "shows", "anime"} {
@@ -132,9 +186,7 @@ func (s *Simkl) all(ctx context.Context) (*lists, error) {
 			l.shows = append(l.shows, res[typ]...)
 		}
 	}
-	s.mu.Lock()
-	s.lists, s.listAt = l, time.Now()
-	s.mu.Unlock()
+	c.lists, c.activity, c.stale = l, act.All, false
 	return l, nil
 }
 
@@ -321,9 +373,7 @@ func (s *Simkl) Push(ctx context.Context, entries []sink.Entry) ([]sink.Result, 
 		r.ItemID = e.Item.ID
 		out = append(out, r)
 	}
-	s.mu.Lock()
-	s.lists = nil // your lists changed
-	s.mu.Unlock()
+	s.changed() // your lists changed
 	return out, nil
 }
 
@@ -346,9 +396,7 @@ func (s *Simkl) Remove(ctx context.Context, entries []sink.Entry) ([]sink.Result
 		r.ItemID = e.Item.ID
 		out = append(out, r)
 	}
-	s.mu.Lock()
-	s.lists = nil
-	s.mu.Unlock()
+	s.changed()
 	return out, nil
 }
 
@@ -479,8 +527,6 @@ func (s *Simkl) Rate(ctx context.Context, kind string, tmdb, rating int) error {
 	if err := s.Do(ctx, "POST", s.url(path, nil), h, map[string]any{key: []any{entry}}, nil, true); err != nil {
 		return fmt.Errorf("simkl: rating: %w", err)
 	}
-	s.mu.Lock()
-	s.lists = nil
-	s.mu.Unlock()
+	s.changed()
 	return nil
 }

@@ -136,3 +136,40 @@ func TestSeen(t *testing.T) {
 		t.Fatalf("%v %v", seen, err)
 	}
 }
+
+// Every Simkl value of the app shares one read of your lists, and it is
+// read again only when /sync/activities says something changed.
+func TestListsReadOnce(t *testing.T) {
+	full, checks, activity := 0, 0, "2026-12-09T10:00:00Z"
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/sync/activities":
+			checks++
+			w.Write([]byte(`{"all":"` + activity + `"}`))
+		case strings.HasPrefix(r.URL.Path, "/sync/all-items/"):
+			full++
+			w.Write([]byte(`{}`))
+		}
+	}))
+	defer srv.Close()
+	tok := func(context.Context) (string, error) { return "t", nil }
+	a := &Simkl{ClientID: "cid", Token: tok, BaseURL: srv.URL}
+	b := &Simkl{ClientID: "cid", Token: tok, BaseURL: srv.URL}
+	ctx := context.Background()
+	a.all(ctx)
+	b.all(ctx)
+	if full != 3 || checks != 1 {
+		t.Fatalf("two values: %d full reads, %d checks; want 3 (one of each list) and 1", full, checks)
+	}
+	b.changed() // a send: asked again, but nothing else changed on Simkl
+	a.all(ctx)
+	if full != 3 || checks != 2 {
+		t.Fatalf("after a send with the same activity: %d full, %d checks", full, checks)
+	}
+	activity = "2026-12-09T11:00:00Z"
+	a.changed()
+	a.all(ctx)
+	if full != 6 {
+		t.Fatalf("activity changed: %d full reads, want 6", full)
+	}
+}

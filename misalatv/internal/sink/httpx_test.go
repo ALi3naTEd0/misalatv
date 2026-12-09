@@ -27,6 +27,11 @@ func TestLongRetryAfter(t *testing.T) {
 	if err := c.Do(context.Background(), "GET", srv.URL, nil, nil, nil, false); !errors.As(err, &rl) || calls != 1 {
 		t.Fatalf("second: %v, %d calls", err, calls)
 	}
+	// another client of the same service waits too
+	other := &Client{}
+	if err := other.Do(context.Background(), "GET", srv.URL+"/x", nil, nil, nil, false); !errors.As(err, &rl) || calls != 1 {
+		t.Fatalf("other client: %v, %d calls", err, calls)
+	}
 }
 
 // A short one is still waited out.

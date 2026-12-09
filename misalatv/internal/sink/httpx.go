@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	neturl "net/url"
 	"strconv"
 	"sync"
 	"time"
@@ -22,7 +23,30 @@ type Client struct {
 
 	mu        sync.Mutex
 	lastWrite time.Time
-	until     time.Time // the service asked to wait this long (a long Retry-After)
+}
+
+// blocked holds, per host, until when a service asked not to be called (a
+// long Retry-After): every client of that service respects it.
+var (
+	blockedMu sync.Mutex
+	blocked   = map[string]time.Time{}
+)
+
+func hostOf(raw string) string {
+	if u, err := neturl.Parse(raw); err == nil {
+		return u.Host
+	}
+	return raw
+}
+
+// BlockedUntil says until when host asked not to be called (zero: it did not).
+func BlockedUntil(host string) time.Time {
+	blockedMu.Lock()
+	defer blockedMu.Unlock()
+	if t := blocked[host]; time.Now().Before(t) {
+		return t
+	}
+	return time.Time{}
 }
 
 // maxWait is the longest Retry-After waited out in place; a longer one (a
@@ -60,10 +84,8 @@ func (c *Client) sleep(ctx context.Context, d time.Duration) error {
 // Do sends a request with an optional JSON body and decodes a JSON answer
 // into out (when not nil). write marks requests that change your history.
 func (c *Client) Do(ctx context.Context, method, url string, headers map[string]string, body, out any, write bool) error {
-	c.mu.Lock()
-	until := c.until
-	c.mu.Unlock()
-	if time.Now().Before(until) {
+	host := hostOf(url)
+	if until := BlockedUntil(host); !until.IsZero() {
 		return &RateLimited{Until: until}
 	}
 	if write {
@@ -117,10 +139,10 @@ func (c *Client) Do(ctx context.Context, method, url string, headers map[string]
 				wait = 2
 			}
 			if d := time.Duration(wait) * time.Second; d > maxWait {
-				c.mu.Lock()
-				c.until = time.Now().Add(d)
-				until := c.until
-				c.mu.Unlock()
+				until := time.Now().Add(d)
+				blockedMu.Lock()
+				blocked[host] = until
+				blockedMu.Unlock()
 				return &RateLimited{Until: until}
 			}
 			if err := c.sleep(ctx, time.Duration(wait)*time.Second); err != nil {

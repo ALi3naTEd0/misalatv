@@ -23,6 +23,7 @@ type scrobbler struct {
 	sinks     []sink.Live
 	threshold float64 // percent that counts as watched (80–100)
 	log       *slog.Logger
+	quiet     quiet
 	// watched is told when a destination counted a recorded item as
 	// watched, so its delivery shows as sent.
 	watched func(ctx context.Context, itemID int64, sink string)
@@ -172,6 +173,7 @@ func (sc *scrobbler) update(ctx context.Context, now []play, at time.Time) {
 				sc.noteStart(c.device, c.p.key, sk.Name(), err == nil)
 			}
 			switch {
+			case err != nil && sc.quiet.seen(sk.Name(), err):
 			case err != nil:
 				sc.log.Warn("scrobble", "to", sk.Name(), "action", c.action, "title", c.p.item.Title, "err", err)
 			case watched:

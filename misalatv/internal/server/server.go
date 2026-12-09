@@ -1169,11 +1169,20 @@ func (s *Server) deliverLoop(ctx context.Context, d *deliver.Deliverer) {
 		s.Log.Info("destinations are read-only: checking, never sending")
 	}
 	asked := map[int64]time.Time{}
+	var q quiet
 	for {
 		s.fillRuntimes(ctx, asked)
 		rep, err := d.Run(ctx)
 		if err != nil && ctx.Err() == nil {
-			s.Log.Warn("deliveries", "err", err)
+			errs := []error{err}
+			if j, ok := err.(interface{ Unwrap() []error }); ok {
+				errs = j.Unwrap() // one per destination
+			}
+			for i, e := range errs {
+				if !q.seen(fmt.Sprint("deliveries", i), e) {
+					s.Log.Warn("deliveries", "err", e)
+				}
+			}
 		}
 		for name, counts := range rep {
 			s.Log.Info("deliveries", "to", name, "result", counts)
