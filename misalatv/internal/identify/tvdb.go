@@ -13,8 +13,9 @@ import (
 )
 
 // TVDB is a small client for TheTVDB's v4 API, for what TMDB does not have
-// yet: the length of each episode of a show new on a service. The key (and
-// the PIN of a subscriber key) is the user's own, from MISALATV_TVDB_KEY.
+// yet: the length of each episode of a show new on a service. The key is
+// MiSalaTV's own (DefaultTVDBKey) or yours, with the PIN a subscriber key
+// needs.
 type TVDB struct {
 	Key     string
 	PIN     string
@@ -25,6 +26,11 @@ type TVDB struct {
 	token   string
 	tokenAt time.Time
 }
+
+// DefaultTVDBKey is MiSalaTV's own TheTVDB key, put into release builds at
+// compile time from a CI secret, like DefaultKey for TMDB. MISALATV_TVDB_KEY
+// overrides it (your own key).
+var DefaultTVDBKey string
 
 // ErrTVDBKey means TheTVDB refused the key or the PIN.
 var ErrTVDBKey = errors.New("identify: TheTVDB rejected the API key")

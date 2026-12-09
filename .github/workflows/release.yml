@@ -41,6 +41,7 @@ jobs:
           GOARCH: ${{ matrix.goarch }}
           CGO_ENABLED: "0"
           TMDB_KEY: ${{ secrets.TMDB_API_KEY }}
+          TVDB_KEY: ${{ secrets.TVDB_API_KEY }}
         run: |
           if [ -z "$TMDB_KEY" ]; then echo "TMDB_API_KEY secret missing: a release without it cannot identify anything"; exit 1; fi
           ver="${GITHUB_REF_NAME#v}"
@@ -48,7 +49,7 @@ jobs:
           name="misalatv_${ver}_${GOOS}_${GOARCH}"
           ext=""; [ "$GOOS" = windows ] && ext=".exe"
           mkdir -p "dist/$name"
-          go build -trimpath -ldflags "-s -w -X main.version=$ver -X github.com/ALi3naTEd0/misalatv/internal/identify.DefaultKey=$TMDB_KEY" \
+          go build -trimpath -ldflags "-s -w -X main.version=$ver -X github.com/ALi3naTEd0/misalatv/internal/identify.DefaultKey=$TMDB_KEY -X github.com/ALi3naTEd0/misalatv/internal/identify.DefaultTVDBKey=$TVDB_KEY" \
             -o "dist/$name/misalatv$ext" ./cmd/misalatv
           cp ../LICENSE ../README.md config.example.toml "dist/$name/"
           if [ "$GOOS" = linux ]; then cp ../systemd/misalatv.service "dist/$name/"; fi
@@ -128,12 +129,13 @@ jobs:
         env:
           CGO_ENABLED: "0"
           TMDB_KEY: ${{ secrets.TMDB_API_KEY }}
+          TVDB_KEY: ${{ secrets.TVDB_API_KEY }}
         run: |
           if [ -z "$TMDB_KEY" ]; then echo "TMDB_API_KEY secret missing"; exit 1; fi
           ver="${GITHUB_REF_NAME#v}"
           case "$GITHUB_REF" in refs/tags/*) ;; *) ver="0.0.0-dryrun.${GITHUB_SHA::7}";; esac
           echo "VER=$ver" >> "$GITHUB_ENV"
-          go build -trimpath -ldflags "-s -w -H windowsgui -X main.version=$ver -X github.com/ALi3naTEd0/misalatv/internal/identify.DefaultKey=$TMDB_KEY" \
+          go build -trimpath -ldflags "-s -w -H windowsgui -X main.version=$ver -X github.com/ALi3naTEd0/misalatv/internal/identify.DefaultKey=$TMDB_KEY -X github.com/ALi3naTEd0/misalatv/internal/identify.DefaultTVDBKey=$TVDB_KEY" \
             -o ../dist/misalatv.exe ./cmd/misalatv
       - name: Pack with Inno Setup
         shell: pwsh

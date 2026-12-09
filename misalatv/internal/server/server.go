@@ -97,9 +97,13 @@ func New(cfg *config.Config, st *store.Store, log *slog.Logger) *Server {
 	if key != "" {
 		s.Ident = &identify.Identifier{Catalog: &identify.TMDB{Key: key, Language: cfg.Language}, Aliases: st,
 			Posters: &identify.IMDb{}, History: st, Region: cfg.Country()}
-		if k := cfg.Secret("MISALATV_TVDB_KEY", "TVDB_API_KEY"); k != "" {
-			tv := &identify.TVDB{Key: k, PIN: cfg.Secret("MISALATV_TVDB_PIN", "TVDB_PIN")}
-			log.Info("TheTVDB key found: episode lengths TMDB lacks are asked there", "pin", tv.PIN != "")
+		tvKey, tvPIN, own := cfg.Secret("MISALATV_TVDB_KEY", "TVDB_API_KEY"), cfg.Secret("MISALATV_TVDB_PIN", "TVDB_PIN"), true
+		if tvKey == "" {
+			tvKey, tvPIN, own = identify.DefaultTVDBKey, "", false
+		}
+		if tvKey != "" {
+			tv := &identify.TVDB{Key: tvKey, PIN: tvPIN}
+			log.Info("TheTVDB on: episode lengths TMDB lacks are asked there", "own_key", own)
 			s.Ident.EpisodeRuntimes = append(s.Ident.EpisodeRuntimes, identify.RuntimeSource{Name: "TheTVDB",
 				Get: func(ctx context.Context, it model.Item) (int, error) {
 					return tv.EpisodeRuntime(ctx, it.TVDB, it.Season, it.Episode)
