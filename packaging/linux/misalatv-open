@@ -1,0 +1,11 @@
+#!/bin/sh
+# MiSalaTV in the app menu: opens the dashboard, starting MiSalaTV first
+# when it is not running.
+url="http://127.0.0.1:7791/"
+up() { curl -fs -o /dev/null "${url}api/v1/status" 2>/dev/null || wget -q -O /dev/null "${url}api/v1/status" 2>/dev/null; }
+if ! up; then
+	systemctl --user start misalatv.service 2>/dev/null || (setsid misalatv server >/dev/null 2>&1 &)
+	i=0
+	while [ $i -lt 30 ] && ! up; do sleep 0.5; i=$((i + 1)); done
+fi
+exec xdg-open "$url"

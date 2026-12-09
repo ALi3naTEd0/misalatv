@@ -51,7 +51,14 @@ jobs:
           go build -trimpath -ldflags "-s -w -X main.version=$ver -X github.com/ALi3naTEd0/misalatv/internal/identify.DefaultKey=$TMDB_KEY" \
             -o "dist/$name/misalatv$ext" ./cmd/misalatv
           cp ../LICENSE ../README.md config.example.toml "dist/$name/"
-          if [ "$GOOS" = linux ]; then cp ../systemd/misalatv.service "dist/$name/"; fi
+          if [ "$GOOS" = linux ]; then
+            cp ../systemd/misalatv.service "dist/$name/"
+            # what the packages install system-wide (the AUR PKGBUILD takes them from here)
+            mkdir "dist/$name/linux"
+            cp ../packaging/linux/misalatv.service ../packaging/linux/misalatv.desktop ../packaging/linux/misalatv-open "dist/$name/linux/"
+            cp web/public/icon-512.png "dist/$name/linux/misalatv.png"
+            cp web/public/favicon.svg "dist/$name/linux/misalatv.svg"
+          fi
           cd dist
           if [ "$GOOS" = windows ]; then zip -qr "$name.zip" "$name"; else tar czf "$name.tar.gz" "$name"; fi
       - uses: actions/upload-artifact@v7
@@ -174,8 +181,85 @@ jobs:
           path: dist/*_windows_setup.exe
           retention-days: 3
 
+  # The Linux packages: .deb, .rpm and Arch's .pkg.tar.zst for x86-64 and
+  # ARM, made with nfpm from the archives above, plus the AUR PKGBUILD.
+  linuxpkg:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: misalatv/go.mod
+          cache-dependency-path: misalatv/go.sum
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: linux-*
+          path: dist
+          merge-multiple: true
+      - name: Build the packages
+        run: |
+          go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.1
+          ver="${GITHUB_REF_NAME#v}"
+          case "$GITHUB_REF" in refs/tags/*) ;; *) ver="0.0.0-dryrun.${GITHUB_SHA::7}";; esac
+          mkdir -p pkgs
+          for arch in amd64 arm64; do
+            tar xzf "dist/misalatv_${ver}_linux_${arch}.tar.gz" -C dist
+            for p in deb rpm archlinux; do
+              VERSION="$ver" ARCH="$arch" BIN="dist/misalatv_${ver}_linux_${arch}/misalatv" \
+                nfpm package -f packaging/linux/nfpm.yaml -p "$p" -t pkgs/
+            done
+          done
+          ls -l pkgs
+      - name: The AUR PKGBUILD
+        run: |
+          ver="${GITHUB_REF_NAME#v}"
+          case "$GITHUB_REF" in refs/tags/*) ;; *) ver="0.0.0-dryrun.${GITHUB_SHA::7}";; esac
+          sha() { sha256sum "dist/misalatv_${ver}_linux_$1.tar.gz" | cut -d' ' -f1; }
+          sed -e "s/@PKGVER@/${ver//-/_}/" -e "s/@VERSION@/$ver/" -e "s/@SHA_AMD64@/$(sha amd64)/" -e "s/@SHA_ARM64@/$(sha arm64)/" \
+            packaging/aur/PKGBUILD.in > pkgs/PKGBUILD
+          cp packaging/aur/misalatv.install pkgs/
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-packages
+          path: pkgs/*
+          retention-days: 3
+
+  # Each package installed on its own distribution, started, and removed.
+  linuxtest:
+    needs: linuxpkg
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { image: "ubuntu:24.04", install: "apt-get update -qq && apt-get install -y -qq curl ./pkgs/*_amd64.deb", remove: "apt-get remove -y misalatv" }
+          - { image: "fedora:latest", install: "dnf install -y -q ./pkgs/*.x86_64.rpm", remove: "dnf remove -y misalatv" }
+          - { image: "archlinux:latest", install: "pacman -Sy --noconfirm curl && pacman -U --noconfirm ./pkgs/*-x86_64.pkg.tar.zst", remove: "pacman -R --noconfirm misalatv" }
+    container: ${{ matrix.image }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: linux-packages
+          path: pkgs
+      - name: Install, start, remove
+        run: |
+          ${{ matrix.install }}
+          test -x /usr/bin/misalatv && test -x /usr/bin/misalatv-open
+          test -f /usr/lib/systemd/user/misalatv.service
+          test -f /usr/share/applications/misalatv.desktop
+          test -f /usr/share/icons/hicolor/512x512/apps/misalatv.png
+          misalatv version
+          useradd -m tester
+          su tester -c 'misalatv server >/tmp/misalatv.log 2>&1 & echo $! >/tmp/misalatv.pid'
+          ok=""; for i in $(seq 1 30); do if curl -fs http://127.0.0.1:7791/api/v1/status >/dev/null; then ok=1; break; fi; sleep 1; done
+          if [ -z "$ok" ]; then cat /tmp/misalatv.log; exit 1; fi
+          kill "$(cat /tmp/misalatv.pid)" || true
+          ${{ matrix.remove }}
+          test ! -e /usr/bin/misalatv
+
   release:
-    needs: [build, pkg, winsetup]
+    needs: [build, pkg, winsetup, linuxtest]
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     steps:

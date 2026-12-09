@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=MiSalaTV
+GenericName=TV watch history
+Comment=Open the MiSalaTV dashboard
+Exec=misalatv-open
+Icon=misalatv
+Terminal=false
+Categories=AudioVideo;Video;

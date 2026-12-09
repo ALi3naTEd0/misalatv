@@ -1,0 +1,16 @@
+post_install() {
+  systemctl --global enable misalatv.service >/dev/null 2>&1 || true
+  echo
+  echo "MiSalaTV is installed. It starts on its own each time you sign in."
+  echo "To start it now:   systemctl --user enable --now misalatv"
+  echo "Then open:         http://127.0.0.1:7791   (or MiSalaTV in your app menu)"
+  echo
+}
+
+post_upgrade() {
+  echo "Restart MiSalaTV to use the new version:   systemctl --user restart misalatv"
+}
+
+pre_remove() {
+  systemctl --global disable misalatv.service >/dev/null 2>&1 || true
+}

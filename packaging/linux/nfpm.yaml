@@ -1,0 +1,47 @@
+# The Linux packages (.deb, .rpm, Arch .pkg.tar.zst), built by the release
+# workflow: nfpm package -f packaging/linux/nfpm.yaml -p deb|rpm|archlinux
+# with VERSION, ARCH (amd64|arm64) and BIN (the built binary) set.
+name: misalatv
+arch: ${ARCH}
+platform: linux
+version: ${VERSION}
+version_schema: semver
+release: "1"
+section: video
+priority: optional
+maintainer: MiSalaTV <noreply@github.com>
+description: |
+  Your TV watch history, kept by itself.
+  MiSalaTV follows what plays on your TVs (Android TV, LG webOS, Plex,
+  Netflix, Prime Video, the browser), identifies it and sends it to Trakt
+  and Simkl. It runs in the background; the dashboard is at
+  http://127.0.0.1:7791.
+vendor: MiSalaTV
+homepage: https://github.com/ALi3naTEd0/misalatv
+license: MIT
+contents:
+  - src: ${BIN}
+    dst: /usr/bin/misalatv
+    file_info: { mode: 0755 }
+  - src: packaging/linux/misalatv-open
+    dst: /usr/bin/misalatv-open
+    file_info: { mode: 0755 }
+  - src: packaging/linux/misalatv.service
+    dst: /usr/lib/systemd/user/misalatv.service
+  - src: packaging/linux/misalatv.desktop
+    dst: /usr/share/applications/misalatv.desktop
+  - src: misalatv/web/public/icon-512.png
+    dst: /usr/share/icons/hicolor/512x512/apps/misalatv.png
+  - src: misalatv/web/public/favicon.svg
+    dst: /usr/share/icons/hicolor/scalable/apps/misalatv.svg
+  - src: LICENSE
+    dst: /usr/share/licenses/misalatv/LICENSE
+  - src: misalatv/config.example.toml
+    dst: /usr/share/doc/misalatv/config.example.toml
+scripts:
+  postinstall: packaging/linux/postinstall.sh
+  preremove: packaging/linux/preremove.sh
+overrides:
+  archlinux:
+    scripts:
+      postupgrade: packaging/linux/postinstall.sh

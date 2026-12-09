@@ -94,12 +94,12 @@ The full picture, with linking and the relay step by step: [docs/architecture.md
 |:-:|:-:|:--|
 | **Windows** | [`windows_setup.exe`](https://github.com/ALi3naTEd0/misalatv/releases) | 64-bit, per user, starts at sign-in |
 | **macOS** | [`macos.pkg`](https://github.com/ALi3naTEd0/misalatv/releases) | Apple silicon and Intel, macOS 12+, starts at login |
-| **Linux** | [`linux_amd64.tar.gz`](https://github.com/ALi3naTEd0/misalatv/releases) · [`arm64`](https://github.com/ALi3naTEd0/misalatv/releases) | x86-64 and ARM (Raspberry Pi), systemd service |
+| **Linux** | [`.deb`](https://github.com/ALi3naTEd0/misalatv/releases) · [`.rpm`](https://github.com/ALi3naTEd0/misalatv/releases) · [Arch / AUR](https://github.com/ALi3naTEd0/misalatv/releases) · [`.tar.gz`](https://github.com/ALi3naTEd0/misalatv/releases) | x86-64 and ARM (Raspberry Pi), starts at sign-in |
 
 </div>
 
 
-Get it from the [latest release](https://github.com/ALi3naTEd0/misalatv/releases): on **macOS** and **Windows** use the installer (see below), which also starts MiSalaTV on its own. On **Linux** (or to try it without installing), download the archive for your system, unpack it and run:
+Get it from the [latest release](https://github.com/ALi3naTEd0/misalatv/releases): use the installer or package for your system (see below), which also starts MiSalaTV on its own. To try it without installing, download the `.tar.gz` (Linux, macOS) or `.zip` (Windows), unpack it and run:
 
 ```bash
 ./misalatv server
@@ -107,7 +107,17 @@ Get it from the [latest release](https://github.com/ALi3naTEd0/misalatv/releases
 
 Then open <http://127.0.0.1:7791>. The first run opens a setup assistant: language and country, your TVs (it finds them on your network), Plex, Netflix, Prime Video, Trakt and Simkl. Every step is optional and saves as you go. Release builds have everything built in: no API keys, no tokens to copy, no files to edit.
 
-**Keep it running on Linux:**
+**On Linux:** download the package for your distribution and install it:
+
+```bash
+sudo apt install ./misalatv_*_amd64.deb      # Ubuntu, Debian, Mint, Pop!_OS
+sudo dnf install ./misalatv-*.x86_64.rpm     # Fedora, openSUSE (zypper install)
+sudo pacman -U ./misalatv-*-x86_64.pkg.tar.zst   # Arch, Manjaro, EndeavourOS
+```
+
+(`arm64` / `aarch64` for ARM, like a Raspberry Pi.) MiSalaTV runs as a service of your user and starts every time you sign in; installed with `sudo`, the package also starts it right away (otherwise run `systemctl --user enable --now misalatv`). **MiSalaTV** in your app menu opens the dashboard (and starts MiSalaTV first if it isn't running). Logs: `journalctl --user -u misalatv`. Removing the package keeps your history in `~/.config/misalatv`.
+
+On any other distribution, unpack the `.tar.gz` and keep it running with the service inside:
 
 ```bash
 install -m 755 misalatv ~/.local/bin/misalatv

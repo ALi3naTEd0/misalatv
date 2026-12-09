@@ -1,0 +1,13 @@
+[Unit]
+Description=MiSalaTV (TV watch history)
+Documentation=https://github.com/ALi3naTEd0/misalatv
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/bin/misalatv server
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target
