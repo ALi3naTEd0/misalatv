@@ -121,6 +121,7 @@ func (a *API) Handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/sessions/{id}/identify", a.identifySession)
 	mux.HandleFunc("POST /api/v1/sessions/{id}/auto", a.autoIdentify)
 	mux.HandleFunc("POST /api/v1/sessions/{id}/hidden", a.hideSession)
+	mux.HandleFunc("POST /api/v1/sessions/{id}/finished", a.finishSession)
 	mux.HandleFunc("GET /api/v1/search", a.search)
 	mux.HandleFunc("GET /api/v1/shows/{tmdb}", a.show)
 	mux.HandleFunc("GET /api/v1/shows/{tmdb}/seasons/{n}", a.season)

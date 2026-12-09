@@ -218,3 +218,29 @@ func TestArrivals(t *testing.T) {
 		t.Fatalf("%+v", w)
 	}
 }
+
+// "I finished it" moves the furthest point to the end of the runtime.
+func TestMarkFinished(t *testing.T) {
+	ctx := context.Background()
+	s, err := Open(ctx, filepath.Join(t.TempDir(), "c.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	now := time.Now()
+	dev, _ := s.EnsureDevice(ctx, LocalUserID, "androidtv", "Box", "")
+	sess, _ := s.StartSession(ctx, dev, model.App{ID: "x"}, "", now.Add(-time.Hour))
+	if err := s.MarkFinished(ctx, sess.ID); err != ErrNoRuntime {
+		t.Errorf("no title: %v", err)
+	}
+	s.Identify(ctx, sess.ID, []model.Item{{Identity: model.Identity{Kind: model.KindMovie, Title: "The Pez Outlaw", TMDB: 1}, RuntimeMinutes: 85}}, []string{"trakt"}, now)
+	if err := s.MarkFinished(ctx, sess.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := s.Session(ctx, sess.ID); got.Position == nil || *got.Position != 85*time.Minute {
+		t.Errorf("position %v", got.Position)
+	}
+	if err := s.MarkFinished(ctx, 999); err != ErrNoRuntime && err != ErrNoSession {
+		t.Errorf("missing: %v", err)
+	}
+}

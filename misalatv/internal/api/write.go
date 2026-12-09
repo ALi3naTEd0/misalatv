@@ -300,6 +300,24 @@ func (a *API) hideSession(w http.ResponseWriter, r *http.Request) {
 	a.writeOne(w, r, sess.ID)
 }
 
+// finishSession says you watched a session to the end (MiSalaTV saw less):
+// it goes out as finished, like any other.
+func (a *API) finishSession(w http.ResponseWriter, r *http.Request) {
+	sess, ok := a.sessionFor(w, r)
+	if !ok {
+		return
+	}
+	if err := a.Store.MarkFinished(r.Context(), sess.ID); err != nil {
+		if errors.Is(err, store.ErrNoRuntime) {
+			http.Error(w, "MiSalaTV does not know how long this is", http.StatusConflict)
+			return
+		}
+		a.fail(w, err)
+		return
+	}
+	a.writeOne(w, r, sess.ID)
+}
+
 // sessionFor loads the {id} session of the local user, or answers 404.
 // AutoResult is what the Auto button found: identified, waiting for a
 // read that comes later (Prime Video's pacing), or why not.

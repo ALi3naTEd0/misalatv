@@ -2,7 +2,7 @@
   import Stars from './Stars.svelte'
   import { onMount } from 'svelte'
   import type { Session } from './api'
-  import { autoIdentify, identify, notMine, setHidden } from './actions.svelte'
+  import { autoIdentify, identify, markFinished, notMine, setHidden } from './actions.svelte'
   import { clock } from './clock.svelte'
   import { current, dayLabel, deliveryWord, episodeLine, minutes, sinkName, time, titleOf } from './format'
   import { slugFor } from './logos'
@@ -170,6 +170,7 @@
                 {#if app.status?.identify}<button role="menuitem" onclick={() => identify(s)}>{it ? 'Change what it was' : 'Identify'}</button>{/if}
                 {#if app.status?.identify && !it}<button role="menuitem" onclick={() => autoIdentify(s)}>Identify automatically</button>{/if}
                 {#if it}{#each it.links as l (l.site)}<a role="menuitem" href={l.url} target="_blank" rel="noopener noreferrer">Open on {l.name}</a>{/each}{/if}
+                {#if it && !s.hidden && !s.open && Object.values(it.deliveries ?? {}).some(d => d.status === 'pending' && /Watched \d+%/.test(d.error ?? ''))}<button role="menuitem" onclick={() => markFinished(s)}>I finished it</button>{/if}
                 {#if s.hidden}
                   <button role="menuitem" onclick={() => setHidden(s, false)}>Show in history</button>
                 {:else}

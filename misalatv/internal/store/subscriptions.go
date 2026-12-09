@@ -171,3 +171,30 @@ func (s *Store) SettingsWithPrefix(ctx context.Context, userID int64, prefix str
 func (s *Store) DeleteSetting(ctx context.Context, userID int64, key string) error {
 	return s.exec(ctx, "DELETE FROM settings WHERE user_id = ? AND key = ?", userID, key)
 }
+
+// ErrNoRuntime means a session's titles have no runtime to finish.
+var ErrNoRuntime = errors.New("store: no runtime known for this session's titles")
+
+// MarkFinished records that you watched a session to the end: its
+// furthest point becomes its titles' whole runtime, so it goes out like
+// any finished viewing. For a viewing MiSalaTV saw only part of (the end
+// on another device, or a position the app stopped reporting).
+func (s *Store) MarkFinished(ctx context.Context, id int64) error {
+	var total sql.NullInt64
+	if err := s.db.QueryRowContext(ctx, `SELECT SUM(runtime_min) FROM items
+		WHERE session_id = ? AND replaced_at IS NULL AND runtime_min > 0 AND runtime_estimated = 0`, id).Scan(&total); err != nil {
+		return fmt.Errorf("store: %w", err)
+	}
+	if !total.Valid || total.Int64 <= 0 {
+		return ErrNoRuntime
+	}
+	res, err := s.db.ExecContext(ctx, `UPDATE sessions SET position_ms = MAX(COALESCE(position_ms, 0), ?) WHERE id = ?`,
+		total.Int64*60000, id)
+	if err != nil {
+		return fmt.Errorf("store: %w", err)
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNoSession
+	}
+	return nil
+}

@@ -36,6 +36,16 @@ export async function setHidden(s: Session, hidden: boolean) {
   }
 }
 
+/** You watched it to the end, though MiSalaTV saw less: it goes out as finished. */
+export async function markFinished(s: Session) {
+  try {
+    replaceSession(await api.markFinished(s.id))
+    toast(`Finished: ${titleOf(s)} · sending it`)
+  } catch (e) {
+    toast(`Could not mark it: ${(e as Error).message}`)
+  }
+}
+
 /**
  * Someone else watched it: hidden, taken back out of Trakt and Simkl if it
  * got there, Live stops without marking it watched, and later episodes of
