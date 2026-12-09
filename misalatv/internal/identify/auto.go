@@ -249,11 +249,19 @@ func dropLangTag(s string) string {
 // reTitleYear is a title that ends in its year: "Rocketman (2019)".
 var reTitleYear = regexp.MustCompile(`^(.+?)\s*\(((?:19|20)\d\d)\)$`)
 
+// reBareYear is a subtitle that is only a year.
+var reBareYear = regexp.MustCompile(`^(?:19|20)\d\d$`)
+
 func (id *Identifier) auto(ctx context.Context, userID int64, s *model.Session) (*model.Item, Method, error) {
 	h := s.Hint
 	title, sub := strings.TrimSpace(h.Title), strings.TrimSpace(h.Subtitle)
 	if title == "" {
 		return nil, "", nil
+	}
+	if reBareYear.MatchString(sub) && h.Season == 0 && h.Episode == 0 && !reTitleYear.MatchString(title) {
+		// a film's year alone under its name (Plezy): "Title (2026)", not
+		// an episode called "2026"
+		title, sub = title+" ("+sub+")", ""
 	}
 	// Names are also asked in the language of the text's alphabet.
 	ctx = WithHint(ctx, title+" "+sub)
@@ -457,7 +465,7 @@ func (id *Identifier) auto(ctx context.Context, userID int64, s *model.Session) 
 
 // GuessNewestApps publish a film's name alone, with nothing else to tell
 // namesakes apart: there the newest is offered as a guess.
-var GuessNewestApps = map[string]bool{"com.plexapp.android": true}
+var GuessNewestApps = map[string]bool{"com.plexapp.android": true, "com.edde746.plezy": true}
 
 // episodeOfNamesake is, among the shows called name, the episode called
 // epName of the only one that has it; nil when none or several do.

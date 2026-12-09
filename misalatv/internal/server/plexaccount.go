@@ -157,7 +157,7 @@ func plexReachable(ctx context.Context, cs []plexConnection) string {
 // during the session. nil = not connected, nothing, or more than one.
 func (s *Server) plexAccountMatch(ctx context.Context, sess *model.Session) *model.Item {
 	title := strings.TrimSpace(sess.Hint.Title)
-	if sess.App.ID != plexApp || title == "" {
+	if !isPlexApp(sess.App.ID) || title == "" {
 		return nil
 	}
 	servers := s.plexAccountServers(ctx)
@@ -219,7 +219,7 @@ func (s *Server) plexAccountLoop(ctx context.Context) {
 		if s.plexAccountToken() == "" {
 			continue
 		}
-		list, err := s.Store.Unsure(ctx, []string{plexApp}, time.Now().Add(-12*time.Hour))
+		list, err := s.Store.Unsure(ctx, plexApps, time.Now().Add(-12*time.Hour))
 		if err != nil {
 			s.Log.Warn("plex account", "err", err)
 			continue

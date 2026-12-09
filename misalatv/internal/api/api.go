@@ -302,7 +302,7 @@ func (a *API) nowPlaying(w http.ResponseWriter, r *http.Request) {
 			// box's own Plex session is the same viewing
 			kept := out.Sessions[:0]
 			for _, s := range out.Sessions {
-				if s.App.ID != "com.plexapp.android" {
+				if s.App.ID != "com.plexapp.android" && s.App.ID != "com.edde746.plezy" {
 					kept = append(kept, s)
 				}
 			}

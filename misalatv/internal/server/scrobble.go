@@ -257,7 +257,7 @@ func (s *Server) livePlays(ctx context.Context) (out []play, hidden []int64) {
 		if sess == nil || notShownOnTV[o.App.ID] || o.PositionUnsure || (o.State != model.StatePlaying && o.State != model.StatePaused) {
 			continue
 		}
-		if o.App.ID == plexApp && s.plexServerSees(ctx) {
+		if isPlexApp(o.App.ID) && s.plexServerSees(ctx) {
 			if its, err := s.Store.Items(ctx, sess.ID); err == nil && len(its) > 0 {
 				onBox = append(onBox, boxPlex{sess.ID, its[len(its)-1]})
 			}

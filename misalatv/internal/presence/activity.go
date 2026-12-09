@@ -61,7 +61,7 @@ var logoDomains = map[string]string{
 	"com.tubitv.ott.tubi":          "tubitv.com", "com.tubitv": "tubitv.com",
 	"com.crunchyroll.crunchyroid": "www.crunchyroll.com",
 	"com.izzi.tv":                 "www.izzi.mx", "tv.mirada.iris.android.inspire.izzitv.byod": "www.izzi.mx",
-	"plex": "www.plex.tv", "com.plexapp.android": "www.plex.tv",
+	"plex": "www.plex.tv", "com.plexapp.android": "www.plex.tv", "com.edde746.plezy": "www.plex.tv",
 	// the browser extension's sites
 	"web.netflix": "www.netflix.com", "web.primevideo": "www.primevideo.com", "web.youtube": "www.youtube.com",
 	"web.hbomax": "www.hbomax.com", "web.disneyplus": "www.disneyplus.com", "web.tubi": "tubitv.com",

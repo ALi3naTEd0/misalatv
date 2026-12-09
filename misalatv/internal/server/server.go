@@ -339,7 +339,7 @@ func (s *Server) nowPlaying(ctx context.Context, order []deviceTracker, px *plex
 		if o.App.ID == "" || notShownOnTV[o.App.ID] || (o.State != model.StatePlaying && o.State != model.StatePaused) {
 			continue
 		}
-		if o.App.ID == plexApp && s.plexServerSees(ctx) {
+		if isPlexApp(o.App.ID) && s.plexServerSees(ctx) {
 			continue // the linked server tells it, with exact IDs
 		}
 		if o.State == model.StatePaused && (sess == nil || paused != nil) {
@@ -552,9 +552,17 @@ func (s *Server) ImportPlex(ctx context.Context, c *plex.Client, days int) (int,
 	added := 0
 	for _, p := range plays {
 		// watched on the box: that session is the viewing, the play adds its IDs
-		if joined, err := s.Store.AttachPlay(ctx, p, plexApp, s.Config.Sinks, time.Now()); err != nil {
-			return added, err
-		} else if joined {
+		joined := false
+		for _, app := range plexApps {
+			j, err := s.Store.AttachPlay(ctx, p, app, s.Config.Sinks, time.Now())
+			if err != nil {
+				return added, err
+			}
+			if joined = j; joined {
+				break
+			}
+		}
+		if joined {
 			continue
 		}
 		ok, err := s.Store.AddPlay(ctx, p, "plex", "Plex", s.Config.Sinks, time.Now())

@@ -172,7 +172,7 @@ func secs(d *time.Duration) *int {
 func (s *Server) boxPosition(ctx context.Context, id model.Identity) (time.Duration, time.Time, bool) {
 	for _, d := range filterKind(s.deviceTrackers(), "androidtv") {
 		o, sess := d.tr.Last()
-		if sess == nil || o.App.ID != plexApp || o.Position == nil || o.PositionUnsure || time.Since(o.At) > 30*time.Second {
+		if sess == nil || !isPlexApp(o.App.ID) || o.Position == nil || o.PositionUnsure || time.Since(o.At) > 30*time.Second {
 			continue
 		}
 		its, err := s.Store.Items(ctx, sess.ID)

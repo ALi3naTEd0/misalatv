@@ -10,6 +10,15 @@ import (
 // other app; a linked Plex server is optional and only adds to it.
 const plexApp = "com.plexapp.android"
 
+// plezyApp is Plezy, an open-source Plex client: the linked server sees
+// what it plays just as it sees the Plex app's.
+const plezyApp = "com.edde746.plezy"
+
+// plexApps are the box apps that play from Plex.
+var plexApps = []string{plexApp, plezyApp}
+
+func isPlexApp(id string) bool { return id == plexApp || id == plezyApp }
+
 // plexServerSees says whether a linked Plex server reports a play now. While
 // it does, the live views (dashboard, Discord, Live scrobble) use the
 // server's play, which has exact IDs, instead of the box's.
@@ -23,7 +32,7 @@ func (s *Server) plexServerSees(ctx context.Context) bool {
 // nothing playing there, or more than one play (which one is the box's is
 // unknown).
 func (s *Server) plexOnBox(ctx context.Context, sess *model.Session) *model.Item {
-	if sess.App.ID != plexApp {
+	if !isPlexApp(sess.App.ID) {
 		return nil
 	}
 	var with []model.Identity

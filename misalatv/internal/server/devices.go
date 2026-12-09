@@ -495,7 +495,7 @@ func (s *Server) sessionDuration(sessionID int64) *time.Duration {
 				x := *o.Duration
 				return &x
 			}
-			if o.App.ID == plexApp {
+			if isPlexApp(o.App.ID) {
 				return s.plexLength(sessionID)
 			}
 			return nil

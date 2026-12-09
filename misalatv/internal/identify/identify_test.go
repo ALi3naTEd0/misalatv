@@ -246,3 +246,15 @@ func TestPlexNamesakeIsTheNewestGuessed(t *testing.T) {
 		t.Fatalf("got %+v %q %v", it, how, err)
 	}
 }
+
+// Plezy puts a film's year alone under its name: it is the year, not an
+// episode called "1987".
+func TestAutoBareYearSubtitle(t *testing.T) {
+	id := &Identifier{Catalog: catalog()}
+	s := session("com.edde746.plezy", "The Curse", 0, 0)
+	s.Hint.Subtitle = "1987"
+	it, _, err := id.Auto(context.Background(), 1, s)
+	if err != nil || it == nil || it.Kind != model.KindMovie || it.TMDB != 9 {
+		t.Fatalf("auto %+v %v", it, err)
+	}
+}

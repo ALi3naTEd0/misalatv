@@ -35,6 +35,7 @@ var KnownApps = map[string]string{
 	"com.crunchyroll.crunchyroid":                "Crunchyroll",
 	"com.google.android.youtube.tv":              "YouTube",
 	"com.plexapp.android":                        "Plex",
+	"com.edde746.plezy":                          "Plezy",
 	"com.spotify.tv.android":                     "Spotify",
 	"tv.mirada.iris.android.inspire.izzitv.byod": "izzi tv",
 }
