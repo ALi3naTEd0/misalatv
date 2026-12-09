@@ -247,7 +247,7 @@ type reader struct {
 }
 
 const stateCmd = "dumpsys power | grep -m1 mWakefulness=; echo @@; " +
-	"dumpsys activity activities | grep -m1 mResumedActivity; echo @@; " +
+	"dumpsys activity activities | grep -m1 ResumedActivity; echo @@; " + // mResumedActivity up to Android 11, topResumedActivity on 14
 	"cat /proc/uptime; echo @@; dumpsys media_session"
 
 func (r *reader) read(c *adbConn, o *model.Observation) error {
@@ -426,7 +426,7 @@ func (r *reader) formats(c *adbConn) {
 
 var (
 	reResumed  = regexp.MustCompile(` ([\w.]+)/`)
-	reState    = regexp.MustCompile(`state=PlaybackState \{state=(\d+)`)
+	reState    = regexp.MustCompile(`state=PlaybackState \{state=(?:[A-Z_]+\()?(\d+)`) // "3" up to Android 11, "PLAYING(3)" on 14
 	rePosition = regexp.MustCompile(`position=(-?\d+).*?speed=([\d.]+), updated=(\d+)`)
 	reActions  = regexp.MustCompile(`, actions=(\d+)`)
 	reDesc     = regexp.MustCompile(`description=([^\n]*)`)

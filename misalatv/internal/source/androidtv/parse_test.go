@@ -343,3 +343,35 @@ func TestLiveCodec(t *testing.T) {
 		t.Errorf("no decoder open: %q", got)
 	}
 }
+
+// Android 14 (the Mi Box after its 2026 update) names the screen's app
+// topResumedActivity and writes the playback state as PLAYING(3).
+func TestParseStateAndroid14(t *testing.T) {
+	sessions := `MEDIA SESSION SERVICE (dumpsys media_session)
+  Sessions Stack - have 2 sessions:
+    starboard com.google.android.youtube.tv/starboard (userId=0)
+      ownerPid=5232, ownerUid=10068, userId=0
+      package=com.google.android.youtube.tv
+      active=true
+      state=PlaybackState {state=PLAYING(3), position=353, buffered position=0, speed=1.0, updated=1022723, actions=382, custom actions=[], active item id=-1, error=null}
+      metadata: size=5, description=Match highlights, Sports channel, null
+    Netflix media session com.netflix.ninja/Netflix media session (userId=0)
+      ownerPid=4469, ownerUid=10059, userId=0
+      package=com.netflix.ninja
+      state=PlaybackState {state=STOPPED(1), position=0, buffered position=0, speed=1.0, updated=993643, actions=1049468, custom actions=[], active item id=-1, error=null}
+`
+	var o model.Observation
+	parseState(stateOut(awake, "    topResumedActivity=ActivityRecord{79c79f2 u0 com.google.android.youtube.tv/com.google.android.apps.youtube.tv.activity.MainActivity t11155}", "1032.72 9000.00", sessions), &o)
+	if o.State != model.StatePlaying || o.App.ID != "com.google.android.youtube.tv" || o.Hint.Title != "Match highlights" {
+		t.Fatalf("observation %+v", o)
+	}
+	if o.Position == nil || *o.Position != 10350*time.Millisecond {
+		t.Errorf("position %v", o.Position)
+	}
+	var p model.Observation
+	paused := strings.Replace(sessions, "PLAYING(3)", "PAUSED(2)", 1)
+	parseState(stateOut(awake, "  ResumedActivity: ActivityRecord{79c79f2 u0 com.google.android.youtube.tv/.Main t1}", "1032.72 9000.00", paused), &p)
+	if p.State != model.StatePaused {
+		t.Errorf("paused: %+v", p)
+	}
+}
