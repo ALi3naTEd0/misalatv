@@ -6,13 +6,16 @@ upload `extension/dist/misalatv-chrome-0.1.12.zip` (run `node build.mjs` in
 
 ## Store listing
 
+Don't list the supported sites in the description: the first submission
+(2026-12-09) was rejected as keyword spam ("Yellow Argon") for that list.
+
 **Description**
 
 ```
-MiSalaTV keeps the history of what you watch on your TVs (Android TV, LG webOS, Plex, Netflix, Prime Video) by itself, on your own computer, and can send it to Trakt and Simkl. This extension adds what you watch in the browser to the same history.
+MiSalaTV keeps the history of what you watch on your TV by itself, on your own computer, and can send it to Trakt and Simkl. This extension adds what you watch in the browser to the same history.
 
 How it works
-• On the streaming sites it supports (Netflix, Prime Video, YouTube, HBO Max, Disney+, Tubi, Crunchyroll, Apple TV, Paramount+, Peacock, Hulu, MUBI, ViX, Pluto TV), it reads what is playing: the title, and the video's position and length.
+• On the streaming sites it supports, it reads what is playing: the title, and the video's position and length.
 • It sends that only to MiSalaTV on your own computer (127.0.0.1). Nothing goes to the developer or anyone else.
 • MiSalaTV identifies it and adds it to your history like anything you watch on TV.
 
