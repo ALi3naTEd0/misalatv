@@ -172,7 +172,7 @@ func (id *Identifier) Item(ctx context.Context, k Kind, tmdbID, season, episode 
 	}
 	for _, e := range eps {
 		if e.Number == episode {
-			it.EpisodeTitle = e.Name
+			it.EpisodeTitle = model.EpisodeName(e.Name)
 			if e.Runtime > 0 {
 				it.RuntimeMinutes, it.RuntimeEstimated = e.Runtime, false
 			}

@@ -112,6 +112,13 @@
               </span>
             </div>
           </div>
+        {:else if it && session.open && pos !== undefined && pos > 0}
+          <div class="progress">
+            <div class="meta">
+              <span>{clockTime(pos)} watched</span>
+              <span>No one lists how long this is yet</span>
+            </div>
+          </div>
         {/if}
 
         <div class="acts">

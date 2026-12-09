@@ -20,3 +20,17 @@ func TestHintKeyGrows(t *testing.T) {
 		t.Fatal("different hints share a key")
 	}
 }
+
+func TestEpisodeName(t *testing.T) {
+	for in, want := range map[string]string{
+		"S1:E1 Like a House on Fire": "Like a House on Fire",
+		"S02E10 - The End":           "The End",
+		"Like a House on Fire":       "Like a House on Fire",
+		"S1:E1":                      "S1:E1",
+		"Season of the Witch":        "Season of the Witch",
+	} {
+		if got := EpisodeName(in); got != want {
+			t.Errorf("%q: got %q, want %q", in, got, want)
+		}
+	}
+}

@@ -5,6 +5,7 @@ package model
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -199,4 +200,15 @@ type Delivery struct {
 	Error     string
 	Attempts  int
 	UpdatedAt time.Time
+}
+
+var reEpisodeTitleRef = regexp.MustCompile(`(?i)^\s*S\d+\s*[:.\-]?\s*E\d+\s*[:.\-–·|]?\s*`)
+
+// EpisodeName drops the season and episode some listings put before an
+// episode's name ("S1:E1 Like a House on Fire"): they are shown apart.
+func EpisodeName(name string) string {
+	if out := reEpisodeTitleRef.ReplaceAllString(name, ""); out != "" {
+		return out
+	}
+	return name
 }

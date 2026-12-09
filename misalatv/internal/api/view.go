@@ -135,7 +135,7 @@ func (a *API) view(ctx context.Context, s *model.Session, devs map[int64]store.D
 			return v, err
 		}
 		iv := Item{ID: it.ID, Kind: string(it.Kind), Title: it.Title, Year: it.Year, Season: it.Season,
-			Episode: it.Episode, EpisodeTitle: it.EpisodeTitle, Poster: it.Poster, RuntimeMin: it.RuntimeMinutes,
+			Episode: it.Episode, EpisodeTitle: model.EpisodeName(it.EpisodeTitle), Poster: it.Poster, RuntimeMin: it.RuntimeMinutes,
 			RuntimeEst: it.RuntimeEstimated, Guessed: it.Guessed, IDs: IDs{TMDB: it.TMDB, TVDB: it.TVDB, IMDb: it.IMDb},
 			Links: LinksOf(it.Identity), Deliveries: map[string]Delivery{}}
 		for _, dl := range dels {
