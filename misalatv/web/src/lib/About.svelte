@@ -32,9 +32,11 @@
     <h2>Credits</h2>
     <ul>
       <li>Posters TMDB does not have yet come from IMDb's public pages.</li>
+      <li>Episode lengths TMDB does not have yet come from <a href="https://thetvdb.com/subscribe" target="_blank" rel="noopener noreferrer">TheTVDB</a>
+        (metadata provided by TheTVDB; please consider adding missing information or subscribing), then from Trakt.</li>
       <li>Service logos are from <a href="https://simpleicons.org/" target="_blank" rel="noopener noreferrer">Simple Icons</a> (CC0);
         Disney+'s wordmark from <a href="https://commons.wikimedia.org/wiki/File:Disney%2B_logo.svg" target="_blank" rel="noopener noreferrer">Wikimedia Commons</a>.
-        Netflix, HBO Max, Disney+, Plex, YouTube, Tubi, Trakt, Simkl, Discord, IMDb and TMDB are trademarks of their owners;
+        Netflix, HBO Max, Disney+, Plex, YouTube, Tubi, Trakt, Simkl, Discord, IMDb, TheTVDB and TMDB are trademarks of their owners;
         MiSalaTV is not affiliated with them.</li>
       <li>Fonts: Inter and Space Grotesk (SIL Open Font License).</li>
     </ul>

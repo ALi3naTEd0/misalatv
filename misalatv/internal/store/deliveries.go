@@ -296,7 +296,7 @@ func (s *Store) SetRuntime(ctx context.Context, itemID int64, minutes int) error
 // EpisodesWithoutRuntime lists identified episodes of sessions started
 // after since whose length is unknown or only the show's usual one.
 func (s *Store) EpisodesWithoutRuntime(ctx context.Context, since time.Time) ([]model.Item, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT i.id, i.tmdb, i.season, i.episode FROM items i
+	rows, err := s.db.QueryContext(ctx, `SELECT i.id, i.tmdb, COALESCE(i.tvdb, 0), i.season, i.episode FROM items i
 		JOIN sessions s ON s.id = i.session_id
 		WHERE i.replaced_at IS NULL AND i.kind = 'episode' AND i.tmdb > 0 AND i.season > 0 AND i.episode > 0
 		AND (i.runtime_min IS NULL OR i.runtime_min = 0 OR i.runtime_estimated = 1) AND s.started_at > ?
@@ -308,7 +308,7 @@ func (s *Store) EpisodesWithoutRuntime(ctx context.Context, since time.Time) ([]
 	var out []model.Item
 	for rows.Next() {
 		it := model.Item{Identity: model.Identity{Kind: model.KindEpisode}}
-		if err := rows.Scan(&it.ID, &it.TMDB, &it.Season, &it.Episode); err != nil {
+		if err := rows.Scan(&it.ID, &it.TMDB, &it.TVDB, &it.Season, &it.Episode); err != nil {
 			return nil, fmt.Errorf("store: %w", err)
 		}
 		out = append(out, it)
