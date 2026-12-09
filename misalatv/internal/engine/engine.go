@@ -139,6 +139,7 @@ type Tracker struct {
 	OnEvent func(Event)
 
 	startPos map[int64]time.Duration // session -> first real position seen in it
+	playPos  map[int64]time.Duration // session -> last real position read while playing
 
 	lastMu   sync.Mutex
 	lastObs  model.Observation
@@ -310,10 +311,25 @@ func (t *Tracker) observe(ctx context.Context, o model.Observation) (*model.Sess
 			t.startPos[sess.ID] = *o.Position // where this session picked the title up
 		}
 	}
-	if playing && o.Position != nil && !o.PositionUnsure && sess.LivePosition != nil && t.Next != nil {
-		if next := t.autoplay(ctx, sess, *sess.LivePosition, *o.Position, now); next != nil {
-			sess = next
+	// The last position while playing, not the last one read: between two
+	// episodes Disney+ shows a pause or loading screen that already gives
+	// the next one's start, and the jump back must still be seen.
+	if playing && o.Position != nil && !o.PositionUnsure && t.Next != nil {
+		prev, ok := t.playPos[sess.ID]
+		if !ok && sess.LivePosition != nil {
+			prev, ok = *sess.LivePosition, true
 		}
+		if ok {
+			if next := t.autoplay(ctx, sess, prev, *o.Position, now); next != nil {
+				sess = next
+			}
+		}
+	}
+	if playing && o.Position != nil && !o.PositionUnsure {
+		if t.playPos == nil {
+			t.playPos = map[int64]time.Duration{}
+		}
+		t.playPos[sess.ID] = *o.Position
 	}
 	if o.Position != nil {
 		set := t.st.SetPosition

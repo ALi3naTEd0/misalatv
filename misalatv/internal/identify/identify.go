@@ -224,6 +224,14 @@ func (id *Identifier) FillRuntime(ctx context.Context, it model.Item) (int, stri
 	return id.otherRuntimeFrom(ctx, it)
 }
 
+// listedElsewhere: another source (TheTVDB) has a length for this episode,
+// so it exists though TMDB does not list it yet.
+func (id *Identifier) listedElsewhere(ctx context.Context, cur model.Item, season, episode int) bool {
+	probe := cur
+	probe.Season, probe.Episode = season, episode
+	return id.otherRuntime(ctx, probe) > 0
+}
+
 // Next returns the episode after cur: the next number in its season, or the
 // first episode of the next season with episodes.
 func (id *Identifier) Next(ctx context.Context, cur model.Item) (model.Item, error) {
@@ -240,6 +248,9 @@ func (id *Identifier) Next(ctx context.Context, cur model.Item) (model.Item, err
 		if x.Number == s {
 			count = x.Episodes
 		}
+	}
+	if count >= 0 && e > count && id.listedElsewhere(ctx, cur, s, e) {
+		count = e // TMDB lists fewer episodes than there are (a new show): TheTVDB knows this one
 	}
 	if count >= 0 && e > count {
 		s, e = -1, 1

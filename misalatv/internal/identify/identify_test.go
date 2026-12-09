@@ -146,6 +146,19 @@ func TestNext(t *testing.T) {
 	if _, err := id.Next(ctx, ep(3, 8)); !errors.Is(err, ErrNotFound) {
 		t.Errorf("after the last episode: %v", err)
 	}
+	// TMDB lists fewer episodes than a new show has: TheTVDB knows S3E9.
+	id.EpisodeRuntimes = []RuntimeSource{{Name: "TheTVDB", Get: func(_ context.Context, it model.Item) (int, error) {
+		if it.Season == 3 && it.Episode == 9 {
+			return 33, nil
+		}
+		return 0, nil
+	}}}
+	if n, err := id.Next(ctx, ep(3, 8)); err != nil || n.Season != 3 || n.Episode != 9 || n.RuntimeMinutes != 33 {
+		t.Errorf("after the last TMDB lists: %+v %v", n, err)
+	}
+	if _, err := id.Next(ctx, ep(3, 9)); !errors.Is(err, ErrNotFound) {
+		t.Errorf("after the last anyone lists: %v", err)
+	}
 }
 
 func session(app, title string, s, e int) *model.Session {

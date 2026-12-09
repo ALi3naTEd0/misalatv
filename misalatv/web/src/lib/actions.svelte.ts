@@ -36,6 +36,17 @@ export async function setHidden(s: Session, hidden: boolean) {
   }
 }
 
+/** The app is already on the next episode, which MiSalaTV missed. */
+export async function nextEpisode(s: Session) {
+  try {
+    const ns = await api.nextEpisode(s.id)
+    replaceSession(ns)
+    toast(`Now: ${titleOf(ns)}`)
+  } catch (e) {
+    toast(`Could not move on: ${(e as Error).message}`)
+  }
+}
+
 /** You watched it to the end, though MiSalaTV saw less: it goes out as finished. */
 export async function markFinished(s: Session) {
   try {

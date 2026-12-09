@@ -317,6 +317,7 @@ export const api = {
   season: (tmdb: number, n: number) => get<Episode[]>(`/api/v1/shows/${tmdb}/seasons/${n}`),
   identify: (id: number, req: IdentifyRequest) => call<Session>('POST', `/api/v1/sessions/${id}/identify`, req),
   autoIdentify: (id: number) => call<AutoResult>('POST', `/api/v1/sessions/${id}/auto`),
+  nextEpisode: (id: number) => call<Session>('POST', `/api/v1/sessions/${id}/next`, {}),
   markFinished: (id: number) => call<Session>('POST', `/api/v1/sessions/${id}/finished`, {}),
   setHidden: (id: number, hidden: boolean, notMine = false) => call<Session>('POST', `/api/v1/sessions/${id}/hidden`, { hidden, not_mine: notMine }),
   setPrice: (key: string, price: number, currency: string, period: string) =>

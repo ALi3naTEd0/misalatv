@@ -22,6 +22,19 @@ type Client struct {
 
 	mu        sync.Mutex
 	lastWrite time.Time
+	until     time.Time // the service asked to wait this long (a long Retry-After)
+}
+
+// maxWait is the longest Retry-After waited out in place; a longer one (a
+// daily limit) is respected by asking nothing until then, without holding
+// up the other destinations.
+const maxWait = time.Minute
+
+// RateLimited means the service asked not to be called again until Until.
+type RateLimited struct{ Until time.Time }
+
+func (e *RateLimited) Error() string {
+	return fmt.Sprintf("asked to wait until %s (rate limit)", e.Until.Local().Format("15:04"))
 }
 
 // Status is an HTTP answer that was not a success.
@@ -47,6 +60,12 @@ func (c *Client) sleep(ctx context.Context, d time.Duration) error {
 // Do sends a request with an optional JSON body and decodes a JSON answer
 // into out (when not nil). write marks requests that change your history.
 func (c *Client) Do(ctx context.Context, method, url string, headers map[string]string, body, out any, write bool) error {
+	c.mu.Lock()
+	until := c.until
+	c.mu.Unlock()
+	if time.Now().Before(until) {
+		return &RateLimited{Until: until}
+	}
 	if write {
 		c.mu.Lock()
 		iv := c.Interval
@@ -96,6 +115,13 @@ func (c *Client) Do(ctx context.Context, method, url string, headers map[string]
 			wait, _ := strconv.Atoi(resp.Header.Get("Retry-After"))
 			if wait <= 0 {
 				wait = 2
+			}
+			if d := time.Duration(wait) * time.Second; d > maxWait {
+				c.mu.Lock()
+				c.until = time.Now().Add(d)
+				until := c.until
+				c.mu.Unlock()
+				return &RateLimited{Until: until}
 			}
 			if err := c.sleep(ctx, time.Duration(wait)*time.Second); err != nil {
 				return err
