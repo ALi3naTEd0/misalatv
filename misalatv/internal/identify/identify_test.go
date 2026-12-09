@@ -156,6 +156,13 @@ func TestNext(t *testing.T) {
 	if n, err := id.Next(ctx, ep(3, 8)); err != nil || n.Season != 3 || n.Episode != 9 || n.RuntimeMinutes != 33 || n.EpisodeTitle != "Ninth" {
 		t.Errorf("after the last TMDB lists: %+v %v", n, err)
 	}
+	// Trakt lists a stand-in after it ("Episode 10", a default length): not an episode
+	id.EpisodeRuntimes = append(id.EpisodeRuntimes, RuntimeSource{Name: "Trakt", Get: func(_ context.Context, it model.Item) (EpisodeFacts, error) {
+		if it.Season == 3 && it.Episode == 10 {
+			return EpisodeFacts{Runtime: 42, Name: "Episode 10"}, nil
+		}
+		return EpisodeFacts{}, nil
+	}})
 	if _, err := id.Next(ctx, ep(3, 9)); !errors.Is(err, ErrNotFound) {
 		t.Errorf("after the last anyone lists: %v", err)
 	}
@@ -290,6 +297,19 @@ func TestAutoWordOrder(t *testing.T) {
 
 // Where a guessed episode ended (the app moved on by itself) says which
 // one it was, when only one episode's length fits.
+func TestStandIn(t *testing.T) {
+	for _, n := range []string{"", "Episode 8", "episode #12", "Episodio 3", "TBA", " TBD "} {
+		if !standIn(n) {
+			t.Errorf("%q is a stand-in", n)
+		}
+	}
+	for _, n := range []string{"Up in Flames", "Episode 8: The Return", "Caitlin Clark"} {
+		if standIn(n) {
+			t.Errorf("%q is a name", n)
+		}
+	}
+}
+
 func TestFit(t *testing.T) {
 	id := &Identifier{Catalog: catalog()} // S1: E1 62 min, E2 unknown, E10 70 min
 	ctx := context.Background()

@@ -249,12 +249,29 @@ func (id *Identifier) FillRuntime(ctx context.Context, it model.Item) (EpisodeFa
 	return id.otherFacts(ctx, it, it.RuntimeMinutes == 0 || it.RuntimeEstimated)
 }
 
-// listedElsewhere: another source (TheTVDB) has a length for this episode,
-// so it exists though TMDB does not list it yet.
+// listedElsewhere: another source (TheTVDB, Trakt) has this episode with a
+// length and a real name, so it exists though TMDB does not list it yet. A
+// stand-in ("Episode 8", "TBA") with a default length says nothing: Trakt
+// lists those ahead of time.
 func (id *Identifier) listedElsewhere(ctx context.Context, cur model.Item, season, episode int) bool {
 	probe := cur
 	probe.Season, probe.Episode = season, episode
-	return id.otherRuntime(ctx, probe) > 0
+	for _, src := range id.EpisodeRuntimes {
+		c, cancel := context.WithTimeout(ctx, 8*time.Second)
+		f, err := src.Get(c, probe)
+		cancel()
+		if err == nil && f.Runtime > 0 && !standIn(f.Name) {
+			return true
+		}
+	}
+	return false
+}
+
+var standInName = regexp.MustCompile(`(?i)^\s*(episode|episodio|épisode|folge|ep\.?)\s*#?\d+\s*$|^\s*(tba|tbd|untitled|sin título)\s*$`)
+
+// standIn is a placeholder name, or none.
+func standIn(name string) bool {
+	return strings.TrimSpace(name) == "" || standInName.MatchString(name)
 }
 
 // Next returns the episode after cur: the next number in its season, or the
@@ -323,11 +340,11 @@ func (id *Identifier) Fit(ctx context.Context, cur model.Item, ended time.Durati
 	for n := last + 1; n <= last+20 && n <= 60; n++ {
 		probe := cur
 		probe.Season, probe.Episode = cur.Season, n
-		m := id.otherRuntime(ctx, probe)
-		if m == 0 {
+		f, _ := id.otherFacts(ctx, probe, true)
+		if f.Runtime == 0 || standIn(f.Name) {
 			break
 		}
-		lengths[n] = m
+		lengths[n] = f.Runtime
 	}
 	fits := []int{}
 	for n, m := range lengths {
