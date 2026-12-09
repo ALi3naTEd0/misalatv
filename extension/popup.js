@@ -1,18 +1,26 @@
 const DEFAULT_SERVER = 'http://127.0.0.1:7791'
 const $ = id => document.getElementById(id)
 
+// say puts a colored word and plain text in el (no HTML: the server address is text)
+function say(el, cls, word, rest) {
+  const span = document.createElement('span')
+  span.className = cls
+  span.textContent = word
+  el.replaceChildren(span, rest)
+}
+
 async function show() {
   const { server = DEFAULT_SERVER, token, status, sent, sentAt } = await chrome.storage.local.get(['server', 'token', 'status', 'sent', 'sentAt'])
   $('server').value = server
   const state = $('state')
   if (!token || status === 'unlinked') {
-    state.innerHTML = '<span class="bad">Not linked.</span> Link this browser to your MiSalaTV to add what you watch here.'
+    say(state, 'bad', 'Not linked.', ' Link this browser to your MiSalaTV to add what you watch here.')
     $('link').textContent = 'Link to MiSalaTV'
   } else if (status === 'offline') {
-    state.innerHTML = '<span class="bad">MiSalaTV is not answering</span> at ' + server + '. Is it running?'
+    say(state, 'bad', 'MiSalaTV is not answering', ' at ' + server + '. Is it running?')
     $('link').textContent = 'Open MiSalaTV'
   } else {
-    state.innerHTML = '<span class="ok">Linked</span> to MiSalaTV.'
+    say(state, 'ok', 'Linked', ' to MiSalaTV.')
     $('link').textContent = 'Open MiSalaTV'
   }
   const now = $('now')
