@@ -199,7 +199,7 @@ jobs:
           merge-multiple: true
       - name: Build the packages
         run: |
-          go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.1
+          GOTOOLCHAIN=auto go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.1  # nfpm wants a newer Go than MiSalaTV
           ver="${GITHUB_REF_NAME#v}"
           case "$GITHUB_REF" in refs/tags/*) ;; *) ver="0.0.0-dryrun.${GITHUB_SHA::7}";; esac
           mkdir -p pkgs
