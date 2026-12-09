@@ -434,6 +434,7 @@
           {#if pvMany}<p class="tip">Profiles on this account: {prime.profiles?.join(', ')}.</p>{/if}
         {:else if prime.error}
           <p class="warn">{prime.error}</p>
+          {#if /signed|no longer works/i.test(prime.error)}<p class="tip">Amazon often signs sessions out when the TV's VPN changes country (US one moment, Canada the next): keep one country for Prime, and switch only with Prime closed.</p>{/if}
         {/if}
         <div class="row">
           {#if !prime.saved}

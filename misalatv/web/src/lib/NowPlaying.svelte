@@ -88,7 +88,7 @@
             {#if waitKind === 'netflix' || waitKind === 'lookup'}<div class="ibar"><span></span></div>{/if}
             <p>
               {#if waitKind === 'netflix'}Netflix does not say on the TV what plays: MiSalaTV reads it from your Netflix activity, which Netflix fills in a few minutes after you start (usually 2–6 min).
-              {:else if waitKind === 'primeout' && /signed/i.test(primeOut)}Amazon signed MiSalaTV out of Prime Video, so it cannot read what plays. <a href="#/setup">Connect Prime Video again</a> in Settings: this, and anything else from this week, gets identified then.
+              {:else if waitKind === 'primeout' && /signed/i.test(primeOut)}Amazon signed MiSalaTV out of Prime Video, so it cannot read what plays. <a href="#/setup">Connect Prime Video again</a> in Settings: this, and anything else from this week, gets identified then. Amazon often signs sessions out when the TV's VPN changes country (US one moment, Canada the next): keep one country for Prime, and switch only with Prime closed.
               {:else if waitKind === 'primeout'}{primeOut}.
               {:else if waitKind === 'prime'}Prime Video does not say on the TV what plays: MiSalaTV reads it from your Prime Video watch history, which Prime fills in a few minutes after you start. It reads one profile's history: if this never shows, check in Settings that it is the profile used on the TV.
               {:else if waitKind === 'lookup'}Looking up “{session.hint?.title}”{session.hint?.subtitle ? ` · ${session.hint.subtitle}` : ''}.
