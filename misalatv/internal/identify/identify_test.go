@@ -258,3 +258,19 @@ func TestAutoBareYearSubtitle(t *testing.T) {
 		t.Fatalf("auto %+v %v", it, err)
 	}
 }
+
+// CBC Gem names a film with two words swapped: the same words in another
+// order are its name when only one title is so; two words are too few.
+func TestAutoWordOrder(t *testing.T) {
+	cat := catalog()
+	cat.searches["Bien vont enfants les"] = []Title{cat.titles["movie:1234"]}
+	cat.searches["Curse The"] = []Title{cat.titles["movie:9"]}
+	id := &Identifier{Catalog: cat}
+	it, _, err := id.Auto(context.Background(), 1, session("ca.cbc.android.cbctv", "Bien vont enfants les", 0, 0))
+	if err != nil || it == nil || it.TMDB != 1234 {
+		t.Fatalf("auto %+v %v", it, err)
+	}
+	if it, _, _ := id.Auto(context.Background(), 1, session("ca.cbc.android.cbctv", "Curse The", 0, 0)); it != nil {
+		t.Errorf("two words: %+v", it)
+	}
+}

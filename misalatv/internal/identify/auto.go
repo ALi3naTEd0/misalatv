@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -521,12 +522,12 @@ func (id *Identifier) named(ctx context.Context, n string, k Kind) ([]*Title, er
 		}
 	}
 	ac, ok := id.Catalog.(AltTitleCatalog)
-	if len(hits) > 0 || !ok {
+	if len(hits) > 0 {
 		return hits, nil
 	}
 	checked := 0
 	for i, t := range found {
-		if t.Kind != k || checked == 3 {
+		if !ok || t.Kind != k || checked == 3 {
 			continue
 		}
 		checked++
@@ -539,7 +540,33 @@ func (id *Identifier) named(ctx context.Context, n string, k Kind) ([]*Title, er
 			hits = append(hits, &found[i])
 		}
 	}
+	if len(hits) > 0 {
+		return hits, nil
+	}
+	// The same words in another order ("Harder Better Faster Stronger" on
+	// CBC Gem is "Harder Better Stronger Faster" on TMDB): only for names of
+	// three words or more, and only when one title is so.
+	bag := wordBag(want)
+	if len(strings.Fields(want)) < 3 {
+		return nil, nil
+	}
+	for i, t := range found {
+		if t.Kind == k && (wordBag(store.NormalizeTitle(t.Title)) == bag || wordBag(store.NormalizeTitle(t.OriginalTitle)) == bag) {
+			hits = append(hits, &found[i])
+		}
+	}
+	if len(hits) != 1 {
+		return nil, nil
+	}
 	return hits, nil
+}
+
+// wordBag is a normalized name's words in order, to compare names whose
+// words are the same in another order.
+func wordBag(n string) string {
+	w := strings.Fields(n)
+	sort.Strings(w)
+	return strings.Join(w, " ")
 }
 
 // Unique is the only TMDB title of that kind called n (by any of its names;
