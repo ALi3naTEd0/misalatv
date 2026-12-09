@@ -2,10 +2,12 @@ package server
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"maps"
 	"math"
+	"net/http"
 	"slices"
 	"sync"
 	"time"
@@ -170,7 +172,7 @@ func (sc *scrobbler) update(ctx context.Context, now []play, at time.Time) {
 			}
 			watched, err := sk.Scrobble(ctx, c.action, c.p.item, progress)
 			if c.action == "start" {
-				sc.noteStart(c.device, c.p.key, sk.Name(), err == nil)
+				sc.noteStart(c.device, c.p.key, sk.Name(), err == nil || !passing(err))
 			}
 			switch {
 			case err != nil && sc.quiet.seen(sk.Name(), err):
@@ -190,6 +192,21 @@ func (sc *scrobbler) update(ctx context.Context, now []play, at time.Time) {
 			}
 		}
 	}
+}
+
+// passing says whether a failed send may work if tried again soon: a
+// network hiccup or the service's own trouble, not an answer like "this is
+// not on Trakt" (404) or a long rate limit.
+func passing(err error) bool {
+	var rl *sink.RateLimited
+	if errors.As(err, &rl) {
+		return false
+	}
+	var st *sink.Status
+	if errors.As(err, &st) {
+		return st.Code == http.StatusRequestTimeout || st.Code == http.StatusTooManyRequests || st.Code >= 500
+	}
+	return true
 }
 
 // noteStart remembers a destination whose start failed, to send it again,

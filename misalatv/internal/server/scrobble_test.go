@@ -98,6 +98,7 @@ type flakyLive struct {
 	fakeLive
 	name  string
 	fails int
+	err   error // nil: a network hiccup
 }
 
 func (f *flakyLive) Name() string { return f.name }
@@ -105,6 +106,9 @@ func (f *flakyLive) Scrobble(ctx context.Context, action string, it model.Item, 
 	if action == "start" && f.fails > 0 {
 		f.fails--
 		f.calls = append(f.calls, "fail "+action)
+		if f.err != nil {
+			return false, f.err
+		}
 		return false, fmt.Errorf("TLS handshake timeout")
 	}
 	return f.fakeLive.Scrobble(ctx, action, it, p)
@@ -128,6 +132,24 @@ func TestScrobblerRetriesAFailedStart(t *testing.T) {
 	}
 	if got := strings.Join(simkl.calls, "|"); got != "fail start|start A 19" {
 		t.Errorf("simkl: %s", got)
+	}
+}
+
+// A show the service does not have (404) is not asked again every few
+// seconds while it plays.
+func TestScrobblerDoesNotRetryNotFound(t *testing.T) {
+	ctx := context.Background()
+	trakt := &flakyLive{name: "trakt", fails: 5, err: &sink.Status{Code: 404, Body: `{"error":"item_not_found"}`}}
+	sc := &scrobbler{sinks: []sink.Live{trakt}, threshold: 80, log: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	t0 := time.Date(2026, 12, 2, 21, 0, 0, 0, time.UTC)
+	tv := func(progress float64) []play {
+		return []play{{device: "tv:box", session: 121, item: ep(1, "A"), state: model.StatePlaying, progress: progress}}
+	}
+	sc.update(ctx, tv(19), t0)
+	sc.update(ctx, tv(19.2), t0.Add(5*time.Second))
+	sc.update(ctx, tv(19.4), t0.Add(10*time.Second))
+	if got := strings.Join(trakt.calls, "|"); got != "fail start" {
+		t.Errorf("trakt: %s", got)
 	}
 }
 
