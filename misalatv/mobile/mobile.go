@@ -1,0 +1,120 @@
+// Package mobile runs MiSalaTV inside its Android TV app (gomobile bind):
+// the same engine, database and dashboard as on a computer, with the TV
+// itself as a device whose state the app reports (no ADB).
+package mobile
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"sync"
+	"time"
+	_ "time/tzdata" // Android keeps its zones where Go does not look
+
+	"github.com/ALi3naTEd0/misalatv/internal/config"
+	"github.com/ALi3naTEd0/misalatv/internal/server"
+	"github.com/ALi3naTEd0/misalatv/internal/source/androidtv"
+	"github.com/ALi3naTEd0/misalatv/internal/store"
+)
+
+// Listen is where the dashboard answers: the whole home network, so the
+// phone opens it (each new device is let in once, with a code).
+const Listen = "0.0.0.0:7791"
+
+var (
+	listen = Listen // tests use another port
+	mu     sync.Mutex
+	srv    *server.Server
+	st     *store.Store
+	cancel context.CancelFunc
+	done   chan struct{}
+)
+
+// Start runs MiSalaTV with its data in dataDir. zone is the TV's time zone
+// (persist.sys.timezone, like America/Mexico_City); version is the app's.
+func Start(dataDir, zone, version string) error {
+	mu.Lock()
+	defer mu.Unlock()
+	if srv != nil {
+		return nil
+	}
+	if zone != "" {
+		if loc, err := time.LoadLocation(zone); err == nil {
+			time.Local = loc
+		}
+	}
+	if err := os.MkdirAll(dataDir, 0o700); err != nil {
+		return err
+	}
+	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
+	cfgPath := filepath.Join(dataDir, "config.toml")
+	cfg, _, err := config.LoadOrDefault(cfgPath)
+	if err != nil {
+		return err
+	}
+	if !hasLocal(cfg) {
+		cfg.Devices = append(cfg.Devices, config.Device{Kind: "local", Name: "This TV"})
+		if err := cfg.Save(cfgPath); err != nil {
+			return err
+		}
+	}
+	ctx, stop := context.WithCancel(context.Background())
+	s, err := store.Open(ctx, filepath.Join(dataDir, "misalatv.db"))
+	if err != nil {
+		stop()
+		return err
+	}
+	sv := server.New(cfg, s, log)
+	sv.DataDir, sv.Version, sv.ConfigPath, sv.Listen = dataDir, version, cfgPath, listen
+	srv, st, cancel, done = sv, s, stop, make(chan struct{})
+	go func(d chan struct{}) {
+		defer close(d)
+		if err := sv.Run(ctx); err != nil && !errors.Is(err, context.Canceled) {
+			log.Error("MiSalaTV stopped", "err", err)
+		}
+	}(done)
+	return nil
+}
+
+func hasLocal(cfg *config.Config) bool {
+	for _, d := range cfg.Devices {
+		if d.Kind == "local" {
+			return true
+		}
+	}
+	return false
+}
+
+// Report hands over the TV's state, as JSON in the shape of
+// androidtv.Snapshot; ignored before Start or when it does not parse.
+func Report(snapshot string) {
+	mu.Lock()
+	sv := srv
+	mu.Unlock()
+	if sv == nil {
+		return
+	}
+	var snap androidtv.Snapshot
+	if json.Unmarshal([]byte(snapshot), &snap) == nil {
+		sv.ReportLocal(snap)
+	}
+}
+
+// Stop ends MiSalaTV and closes its database.
+func Stop() {
+	mu.Lock()
+	defer mu.Unlock()
+	if srv == nil {
+		return
+	}
+	cancel()
+	select {
+	case <-done:
+	case <-time.After(10 * time.Second):
+	}
+	st.Close()
+	srv, st = nil, nil
+}

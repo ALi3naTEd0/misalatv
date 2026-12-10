@@ -79,6 +79,7 @@ type Server struct {
 	browserHub browser.Hub  // the browser extension's reports, to each browser's source
 	browserMu  sync.Mutex   // the browsers' tokens
 	discord    *presence.Runner
+	local      *androidtv.Local // this TV, when MiSalaTV runs on it (kind "local")
 	// Restart makes Run return so the command starts again with the saved
 	// settings (the setup assistant); nil = changes wait for a restart.
 	Restart func()
@@ -124,6 +125,13 @@ func (s *Server) source(d config.Device, id int64) source.Source {
 	}
 	moved := func(host, hwid string) { s.deviceMoved(d.Kind, d.Name, host, hwid) }
 	switch d.Kind {
+	case "local":
+		// the TV MiSalaTV runs on, as its app reports it (no ADB)
+		l := androidtv.NewLocal(id)
+		s.mu.Lock()
+		s.local = l
+		s.mu.Unlock()
+		return l
 	case "browser":
 		return &browser.Source{Hub: &s.browserHub, DeviceID: id}
 	case "jellyfin":
@@ -1408,4 +1416,15 @@ func (s *Server) serveHTTP(ctx context.Context, wg *sync.WaitGroup, addr string)
 		hs.Shutdown(sc)
 	}()
 	return nil
+}
+
+// ReportLocal hands over the state of the TV MiSalaTV runs on, from its
+// app; dropped while no "local" device runs.
+func (s *Server) ReportLocal(snap androidtv.Snapshot) {
+	s.mu.Lock()
+	l := s.local
+	s.mu.Unlock()
+	if l != nil {
+		l.Report(snap)
+	}
 }

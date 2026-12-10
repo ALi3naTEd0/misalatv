@@ -18,7 +18,7 @@ import (
 
 // Device is one TV or box to listen to.
 type Device struct {
-	Kind    string `toml:"kind"`     // androidtv, browser (the extension; Host is its id), jellyfin (Host is its URL, ID its user) or kodi
+	Kind    string `toml:"kind"`     // androidtv, local (the TV MiSalaTV runs on, from its app), browser (the extension; Host is its id), jellyfin (Host is its URL, ID its user) or kodi
 	Name    string `toml:"name"`     // shown in the dashboard; also the device's identity in the database
 	Host    string `toml:"host"`     // IP or name; androidtv may add :port
 	KeyFile string `toml:"key_file"` // pairing key (adb private key)

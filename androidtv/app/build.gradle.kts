@@ -17,8 +17,15 @@ android {
         versionCode = 1
         versionName = "0.0.1-probe"
     }
+    packaging {
+        jniLibs.useLegacyPackaging = true // the engine's .so unpacked, as Go expects
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+}
+
+dependencies {
+    implementation(files("libs/misalatv.aar"))
 }

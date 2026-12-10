@@ -9,6 +9,8 @@ import android.os.Handler
 import android.os.Looper
 import android.service.notification.NotificationListenerService
 import android.util.Log
+import java.util.TimeZone
+import tv.misala.engine.mobile.Mobile
 
 /**
  * Runs while notification access is on: Android keeps it alive. Logs a
@@ -22,17 +24,23 @@ class SessionListener : NotificationListenerService() {
 
     private val tick = object : Runnable {
         override fun run() {
-            report(force = true)
+            report()
             main.postDelayed(this, 5_000)
         }
     }
 
     private val changed = MediaSessionManager.OnActiveSessionsChangedListener { list ->
         watch(list ?: emptyList())
-        report(force = false)
+        report()
     }
 
     override fun onListenerConnected() {
+        // MiSalaTV itself: database and dashboard (:7791) inside this app
+        try {
+            Mobile.start(filesDir.resolve("misalatv").path, TimeZone.getDefault().id, BuildConfig_VERSION)
+        } catch (e: Exception) {
+            Log.e(TAG, "MiSalaTV did not start", e)
+        }
         val msm = getSystemService(MediaSessionManager::class.java)
         msm.addOnActiveSessionsChangedListener(changed, ComponentName(this, SessionListener::class.java), main)
         watch(Snapshots.controllers(this))
@@ -51,20 +59,21 @@ class SessionListener : NotificationListenerService() {
         watched.clear()
         for (c in list) {
             val cb = object : MediaController.Callback() {
-                override fun onPlaybackStateChanged(state: PlaybackState?) = report(force = false)
-                override fun onMetadataChanged(metadata: MediaMetadata?) = report(force = false)
+                override fun onPlaybackStateChanged(state: PlaybackState?) = report()
+                override fun onMetadataChanged(metadata: MediaMetadata?) = report()
             }
             c.registerCallback(cb, main)
             watched[c] = cb
         }
     }
 
-    private fun report(force: Boolean) {
+    private fun report() {
         val snap = Snapshots.take(this)
         val s = snap.toString()
         // the uptime moves every time: compare without it
         val key = snap.apply { remove("uptime_ms") }.toString()
-        if (force || key != last) {
+        Mobile.report(s)
+        if (key != last) {
             Log.i(TAG, s)
         }
         last = key
@@ -72,5 +81,6 @@ class SessionListener : NotificationListenerService() {
 
     companion object {
         const val TAG = "MiSalaTV"
+        const val BuildConfig_VERSION = "0.0.1-probe"
     }
 }

@@ -14,3 +14,4 @@ androidtv/.gradle/
 androidtv/build/
 androidtv/app/build/
 androidtv/local.properties
+androidtv/app/libs/

@@ -1,0 +1,34 @@
+# MiSalaTV for Android TV and Google TV
+
+The app for the TV itself: it reads what plays on the box from Android's
+media sessions (with notification access, which reads no notifications)
+and runs MiSalaTV's engine inside it, with its database and the dashboard
+on port 7791 for the home network. No computer and no ADB needed.
+
+Work in progress: no screen of its own yet beyond a status line, and the
+first phone has no way to be let in from the TV.
+
+## Build
+
+Needs the Android SDK (platform 35), the NDK and Go with gomobile:
+
+```bash
+go install golang.org/x/mobile/cmd/gomobile@latest golang.org/x/mobile/cmd/gobind@latest
+export ANDROID_HOME=~/Android/sdk ANDROID_NDK_HOME=~/Android/ndk/r30
+cd misalatv && gomobile bind -target=android/arm,android/arm64 -androidapi 24 \
+  -javapkg tv.misala.engine -o ../androidtv/app/libs/misalatv.aar ./mobile
+cd ../androidtv && gradle assembleDebug   # Gradle 9.9+
+```
+
+A release build adds the TMDB key the same way the other releases do
+(`-ldflags "-X github.com/ALi3naTEd0/misalatv/internal/identify.DefaultKey=…"`);
+without it sessions are recorded but not identified.
+
+## Try it on a box
+
+```bash
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb shell cmd notification allow_listener tv.misala.androidtv/tv.misala.app.SessionListener
+```
+
+(or on the TV: Settings → Apps → Special app access → Notification access → MiSalaTV.)
