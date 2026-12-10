@@ -1,4 +1,4 @@
-// MiSalaTV's app for Android TV and Google TV. For now it reads the media
+// MiSalaTV's app for Android TV and Google TV (the phone apps will be separate). For now it reads the media
 // sessions of the apps on the box (with notification access) and logs a
 // snapshot in the shape of androidtv.Snapshot (misalatv/internal/source/
 // androidtv/native.go), to compare with what ADB reads. The Go engine comes
@@ -11,7 +11,7 @@ android {
     namespace = "tv.misala.app"
     compileSdk = 35
     defaultConfig {
-        applicationId = "tv.misala.app"
+        applicationId = "tv.misala.androidtv"
         minSdk = 24
         targetSdk = 35
         versionCode = 1

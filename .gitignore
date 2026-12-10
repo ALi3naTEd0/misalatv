@@ -10,7 +10,7 @@ skill/local.md
 
 # extension builds (node extension/build.mjs)
 extension/dist/
-android/.gradle/
-android/build/
-android/app/build/
-android/local.properties
+androidtv/.gradle/
+androidtv/build/
+androidtv/app/build/
+androidtv/local.properties
