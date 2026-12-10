@@ -46,6 +46,12 @@ and then:
   YouTube, Prime Video, HBO Max, Disney+, Plex, Tubi…), never music, calls
   or anything else. Nothing is sent while nothing plays; away from home it
   waits on the phone and goes over when it is back.
+  Most apps name what plays (HBO Max: show and episode). Prime Video's
+  app names nothing and Netflix's often only "Episode 1", so those two are
+  identified from your account's viewing activity once connected: Prime
+  lists a title a few minutes in, so the session shows up named a couple
+  of minutes after it starts. While nothing plays the phone shows as
+  **Linked** on the dashboard, not Off.
 - **Connect Netflix / Prime Video**: you sign in on the service's own page
   in the app; once you are in (and picked a profile) the session goes to
   MiSalaTV, which reads your viewing activity with it, as Connect Netflix
