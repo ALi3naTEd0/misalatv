@@ -121,9 +121,12 @@ export async function relayDashboard(req: Request, env: Env, url: URL): Promise<
   for (const h of ['X-Relay-Role', 'X-Relay-Browser', 'X-Relay-Authorization', 'X-Relay-Pass']) headers.delete(h)
   headers.set('X-Relay-Path', m[2])
   // the pass MiSalaTV checks (the public files go without: they say nothing about you)
-  const pass = user ? await makePass(env, m[1], user, req.method, m[2] + url.search) : undefined
+  // the body is read here so the pass can carry its hash (the relay caps it at 8 MB too)
+  const body = req.method === 'GET' || req.method === 'HEAD' ? new Uint8Array() : new Uint8Array(await req.arrayBuffer())
+  if (body.length > 8 << 20) return new Response('too large', { status: 413 })
+  const pass = user ? await makePass(env, m[1], user, req.method, m[2] + url.search, body) : undefined
   if (pass) headers.set('X-Relay-Pass', pass)
-  return env.RELAY.get(env.RELAY.idFromName(m[1])).fetch(new Request(req.url, { method: req.method, headers, body: req.body }))
+  return env.RELAY.get(env.RELAY.idFromName(m[1])).fetch(new Request(req.url, { method: req.method, headers, body: body.length ? body : undefined }))
 }
 
 /** The browser extension of a computer away from home reaching your

@@ -3,7 +3,9 @@ package cloud
 import (
 	"context"
 	"crypto/ed25519"
+	"crypto/sha256"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -106,8 +108,12 @@ func TestRelayBrowserOnlyItsCalls(t *testing.T) {
 	}
 }
 
-func signPass(priv ed25519.PrivateKey, c, m, p string, exp time.Time) string {
-	raw, _ := json.Marshal(map[string]any{"c": c, "u": "u1", "m": m, "p": p, "exp": exp.UnixMilli()})
+var nonces int
+
+func signPass(priv ed25519.PrivateKey, c, m, p string, exp time.Time, body ...string) string {
+	nonces++
+	sum := sha256.Sum256([]byte(strings.Join(body, "")))
+	raw, _ := json.Marshal(map[string]any{"c": c, "u": "u1", "m": m, "p": p, "b": b64.EncodeToString(sum[:]), "n": fmt.Sprintf("nonce-%012d", nonces), "exp": exp.UnixMilli()})
 	payload := b64.EncodeToString(raw)
 	return payload + "." + b64.EncodeToString(ed25519.Sign(priv, []byte(payload)))
 }
@@ -127,26 +133,37 @@ func TestRelayNeedsThePass(t *testing.T) {
 	ctx := context.Background()
 	soon := time.Now().Add(time.Minute)
 	for _, c := range []struct {
-		name, method, path, pass string
-		ok                       bool
+		name, method, path, pass, body string
+		ok                             bool
 	}{
-		{"valid", "GET", "/api/v1/now?x=1", signPass(priv, "c1", "GET", "/api/v1/now?x=1", soon), true},
-		{"none", "GET", "/api/v1/now", "", false},
-		{"other key", "GET", "/api/v1/now", signPass(other, "c1", "GET", "/api/v1/now", soon), false},
-		{"other MiSalaTV", "GET", "/api/v1/now", signPass(priv, "c2", "GET", "/api/v1/now", soon), false},
-		{"other path", "GET", "/api/v1/remote", signPass(priv, "c1", "GET", "/api/v1/now", soon), false},
-		{"other method", "DELETE", "/api/v1/now", signPass(priv, "c1", "GET", "/api/v1/now", soon), false},
-		{"expired", "GET", "/api/v1/now", signPass(priv, "c1", "GET", "/api/v1/now", time.Now().Add(-5*time.Minute)), false},
-		{"public file", "GET", "/manifest.json", "", true},
+		{"valid", "GET", "/api/v1/now?x=1", signPass(priv, "c1", "GET", "/api/v1/now?x=1", soon), "", true},
+		{"valid body", "POST", "/api/v1/x", signPass(priv, "c1", "POST", "/api/v1/x", soon, `{"a":1}`), `{"a":1}`, true},
+		{"body changed", "POST", "/api/v1/x", signPass(priv, "c1", "POST", "/api/v1/x", soon, `{"a":1}`), `{"a":2}`, false},
+		{"none", "GET", "/api/v1/now", "", "", false},
+		{"other key", "GET", "/api/v1/now", signPass(other, "c1", "GET", "/api/v1/now", soon), "", false},
+		{"other MiSalaTV", "GET", "/api/v1/now", signPass(priv, "c2", "GET", "/api/v1/now", soon), "", false},
+		{"other path", "GET", "/api/v1/remote", signPass(priv, "c1", "GET", "/api/v1/now", soon), "", false},
+		{"other method", "DELETE", "/api/v1/now", signPass(priv, "c1", "GET", "/api/v1/now", soon), "", false},
+		{"expired", "GET", "/api/v1/now", signPass(priv, "c1", "GET", "/api/v1/now", time.Now().Add(-5*time.Minute)), "", false},
+		{"public file", "GET", "/manifest.json", "", "", true},
 	} {
 		served = 0
-		in := relayed{ID: "1", Method: c.method, Path: c.path, Headers: map[string]string{}}
+		in := relayed{ID: "1", Method: c.method, Path: c.path, Headers: map[string]string{}, Body: b64.EncodeToString([]byte(c.body))}
 		if c.pass != "" {
 			in.Headers["x-misalatv-pass"] = c.pass
 		}
 		out := serveRelayed(ctx, h, in, pub, "c1")
 		if c.ok != (served == 1) || c.ok == (out.Status == http.StatusUnauthorized) {
 			t.Fatalf("%s: status %d, served %d", c.name, out.Status, served)
+		}
+	}
+	// a pass works once: the relay cannot play it again
+	p := signPass(priv, "c1", "DELETE", "/api/v1/x", soon)
+	for i, want := range []bool{true, false} {
+		served = 0
+		serveRelayed(ctx, h, relayed{ID: "2", Method: "DELETE", Path: "/api/v1/x", Headers: map[string]string{"x-misalatv-pass": p}}, pub, "c1")
+		if (served == 1) != want {
+			t.Fatalf("use %d of the same pass: served %d", i+1, served)
 		}
 	}
 }

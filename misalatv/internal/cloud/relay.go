@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/ed25519"
+	"crypto/sha256"
 	"encoding/json"
 	"net/http"
 	"net/url"
@@ -197,10 +198,40 @@ var publicFiles = map[string]bool{"/manifest.json": true, "/favicon.svg": true, 
 // passSkew is how far misala.tv's clock may be from this computer's.
 const passSkew = 2 * time.Minute
 
+// usedPasses remembers the nonces of the passes already taken, until they
+// expire, so a pass works once.
+type usedPasses struct {
+	mu   sync.Mutex
+	seen map[string]time.Time
+}
+
+// take records nonce n until its pass expires; false if it was taken before.
+func (u *usedPasses) take(n string, until time.Time) bool {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	now := time.Now()
+	if u.seen == nil {
+		u.seen = map[string]time.Time{}
+	}
+	for k, t := range u.seen {
+		if now.After(t) {
+			delete(u.seen, k)
+		}
+	}
+	if _, ok := u.seen[n]; ok {
+		return false
+	}
+	u.seen[n] = until
+	return true
+}
+
+var passesTaken usedPasses
+
 // validPass says a relayed request carries a pass misala.tv signed after
-// checking your account: for this MiSalaTV, this method and path, and
-// still fresh. The relay in between cannot make one up.
-func validPass(pass string, key ed25519.PublicKey, connector, method, path string) bool {
+// checking your account: for this MiSalaTV, this method, path and body,
+// still fresh and not used before. The relay in between cannot make one
+// up, change the body or play one again.
+func validPass(pass string, key ed25519.PublicKey, connector, method, path string, body []byte) bool {
 	payload, sig, ok := strings.Cut(pass, ".")
 	if !ok {
 		return false
@@ -217,6 +248,8 @@ func validPass(pass string, key ed25519.PublicKey, connector, method, path strin
 		C   string `json:"c"`
 		M   string `json:"m"`
 		P   string `json:"p"`
+		B   string `json:"b"`
+		N   string `json:"n"`
 		Exp int64  `json:"exp"`
 	}
 	if json.Unmarshal(raw, &p) != nil {
@@ -224,7 +257,12 @@ func validPass(pass string, key ed25519.PublicKey, connector, method, path strin
 	}
 	exp := time.UnixMilli(p.Exp)
 	now := time.Now()
-	return p.C == connector && connector != "" && p.M == method && p.P == path && now.Before(exp.Add(passSkew)) && exp.Before(now.Add(5*time.Minute))
+	sum := sha256.Sum256(body)
+	if p.C != connector || connector == "" || p.M != method || p.P != path || p.B != b64.EncodeToString(sum[:]) || len(p.N) < 16 ||
+		!now.Before(exp.Add(passSkew)) || !exp.Before(now.Add(5*time.Minute)) {
+		return false
+	}
+	return passesTaken.take(p.N, exp.Add(passSkew))
 }
 
 // serveRelayed answers one request with the dashboard's own handler. With
@@ -240,7 +278,7 @@ func serveRelayed(ctx context.Context, h http.Handler, in relayed, passKey ed255
 	pass := in.Headers["x-misalatv-pass"]
 	delete(in.Headers, "x-misalatv-pass")
 	if passKey != nil && in.Headers["x-misalatv-relay"] != "browser" && !(in.Method == http.MethodGet && publicFiles[in.Path]) &&
-		!validPass(pass, passKey, connector, in.Method, in.Path) {
+		!validPass(pass, passKey, connector, in.Method, in.Path, body) {
 		out.Status = http.StatusUnauthorized
 		out.Headers["content-type"] = "text/plain; charset=utf-8"
 		out.Body = b64.EncodeToString([]byte("misala.tv did not vouch for this request: open it again from your account"))
