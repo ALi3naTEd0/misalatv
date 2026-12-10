@@ -30,7 +30,8 @@ class SignIn : Activity() {
     private lateinit var web: WebView
     private lateinit var note: TextView
     private var sending = false
-    private var tryAgainAt = 0L // after MiSalaTV could not open a profile yet
+    private var tryAgainAt = 0L
+    private var verifyOnLoad = false // Done in pick mode: check the history page's profile // after MiSalaTV could not open a profile yet
     private val poll = object : Runnable {
         override fun run() {
             check(web.url.orEmpty(), false)
@@ -57,14 +58,30 @@ class SignIn : Activity() {
             settings.javaScriptEnabled = true // the sign-in pages need it
             settings.domStorageEnabled = true
             webViewClient = object : WebViewClient() {
-                override fun onPageFinished(view: WebView, url: String) = check(url, false)
+                override fun onPageFinished(view: WebView, url: String) {
+                    if (verifyOnLoad && url.contains("watch-history")) {
+                        verifyOnLoad = false
+                        verify()
+                    } else check(url, false)
+                }
             }
         }
         // if it does not notice by itself (the page changed in a way it did not see)
         val done = android.widget.Button(this).apply {
             text = if (pick != null) "Done: I picked $pick" else "I'm signed in: connect"
             isAllCaps = false
-            setOnClickListener { check(web.url.orEmpty(), true) }
+            setOnClickListener {
+                when {
+                    pick == null -> check(web.url.orEmpty(), true)
+                    web.url.orEmpty().contains("watch-history") -> verify()
+                    else -> {
+                        // the history page names the profile it shows
+                        note.text = "Checking which profile Prime has on…"
+                        verifyOnLoad = true
+                        web.loadUrl("$site/settings/watch-history")
+                    }
+                }
+            }
         }
         setContentView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -124,6 +141,25 @@ class SignIn : Activity() {
                     tryAgainAt = System.currentTimeMillis() + 30_000
                     sending = false
                 }
+            }
+        }
+    }
+
+    /**
+     * Pick mode: Prime's own page says which profile is on (its navigation
+     * data has activeProfile). Hand the session over only with the one you
+     * meant to pick, so MiSalaTV reads that profile's history.
+     */
+    private fun verify() {
+        val js = "(function(){var h=document.documentElement.innerHTML,i=h.indexOf('\"activeProfile\"');" +
+            "if(i<0)return '';var m=h.substr(i,3000).match(/\"name\":\"([^\"]+)\"/);return m?m[1]:''})()"
+        web.evaluateJavascript(js) { raw ->
+            val on = raw.orEmpty().trim('"')
+            when {
+                on.equals(pick, ignoreCase = true) -> check(web.url.orEmpty(), true)
+                on.isNotEmpty() -> note.text = "Prime still has $on on. Open the profile menu (top right), pick $pick, " +
+                    "wait for the page to load again, then tap Done."
+                else -> note.text = "Prime did not show which profile is on yet: wait for the page to load, then tap Done again."
             }
         }
     }

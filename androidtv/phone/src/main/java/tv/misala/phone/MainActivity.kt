@@ -218,8 +218,17 @@ class MainActivity : Activity() {
     private fun askProfile(p: JSONObject?) {
         primeAsk.removeAllViews()
         val who = p?.optString("profile").orEmpty()
-        if (p?.optBoolean("connected") != true || p.optBoolean("confirmed") || who.isEmpty()) return
+        if (p?.optBoolean("connected") != true || who.isEmpty()) return
         val others = p.optJSONArray("profiles")?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty() - who
+        if (p.optBoolean("confirmed")) {
+            // confirmed: a quiet way to read another profile instead
+            for (other in others) {
+                primeAsk.addView(button("Read $other's profile instead", ghost = true, small = true) {
+                    startActivityForResult(Intent(this, SignIn::class.java).putExtra(SignIn.EXTRA, "prime").putExtra(SignIn.PICK, other), 2)
+                })
+            }
+            return
+        }
         primeAsk.addView(text(14f, GREY).apply {
             text = "Prime keeps a history per profile, and MiSalaTV reads $who's. Is that the one you watch as?"
         })
