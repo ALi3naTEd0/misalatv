@@ -6,6 +6,7 @@ package config
 
 import (
 	"bufio"
+	_ "embed"
 	"errors"
 	"fmt"
 	"os"
@@ -337,11 +338,15 @@ func zoneCountry() string {
 	if zone == "" {
 		return ""
 	}
-	for _, tab := range []string{"/usr/share/zoneinfo/zone.tab", "/usr/share/zoneinfo/zone1970.tab"} {
-		b, err := os.ReadFile(tab)
-		if err != nil {
-			continue
+	tabs := [][]byte{}
+	for _, tab := range systemZoneTabs {
+		if b, err := os.ReadFile(tab); err == nil {
+			tabs = append(tabs, b)
 		}
+	}
+	// the copy inside the program: Android and Windows have no zone.tab
+	tabs = append(tabs, zoneTab)
+	for _, b := range tabs {
 		for _, line := range strings.Split(string(b), "\n") {
 			f := strings.Split(line, "\t")
 			if len(f) >= 3 && f[2] == zone && len(f[0]) == 2 {
@@ -351,6 +356,14 @@ func zoneCountry() string {
 	}
 	return ""
 }
+
+// systemZoneTabs are where Linux and macOS keep zone.tab.
+var systemZoneTabs = []string{"/usr/share/zoneinfo/zone.tab", "/usr/share/zoneinfo/zone1970.tab"}
+
+// zoneTab is tzdb's zone.tab (public domain): time zone → country.
+//
+//go:embed zone.tab
+var zoneTab []byte
 
 // Default is the settings of a first run, before the setup assistant:
 // nothing to listen to yet, the dashboard on this computer, Discord on.

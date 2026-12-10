@@ -102,3 +102,15 @@ func TestCountry(t *testing.T) {
 		t.Errorf("region wins: %q", c)
 	}
 }
+
+// Android and Windows have no zone.tab: the copy inside the program says
+// the country.
+func TestCountryFromEmbeddedZoneTab(t *testing.T) {
+	t.Setenv("TZ", "America/Merida")
+	old := systemZoneTabs
+	systemZoneTabs = nil // as on Android
+	defer func() { systemZoneTabs = old }()
+	if c := Default().Country(); c != "MX" {
+		t.Fatalf("country %q", c)
+	}
+}

@@ -33,6 +33,9 @@ var (
 	done   chan struct{}
 )
 
+// zoneOnce sets the TV's time zone once per process.
+var zoneOnce sync.Once
+
 // Start runs MiSalaTV with its data in dataDir. zone is the TV's time zone
 // (persist.sys.timezone, like America/Mexico_City); version is the app's.
 func Start(dataDir, zone, version string) error {
@@ -41,11 +44,14 @@ func Start(dataDir, zone, version string) error {
 	if srv != nil {
 		return nil
 	}
-	if zone != "" {
-		if loc, err := time.LoadLocation(zone); err == nil {
+	// once per process: what runs from an earlier start (a network scan)
+	// may still read the clock
+	zoneOnce.Do(func() {
+		if loc, err := time.LoadLocation(zone); zone != "" && err == nil {
 			time.Local = loc
+			os.Setenv("TZ", zone) // the country comes from it (config.Country)
 		}
-	}
+	})
 	if err := os.MkdirAll(dataDir, 0o700); err != nil {
 		return err
 	}

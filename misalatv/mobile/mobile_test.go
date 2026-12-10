@@ -2,6 +2,7 @@ package mobile
 
 import (
 	"encoding/json"
+	"github.com/ALi3naTEd0/misalatv/internal/config"
 	"net/http"
 	"strings"
 	"testing"
@@ -31,6 +32,9 @@ func TestStartReportStop(t *testing.T) {
 	defer Stop()
 	if time.Local.String() != "America/Mexico_City" {
 		t.Fatalf("zone %s", time.Local)
+	}
+	if c := config.Default().Country(); c != "MX" {
+		t.Fatalf("country %q from the TV's zone", c)
 	}
 	snap := `{"awake":true,"uptime_ms":70000,"sessions":[{"package":"com.tubitv","state":3,"position":5000,"speed":1,"updated":60000,"actions":895,"title":"Madre","subtitle":"Tubi"}]}`
 	deadline := time.Now().Add(15 * time.Second)
