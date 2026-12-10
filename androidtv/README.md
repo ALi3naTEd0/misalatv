@@ -1,4 +1,10 @@
-# MiSalaTV for Android TV and Google TV
+# MiSalaTV for Android TV, Google TV and phones
+
+Three Gradle modules: `app/` is the TV app, `phone/` the phone app, and
+`common/` what they share (reading media sessions, finding and linking to
+MiSalaTV on the home network, sending it what plays, reading its API).
+
+## The TV app
 
 The app for the TV itself: it reads what plays on the box from Android's
 media sessions (with notification access, which reads no notifications)
@@ -26,23 +32,53 @@ finds the service's ID for it in Wikidata, which knows the popular
 titles: Netflix, HBO Max, Tubi, Disney+, Prime Video, Apple TV), and
 "Open HBO Max" when it can only open the app.
 
-Releases: a `v*` tag builds `misalatv-androidtv_<version>.apk` in CI (the
-"Android TV app" job in .github/workflows/release.yml), with MiSalaTV's
-TMDB key inside and signed with MiSalaTV's key (the ANDROID_KEYSTORE*
-secrets), so each version installs over the last. A manual run of the
-workflow builds the same APK, kept 3 days, published nowhere. A local
-build has no TMDB key: set MISALATV_TMDB_KEY or link the TV to a PC.
+It also opens what your phone sends it ("Play on TV" in the phone app):
+the title comes with the answer to its next report, within 5 s.
+
+## The phone app
+
+Links to MiSalaTV the same way (at home, on its Wi-Fi, with a code you
+allow there; known by its install ID, so a new address keeps its device),
+and then:
+
+- **What plays on the phone** goes to your history as a device of its own,
+  with notification access: only the video apps MiSalaTV knows (Netflix,
+  YouTube, Prime Video, HBO Max, Disney+, Plex, Tubi…), never music, calls
+  or anything else. Nothing is sent while nothing plays; away from home it
+  waits on the phone and goes over when it is back.
+- **Connect Netflix / Prime Video**: you sign in on the service's own page
+  in the app; once you are in (and picked a profile) the session goes to
+  MiSalaTV, which reads your viewing activity with it, as Connect Netflix
+  does with a window on the computer. The phone keeps no copy afterwards.
+- **Play on TV**: Up next and For you, each with a button that opens the
+  title (or its app) on a TV with MiSalaTV's app.
+- **Notifications** every 15 minutes while it reaches MiSalaTV: a device
+  waiting to come in (with its code), a show back in Up next with a new
+  episode.
+
+The phone talks to MiSalaTV over the home network only for now (plain
+HTTP, as the TV app); away from home it keeps what plays for later.
+
+## Releases
+
+A `v*` tag builds `misalatv-androidtv_<version>.apk` and
+`misalatv-phone_<version>.apk` in CI (the "Android apps" job in
+.github/workflows/release.yml), the TV app with MiSalaTV's TMDB key
+inside, both signed with MiSalaTV's key (the ANDROID_KEYSTORE* secrets), so
+each version installs over the last. A manual run of the workflow builds
+the same APKs, kept 3 days, published nowhere. A local build of the TV app
+has no TMDB key: set MISALATV_TMDB_KEY or link the TV to a PC.
 
 ## Build
 
 Needs the Android SDK (platform 35), the NDK and Go with gomobile:
 
 ```bash
-go install golang.org/x/mobile/cmd/gomobile@latest golang.org/x/mobile/cmd/gobind@latest
+(cd misalatv && go install golang.org/x/mobile/cmd/gomobile golang.org/x/mobile/cmd/gobind)  # the version go.mod pins
 export ANDROID_HOME=~/Android/sdk ANDROID_NDK_HOME=~/Android/ndk/r30
 cd misalatv && gomobile bind -target=android/arm,android/arm64 -androidapi 24 \
   -javapkg tv.misala.engine -o ../androidtv/app/libs/misalatv.aar ./mobile
-cd ../androidtv && gradle assembleDebug   # Gradle 9.9+
+cd ../androidtv && gradle assembleDebug   # Gradle 9.9+; both apps
 ```
 
 A release build adds the TMDB key the same way the other releases do

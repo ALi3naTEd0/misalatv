@@ -13,4 +13,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "MiSalaTV-AndroidTV"
-include(":app")
+include(":app", ":common", ":phone")

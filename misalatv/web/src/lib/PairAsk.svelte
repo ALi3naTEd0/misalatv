@@ -34,6 +34,8 @@
   <div class="ask" role="alert">
     {#if p.kind === 'tv'}
       <span class="what"><b>{p.name}</b> ({p.ip}) wants to send what plays on it, with MiSalaTV's TV app. It shows the code</span>
+    {:else if p.kind === 'phone'}
+      <span class="what"><b>{p.name}</b> ({p.ip}) wants to link MiSalaTV's phone app: what plays on it, Netflix and Prime, sending titles to the TV. It shows the code</span>
     {:else if p.kind === 'browser'}
       <span class="what"><b>{p.name}</b> ({p.ip}) wants to add what it plays to MiSalaTV, with the extension. Its screen shows the code</span>
     {:else}

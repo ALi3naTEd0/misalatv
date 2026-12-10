@@ -11,9 +11,9 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Where the screen reads from: MiSalaTV on the computer this TV is linked
- * to (with the TV's token, which reads only what the screen shows), or the
- * MiSalaTV running inside this app.
+ * Where the screen reads from: MiSalaTV on the computer this device is
+ * linked to (with its token, which reads only what the screen shows), or
+ * the MiSalaTV running inside the TV app.
  */
 class Home(private val context: Context) {
     private val prefs = context.getSharedPreferences("emitter", Context.MODE_PRIVATE)
@@ -31,6 +31,26 @@ class Home(private val context: Context) {
         return try {
             if (c.responseCode != 200) throw RuntimeException("$path: ${c.responseCode}")
             c.inputStream.bufferedReader().readText()
+        } finally {
+            c.disconnect()
+        }
+    }
+
+    /** Sends JSON to the linked MiSalaTV; the answer, or an error with what it said. */
+    fun post(path: String, body: JSONObject): JSONObject {
+        val c = URL(base + path).openConnection() as HttpURLConnection
+        c.connectTimeout = 3000
+        c.readTimeout = 30_000
+        c.requestMethod = "POST"
+        c.doOutput = true
+        c.setRequestProperty("Content-Type", "application/json")
+        token?.takeIf { linked }?.let { c.setRequestProperty("Authorization", "Bearer $it") }
+        return try {
+            c.outputStream.use { it.write(body.toString().toByteArray()) }
+            val code = c.responseCode
+            val text = (if (code < 400) c.inputStream else c.errorStream)?.bufferedReader()?.readText() ?: ""
+            if (code != 200) throw RuntimeException(text.trim().ifEmpty { "MiSalaTV said $code" })
+            JSONObject(text)
         } finally {
             c.disconnect()
         }

@@ -13,5 +13,7 @@ extension/dist/
 androidtv/.gradle/
 androidtv/build/
 androidtv/app/build/
+androidtv/common/build/
+androidtv/phone/build/
 androidtv/local.properties
 androidtv/app/libs/

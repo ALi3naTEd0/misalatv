@@ -83,6 +83,8 @@ type Server struct {
 	local      *androidtv.Local            // this TV, when MiSalaTV runs on it (kind "local")
 	tvFeeds    map[string]*androidtv.Local // what each TV's MiSalaTV app reports, by device name (guarded by mu)
 	tvMu       sync.Mutex                  // the TV apps' tokens
+	tvOpen     tvOrders                    // titles phones sent to each TV
+	remote     *remote                     // remote access: devices waiting to come in
 	// Restart makes Run return so the command starts again with the saved
 	// settings (the setup assistant); nil = changes wait for a restart.
 	Restart func()
@@ -143,8 +145,9 @@ func (s *Server) source(d config.Device, id int64) source.Source {
 		return s.kodiSource(d, id)
 	case "emby":
 		return s.embySource(d, id)
-	case "tvapp":
-		// a TV with MiSalaTV's app and no ADB: only what the app reports
+	case "tvapp", "phoneapp":
+		// a TV with MiSalaTV's app and no ADB, or a phone: only what the
+		// app reports
 		return s.tvFeed(d.Name, id, true)
 	default:
 		var wait time.Duration
@@ -1311,7 +1314,11 @@ func (s *Server) serveHTTP(ctx context.Context, wg *sync.WaitGroup, addr string)
 	rm := newRemote(ctx, s.Store, addr)
 	rm.linkBrowser = s.LinkOtherBrowser
 	rm.linkTV = s.LinkTVApp
+	rm.linkPhone = s.LinkPhoneApp
 	rm.tvReads = s.tvReads
+	s.mu.Lock()
+	s.remote = rm
+	s.mu.Unlock()
 	a := &api.API{Store: s.Store, Ident: s.Ident, Version: s.Version, Sinks: s.Config.Sinks, ReadOnly: s.Config.ReadOnly,
 		Presence: s.Config.Presence, Log: s.Log.With("part", "api")}
 	if s.Ident != nil {
@@ -1416,6 +1423,7 @@ func (s *Server) serveHTTP(ctx context.Context, wg *sync.WaitGroup, addr string)
 	rm.routes(mux)
 	s.browserRoutes(mux)
 	s.tvAppRoutes(mux)
+	s.phoneAppRoutes(mux)
 	cloudRoutes(mux, cl)
 	s.jellyfinRoutes(mux)
 	s.kodiRoutes(mux)

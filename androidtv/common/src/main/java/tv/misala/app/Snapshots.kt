@@ -11,17 +11,22 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * The box's state in the shape of androidtv.Snapshot (Go): the screen, the
- * uptime clock the positions are stamped with, and each media session.
+ * The device's state in the shape of androidtv.Snapshot (Go): the screen,
+ * the uptime clock the positions are stamped with, and each media session.
  * The app in front is left out: Android gives it only with usage access,
  * and without it the engine takes the app that plays.
+ *
+ * listener is the app's NotificationListenerService (its notification
+ * access is what lets it read other apps' sessions); only, when set, keeps
+ * the sessions of those apps alone (the phone sends video apps, not music
+ * or calls).
  */
 object Snapshots {
-    fun take(context: Context): JSONObject {
+    fun take(context: Context, listener: ComponentName, only: Set<String>? = null): JSONObject {
         val power = context.getSystemService(PowerManager::class.java)
         val sessions = JSONArray()
-        for (c in controllers(context)) {
-            sessions.put(session(c))
+        for (c in controllers(context, listener)) {
+            if (only == null || c.packageName in only) sessions.put(session(c))
         }
         return JSONObject()
             .put("at", System.currentTimeMillis())
@@ -30,10 +35,10 @@ object Snapshots {
             .put("sessions", sessions)
     }
 
-    fun controllers(context: Context): List<MediaController> {
+    fun controllers(context: Context, listener: ComponentName): List<MediaController> {
         val msm = context.getSystemService(MediaSessionManager::class.java)
         return try {
-            msm.getActiveSessions(ComponentName(context, SessionListener::class.java))
+            msm.getActiveSessions(listener)
         } catch (e: SecurityException) {
             emptyList() // no notification access yet
         }

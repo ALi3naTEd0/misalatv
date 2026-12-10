@@ -107,18 +107,8 @@ func (s *Server) LinkTVApp(ctx context.Context, model, ip string) (string, strin
 			return "", "", err
 		}
 	}
-	token := randomID(24)
-	s.tvMu.Lock()
-	defer s.tvMu.Unlock()
-	toks := s.tvApps(ctx)
-	for h, n := range toks {
-		if n == d.Name { // one app per TV: the new token replaces the old
-			delete(toks, h)
-		}
-	}
-	toks[hashToken(token)] = d.Name
-	b, _ := json.Marshal(toks)
-	if err := s.Store.SetSetting(ctx, store.LocalUserID, tvAppsKey, string(b)); err != nil {
+	token, err := s.newAppToken(ctx, d.Name) // one app per TV: the new token replaces the old
+	if err != nil {
 		return "", "", err
 	}
 	s.Log.Info("TV app linked", "device", d.Name, "new", added)
@@ -151,8 +141,13 @@ func (s *Server) tvDevice(r *http.Request) string {
 	return s.tvApps(r.Context())[hashToken(tok)]
 }
 
+// tvReads lets in a linked TV or phone app for what it may do; each of
+// the phone's own routes checks its token again.
 func (s *Server) tvReads(r *http.Request) bool {
-	return tvReadable(r) && s.tvDevice(r) != ""
+	if tvReadable(r) {
+		return s.tvDevice(r) != ""
+	}
+	return phoneUses(r) && s.phoneDevice(r) != ""
 }
 
 func (s *Server) tvAppRoutes(mux *http.ServeMux) {
@@ -182,6 +177,10 @@ func (s *Server) tvAppRoutes(mux *http.ServeMux) {
 			http.Error(w, "not taken", http.StatusServiceUnavailable)
 			return
 		}
-		writeJSONResp(w, map[string]any{"device": name, "taken": len(req.Snapshots)})
+		out := map[string]any{"device": name, "taken": len(req.Snapshots)}
+		if open := s.tvOpen.take(name, time.Now()); len(open) > 0 {
+			out["open"] = open // titles a phone sent: the TV opens them
+		}
+		writeJSONResp(w, out)
 	})
 }

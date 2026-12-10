@@ -307,7 +307,7 @@ jobs:
             -t "$image:${GITHUB_REF_NAME#v}" -t "$image:latest" ctx
 
   android:
-    name: Android TV app
+    name: Android apps (TV and phone)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -353,14 +353,14 @@ jobs:
             echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
             export MISALATV_KEYSTORE="$RUNNER_TEMP/release.jks"
             gradle --no-daemon -q assembleRelease $props
-            apk=app/build/outputs/apk/release/app-release.apk
+            tv=app/build/outputs/apk/release/app-release.apk phone=phone/build/outputs/apk/release/phone-release.apk
           else
             case "$GITHUB_REF" in refs/tags/*) echo "ANDROID_KEYSTORE secret missing: a release must be signed with MiSalaTV's key"; exit 1;; esac
             echo "No ANDROID_KEYSTORE secret: a debug build, for trying only"
             gradle --no-daemon -q assembleDebug $props
-            apk=app/build/outputs/apk/debug/app-debug.apk
+            tv=app/build/outputs/apk/debug/app-debug.apk phone=phone/build/outputs/apk/debug/phone-debug.apk
           fi
-          mkdir -p ../dist && cp "$apk" "../dist/misalatv-androidtv_${ver}.apk"
+          mkdir -p ../dist && cp "$tv" "../dist/misalatv-androidtv_${ver}.apk" && cp "$phone" "../dist/misalatv-phone_${ver}.apk"
           ls -la ../dist
       - uses: actions/upload-artifact@v7
         with:

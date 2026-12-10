@@ -155,7 +155,7 @@ func Load(path string) (*Config, error) {
 			continue
 		}
 		switch d.Kind {
-		case "androidtv", "tvapp", "local", "browser", "jellyfin", "emby", "kodi":
+		case "androidtv", "tvapp", "phoneapp", "local", "browser", "jellyfin", "emby", "kodi":
 		default:
 			return nil, fmt.Errorf("config: device %q: kind must be androidtv, tvapp, local, browser, jellyfin, emby or kodi, not %q", d.Name, d.Kind)
 		}

@@ -53,5 +53,6 @@ android {
 }
 
 dependencies {
+    implementation(project(":common"))
     implementation(files("libs/misalatv.aar"))
 }

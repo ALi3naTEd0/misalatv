@@ -41,6 +41,13 @@ var KnownApps = map[string]string{
 	"ca.cbc.android.cbctv":                       "CBC Gem",
 	"com.spotify.tv.android":                     "Spotify",
 	"tv.mirada.iris.android.inspire.izzitv.byod": "izzi tv",
+	// the same services' phone apps (MiSalaTV's phone app)
+	"com.netflix.mediaclient":          "Netflix",
+	"com.amazon.avod.thirdpartyclient": "Prime Video",
+	"com.apple.atve.android.appletv":   "Apple TV",
+	"com.google.android.youtube":       "YouTube",
+	"com.clarovideo.android":           "Claro Video",
+	"com.univision.prendetv.mobile":    "ViX",
 }
 
 // systemPackages are launchers, settings and the assistant.

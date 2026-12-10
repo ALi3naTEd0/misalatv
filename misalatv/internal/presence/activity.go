@@ -49,10 +49,10 @@ const (
 
 // logoDomains give each app's logo (through Google's favicon service).
 var logoDomains = map[string]string{
-	"netflix": "www.netflix.com", "com.netflix.ninja": "www.netflix.com",
+	"netflix": "www.netflix.com", "com.netflix.ninja": "www.netflix.com", "com.netflix.mediaclient": "www.netflix.com",
 	"com.wbd.stream": "www.hbomax.com", "com.hbo.hbomax": "www.hbomax.com", "com.hbo.hbonow": "www.hbomax.com",
 	"com.disney.disneyplus-prod": "www.disneyplus.com", "com.disney.disneyplus": "www.disneyplus.com",
-	"hulu": "www.hulu.com", "amazon": "www.primevideo.com", "com.amazon.amazonvideo.livingroom": "www.primevideo.com",
+	"hulu": "www.hulu.com", "amazon": "www.primevideo.com", "com.amazon.amazonvideo.livingroom": "www.primevideo.com", "com.amazon.avod.thirdpartyclient": "www.primevideo.com",
 	"com.apple.appletv": "tv.apple.com", "com.apple.atve.androidtv.appletv": "tv.apple.com",
 	"youtube.leanback.v4": "www.youtube.com", "com.google.android.youtube.tv": "www.youtube.com",
 	"vix": "vix.com", "com.univision.prendetv": "vix.com",

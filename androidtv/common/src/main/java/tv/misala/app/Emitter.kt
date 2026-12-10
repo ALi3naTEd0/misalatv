@@ -19,15 +19,23 @@ import org.json.JSONObject
 /**
  * Sends what plays to MiSalaTV on a computer of the home: found on the
  * network, linked once with a code you allow there, and fed every snapshot.
- * While that computer is off, snapshots wait in a file (up to a day) and go
- * over in order when it is back. With no computer, the TV runs MiSalaTV
- * itself (Mobile.start), and onLinked/onUnlinked switch between the two.
+ * While that computer is off (or the phone is away from home), snapshots
+ * wait in a file and go over in order when it is back. With no computer,
+ * the TV runs MiSalaTV itself (Mobile.start), and onLinked/onUnlinked
+ * switch between the two.
+ *
+ * kind is "tv" or "phone"; onOpen gets each title a phone sent to this TV
+ * (it comes with the answer to a report).
  */
 class Emitter(
     private val context: Context,
-    private val onLinked: () -> Unit,
-    private val onUnlinked: () -> Unit,
+    private val kind: String = "tv",
+    private val onLinked: () -> Unit = {},
+    private val onUnlinked: () -> Unit = {},
+    private val onOpen: (JSONObject) -> Unit = {},
 ) {
+    private val self = if (kind == "phone") "phone" else "TV"
+    private var retryAt = 0L
     private val prefs = context.getSharedPreferences("emitter", Context.MODE_PRIVATE)
     private val queueFile = File(context.filesDir, "queue.jsonl")
     private val queue = ArrayDeque<String>()
@@ -46,6 +54,23 @@ class Emitter(
 
     fun stop() = worker.shutdownNow()
 
+    /** Looks for MiSalaTV and asks to be linked now (the phone's button). */
+    fun link() {
+        worker.execute { if (!linked && !pairing) findAndPair() }
+    }
+
+    /** Forgets the link: the next link asks for a code again. */
+    fun unlink() {
+        prefs.edit().remove("token").apply()
+        status = "Not linked"
+    }
+
+    /** This install's ID: how MiSalaTV knows the phone when its address changes. */
+    private val install: String
+        get() = prefs.getString("install", null) ?: java.util.UUID.randomUUID().toString().also {
+            prefs.edit().putString("install", it).apply()
+        }
+
     /** Called with every snapshot: queued, then sent with what waits. */
     fun send(snapshot: JSONObject) {
         worker.execute {
@@ -55,6 +80,11 @@ class Emitter(
             }
             queue.addLast(snapshot.toString())
             while (queue.size > MAX_QUEUE) queue.removeFirst()
+            // away: try again in a minute, not with every snapshot
+            if (System.currentTimeMillis() < retryAt) {
+                if (queue.size % 60 == 0) save()
+                return@execute
+            }
             flush()
         }
     }
@@ -66,25 +96,35 @@ class Emitter(
             val n = minOf(queue.size, BATCH)
             val batch = JSONArray()
             for (i in 0 until n) batch.put(JSONObject(queue.elementAt(i)))
-            val code = try {
-                post("$server/api/v1/tv/report", JSONObject().put("snapshots", batch), token).first
+            val (code, body) = try {
+                post("$server/api/v1/tv/report", JSONObject().put("snapshots", batch), token)
             } catch (e: Exception) {
-                -1
+                -1 to ""
             }
             when (code) {
                 200 -> {
+                    retryAt = 0
+                    // titles a phone sent to this TV
+                    try {
+                        JSONObject(body).optJSONArray("open")?.let { a ->
+                            for (i in 0 until a.length()) onOpen(a.getJSONObject(i))
+                        }
+                    } catch (e: Exception) {
+                        Log.w(TAG, "bad report answer", e)
+                    }
                     if (n > 1) Log.i(TAG, "handed over $n snapshots kept while ${hostOf(server)} was away")
                     repeat(n) { queue.removeFirst() }
                     status = "Sending to MiSalaTV on ${hostOf(server)}"
                 }
                 401 -> { // unlinked there: link again
                     prefs.edit().remove("token").apply()
-                    status = "MiSalaTV on ${hostOf(server)} forgot this TV: linking again"
+                    status = "MiSalaTV on ${hostOf(server)} forgot this $self: linking again"
                     onUnlinked()
                     save()
                     return
                 }
                 else -> {
+                    retryAt = System.currentTimeMillis() + 60_000
                     status = "MiSalaTV on ${hostOf(server)} is not answering: ${queue.size} waiting"
                     save()
                     return
@@ -104,19 +144,22 @@ class Emitter(
         try {
             val server = prefs.getString("server", null)?.takeIf { isMiSalaTV(it) } ?: find()
             if (server == null) {
-                status = "No MiSalaTV found on the network: this TV keeps its own history"
+                status = if (kind == "phone") "No MiSalaTV found on this network: link the phone at home, on its Wi-Fi"
+                else "No MiSalaTV found on the network: this TV keeps its own history"
                 lookAgainAt = System.currentTimeMillis() + 10 * 60_000
                 return
             }
             prefs.edit().putString("server", server).apply()
-            val (code, body) = post("$server/api/v1/tv/pair", JSONObject().put("name", Build.MODEL), null)
+            val ask0 = JSONObject().put("name", Build.MODEL)
+            if (kind == "phone") ask0.put("kind", "phone").put("install", install)
+            val (code, body) = post("$server/api/v1/tv/pair", ask0, null)
             if (code != 200) {
                 status = "MiSalaTV on ${hostOf(server)} said $code: it asks again in a minute"
                 lookAgainAt = System.currentTimeMillis() + 60_000
                 return
             }
             val ask = JSONObject(body)
-            status = "Allow this TV in MiSalaTV on ${hostOf(server)}: code ${ask.getString("code")}"
+            status = "Allow this $self in MiSalaTV on ${hostOf(server)}: code ${ask.getString("code")}"
             val deadline = System.currentTimeMillis() + 10 * 60_000
             while (System.currentTimeMillis() < deadline) {
                 TimeUnit.SECONDS.sleep(3)
@@ -161,7 +204,7 @@ class Emitter(
         val open = (1..254).map { i ->
             pool.submit<String?> {
                 val host = "$base.$i"
-                if (host == mine) return@submit null // this TV's own MiSalaTV
+                if (host == mine) return@submit null // this device's own MiSalaTV
                 try {
                     Socket().use { it.connect(InetSocketAddress(host, PORT), 400) }
                     host
@@ -215,7 +258,7 @@ class Emitter(
         const val TAG = "MiSalaTV"
         const val PORT = 7791
         const val BATCH = 500
-        const val MAX_QUEUE = 17_280 // a day of snapshots every 5 s
+        const val MAX_QUEUE = 17_280 // a day of playing, a snapshot every 5 s
         @Volatile var status = "Starting"
             set(v) {
                 if (v != field) Log.i(TAG, v)

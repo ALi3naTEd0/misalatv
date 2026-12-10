@@ -51,13 +51,13 @@ type PairRequest struct {
 	Name string    `json:"name"`
 	IP   string    `json:"ip"`
 	At   time.Time `json:"at"`
-	// Kind is "tv" for MiSalaTV's app on a TV, "browser" for the extension in a browser of another computer
+	// Kind is "tv" for MiSalaTV's app on a TV, "phone" for it on a phone, "browser" for the extension in a browser of another computer
 	// asking to report what it plays (it gets a browser token, not a way in
 	// to the dashboard); empty for a device asking to open the dashboard.
 	Kind  string `json:"kind,omitempty"`
 	state string // waiting | allowed | refused
 	token string // the cookie (or, for a browser, the token) it gets once allowed
-	again string // a browser: the device it was linked as before
+	again string // a browser: the device it was linked as before; a phone: its install ID
 	dev   string // a browser: the device it was linked as
 }
 
@@ -93,6 +93,8 @@ type remote struct {
 	// linkTV links MiSalaTV's app on a TV that asked with its code, from ip:
 	// the token it reports with and the device it reports as.
 	linkTV func(ctx context.Context, name, ip string) (string, string, error)
+	// linkPhone links MiSalaTV's app on a phone, known by its install ID.
+	linkPhone func(ctx context.Context, name, install string) (string, string, error)
 	// tvReads says the request comes from a linked TV app reading what its
 	// screen shows (tvReadable): with its token, nothing else.
 	tvReads func(r *http.Request) bool
@@ -267,12 +269,18 @@ func (rm *remote) askBrowser(w http.ResponseWriter, r *http.Request) {
 // shows a code and waits for you to allow it, like the extension.
 func (rm *remote) askTV(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		Name string `json:"name"` // the TV's model
+		Name    string `json:"name"`    // the TV's (or phone's) model
+		Kind    string `json:"kind"`    // "phone" for the phone app; "" = a TV
+		Install string `json:"install"` // the phone app's install ID
 	}
 	_ = json.NewDecoder(http.MaxBytesReader(w, r.Body, 2048)).Decode(&req)
 	name := strings.TrimSpace(req.Name)
+	kind := "tv"
+	if req.Kind == "phone" {
+		kind = "phone"
+	}
 	if name == "" || len([]rune(name)) > 40 || strings.ContainsAny(name, "<>\"\n") {
-		name = "TV"
+		name = map[string]string{"tv": "TV", "phone": "Phone"}[kind]
 	}
 	rm.mu.Lock()
 	defer rm.mu.Unlock()
@@ -283,7 +291,7 @@ func (rm *remote) askTV(w http.ResponseWriter, r *http.Request) {
 	}
 	n, _ := rand.Int(rand.Reader, big.NewInt(10000))
 	ip, _, _ := net.SplitHostPort(r.RemoteAddr)
-	p := &PairRequest{ID: randomID(12), Code: fmt.Sprintf("%04d", n.Int64()), Name: name, IP: ip, At: time.Now(), Kind: "tv", state: "waiting"}
+	p := &PairRequest{ID: randomID(12), Code: fmt.Sprintf("%04d", n.Int64()), Name: name, IP: ip, At: time.Now(), Kind: kind, state: "waiting", again: strings.TrimSpace(req.Install)}
 	rm.pending[p.ID] = p
 	writeJSONResp(w, map[string]string{"id": p.ID, "code": p.Code, "state": "waiting"})
 }
@@ -299,7 +307,7 @@ func (rm *remote) pairStatus(w http.ResponseWriter, r *http.Request) {
 		writeJSONResp(w, map[string]string{"state": "expired"})
 		return
 	}
-	if p.Kind == "browser" || p.Kind == "tv" {
+	if p.Kind == "browser" || p.Kind == "tv" || p.Kind == "phone" {
 		if p.state != "waiting" {
 			delete(rm.pending, p.ID)
 		}
@@ -415,8 +423,11 @@ func (rm *remote) answer(w http.ResponseWriter, r *http.Request) {
 	}
 	rm.mu.Lock()
 	p := rm.pending[r.PathValue("id")]
-	if p != nil && p.state == "waiting" && p.Kind == "tv" && req.Allow {
+	if p != nil && p.state == "waiting" && (p.Kind == "tv" || p.Kind == "phone") && req.Allow {
 		name, ip, link := p.Name, p.IP, rm.linkTV
+		if p.Kind == "phone" {
+			ip, link = p.again, rm.linkPhone
+		}
 		rm.mu.Unlock()
 		if link == nil {
 			http.Error(w, "the server is not running", http.StatusServiceUnavailable)

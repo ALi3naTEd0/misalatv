@@ -66,6 +66,8 @@ func allowCmd(ctx context.Context, args []string, stdout, stderr io.Writer) erro
 			what := "dashboard"
 			if p.Kind == "tv" {
 				what = "TV app"
+			} else if p.Kind == "phone" {
+				what = "phone app"
 			} else if p.Kind == "browser" {
 				what = "browser extension"
 			}
@@ -83,7 +85,7 @@ func allowCmd(ctx context.Context, args []string, stdout, stderr io.Writer) erro
 		}
 		if *refuse {
 			fmt.Fprintf(stdout, "Refused %s.\n", p.Name)
-		} else if p.Kind == "tv" || p.Kind == "browser" {
+		} else if p.Kind == "tv" || p.Kind == "phone" || p.Kind == "browser" {
 			fmt.Fprintf(stdout, "%s is linked: what it plays comes here.\n", p.Name)
 		} else {
 			fmt.Fprintf(stdout, "%s is in. It opens on its own in a few seconds.\n", p.Name)

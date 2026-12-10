@@ -1,0 +1,121 @@
+package tv.misala.phone
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.job.JobInfo
+import android.app.job.JobParameters
+import android.app.job.JobScheduler
+import android.app.job.JobService
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import java.time.Instant
+import java.util.concurrent.Executors
+import tv.misala.app.Home
+
+/**
+ * Every 15 minutes, while the phone reaches MiSalaTV (at home): a
+ * notification for each device waiting to come in (with its code; you
+ * allow it on the computer), and for each show that comes back to Up next
+ * with a new episode (one you did not just watch the one before of).
+ * The first check only learns what is there, so installing the app does
+ * not notify everything at once.
+ */
+class Alerts : JobService() {
+    private val io = Executors.newSingleThreadExecutor()
+
+    override fun onStartJob(params: JobParameters): Boolean {
+        io.execute {
+            try {
+                check(this)
+            } catch (e: Exception) {
+                // away from home or MiSalaTV off: next time
+            }
+            jobFinished(params, false)
+        }
+        return true
+    }
+
+    override fun onStopJob(params: JobParameters) = true
+
+    companion object {
+        private const val JOB = 1
+        private const val CHANNEL_ASKS = "asks"
+        private const val CHANNEL_EPISODES = "episodes"
+        /** A show is new in Up next if you watched its last episode longer ago than this. */
+        private const val JUST_WATCHED_MS = 20 * 3600_000L
+
+        fun schedule(context: Context) {
+            val js = context.getSystemService(JobScheduler::class.java)
+            if (js.getPendingJob(JOB) != null) return
+            js.schedule(
+                JobInfo.Builder(JOB, ComponentName(context, Alerts::class.java))
+                    .setPeriodic(15 * 60_000L)
+                    .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                    .setPersisted(true)
+                    .build(),
+            )
+        }
+
+        fun channels(context: Context) {
+            val nm = context.getSystemService(NotificationManager::class.java)
+            nm.createNotificationChannel(NotificationChannel(CHANNEL_ASKS, "Devices asking to come in", NotificationManager.IMPORTANCE_HIGH))
+            nm.createNotificationChannel(NotificationChannel(CHANNEL_EPISODES, "New episodes", NotificationManager.IMPORTANCE_DEFAULT))
+        }
+
+        fun check(context: Context) {
+            val home = Home(context)
+            if (!home.linked) return
+            val prefs = context.getSharedPreferences("alerts", Context.MODE_PRIVATE)
+            val first = !prefs.getBoolean("seeded", false)
+            val nm = context.getSystemService(NotificationManager::class.java)
+
+            // devices waiting to come in
+            val seenAsks = prefs.getStringSet("asks", emptySet())!!
+            val asks = home.obj("/api/v1/app/alerts").getJSONArray("asks")
+            val nowAsks = mutableSetOf<String>()
+            for (i in 0 until asks.length()) {
+                val a = asks.getJSONObject(i)
+                val id = a.getString("id")
+                nowAsks += id
+                if (first || id in seenAsks) continue
+                notify(context, nm, CHANNEL_ASKS, id.hashCode(), "${a.optString("name")} wants to come in",
+                    "Code ${a.optString("code")}. Allow it in MiSalaTV on ${home.server}, if it is yours.")
+            }
+
+            // shows back in Up next with a new episode
+            val seenShows = prefs.getStringSet("upnext", emptySet())!!
+            val up = home.arr("/api/v1/upnext")
+            val nowShows = mutableSetOf<String>()
+            val now = System.currentTimeMillis()
+            for (i in 0 until up.length()) {
+                val u = up.getJSONObject(i)
+                val key = "${u.optInt("tmdb")}:${u.optInt("season")}:${u.optInt("episode")}"
+                nowShows += key
+                if (first || key in seenShows) continue
+                val last = try { Instant.parse(u.optString("last_at")).toEpochMilli() } catch (e: Exception) { now }
+                if (now - last < JUST_WATCHED_MS) continue // you just watched the one before
+                val ep = "S${u.optInt("season")} E${u.optInt("episode")}" +
+                    u.optString("episode_title").let { if (it.isNotEmpty()) " · $it" else "" }
+                notify(context, nm, CHANNEL_EPISODES, key.hashCode(), "New: ${u.optString("title")}",
+                    "$ep, on ${u.optJSONObject("service")?.optString("name").orEmpty()}")
+            }
+
+            prefs.edit().putStringSet("asks", nowAsks).putStringSet("upnext", nowShows).putBoolean("seeded", true).apply()
+        }
+
+        private fun notify(context: Context, nm: NotificationManager, channel: String, id: Int, title: String, text: String) {
+            val open = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+            nm.notify(id, Notification.Builder(context, channel)
+                .setSmallIcon(android.R.drawable.ic_media_play)
+                .setContentTitle(title)
+                .setContentText(text)
+                .setStyle(Notification.BigTextStyle().bigText(text))
+                .setContentIntent(open)
+                .setAutoCancel(true)
+                .build())
+        }
+    }
+}
