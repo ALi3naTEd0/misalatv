@@ -10,6 +10,13 @@
   let err = $state('')
   const kodis = $derived(app.status?.devices.filter(d => d.kind === 'kodi') ?? [])
 
+  async function remove(id: number, n: string) {
+    if (!confirm(`Stop following ${n}? What it recorded stays in your history.`)) return
+    busy = true; err = ''
+    try { await api.removeKodi(id); toast('Kodi removed'); loadStatus() } catch (e) { err = e instanceof Error ? e.message : String(e) }
+    busy = false
+  }
+
   async function add() {
     busy = true; err = ''
     try {
@@ -21,8 +28,16 @@
   }
 </script>
 
+{#each kodis as k (k.id)}
+  <div class="row kodi">
+    <span class="ok grow">✓ {k.name}{#if k.state?.model}<small> · {k.state.model}</small>{/if}</span>
+    <button class="ghost" disabled={busy} onclick={() => remove(k.id, k.name)}>Remove</button>
+  </div>
+{/each}
 {#if kodis.length}
-  <p class="ok">✓ Following {kodis.map(k => k.name).join(', ')}. Remove one from <b>Your devices</b>.</p>
+  <p class="tip">What Kodi plays on a TV or box MiSalaTV reads shows on that device, with Kodi's exact title. Add another Kodi below.</p>
+{:else}
+<p class="tip">Kodi tells MiSalaTV exactly what it plays: on a TV or box MiSalaTV reads, it shows there with Kodi's title; anywhere else, as Kodi.</p>
 {/if}
 <p class="tip">On that Kodi, turn on <b>Settings → Services → Control → Allow remote control via HTTP</b>, and give it a password there. Then type its address and that user and password.</p>
 <form class="manual" onsubmit={(e) => { e.preventDefault(); add() }}>
@@ -36,4 +51,6 @@
 
 <style>
   .err { color: #ff8a80; }
+  .kodi { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+  .grow { flex: 1; }
 </style>

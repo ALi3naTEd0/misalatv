@@ -39,7 +39,8 @@ type jellyfinLink struct {
 	mu     sync.Mutex
 	st     JellyfinState
 	cancel context.CancelFunc
-	seen   map[string]model.Identity // what each item played is, by its id
+	seen   map[string]model.Identity    // what each item played is, by its id
+	last   map[string]model.Observation // each app source's last play, by app
 }
 
 // jellyfinItem is what a Jellyfin or Kodi session played, exactly, or nil.

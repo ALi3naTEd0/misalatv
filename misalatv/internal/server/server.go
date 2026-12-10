@@ -442,7 +442,17 @@ func (s *Server) follow(ctx context.Context, name string, src source.Source, tr 
 	// position: what was watched rules out titles shorter than that
 	tried := map[string]bool{}
 	var retryAt time.Time // after a failed lookup (TMDB slow or down)
+	host := ""
+	if h, ok := src.(interface{ Addr() string }); ok {
+		host = hostOf(h.Addr())
+	}
 	for o := range obs {
+		switch src.Kind() {
+		case "androidtv":
+			o = s.fromApp(o)
+		case "kodi", "jellyfin", "emby":
+			o = s.toBox(o, host)
+		}
 		sess, err := tr.Observe(ctx, o)
 		if err != nil {
 			if ctx.Err() == nil {

@@ -1,6 +1,8 @@
 <script lang="ts">
   // media servers: where you play from, not a screen you play on
   const LIBRARIES = ['plex', 'jellyfin', 'emby']
+  // apps followed on their own (Kodi): what they play shows on the device it plays on
+  const APPS = ['kodi']
   import { app, go, guesses, toIdentify, type Route } from './store.svelte'
   import { sinkName } from './format'
   import Logo from './Logo.svelte'
@@ -61,7 +63,7 @@
     <div class="side">
       <div class="label"><Fold id="nav-devices" controls="nav-devices">Devices</Fold></div>
       <div id="nav-devices" hidden={folded('nav-devices')}>
-      {#each app.status.devices.filter(d => !LIBRARIES.includes(d.kind)) as d (d.id)}
+      {#each app.status.devices.filter(d => !LIBRARIES.includes(d.kind) && !APPS.includes(d.kind)) as d (d.id)}
         <div class="dev">
           <span class="dot {dotClass(d.id)}"></span>
           <span class="grow nm">{d.name}{#if d.test}<small class="test" title="Test mode: kept apart from your history">test</small>{/if}{#if d.state?.model}<small title="What the device says it is">{d.state.model}</small>{/if}</span>

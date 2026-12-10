@@ -417,3 +417,6 @@ func audioName(c string) string {
 	}
 	return strings.ToUpper(c)
 }
+
+// Addr is where this Kodi is.
+func (s *Source) Addr() string { return s.Host }
