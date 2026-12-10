@@ -82,7 +82,7 @@ func serverCmd(ctx context.Context, args []string, stderr io.Writer) error {
 	fs.SetOutput(stderr)
 	cfgPath := fs.String("config", defaultConfig(), "settings file")
 	debug := fs.Bool("debug", false, "verbose logs")
-	listen := fs.String("listen", "", "dashboard address, overriding the settings (like 127.0.0.1:7791)")
+	listen := fs.String("listen", os.Getenv("MISALATV_LISTEN"), "dashboard address, overriding the settings (like 127.0.0.1:7791; default $MISALATV_LISTEN)")
 	logFile := fs.String("log", "", "write logs to this file instead of the terminal (the Windows and macOS installers use it)")
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -154,6 +154,9 @@ func serverCmd(ctx context.Context, args []string, stderr io.Writer) error {
 }
 
 func listenAddr(cfg *config.Config) string {
+	if l := os.Getenv("MISALATV_LISTEN"); l != "" {
+		return l
+	}
 	if cfg.Listen == "" || cfg.Listen == "off" {
 		return config.DefaultListen
 	}

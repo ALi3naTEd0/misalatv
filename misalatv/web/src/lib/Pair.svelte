@@ -41,6 +41,7 @@
     <p class="tip">Allow this device on the computer running MiSalaTV. It asks there, with this code:</p>
     <div class="code" aria-label="Code">{pair.code}</div>
     <p class="small">Waiting… This page opens by itself once it is allowed.</p>
+    <p class="small">No screen there (a NAS, Docker)? Run <code>misalatv allow {pair.code}</code> on it; in Docker, <code>docker exec misalatv misalatv allow {pair.code}</code>.</p>
   {:else if pair.state === 'refused'}
     <p class="tip">It was not allowed in.</p>
     <button class="primary" onclick={ask}>Ask again</button>

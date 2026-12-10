@@ -34,7 +34,7 @@ func main() {
 
 func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	if len(args) == 0 {
-		return errors.New("usage: misalatv init | server | compare | connect netflix|trakt|simkl | check | probe samsung | replay | import | version")
+		return errors.New("usage: misalatv init | server | allow | compare | connect netflix|trakt|simkl | check | probe samsung | replay | import | version")
 	}
 	if moved, err := config.MigrateLegacy(); err != nil {
 		fmt.Fprintln(stderr, "misalatv: moving Couchlog's folder:", err)
@@ -49,6 +49,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 		return importCmd(ctx, args[1:], stdout, stderr)
 	case "init":
 		return initCmd(args[1:], stdout, stderr)
+	case "allow":
+		return allowCmd(ctx, args[1:], stdout, stderr)
 	case "server":
 		return serverCmd(ctx, args[1:], stderr)
 	case "compare":

@@ -263,9 +263,52 @@ jobs:
           ${{ matrix.remove }}
           test ! -e /usr/bin/misalatv
 
+  # The container image (amd64 + arm64) from the same Linux binaries, started
+  # and checked here; a tag pushes it to ghcr.io as :<version> and :latest.
+  docker:
+    name: Docker image (GHCR)
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: archive-linux-*
+          path: dist
+          merge-multiple: true
+      - name: Build context
+        run: |
+          ver="${GITHUB_REF_NAME#v}"
+          case "$GITHUB_REF" in refs/tags/*) ;; *) ver="0.0.0-dryrun.${GITHUB_SHA::7}";; esac
+          for arch in amd64 arm64; do tar xzf "dist/misalatv_${ver}_linux_${arch}.tar.gz" -C dist; done
+          docker/context.sh ctx amd64="dist/misalatv_${ver}_linux_amd64/misalatv" arm64="dist/misalatv_${ver}_linux_arm64/misalatv"
+      - name: Build and check it starts
+        run: |
+          docker buildx create --use
+          docker buildx build --platform linux/amd64 --load -t misalatv:test ctx
+          docker run -d --name m --network host -e TZ=America/Mexico_City misalatv:test
+          ok=""; for i in $(seq 1 30); do if curl -fs http://127.0.0.1:7791/api/v1/status >/dev/null; then ok=1; break; fi; sleep 1; done
+          docker logs m
+          [ -n "$ok" ]
+          docker exec m misalatv allow
+          docker rm -f m
+          docker buildx build --platform linux/amd64,linux/arm64 ctx
+      - name: Push to GHCR
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker buildx build --platform linux/amd64,linux/arm64 --push \
+            -t "$image:${GITHUB_REF_NAME#v}" -t "$image:latest" ctx
+
   release:
     name: Publish the release
-    needs: [build, pkg, winsetup, linuxtest]
+    needs: [build, pkg, winsetup, linuxtest, docker]
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     steps:

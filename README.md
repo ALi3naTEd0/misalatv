@@ -98,6 +98,7 @@ The full picture, with linking and the relay step by step: [docs/architecture.md
 | **Windows** | [`windows_setup.exe`](https://github.com/ALi3naTEd0/misalatv/releases) | 64-bit, per user, starts at sign-in |
 | **macOS** | [`macos.pkg`](https://github.com/ALi3naTEd0/misalatv/releases) | Apple silicon and Intel, macOS 12+, starts at login |
 | **Linux** | [`.deb`](https://github.com/ALi3naTEd0/misalatv/releases) · [`.rpm`](https://github.com/ALi3naTEd0/misalatv/releases) · [Arch / AUR](https://github.com/ALi3naTEd0/misalatv/releases) · [`.tar.gz`](https://github.com/ALi3naTEd0/misalatv/releases) | x86-64 and ARM (Raspberry Pi), starts at sign-in |
+| **Docker** | [`ghcr.io/ali3nated0/misalatv`](https://github.com/ALi3naTEd0/misalatv/pkgs/container/misalatv) | x86-64 and ARM, for a NAS or home server |
 
 </div>
 
@@ -131,6 +132,31 @@ systemctl --user enable --now misalatv
 **On macOS:** download `misalatv_…_macos.pkg` and open it. It installs MiSalaTV for Apple silicon and Intel, starts it every time you sign in, and opens the dashboard. MiSalaTV runs in the background with no window of its own: **MiSalaTV** in Applications (or Launchpad) opens the dashboard again, at http://127.0.0.1:7791, and starts MiSalaTV first if it isn't running. It needs macOS 12 (Monterey) or newer. It is not signed yet, so the first time macOS says it can't verify the developer: open **System Settings → Privacy & Security**, click **Open Anyway** next to the MiSalaTV message, and open the package again. When macOS asks whether MiSalaTV may find devices on your local network, say **Allow**: that is how it sees your TVs. Logs are in `~/Library/Logs/MiSalaTV`; to remove it, run `sudo misalatv-uninstall` (add `--all` to delete your history too).
 
 **On Windows:** download `misalatv_…_windows_setup.exe` and run it. It installs MiSalaTV for your user (no administrator needed), starts it in the background every time you sign in, and adds **MiSalaTV** to the Start menu to open the dashboard. It is not signed yet, so SmartScreen may say "Windows protected your PC": click **More info → Run anyway**. If Windows Firewall asks about MiSalaTV, allow it on private networks so it can see your TVs. Logs are in `%LOCALAPPDATA%\MiSalaTV\Logs`; remove it from **Settings → Apps** (your history stays in `%APPDATA%\misalatv`).
+
+**In Docker** (a NAS, Unraid, a home server): the image is the same Linux build and nothing else, about 20 MB, for x86-64 and ARM.
+
+```bash
+docker run -d --name misalatv --restart unless-stopped --network host \
+  -v misalatv:/config -e TZ=America/Mexico_City ghcr.io/ali3nated0/misalatv
+```
+
+`--network host` lets it find your TVs (SSDP, ADB) and reach Plex, Jellyfin, Emby and Kodi; `TZ` sets your clock and, from it, your country for where-to-watch. Your settings and history live in the `/config` volume. Open `http://<server>:7791` from your phone or laptop: there is no screen on the server to let it in, so the page shows a 4-digit code and you allow it with `docker exec misalatv misalatv allow <code>` (`misalatv allow` alone lists who is waiting). The same command lets in a phone on any server without a screen. With Docker Compose:
+
+```yaml
+services:
+  misalatv:
+    image: ghcr.io/ali3nated0/misalatv
+    network_mode: host
+    restart: unless-stopped
+    environment:
+      TZ: America/Mexico_City
+    volumes:
+      - misalatv:/config
+volumes:
+  misalatv:
+```
+
+Connecting Netflix and Prime Video opens a browser window on the same computer, which a container doesn't have, so in Docker those two can't be connected yet: the TV still records what plays in them, and the rest of MiSalaTV works the same.
 
 Netflix and Prime Video sign in through a window of Chrome, Edge, Brave or Chromium, so one of them must be installed for those two.
 
