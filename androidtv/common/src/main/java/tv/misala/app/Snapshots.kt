@@ -46,6 +46,7 @@ object Snapshots {
 
     private fun session(c: MediaController): JSONObject {
         val o = JSONObject().put("package", c.packageName)
+        c.tag?.takeIf { it.isNotEmpty() }?.let { o.put("tag", it) } // Prime's phone player: one per playback
         val st: PlaybackState? = c.playbackState
         if (st == null) {
             return o.put("state", 0).put("position", -1.0).put("actions", -1)

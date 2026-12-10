@@ -83,3 +83,19 @@ func TestPrimePhonePositionIgnored(t *testing.T) {
 		t.Errorf("state %v app %v position %v, want playing Prime Video with no position", o.State, o.App, o.Position)
 	}
 }
+
+// Prime's phone app names no title: a new player session is new content.
+func TestPrimePhonePlayerIsTheMediaID(t *testing.T) {
+	snap := func(player string) Snapshot {
+		return Snapshot{Awake: true, UptimeMS: 10_000, Sessions: []Session{
+			{Package: "com.amazon.avod.thirdpartyclient", State: 3, Position: -1, Speed: 1, Tag: "androidx.media3.session.id.XPMediaSession_1"},
+			{Package: "com.amazon.avod.thirdpartyclient", State: 0, Position: -1, Tag: "androidx.media3.session.id.UIPlayerV2MediaSession_" + player},
+		}}
+	}
+	var a, b model.Observation
+	applySnapshot(snap("066272d3"), &a)
+	applySnapshot(snap("9f1c2e44"), &b)
+	if a.MediaID == "" || a.MediaID == b.MediaID || a.State != model.StatePlaying {
+		t.Errorf("media ids %q %q (state %v), want two different ones", a.MediaID, b.MediaID, a.State)
+	}
+}

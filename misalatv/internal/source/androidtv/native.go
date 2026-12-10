@@ -35,6 +35,10 @@ type Session struct {
 	Actions  int64   `json:"actions"` // PlaybackState actions; -1 unknown
 	Title    string  `json:"title,omitempty"`
 	Subtitle string  `json:"subtitle,omitempty"`
+	// Tag is the session's own name (MediaController.getTag): Prime's
+	// phone app makes a player session per playback, its tag ending in a
+	// new id, while it publishes no title.
+	Tag string `json:"tag,omitempty"`
 }
 
 // Local is what MiSalaTV's app on a TV reports: the TV MiSalaTV runs on

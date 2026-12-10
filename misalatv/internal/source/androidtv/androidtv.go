@@ -13,6 +13,7 @@ import (
 	"net"
 	"regexp"
 	"slices"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -557,6 +558,9 @@ func applySnapshot(snap Snapshot, o *model.Observation) *posSample {
 	// The title the app publishes is also the media id: a new title is
 	// new content (see engine.Device.TitleMediaIDs).
 	o.MediaID = title
+	if title == "" && noPosition[pkg] {
+		o.MediaID = playerTags(snap.Sessions, pkg) // a new player is new content
+	}
 	o.Hint = model.Hint{Title: title, Subtitle: subtitle}
 	o.Position = pos
 	o.Ad = smp != nil && smp.ad
@@ -701,6 +705,23 @@ func playingPackage(sessions []Session) string {
 // some piece of its player (16 ms, 1 s, 2 s into an 85 min film,
 // 2026-12-10); its TV app's positions are real.
 var noPosition = map[string]bool{"com.amazon.avod.thirdpartyclient": true}
+
+// playerTags names the package's player sessions by their tags: Prime's
+// phone app publishes no title, and opens a new "UIPlayer…_<id>" session
+// for each playback.
+func playerTags(sessions []Session, pkg string) string {
+	var tags []string
+	for _, se := range sessions {
+		if se.Package == pkg && strings.Contains(se.Tag, "Player") && !strings.HasSuffix(se.Tag, "_1") {
+			tags = append(tags, se.Tag)
+		}
+	}
+	sort.Strings(tags)
+	if len(tags) == 0 {
+		return ""
+	}
+	return "player:" + strings.Join(tags, ",")
+}
 
 // pickSession finds the package's session: playing wins over paused or
 // buffering.
