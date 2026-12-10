@@ -77,7 +77,7 @@
           {@const name = d.kind === 'plex' ? 'Plex' : 'Jellyfin'}
           <a class="dev link" href="#/setup" title="What plays on {name}, on any device, comes from your {name} server">
             <Logo slug={d.kind} size={24} fallback={name} />
-            <span class="grow nm">{name}{#if d.kind !== 'plex' && d.state?.model}<small>{d.state.model.replace(/^Jellyfin · /, '')}</small>{/if}</span>
+            <span class="grow">{name}</span>
             <span class="state">{app.now.some(x => x.device.id === d.id) ? 'Playing' : d.kind === 'plex' || d.state?.state !== 'off' ? 'Connected' : 'Off'}</span>
           </a>
         {/each}
