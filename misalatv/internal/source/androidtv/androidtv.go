@@ -696,6 +696,12 @@ func playingPackage(sessions []Session) string {
 	return pkg
 }
 
+// noPosition: apps whose published position is not the title's. Prime
+// Video's phone app publishes -1, now and then a few ms or seconds from
+// some piece of its player (16 ms, 1 s, 2 s into an 85 min film,
+// 2026-12-10); its TV app's positions are real.
+var noPosition = map[string]bool{"com.amazon.avod.thirdpartyclient": true}
+
 // pickSession finds the package's session: playing wins over paused or
 // buffering.
 func pickSession(sessions []Session, pkg string, uptimeMS float64) (play, title, subtitle string, pos *time.Duration, smp *posSample) {
@@ -713,7 +719,7 @@ func pickSession(sessions []Session, pkg string, uptimeMS float64) (play, title,
 			play = "playing"
 		}
 		pos, smp = nil, nil
-		if p := se.Position; p >= 0 {
+		if p := se.Position; p >= 0 && !noPosition[pkg] {
 			smp = &posSample{base: p, speed: se.Speed, updated: se.Updated, at: uptimeMS, playing: code == 3}
 			// Prime's ad breaks: still "playing", at speed 0, and the
 			// actions lose seeking (SEEK_TO, 256) until the episode is back.

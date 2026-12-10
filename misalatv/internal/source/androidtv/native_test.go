@@ -71,3 +71,15 @@ func TestLocalReportsAndGoesOff(t *testing.T) {
 		l.Report(Snapshot{})
 	}
 }
+
+// Prime's phone app: playing, but its odd positions are not the film's.
+func TestPrimePhonePositionIgnored(t *testing.T) {
+	s := Snapshot{Awake: true, UptimeMS: 10_000, Sessions: []Session{
+		{Package: "com.amazon.avod.thirdpartyclient", State: 3, Position: 16, Speed: 1, Updated: 9_000, Actions: 642},
+	}}
+	var o model.Observation
+	applySnapshot(s, &o)
+	if o.State != model.StatePlaying || o.App.Name != "Prime Video" || o.Position != nil {
+		t.Errorf("state %v app %v position %v, want playing Prime Video with no position", o.State, o.App, o.Position)
+	}
+}

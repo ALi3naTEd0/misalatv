@@ -373,6 +373,14 @@ func (t *Tracker) observe(ctx context.Context, o model.Observation) (*model.Sess
 		if err := t.st.Touch(ctx, sess.ID, now, add, true); err != nil {
 			return nil, err
 		}
+		// Prime on a phone publishes its position now and then, else -1:
+		// while it plays without one, the last sample moves on with it, so
+		// "now playing" does not sit at that sample (2026-12-10)
+		if o.Position == nil && add > 0 && sess.LivePosition != nil {
+			if err := t.st.SetLivePosition(ctx, sess.ID, *sess.LivePosition+add); err != nil {
+				return nil, err
+			}
+		}
 		if add > 0 && t.hdr != "" {
 			if err := t.st.AddHDRTime(ctx, sess.ID, t.hdr, add); err != nil {
 				return nil, err

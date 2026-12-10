@@ -43,7 +43,16 @@ class PhoneListener : NotificationListenerService() {
         report()
     }
 
+    private fun appName(sessions: org.json.JSONArray): String {
+        for (i in 0 until sessions.length()) {
+            val s = sessions.getJSONObject(i)
+            if (s.optInt("state") in ACTIVE) return NAMES[s.optString("package")] ?: ""
+        }
+        return ""
+    }
+
     override fun onListenerDisconnected() {
+        Recording.stop(this)
         emitter?.stop()
         emitter = null
         getSystemService(MediaSessionManager::class.java).removeOnActiveSessionsChangedListener(changed)
@@ -74,6 +83,9 @@ class PhoneListener : NotificationListenerService() {
         val wasPlaying = playing
         playing = now
         emitter?.send(snap)
+        if (playing != wasPlaying) {
+            if (playing) Recording.start(this, appName(sessions)) else Recording.stop(this)
+        }
         if (playing && !wasPlaying) {
             main.removeCallbacks(tick)
             main.postDelayed(tick, 5_000)
@@ -85,6 +97,13 @@ class PhoneListener : NotificationListenerService() {
         private val ACTIVE = setOf(
             PlaybackState.STATE_PLAYING, PlaybackState.STATE_PAUSED, PlaybackState.STATE_BUFFERING,
             PlaybackState.STATE_FAST_FORWARDING, PlaybackState.STATE_REWINDING, PlaybackState.STATE_CONNECTING,
+        )
+
+        private val NAMES = mapOf(
+            "com.netflix.mediaclient" to "Netflix", "com.amazon.avod.thirdpartyclient" to "Prime Video",
+            "com.wbd.stream" to "HBO Max", "com.hbo.hbonow" to "HBO Max", "com.disney.disneyplus" to "Disney+",
+            "com.google.android.youtube" to "YouTube", "com.tubitv" to "Tubi", "com.plexapp.android" to "Plex",
+            "tv.pluto.android" to "Pluto TV", "com.apple.atve.android.appletv" to "Apple TV",
         )
 
         /** The phone apps of the video services MiSalaTV knows. */

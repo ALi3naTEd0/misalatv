@@ -430,6 +430,18 @@ func TestUnsurePositionNotCounted(t *testing.T) {
 	}
 }
 
+// A position published now and then (Prime on a phone, else -1) moves on
+// while playing without one; the furthest point stays what was seen.
+func TestLivePositionMovesOnWithoutSamples(t *testing.T) {
+	r := newRig(t, true)
+	r.at(0, model.StatePlaying, youtube, media("Film"), pos(3*time.Second))
+	r.play(5, 125, youtube, media("Film"))
+	s := r.wantSessions(1)[0]
+	if *s.LivePosition < 2*time.Minute || *s.LivePosition > 2*time.Minute+10*time.Second || *s.Position != 3*time.Second {
+		t.Errorf("live %v position %v, want about 2m8s and 3s", *s.LivePosition, *s.Position)
+	}
+}
+
 func TestHintKeepsFirst(t *testing.T) {
 	r := newRig(t, true)
 	r.play(0, 300, netflix, media("Dark"), hint("Dark"))
