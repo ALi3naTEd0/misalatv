@@ -21,6 +21,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sort"
 	"sync"
 	"time"
 
@@ -761,6 +762,10 @@ func parsePage(b []byte) (*page, error) {
 		found = true
 		for _, sec := range sections(w) {
 			for _, t := range list(sec["titles"]) {
+				noteFields("title", t)
+				for _, e := range list(t["children"]) {
+					noteFields("episode", e)
+				}
 				item := Viewed{ID: str(t["gti"]), Title: text(t["title"]), Kind: str(t["titleType"]), Time: ms(t["time"])}
 				kids := list(t["children"])
 				if len(kids) == 0 {
@@ -790,6 +795,38 @@ func parsePage(b []byte) (*page, error) {
 		pg.history[i].Profile = active
 	}
 	return pg, nil
+}
+
+// Fields are the names (never the values) of the fields a history entry
+// had in the last read: to see whether Amazon says how far you got.
+var (
+	fieldsMu sync.Mutex
+	fields   = map[string]bool{}
+)
+
+func noteFields(kind string, m map[string]any) {
+	fieldsMu.Lock()
+	defer fieldsMu.Unlock()
+	for k, v := range m {
+		if sub, ok := v.(map[string]any); ok {
+			for k2 := range sub {
+				fields[kind+"."+k+"."+k2] = true
+			}
+		}
+		fields[kind+"."+k] = true
+	}
+}
+
+// Fields lists the field names seen in history entries.
+func Fields() []string {
+	fieldsMu.Lock()
+	defer fieldsMu.Unlock()
+	out := make([]string, 0, len(fields))
+	for k := range fields {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
 }
 
 // findProfiles reads activeProfile and otherProfiles from the navigation bar.

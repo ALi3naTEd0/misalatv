@@ -879,18 +879,19 @@ func (s *Server) netflixResumes(ctx context.Context, pending []*model.Session, u
 // jar carries Amazon's renewals between requests) and what Amazon last
 // said, so the dashboard does not ask Amazon every time it looks.
 type primeState struct {
-	mu        sync.Mutex
-	client    *prime.Client
-	connected time.Time // the saved session's ConnectedAt the client was made for
-	checked   time.Time
-	active    string
-	profiles  []string
-	err       error
-	waitUntil time.Time     // Amazon refused: no requests before this
-	refusals  int           // in a row: the wait grows 10, 20, 30 min
-	confirmed bool          // the profile read is the TV's (you said so, or the only one)
-	kick      chan struct{} // wakes primeLoop (a connect, the Auto button)
-	retried   bool          // took the session again from the browser after this sign-out
+	mu           sync.Mutex
+	client       *prime.Client
+	connected    time.Time // the saved session's ConnectedAt the client was made for
+	checked      time.Time
+	active       string
+	profiles     []string
+	err          error
+	waitUntil    time.Time     // Amazon refused: no requests before this
+	refusals     int           // in a row: the wait grows 10, 20, 30 min
+	fieldsLogged int           // how many history field names were last logged
+	confirmed    bool          // the profile read is the TV's (you said so, or the only one)
+	kick         chan struct{} // wakes primeLoop (a connect, the Auto button)
+	retried      bool          // took the session again from the browser after this sign-out
 }
 
 // forgetPlayback drops the progress Trakt (or another destination) keeps
@@ -1148,6 +1149,15 @@ func (s *Server) IdentifyPrime(ctx context.Context, c *prime.Client) (n int, ask
 		return n, false, nil
 	}
 	s.Log.Info("Prime Video history read", "entries", len(viewed), "waiting", len(pending), "err", err)
+	if f := prime.Fields(); len(f) > 0 {
+		s.pv.mu.Lock()
+		changed := len(f) != s.pv.fieldsLogged
+		s.pv.fieldsLogged = len(f) // once, and again only if Amazon adds some
+		s.pv.mu.Unlock()
+		if changed {
+			s.Log.Info("Prime Video history fields", "names", strings.Join(f, " "))
+		}
+	}
 	if err != nil {
 		return n, true, err
 	}
