@@ -55,6 +55,11 @@ async function show() {
     $('code').textContent = p.code
     $('pairNote').textContent = 'A notice on MiSalaTV at ' + new URL(p.server).host + ' asks for it. You can close this menu meanwhile.'
   }
+  if (pairing && (pairing.state === 'asking' || pairing.state === 'starting') && Date.now() - pairing.at < 60000) {
+    $('pairing').hidden = false
+    $('code').textContent = '…'
+    $('pairNote').textContent = pairing.state === 'asking' ? 'Allow this browser to reach ' + new URL(pairing.server).host + ' when it asks.' : 'Asking MiSalaTV at ' + new URL(pairing.server).host + '…'
+  }
   const err = pairing && ({ refused: 'MiSalaTV refused this browser.', expired: 'The code expired; ask again.', failed: pairing.error })[pairing.state]
   $('pairErr').hidden = !err
   $('pairErr').textContent = err || ''
@@ -79,11 +84,16 @@ $('pair').onclick = async () => {
   if (!url.port && url.protocol === 'http:' && !/:\d+$/.test(v)) url.port = '7791' // MiSalaTV's port unless you typed one
   const server = url.origin
   if (isHere(server)) { chrome.tabs.create({ url: server + '/#/browser' }); window.close(); return }
-  const ok = await chrome.permissions.request({ origins: [url.protocol + '//' + url.hostname + '/*'] }).catch(() => false)
-  if (!ok) { $('pairErr').hidden = false; $('pairErr').textContent = 'The browser did not allow reaching that address.'; return }
-  let name = browserName()
-  try { name = (await chrome.runtime.sendMessage({ type: 'name' })) || name } catch {}
-  chrome.runtime.sendMessage({ type: 'pair', server, name })
+  const origin = url.protocol + '//' + url.hostname + '/*'
+  // The browser's question about the address can close this menu (Firefox
+  // always does), so the extension's background is told too: it asks for
+  // the code as soon as the address is allowed, with this menu open or not.
+  // Firefox only asks inside the click itself, before anything is awaited
+  const asked = chrome.permissions.request({ origins: [origin] })
+  await chrome.storage.local.set({ pairing: { state: 'asking', server, origin, name: browserName(), at: Date.now() } })
+  chrome.runtime.sendMessage({ type: 'pair' }).catch(() => {})
+  const ok = await asked.catch(() => false)
+  if (!ok) await chrome.storage.local.set({ pairing: { state: 'failed', server, at: Date.now(), error: 'The browser did not allow reaching that address.' } })
 }
 
 // Firefox lets the user decide each site an extension reads, and does not

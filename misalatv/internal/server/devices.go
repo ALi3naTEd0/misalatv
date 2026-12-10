@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -211,6 +212,55 @@ func (s *Server) SetDeviceTest(ctx context.Context, id int64, test bool) error {
 	return nil
 }
 
+// RemoveBrowser unlinks a browser: its token stops working and it leaves
+// Your devices. What it played stays in your history. (A TV is not
+// removed this way: it would be found again on the network.) MiSalaTV
+// restarts to stop listening to it.
+func (s *Server) RemoveBrowser(ctx context.Context, id int64) error {
+	var name string
+	for _, t := range s.deviceTrackers() {
+		if t.id == id {
+			if t.kind != "browser" {
+				return errors.New("only a browser can be removed here")
+			}
+			name = t.name
+		}
+	}
+	if name == "" {
+		return errors.New("that device is not one MiSalaTV listens to")
+	}
+	s.mu.Lock()
+	s.Config.Devices = slices.DeleteFunc(s.Config.Devices, func(d config.Device) bool { return d.Kind == "browser" && d.Name == name })
+	cfg := *s.Config
+	s.mu.Unlock()
+	if s.ConfigPath != "" {
+		if err := cfg.Save(s.ConfigPath); err != nil {
+			return fmt.Errorf("could not save the settings: %w", err)
+		}
+	}
+	s.browserMu.Lock()
+	toks := s.browserTokens(ctx)
+	for h, n := range toks {
+		if n == name {
+			delete(toks, h)
+		}
+	}
+	b, _ := json.Marshal(toks)
+	err := s.Store.SetSetting(ctx, store.LocalUserID, browsersSetting, string(b))
+	s.browserMu.Unlock()
+	if err != nil {
+		return err
+	}
+	s.Log.Info("browser removed", "name", name)
+	if s.Restart != nil {
+		go func() {
+			time.Sleep(300 * time.Millisecond) // let the answer reach the dashboard
+			s.Restart()
+		}()
+	}
+	return nil
+}
+
 // keyFile is where a new device's pairing key goes: one adb key for every
 // Android TV (a box trusts the key once).
 func (s *Server) keyFile(kind, host string) string {
@@ -235,7 +285,7 @@ func (s *Server) DeviceStates() map[int64]api.DeviceState {
 	for _, d := range s.deviceTrackers() {
 		o, _ := d.tr.Last()
 		st := api.DeviceState{State: "waiting"}
-		if paired[d.id] {
+		if paired[d.id] || d.kind == "browser" { // a browser has nothing to accept: linked is paired
 			st.State = "off"
 		}
 		if !o.At.IsZero() {

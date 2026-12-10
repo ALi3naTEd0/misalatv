@@ -99,6 +99,15 @@
       setTimeout(() => { loadStatus(); loadHistory() }, 2500)
     } catch (e) { toast((e as Error).message) } finally { busyTest = undefined }
   }
+  async function removeBrowser(d: { id: number; name: string }) {
+    if (!confirm(`Remove ${d.name}? It stops sending what it plays; what it already played stays in your history.`)) return
+    busyTest = d.id
+    try {
+      await api.removeBrowser(d.id)
+      toast(`${d.name} was removed. MiSalaTV restarts…`)
+      setTimeout(() => { loadStatus() }, 2500)
+    } catch (e) { toast((e as Error).message) } finally { busyTest = undefined }
+  }
   const tvs = $derived(app.status?.devices.filter(d => d.kind !== 'plex') ?? [])
   const waiting = $derived(tvs.filter(d => d.state?.state === 'waiting'))
 
@@ -279,6 +288,9 @@
                 <input type="checkbox" checked={!!d.test} disabled={busyTest === d.id} onchange={e => setTest(d, (e.currentTarget as HTMLInputElement).checked)} />
                 Test mode
               </label>
+              {/if}
+              {#if d.kind === 'browser'}
+                <button class="ghost" disabled={busyTest === d.id} onclick={() => removeBrowser(d)}>Remove</button>
               {/if}
             </li>
           {/each}

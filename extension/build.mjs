@@ -14,6 +14,10 @@ const targets = {
   firefox: {
     ...base,
     background: { scripts: ['background.js'] },
+    // Firefox's default for extensions turns every http request into https
+    // (upgrade-insecure-requests), except to localhost: MiSalaTV on another
+    // computer of the house answers only http, at 192.168.x.x
+    content_security_policy: { extension_pages: "script-src 'self'" },
     browser_specific_settings: {
       gecko: {
         id: 'extension@misala.tv',

@@ -1260,7 +1260,7 @@ func (s *Server) serveHTTP(ctx context.Context, wg *sync.WaitGroup, addr string)
 	rm.linkBrowser = s.LinkOtherBrowser
 	a := &api.API{Store: s.Store, Ident: s.Ident, Version: s.Version, Sinks: s.Config.Sinks, ReadOnly: s.Config.ReadOnly,
 		Presence: s.Config.Presence, Log: s.Log.With("part", "api")}
-	a.Devices = api.DeviceHooks{States: s.DeviceStates, Scan: s.Scan, Add: s.AddDevice, SetTest: s.SetDeviceTest,
+	a.Devices = api.DeviceHooks{States: s.DeviceStates, Scan: s.Scan, Add: s.AddDevice, SetTest: s.SetDeviceTest, RemoveBrowser: s.RemoveBrowser,
 		ConnectNetflix: s.ConnectNetflix, NetflixStatus: s.NetflixStatus,
 		ConnectPrime: s.ConnectPrime, PrimeStatus: s.PrimeStatus, ConfirmPrime: s.ConfirmPrimeProfile,
 		StartSignIn: s.StartSignIn, SignInStatus: s.SignInStatus, SignOut: s.SignOut}

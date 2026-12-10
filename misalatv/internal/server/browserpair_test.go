@@ -114,4 +114,23 @@ func TestBrowserFromAnotherComputer(t *testing.T) {
 	if id, _ := s.browserDevice(ctx, tok); id != 0 {
 		t.Fatal("the old token of a browser linked again still works")
 	}
+	// removing a browser unlinks it: its token stops working
+	tok5, dev5 := pair(`{"name":"Chrome"}`)
+	var id int64
+	for _, tr := range s.deviceTrackers() {
+		if tr.name == dev5 {
+			id = tr.id
+		}
+	}
+	if err := s.RemoveBrowser(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	if id, _ := s.browserDevice(ctx, tok5); id != 0 {
+		t.Fatal("a removed browser still reports")
+	}
+	for _, d := range s.Config.Devices {
+		if d.Name == dev5 {
+			t.Fatal("a removed browser is still in the settings")
+		}
+	}
 }

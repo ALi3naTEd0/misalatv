@@ -329,6 +329,7 @@ export const api = {
   setup: () => get<SetupState>('/api/v1/setup'),
   applySetup: (ch: SetupChange) => call<SetupState>('PUT', '/api/v1/setup', ch),
   scan: () => get<FoundDevice[]>('/api/v1/setup/scan'),
+  removeBrowser: (id: number) => call<{ removed: boolean }>('DELETE', `/api/v1/devices/${id}`),
   setDeviceTest: (id: number, test: boolean) => call<{ test: boolean }>('PUT', `/api/v1/devices/${id}/test`, { test }),
   addDevice: (kind: string, host: string, name: string) => call<{ id: number }>('POST', '/api/v1/setup/devices', { kind, host, name }),
   netflix: () => get<NetflixStatus>('/api/v1/netflix'),

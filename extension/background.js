@@ -62,7 +62,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     chrome.storage.local.set({ server: msg.server, token: msg.token, status: 'linked' }).then(() => reply(true))
     return true
   } else if (msg.type === 'pair') {
-    pair(msg.server, msg.name)
+    pairIfAllowed()
   }
 })
 
@@ -71,6 +71,22 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
 // gets its token. It runs here, not in the menu, so you can close the menu
 // and walk to the other computer.
 let pairingNow = 0
+
+// pairIfAllowed starts what the menu asked for once this browser may reach
+// the address (the menu may be closed by then: the browser's question about
+// the address closes it)
+async function pairIfAllowed() {
+  const { pairing } = await chrome.storage.local.get('pairing')
+  if (!pairing || pairing.state !== 'asking' || Date.now() - pairing.at > 5 * 60000) return
+  if (!(await chrome.permissions.contains({ origins: [pairing.origin] }).catch(() => false))) return
+  await chrome.storage.local.set({ pairing: { ...pairing, state: 'starting' } }) // once, even if asked twice
+  let name = pairing.name
+  const info = globalThis.browser && browser.runtime.getBrowserInfo
+  if (info) name = (await info().catch(() => null))?.name || name // Firefox, Zen, LibreWolf…
+  pair(pairing.server, name)
+}
+chrome.permissions.onAdded.addListener(pairIfAllowed)
+
 async function pair(server, name) {
   const run = ++pairingNow
   const set = pairing => chrome.storage.local.set({ pairing: { server, at: Date.now(), ...pairing } })

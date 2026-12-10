@@ -146,6 +146,7 @@ func (a *API) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/setup/scan", a.scan)
 	mux.HandleFunc("POST /api/v1/setup/devices", a.addDevice)
 	mux.HandleFunc("PUT /api/v1/devices/{id}/test", a.setDeviceTest)
+	mux.HandleFunc("DELETE /api/v1/devices/{id}", a.removeBrowser)
 	mux.HandleFunc("GET /api/v1/netflix", a.netflixStatus)
 	mux.HandleFunc("POST /api/v1/netflix/connect", a.connectNetflix)
 	mux.HandleFunc("GET /api/v1/prime", a.primeStatus)
@@ -258,6 +259,10 @@ func (a *API) status(w http.ResponseWriter, r *http.Request) {
 		// LG webOS and Roku are no longer read, and a Plex server you
 		// unlinked is gone: their sessions stay in the history, unlisted here
 		if d.Kind == "webos" || d.Kind == "roku" || (d.Kind == "plex" && a.PlexLinked != nil && !a.PlexLinked()) {
+			continue
+		}
+		// a browser you removed is not listened to any more: same
+		if _, on := states[d.ID]; d.Kind == "browser" && states != nil && !on {
 			continue
 		}
 		_, mine := devs[d.ID]

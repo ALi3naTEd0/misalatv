@@ -16,6 +16,7 @@ type DeviceHooks struct {
 	Scan           func(ctx context.Context) ([]FoundDevice, error)
 	Add            func(ctx context.Context, kind, host, name string) (int64, error)
 	SetTest        func(ctx context.Context, id int64, test bool) error
+	RemoveBrowser  func(ctx context.Context, id int64) error
 	ConnectNetflix func() error
 	NetflixStatus  func(ctx context.Context) NetflixStatus
 	ConnectPrime   func(pick bool) error // pick: choose the profile in the window
@@ -220,6 +221,24 @@ func (a *API) setDeviceTest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, map[string]bool{"test": req.Test})
+}
+
+// removeBrowser unlinks a browser (its history stays).
+func (a *API) removeBrowser(w http.ResponseWriter, r *http.Request) {
+	if a.Devices.RemoveBrowser == nil {
+		http.Error(w, "not available", http.StatusServiceUnavailable)
+		return
+	}
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	if err := a.Devices.RemoveBrowser(r.Context(), id); err != nil {
+		badRequest(w, err.Error())
+		return
+	}
+	writeJSON(w, map[string]bool{"removed": true})
 }
 
 func (a *API) connectNetflix(w http.ResponseWriter, r *http.Request) {
