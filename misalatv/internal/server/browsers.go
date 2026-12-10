@@ -144,6 +144,7 @@ func (s *Server) isBrowser(name string) bool {
 // setBrowserModel keeps what browser a device is ("Google Chrome 143"),
 // shown under its name like a TV's model, in models.json.
 func (s *Server) setBrowserModel(id int64, label string) {
+	label, _, _ = strings.Cut(label, " · ") // 0.1.16 added the system: not shown
 	label = strings.TrimSpace(label)
 	if label == "" || len(label) > 40 || strings.ContainsAny(label, "<>\"\n") {
 		return
