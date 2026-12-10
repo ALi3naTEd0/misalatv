@@ -1,4 +1,6 @@
 const DEFAULT_SERVER = 'http://127.0.0.1:7791'
+// misala.tv: where a linked browser reaches its MiSalaTV away from home
+const CLOUD = 'https://misalatv-api.edfortuny-66a.workers.dev'
 const $ = id => document.getElementById(id)
 
 // say puts a colored word and plain text in el (no HTML: the server address is text)
@@ -12,7 +14,7 @@ function say(el, cls, word, rest) {
 const isHere = server => { try { return ['127.0.0.1', 'localhost', '[::1]'].includes(new URL(server).hostname) } catch { return true } }
 
 async function show() {
-  const { server = DEFAULT_SERVER, token, status, sent, sentAt, pairing } = await chrome.storage.local.get(['server', 'token', 'status', 'sent', 'sentAt', 'pairing'])
+  const { server = DEFAULT_SERVER, token, status, sent, sentAt, pairing, away } = await chrome.storage.local.get(['server', 'token', 'status', 'sent', 'sentAt', 'pairing', 'away'])
   if (document.activeElement !== $('server')) $('server').value = isHere(server) ? '' : server.replace(/^http:\/\//, '')
   const state = $('state')
   const where = isHere(server) ? '' : ' on ' + new URL(server).host
@@ -23,7 +25,7 @@ async function show() {
     say(state, 'bad', 'MiSalaTV is not answering', ' at ' + server + '. Is it running' + (isHere(server) ? '?' : ', with Remote access on?'))
     $('link').textContent = 'Open MiSalaTV'
   } else {
-    say(state, 'ok', 'Linked', ' to MiSalaTV' + where + '.')
+    say(state, 'ok', 'Linked', ' to MiSalaTV' + where + (away ? ', away from home (through misala.tv).' : '.'))
     $('link').textContent = 'Open MiSalaTV'
   }
   // linked to another computer: its dashboard is not open from here
@@ -73,14 +75,19 @@ $('pair').onclick = async () => {
   let url
   try { url = new URL(v) } catch { $('pairErr').hidden = false; $('pairErr').textContent = 'That is not an address.'; return }
   if (!url.port && url.protocol === 'http:' && !/:\d+$/.test(v)) url.port = '7791' // MiSalaTV's port unless you typed one
-  const server = url.origin
+  // the address away from home (misala.tv/b/<your MiSalaTV>) keeps its path
+  const away = /^\/b\/[0-9a-f-]{36}$/.test(url.pathname)
+  const server = url.origin + (away ? url.pathname : '')
   if (isHere(server)) { chrome.tabs.create({ url: server + '/#/browser' }); window.close(); return }
   const origin = url.protocol + '//' + url.hostname + '/*'
+  // misala.tv too, in the same question: away from home this browser
+  // reports there, with nothing more to do
+  const origins = [...new Set([origin, CLOUD + '/*'])]
   // The browser's question about the address can close this menu (Firefox
   // always does), so the extension's background is told too: it asks for
   // the code as soon as the address is allowed, with this menu open or not.
   // Firefox only asks inside the click itself, before anything is awaited
-  const asked = chrome.permissions.request({ origins: [origin] })
+  const asked = chrome.permissions.request({ origins })
   await chrome.storage.local.set({ pairing: { state: 'asking', server, origin, at: Date.now() } })
   chrome.runtime.sendMessage({ type: 'pair' }).catch(() => {})
   const ok = await asked.catch(() => false)

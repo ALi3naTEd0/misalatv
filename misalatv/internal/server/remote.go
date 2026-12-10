@@ -71,7 +71,10 @@ type RemoteState struct {
 	Pending []PairRequest  `json:"pending"`
 	Devices []RemoteDevice `json:"devices"`
 	Here    bool           `json:"here"` // this request comes from this computer
-	Error   string         `json:"error,omitempty"`
+	// BrowserRelay is the address a browser away from home links with
+	// (misala.tv), when this MiSalaTV is linked to it
+	BrowserRelay string `json:"browser_relay,omitempty"`
+	Error        string `json:"error,omitempty"`
 }
 
 type remote struct {
@@ -87,6 +90,10 @@ type remote struct {
 	// linkBrowser adds a browser that asked from another computer and
 	// returns its token (Server.LinkOtherBrowser)
 	linkBrowser func(ctx context.Context, name, again string) (string, string, error)
+	// browserRelay is where a browser reaches this MiSalaTV away from home
+	// (misala.tv), or "": a linked browser keeps it for when home's address
+	// does not answer
+	browserRelay func(ctx context.Context) string
 }
 
 func newRemote(ctx context.Context, st *store.Store, addr string) *remote {
@@ -240,6 +247,9 @@ func (rm *remote) askBrowser(w http.ResponseWriter, r *http.Request) {
 	}
 	n, _ := rand.Int(rand.Reader, big.NewInt(10000))
 	ip, _, _ := net.SplitHostPort(r.RemoteAddr)
+	if r.RemoteAddr == "relay-browser" {
+		ip = "away, through misala.tv"
+	}
 	p := &PairRequest{ID: randomID(12), Code: fmt.Sprintf("%04d", n.Int64()), Name: name, IP: ip, At: time.Now(), Kind: "browser", state: "waiting", again: strings.TrimSpace(req.Again)}
 	rm.pending[p.ID] = p
 	writeJSONResp(w, map[string]string{"id": p.ID, "code": p.Code, "state": "waiting"})
@@ -263,6 +273,11 @@ func (rm *remote) pairStatus(w http.ResponseWriter, r *http.Request) {
 		out := map[string]string{"state": p.state}
 		if p.state == "allowed" {
 			out["token"], out["device"] = p.token, p.dev
+			if rm.browserRelay != nil {
+				if u := rm.browserRelay(r.Context()); u != "" {
+					out["relay"] = u
+				}
+			}
 		}
 		writeJSONResp(w, out)
 		return
@@ -290,6 +305,9 @@ func (rm *remote) snapshot(r *http.Request) RemoteState {
 	for _, d := range rm.devices {
 		d.Hash = ""
 		s.Devices = append(s.Devices, d)
+	}
+	if rm.browserRelay != nil {
+		s.BrowserRelay = rm.browserRelay(r.Context())
 	}
 	if s.On {
 		for _, ip := range lanIPs() {

@@ -114,8 +114,37 @@ export async function relayDashboard(req: Request, env: Env, url: URL): Promise<
   }
   const headers = new Headers(req.headers)
   headers.delete('Cookie')
+  // the relay's own headers come from here, never from the request
+  for (const h of ['X-Relay-Role', 'X-Relay-Browser', 'X-Relay-Authorization']) headers.delete(h)
   headers.set('X-Relay-Path', m[2])
   return env.RELAY.get(env.RELAY.idFromName(m[1])).fetch(new Request(req.url, { method: req.method, headers, body: req.body }))
+}
+
+/** The browser extension of a computer away from home reaching your
+ * MiSalaTV: /b/<id>/api/v1/browser/... Only the extension's own three
+ * calls pass, with no account: MiSalaTV itself lets them in (a code you
+ * allow there, then the browser's own token), and it refuses anything
+ * else that comes this way. */
+const BROWSER_PATH = /^\/b\/([0-9a-f-]{36})(\/api\/v1\/browser\/(?:events|pair|pair\/[A-Za-z0-9_-]{1,40}))$/
+export async function relayBrowser(req: Request, env: Env, url: URL): Promise<Response> {
+  const m = url.pathname.match(BROWSER_PATH)
+  if (!m) return new Response('not found', { status: 404 })
+  const isGet = m[2].startsWith('/api/v1/browser/pair/')
+  if (req.method !== (isGet ? 'GET' : 'POST')) return new Response('method not allowed', { status: 405 })
+  const known = await env.DB.prepare('SELECT 1 FROM connectors WHERE id = ?').bind(m[1]).first()
+  if (!known) return new Response('That MiSalaTV is not linked to misala.tv any more', { status: 404 })
+  const headers = new Headers()
+  for (const h of ['content-type', 'accept', 'user-agent']) {
+    const v = req.headers.get(h)
+    if (v) headers.set(h, v)
+  }
+  headers.set('X-Relay-Path', m[2])
+  headers.set('X-Relay-Browser', '1')
+  const auth = req.headers.get('Authorization')
+  if (auth) headers.set('X-Relay-Authorization', auth)
+  const body = isGet ? undefined : await req.arrayBuffer()
+  if (body && body.byteLength > 32 << 10) return new Response('too large', { status: 413 })
+  return env.RELAY.get(env.RELAY.idFromName(m[1])).fetch(new Request(req.url, { method: req.method, headers, body }))
 }
 
 async function check(env: Env, action: string, b?: { id?: string; ts?: number; sig?: string; version?: string; name?: string }) {

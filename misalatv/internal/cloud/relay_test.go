@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -67,5 +68,40 @@ func TestRelayAnswersThroughTheSocket(t *testing.T) {
 		}
 	case <-ctx.Done():
 		t.Fatal("no answer")
+	}
+}
+
+// The browser extension away from home only reaches its own three calls.
+func TestRelayBrowserOnlyItsCalls(t *testing.T) {
+	var got []string
+	h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = append(got, r.Method+" "+r.URL.Path+" "+r.RemoteAddr+" "+r.Header.Get("Authorization"))
+	})
+	ctx := context.Background()
+	for _, c := range []struct {
+		method, path string
+		ok           bool
+	}{
+		{"POST", "/api/v1/browser/events", true},
+		{"POST", "/api/v1/browser/pair", true},
+		{"GET", "/api/v1/browser/pair/abc", true},
+		{"GET", "/api/v1/status", false},
+		{"POST", "/api/v1/remote/pending/abc", false},
+		{"GET", "/api/v1/browser/pair/abc/../../status", false},
+		{"DELETE", "/api/v1/browser/events", false},
+	} {
+		got = nil
+		out := serveRelayed(ctx, h, relayed{ID: "1", Method: c.method, Path: c.path, Headers: map[string]string{"x-misalatv-relay": "browser", "authorization": "Bearer t"}})
+		if c.ok != (out.Status != http.StatusForbidden) || c.ok != (len(got) == 1) {
+			t.Fatalf("%s %s: status %d, served %v", c.method, c.path, out.Status, got)
+		}
+		if c.ok && got[0] != c.method+" "+c.path+" relay-browser Bearer t" {
+			t.Fatalf("served as %q", got[0])
+		}
+	}
+	// the dashboard's own way (your account) is not limited
+	got = nil
+	if out := serveRelayed(ctx, h, relayed{ID: "2", Method: "GET", Path: "/api/v1/status"}); out.Status != 200 || len(got) != 1 || !strings.Contains(got[0], " relay ") {
+		t.Fatalf("dashboard: %d %v", out.Status, got)
 	}
 }

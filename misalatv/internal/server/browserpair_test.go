@@ -21,6 +21,8 @@ func TestBrowserFromAnotherComputer(t *testing.T) {
 	s.runCtx, s.wg = ctx, &wg
 	rm := newRemote(ctx, s.Store, "127.0.0.1:7791")
 	rm.linkBrowser = s.LinkOtherBrowser
+	const away = "https://cloud.example/b/0f8fad5b-d9cb-469f-a165-70867728950e"
+	rm.browserRelay = func(context.Context) string { return away }
 	mux := http.NewServeMux()
 	rm.routes(mux)
 	s.browserRoutes(mux)
@@ -75,7 +77,7 @@ func TestBrowserFromAnotherComputer(t *testing.T) {
 			t.Fatalf("a browser is not let into the dashboard: %+v", rs.Devices)
 		}
 		st := read(do("GET", browserPairPath+"/"+p["id"], laptop, "", ""))
-		if st["state"] != "allowed" || st["token"] == "" {
+		if st["state"] != "allowed" || st["token"] == "" || st["relay"] != away {
 			t.Fatalf("after allowing %v", st)
 		}
 		if again := read(do("GET", browserPairPath+"/"+p["id"], laptop, "", "")); again["state"] != "expired" {

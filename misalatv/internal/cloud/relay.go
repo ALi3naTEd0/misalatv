@@ -149,12 +149,33 @@ func (l *Link) relayOnce(ctx context.Context, h http.Handler) error {
 	}
 }
 
+// BrowserPath says a request is one of the extension's own calls: report,
+// ask for a code, ask how it went.
+func BrowserPath(method, path string) bool {
+	switch {
+	case method == http.MethodPost && (path == "/api/v1/browser/events" || path == "/api/v1/browser/pair"):
+		return true
+	case method == http.MethodGet && strings.HasPrefix(path, "/api/v1/browser/pair/"):
+		id := strings.TrimPrefix(path, "/api/v1/browser/pair/")
+		return id != "" && !strings.ContainsAny(id, "/?#")
+	}
+	return false
+}
+
 // serveRelayed answers one request with the dashboard's own handler.
 func serveRelayed(ctx context.Context, h http.Handler, in relayed) relayed {
 	out := relayed{ID: in.ID, Headers: map[string]string{}}
 	body, err := b64.DecodeString(in.Body)
 	if err != nil || !strings.HasPrefix(in.Path, "/") {
 		out.Status = http.StatusBadRequest
+		return out
+	}
+	// The browser extension away from home comes the relay's open way, with
+	// no account behind it: only its own calls, which check its token or
+	// wait for you to allow a code. (The Worker lets nothing else through
+	// that way either.)
+	if in.Headers["x-misalatv-relay"] == "browser" && !BrowserPath(in.Method, in.Path) {
+		out.Status = http.StatusForbidden
 		return out
 	}
 	req, err := http.NewRequestWithContext(ctx, in.Method, "http://127.0.0.1"+in.Path, bytes.NewReader(body))
@@ -166,6 +187,9 @@ func serveRelayed(ctx context.Context, h http.Handler, in relayed) relayed {
 		req.Header.Set(k, v)
 	}
 	req.RemoteAddr = "relay"
+	if in.Headers["x-misalatv-relay"] == "browser" {
+		req.RemoteAddr = "relay-browser"
+	}
 	rec := &recorder{h: http.Header{}}
 	h.ServeHTTP(rec, req)
 	out.Status = rec.status

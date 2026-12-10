@@ -2,7 +2,7 @@
 // linking connectors and the relay to them (docs/architecture.md). The
 // history itself never comes here: it stays in each home's connector.
 import { routes, sameSite } from './auth'
-import { connectorRoutes, pageRoutes, relayConnector, relayDashboard } from './link'
+import { connectorRoutes, pageRoutes, relayBrowser, relayConnector, relayDashboard } from './link'
 import { page } from './page'
 import { Relay } from './relay'
 import { tvdbRuntime, type TVDBEnv } from './tvdb'
@@ -38,6 +38,14 @@ export default {
       return res
     }
     if (url.pathname === '/connector/relay') return relayConnector(req, env, url)
+    if (url.pathname.startsWith('/b/')) {
+      // the browser extension away from home: its own calls only, token-checked by MiSalaTV
+      const res = await relayBrowser(req, env, url)
+      const out = new Response(res.body, res)
+      for (const [k, v] of Object.entries(headers)) out.headers.set(k, v)
+      out.headers.set('Cache-Control', 'no-store')
+      return out
+    }
     if (url.pathname.startsWith('/c/')) {
       // your MiSalaTV's own dashboard; writes only from this site (as everywhere)
       if (req.method !== 'GET' && req.method !== 'HEAD' && req.headers.get('Origin') !== url.origin) return Response.json({ error: 'not from this site' }, { status: 403 })

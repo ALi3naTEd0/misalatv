@@ -139,6 +139,15 @@ func (l *Link) post(ctx context.Context, path string, in, out any) error {
 	return json.Unmarshal(body, out)
 }
 
+// BrowserRelay is where the browser extension reaches this MiSalaTV away
+// from home (misala.tv's relay), or "" when it is not linked.
+func (l *Link) BrowserRelay(ctx context.Context) string {
+	if id := l.Settings.Get(ctx, keyConnector); id != "" {
+		return l.base() + "/b/" + id
+	}
+	return ""
+}
+
 // State says whether this MiSalaTV is linked, or the code it waits with.
 func (l *Link) State(ctx context.Context) State {
 	st := State{State: "off", Site: l.base() + "/account", Name: l.name(ctx)}

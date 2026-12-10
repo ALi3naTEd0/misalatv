@@ -45,24 +45,39 @@ async function push(force) {
   const key = JSON.stringify(rest)
   const every = ev.state === 'playing' ? 5000 : 20000
   if (!force && key === lastKey && Date.now() - lastAt < every - 500) return
-  const { server = DEFAULT_SERVER, token } = await chrome.storage.local.get(['server', 'token'])
+  const { server = DEFAULT_SERVER, token, relay, away } = await chrome.storage.local.get(['server', 'token', 'relay', 'away'])
   if (!token) return
   sending = true
-  let status
+  let status, via = server
+  // Home's address first, misala.tv when it does not answer (this laptop is
+  // away); while away, misala.tv first, and home again every few minutes
+  const homeAgain = !away || Date.now() - away > 5 * 60000
+  const order = relay && relay !== server ? (homeAgain ? [server, relay] : [relay, server]) : [server]
   try {
-    const r = await fetch(server + '/api/v1/browser/events', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
-      body: JSON.stringify({ ...ev, browser: (await browserInfo()).label }),
-    })
-    status = r.ok ? 'ok' : r.status === 401 ? 'unlinked' : 'error ' + r.status
-  } catch {
-    status = 'offline'
+    const body = JSON.stringify({ ...ev, browser: (await browserInfo()).label })
+    for (const base of order) {
+      try {
+        const r = await fetch(base + '/api/v1/browser/events', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+          body,
+        })
+        // misala.tv: 503 while the computer at home is off, 504 when it does
+        // not answer in time, 404 once it is unlinked from misala.tv
+        if (base === relay && [404, 503, 504].includes(r.status)) { status = 'offline'; continue }
+        status = r.ok ? 'ok' : r.status === 401 ? 'unlinked' : 'error ' + r.status
+        via = base
+        break
+      } catch {
+        status = 'offline'
+      }
+    }
   } finally {
     sending = false
   }
   lastKey = key; lastAt = Date.now()
-  await chrome.storage.local.set({ status, sentAt: lastAt, sent: ev })
+  const awayNow = status !== 'offline' && via !== server ? (away && !homeAgain ? away : Date.now()) : null
+  await chrome.storage.local.set({ status, sentAt: lastAt, sent: ev, away: awayNow })
 }
 
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
@@ -120,7 +135,7 @@ async function pair(server, name) {
       const s = await (await fetch(server + '/api/v1/browser/pair/' + encodeURIComponent(id))).json()
       if (s.state === 'waiting') continue
       if (s.state === 'allowed' && s.token) {
-        await chrome.storage.local.set({ server, token: s.token, device: s.device, status: 'linked', pairing: null })
+        await chrome.storage.local.set({ server, token: s.token, device: s.device, relay: s.relay || null, away: null, status: 'linked', pairing: null })
         lastKey = ''
         push(true)
       } else await set({ state: s.state })

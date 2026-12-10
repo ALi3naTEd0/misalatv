@@ -56,6 +56,15 @@ export class Relay extends DurableObject<Env> {
       const v = req.headers.get(h)
       if (v) headers[h] = v
     }
+    if (req.headers.get('X-Relay-Browser') === '1') {
+      // the extension away from home: MiSalaTV lets only its calls in, and
+      // its token says which browser it is
+      headers['x-misalatv-relay'] = 'browser'
+      const auth = req.headers.get('X-Relay-Authorization')
+      if (auth) headers['authorization'] = auth
+      const ua = req.headers.get('user-agent')
+      if (ua) headers['user-agent'] = ua
+    }
     const id = crypto.randomUUID()
     const answer = new Promise<Answer | undefined>(resolve => {
       this.pending.set(id, resolve)
