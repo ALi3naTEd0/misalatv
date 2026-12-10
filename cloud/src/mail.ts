@@ -21,13 +21,15 @@ export async function send(env: Env, to: string, subject: string, text: string, 
 const esc = (s: string) => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
 
 /** The sign-in email: one button, and the link in plain text too. */
-export function signInMail(link: string, minutes: number): { subject: string; text: string; html: string } {
-  const subject = 'Sign in to MiSalaTV'
-  const text = `Open this link to sign in to MiSalaTV:\n\n${link}\n\nIt works once, for ${minutes} minutes. If you did not ask for it, ignore this email.`
+export function signInMail(link: string, minutes: number, creating = false): { subject: string; text: string; html: string } {
+  const subject = creating ? 'Confirm your MiSalaTV account' : 'Sign in to MiSalaTV'
+  const what = creating ? 'create your MiSalaTV account' : 'sign in to MiSalaTV'
+  const button = creating ? 'Create my account' : 'Sign in'
+  const text = `Open this link to ${what}:\n\n${link}\n\nIt works once, for ${minutes} minutes. If you did not ask for it, ignore this email.`
   const html = `<div style="font-family:system-ui,sans-serif;max-width:440px;margin:0 auto;padding:24px;color:#1c1d21">
   <h1 style="font-size:22px;margin:0 0 12px">MiSalaTV</h1>
-  <p style="margin:0 0 20px;line-height:1.5">Tap the button to sign in. It works once, for ${minutes} minutes.</p>
-  <p style="margin:0 0 24px"><a href="${esc(link)}" style="display:inline-block;padding:12px 22px;border-radius:10px;background:#f5c518;color:#0e0f12;font-weight:700;text-decoration:none">Sign in</a></p>
+  <p style="margin:0 0 20px;line-height:1.5">Tap the button to ${what}. It works once, for ${minutes} minutes.</p>
+  <p style="margin:0 0 24px"><a href="${esc(link)}" style="display:inline-block;padding:12px 22px;border-radius:10px;background:#f5c518;color:#0e0f12;font-weight:700;text-decoration:none">${button}</a></p>
   <p style="margin:0;color:#6c6f78;font-size:13px;line-height:1.5">If you did not ask for it, ignore this email: nobody gets in without the link.</p>
 </div>`
   return { subject, text, html }

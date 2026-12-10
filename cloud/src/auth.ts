@@ -1,7 +1,8 @@
 // Accounts on misala.tv: who you are, so the page knows which homes'
-// MiSalaTV are yours. Signing in is with a passkey (fingerprint, face or
-// the phone's PIN); the email is for signing in on a new device (sign-in
-// links, later in this phase) and is not confirmed yet.
+// MiSalaTV are yours. An account is made by opening a link sent to its
+// email, so nobody can take an address that is not theirs; after that you
+// sign in with a passkey (fingerprint, face or the phone's PIN), or with
+// another link on a new device.
 import { b64url, random, sha256 } from './b64'
 import type { Env } from './index'
 import { send, signInMail } from './mail'
@@ -98,16 +99,12 @@ async function registerOptions(req: Request, env: Env, url: URL) {
     const { results } = await env.DB.prepare('SELECT id FROM passkeys WHERE user_id = ?').bind(userId).all<{ id: string }>()
     exclude = results.map(r => r.id)
   } else {
-    const b = await body<{ email?: string }>(req)
-    email = (b?.email ?? '').trim().toLowerCase()
-    if (!validEmail(email)) return bad('Write your email')
-    if (await env.DB.prepare('SELECT 1 FROM users WHERE email = ?').bind(email).first()) {
-      return bad('That email already has an account: sign in with your passkey', 409)
-    }
-    userId = crypto.randomUUID()
+    // a new account starts from the link sent to its email (emailLink):
+    // a passkey made here first would let anyone take an address
+    return bad('Sign in first: new accounts start with the link sent to your email', 401)
   }
   // a new account's id is chosen now, so its passkey carries it from the start
-  const ch = await newChallenge(env, 'register', userId, signed ? null : email)
+  const ch = await newChallenge(env, 'register', userId, null)
   return Response.json({
     flow: ch.id,
     publicKey: {
@@ -139,19 +136,13 @@ async function register(req: Request, env: Env, url: URL) {
   const name = (b.name ?? '').trim().slice(0, 60)
   const user = ch.user_id
   if (!user) return bad('bad request')
-  const creating = !!ch.email // a new account; else a passkey added to yours
-  const stmts = []
-  if (creating) {
-    stmts.push(env.DB.prepare('INSERT INTO users(id, email, created_at) VALUES (?,?,?)').bind(user, ch.email, now()))
-  }
-  stmts.push(env.DB.prepare('INSERT INTO passkeys(id, user_id, public_key, counter, name, created_at) VALUES (?,?,?,?,?,?)')
-    .bind(pk.id, user, pk.publicKey, pk.counter, name, now()))
   try {
-    await env.DB.batch(stmts)
+    await env.DB.prepare('INSERT INTO passkeys(id, user_id, public_key, counter, name, created_at) VALUES (?,?,?,?,?,?)')
+      .bind(pk.id, user, pk.publicKey, pk.counter, name, now()).run()
   } catch {
-    return bad('That email or passkey is already used', 409)
+    return bad('That passkey is already used', 409)
   }
-  return creating ? signIn(env, user, { ok: true }) : Response.json({ ok: true })
+  return Response.json({ ok: true })
 }
 
 async function loginOptions(_req: Request, env: Env, url: URL) {
@@ -227,7 +218,8 @@ async function emailLink(req: Request, env: Env, url: URL) {
     .bind(b64url(await sha256(token)), email, now() + LINK_MINUTES * 60_000).run()
   // the link opens the page, which asks before using it: mail scanners that
   // open links on their own do not spend it
-  const m = signInMail(`${url.origin}/account#link=${token}`, LINK_MINUTES)
+  const known = await env.DB.prepare('SELECT 1 FROM users WHERE email = ?').bind(email).first()
+  const m = signInMail(`${url.origin}/account#link=${token}`, LINK_MINUTES, !known)
   try {
     await send(env, email, m.subject, m.text, m.html)
   } catch (e) {
@@ -243,7 +235,14 @@ async function openLink(req: Request, env: Env) {
   const row = await env.DB.prepare('DELETE FROM email_links WHERE hash = ? AND expires_at >= ? RETURNING email')
     .bind(b64url(await sha256(b.token)), now()).first<{ email: string }>()
   if (!row) return bad('This link was already used or expired: ask for a new one', 410)
-  // the link proves the email is yours: the account is made now if new
+  // the link proves the email is yours: the account is made now if new.
+  // An older account never confirmed (made with a passkey before links
+  // were required) may not be the email owner's: its passkeys, sessions
+  // and homes go before the owner gets in.
+  const old = await env.DB.prepare('SELECT id FROM users WHERE email = ? AND email_verified = 0').bind(row.email).first<{ id: string }>()
+  if (old) {
+    await env.DB.batch(['passkeys', 'sessions', 'connectors'].map(t => env.DB.prepare(`DELETE FROM ${t} WHERE user_id = ?`).bind(old.id)))
+  }
   const user = await env.DB.prepare(`INSERT INTO users(id, email, created_at, email_verified) VALUES (?,?,?,1)
     ON CONFLICT(email) DO UPDATE SET email_verified = 1 RETURNING id`).bind(crypto.randomUUID(), row.email, now()).first<{ id: string }>()
   if (!user) return bad('The account could not be opened', 500)

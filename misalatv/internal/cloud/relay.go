@@ -22,8 +22,14 @@ type relayed struct {
 	Path    string            `json:"path,omitempty"`
 	Status  int               `json:"status,omitempty"`
 	Headers map[string]string `json:"headers"`
-	Body    string            `json:"body"` // base64url
+	Body    string            `json:"body"`           // base64url
+	More    bool              `json:"more,omitempty"` // a big answer: more pieces follow
 }
+
+// answerPiece is how much of an answer's body goes in one message: misala.tv
+// takes WebSocket messages of a limited size, so a big answer (an export)
+// goes in pieces.
+const answerPiece = 1 << 20
 
 // Relay keeps this MiSalaTV reachable from misala.tv while it is linked:
 // an outgoing WebSocket (no port to open), opened again whenever it drops,
@@ -141,9 +147,13 @@ func (l *Link) relayOnce(ctx context.Context, h http.Handler) error {
 			continue
 		}
 		go func() {
-			b, _ := json.Marshal(serveRelayed(rctx, h, in))
-			if err := write(b); err != nil {
-				l.log().Debug("misala.tv relay answer", "err", err)
+			out := serveRelayed(rctx, h, in, l.passKey(rctx), l.Settings.Get(rctx, keyConnector))
+			for _, piece := range pieces(out) {
+				b, _ := json.Marshal(piece)
+				if err := write(b); err != nil {
+					l.log().Debug("misala.tv relay answer", "err", err)
+					return
+				}
 			}
 		}()
 	}
@@ -162,12 +172,78 @@ func BrowserPath(method, path string) bool {
 	return false
 }
 
-// serveRelayed answers one request with the dashboard's own handler.
-func serveRelayed(ctx context.Context, h http.Handler, in relayed) relayed {
+// pieces splits an answer whose body is too big for one message: the first
+// piece carries status and headers, and all but the last say more.
+func pieces(a relayed) []relayed {
+	body, _ := b64.DecodeString(a.Body)
+	if len(body) <= answerPiece {
+		return []relayed{a}
+	}
+	var out []relayed
+	for at := 0; at < len(body); at += answerPiece {
+		p := relayed{ID: a.ID, Headers: map[string]string{}, Body: b64.EncodeToString(body[at:min(at+answerPiece, len(body))]), More: at+answerPiece < len(body)}
+		if at == 0 {
+			p.Status, p.Headers = a.Status, a.Headers
+		}
+		out = append(out, p)
+	}
+	return out
+}
+
+// publicFiles are what browsers fetch without cookies to install the app
+// (misala.tv lets them through without a pass): they say nothing about you.
+var publicFiles = map[string]bool{"/manifest.json": true, "/favicon.svg": true, "/icon-192.png": true, "/icon-512.png": true, "/icon-maskable.png": true, "/apple-touch-icon.png": true}
+
+// passSkew is how far misala.tv's clock may be from this computer's.
+const passSkew = 2 * time.Minute
+
+// validPass says a relayed request carries a pass misala.tv signed after
+// checking your account: for this MiSalaTV, this method and path, and
+// still fresh. The relay in between cannot make one up.
+func validPass(pass string, key ed25519.PublicKey, connector, method, path string) bool {
+	payload, sig, ok := strings.Cut(pass, ".")
+	if !ok {
+		return false
+	}
+	s, err := b64.DecodeString(sig)
+	if err != nil || !ed25519.Verify(key, []byte(payload), s) {
+		return false
+	}
+	raw, err := b64.DecodeString(payload)
+	if err != nil {
+		return false
+	}
+	var p struct {
+		C   string `json:"c"`
+		M   string `json:"m"`
+		P   string `json:"p"`
+		Exp int64  `json:"exp"`
+	}
+	if json.Unmarshal(raw, &p) != nil {
+		return false
+	}
+	exp := time.UnixMilli(p.Exp)
+	now := time.Now()
+	return p.C == connector && connector != "" && p.M == method && p.P == path && now.Before(exp.Add(passSkew)) && exp.Before(now.Add(5*time.Minute))
+}
+
+// serveRelayed answers one request with the dashboard's own handler. With
+// passKey (misala.tv handed one over), the dashboard's requests need a
+// valid pass.
+func serveRelayed(ctx context.Context, h http.Handler, in relayed, passKey ed25519.PublicKey, connector string) relayed {
 	out := relayed{ID: in.ID, Headers: map[string]string{}}
 	body, err := b64.DecodeString(in.Body)
 	if err != nil || !strings.HasPrefix(in.Path, "/") {
 		out.Status = http.StatusBadRequest
+		return out
+	}
+	pass := in.Headers["x-misalatv-pass"]
+	delete(in.Headers, "x-misalatv-pass")
+	if passKey != nil && in.Headers["x-misalatv-relay"] != "browser" && !(in.Method == http.MethodGet && publicFiles[in.Path]) &&
+		!validPass(pass, passKey, connector, in.Method, in.Path) {
+		out.Status = http.StatusUnauthorized
+		out.Headers["content-type"] = "text/plain; charset=utf-8"
+		out.Body = b64.EncodeToString([]byte("misala.tv did not vouch for this request: open it again from your account"))
 		return out
 	}
 	// The browser extension away from home comes the relay's open way, with

@@ -5,6 +5,7 @@ import { routes, sameSite } from './auth'
 import { connectorRoutes, pageRoutes, relayBrowser, relayConnector, relayDashboard } from './link'
 import { page } from './page'
 import { Relay } from './relay'
+import { allow, client, tooMany, type Limit } from './limits'
 import { tvdbRuntime, type TVDBEnv } from './tvdb'
 
 export { Relay }
@@ -14,6 +15,23 @@ export interface Env extends TVDBEnv {
   ASSETS: Fetcher // the landing page, site/
   RESEND_API_KEY?: string // secret
   MAIL_FROM?: string // "MiSalaTV <no-reply@misala.tv>"; Resend's test sender if empty
+  PASS_KEY?: string // secret: Ed25519 key (PKCS#8, base64url) that signs relay passes (src/pass.ts)
+  PASS_PUBLIC?: string // its public half (raw, base64url), handed to each MiSalaTV
+  LIMIT_EMAIL?: RateLimit
+  LIMIT_EMAIL_ALL?: RateLimit
+  LIMIT_AUTH?: RateLimit
+  LIMIT_LINK?: RateLimit
+  LIMIT_CODE?: RateLimit
+}
+
+// what anyone can ask without an account, and how often (src/limits.ts)
+const limits: Record<string, [Limit, string][]> = {
+  'POST /auth/email': [['LIMIT_EMAIL', ''], ['LIMIT_EMAIL_ALL', 'all']],
+  'POST /auth/email/open': [['LIMIT_CODE', 'open']],
+  'POST /auth/login/options': [['LIMIT_AUTH', '']],
+  'POST /auth/register/options': [['LIMIT_AUTH', '']],
+  'POST /link/start': [['LIMIT_LINK', '']],
+  'POST /link/claim': [['LIMIT_CODE', 'claim']],
 }
 
 const headers = {
@@ -67,6 +85,9 @@ export default {
       return out
     }
     if (!fromConnector && !sameSite(req, url)) return Response.json({ error: 'not from this site' }, { status: 403 })
+    for (const [limit, scope] of limits[key] ?? []) {
+      if (!(await allow(env, limit, scope === 'all' ? 'all' : `${key}:${scope}:${client(req)}`))) return tooMany()
+    }
     const res = await route(req, env, url)
     for (const [k, v] of Object.entries(headers)) res.headers.set(k, v)
     res.headers.set('Cache-Control', 'no-store')

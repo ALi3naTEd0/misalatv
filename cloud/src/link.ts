@@ -5,6 +5,7 @@
 // its own Ed25519 key, which never leaves the computer.
 import { b64url, fromB64url, random, sha256 } from './b64'
 import { currentUser } from './auth'
+import { makePass } from './pass'
 import type { Env } from './index'
 
 const CODE_MINUTES = 10
@@ -72,7 +73,7 @@ async function poll(req: Request, env: Env) {
   if (!row) return Response.json({ state: 'expired' })
   if (row.connector) {
     await env.DB.prepare('DELETE FROM link_codes WHERE poll = ?').bind(b64url(await sha256(b.poll))).run()
-    return Response.json({ state: 'linked', connector: row.connector, account: row.email })
+    return Response.json({ state: 'linked', connector: row.connector, account: row.email, pass_key: env.PASS_PUBLIC ?? '' })
   }
   return Response.json({ state: row.expires_at < now() ? 'expired' : 'waiting' })
 }
@@ -103,6 +104,7 @@ export async function relayDashboard(req: Request, env: Env, url: URL): Promise<
   if (!m[2]) return Response.redirect(`${url.origin}/c/${m[1]}/`, 302)
   // the app's manifest and icons: browsers fetch them without cookies to
   // install the app, and they say nothing about you
+  let user = ''
   if (req.method === 'GET' && PUBLIC_FILES.has(m[2])) {
     const known = await env.DB.prepare('SELECT 1 FROM connectors WHERE id = ?').bind(m[1]).first()
     if (!known) return new Response('not found', { status: 404 })
@@ -111,12 +113,16 @@ export async function relayDashboard(req: Request, env: Env, url: URL): Promise<
     if (!u) return Response.redirect(`${url.origin}/account`, 302)
     const mine = await env.DB.prepare('SELECT 1 FROM connectors WHERE id = ? AND user_id = ?').bind(m[1], u.id).first()
     if (!mine) return new Response('That MiSalaTV is not linked to your account', { status: 404 })
+    user = u.id
   }
   const headers = new Headers(req.headers)
   headers.delete('Cookie')
   // the relay's own headers come from here, never from the request
-  for (const h of ['X-Relay-Role', 'X-Relay-Browser', 'X-Relay-Authorization']) headers.delete(h)
+  for (const h of ['X-Relay-Role', 'X-Relay-Browser', 'X-Relay-Authorization', 'X-Relay-Pass']) headers.delete(h)
   headers.set('X-Relay-Path', m[2])
+  // the pass MiSalaTV checks (the public files go without: they say nothing about you)
+  const pass = user ? await makePass(env, m[1], user, req.method, m[2] + url.search) : undefined
+  if (pass) headers.set('X-Relay-Pass', pass)
   return env.RELAY.get(env.RELAY.idFromName(m[1])).fetch(new Request(req.url, { method: req.method, headers, body: req.body }))
 }
 
@@ -170,7 +176,8 @@ async function hello(req: Request, env: Env) {
   const name = typeof s.name === 'string' ? s.name.trim().slice(0, 40) : ''
   await env.DB.prepare('UPDATE connectors SET seen_at = ?, version = COALESCE(?, version), name = COALESCE(?, name) WHERE id = ?')
     .bind(now(), s.version?.slice(0, 40) ?? null, name || null, s.c.id).run()
-  return Response.json({ linked: true, account: s.c.email })
+  // the key its relay passes are checked with (src/pass.ts)
+  return Response.json({ linked: true, account: s.c.email, pass_key: env.PASS_PUBLIC ?? '' })
 }
 
 /** The connector unlinking itself from its Settings. */
@@ -185,6 +192,7 @@ async function unlinkSelf(req: Request, env: Env) {
 async function claim(req: Request, env: Env) {
   const u = await currentUser(req, env)
   if (!u) return bad('Sign in first', 401)
+  if (!u.email_verified) return bad('Confirm your email first: sign in with the link sent to it', 403)
   const b = await body<{ code?: string }>(req)
   const c = (b?.code ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '')
   const row = await env.DB.prepare('SELECT code, name, public_key, version, connector FROM link_codes WHERE code = ? AND expires_at >= ?')

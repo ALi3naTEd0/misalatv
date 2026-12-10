@@ -91,7 +91,7 @@ func TestRelayBrowserOnlyItsCalls(t *testing.T) {
 		{"DELETE", "/api/v1/browser/events", false},
 	} {
 		got = nil
-		out := serveRelayed(ctx, h, relayed{ID: "1", Method: c.method, Path: c.path, Headers: map[string]string{"x-misalatv-relay": "browser", "authorization": "Bearer t"}})
+		out := serveRelayed(ctx, h, relayed{ID: "1", Method: c.method, Path: c.path, Headers: map[string]string{"x-misalatv-relay": "browser", "authorization": "Bearer t"}}, nil, "c1")
 		if c.ok != (out.Status != http.StatusForbidden) || c.ok != (len(got) == 1) {
 			t.Fatalf("%s %s: status %d, served %v", c.method, c.path, out.Status, got)
 		}
@@ -101,7 +101,75 @@ func TestRelayBrowserOnlyItsCalls(t *testing.T) {
 	}
 	// the dashboard's own way (your account) is not limited
 	got = nil
-	if out := serveRelayed(ctx, h, relayed{ID: "2", Method: "GET", Path: "/api/v1/status"}); out.Status != 200 || len(got) != 1 || !strings.Contains(got[0], " relay ") {
+	if out := serveRelayed(ctx, h, relayed{ID: "2", Method: "GET", Path: "/api/v1/status"}, nil, "c1"); out.Status != 200 || len(got) != 1 || !strings.Contains(got[0], " relay ") {
 		t.Fatalf("dashboard: %d %v", out.Status, got)
+	}
+}
+
+func signPass(priv ed25519.PrivateKey, c, m, p string, exp time.Time) string {
+	raw, _ := json.Marshal(map[string]any{"c": c, "u": "u1", "m": m, "p": p, "exp": exp.UnixMilli()})
+	payload := b64.EncodeToString(raw)
+	return payload + "." + b64.EncodeToString(ed25519.Sign(priv, []byte(payload)))
+}
+
+// With misala.tv's pass key, the dashboard's requests need its pass: for
+// this MiSalaTV, this method and path, and fresh. The relay cannot forge one.
+func TestRelayNeedsThePass(t *testing.T) {
+	pub, priv, _ := ed25519.GenerateKey(nil)
+	_, other, _ := ed25519.GenerateKey(nil)
+	served := 0
+	h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("X-Misalatv-Pass") != "" {
+			t.Error("the pass reached the dashboard")
+		}
+		served++
+	})
+	ctx := context.Background()
+	soon := time.Now().Add(time.Minute)
+	for _, c := range []struct {
+		name, method, path, pass string
+		ok                       bool
+	}{
+		{"valid", "GET", "/api/v1/now?x=1", signPass(priv, "c1", "GET", "/api/v1/now?x=1", soon), true},
+		{"none", "GET", "/api/v1/now", "", false},
+		{"other key", "GET", "/api/v1/now", signPass(other, "c1", "GET", "/api/v1/now", soon), false},
+		{"other MiSalaTV", "GET", "/api/v1/now", signPass(priv, "c2", "GET", "/api/v1/now", soon), false},
+		{"other path", "GET", "/api/v1/remote", signPass(priv, "c1", "GET", "/api/v1/now", soon), false},
+		{"other method", "DELETE", "/api/v1/now", signPass(priv, "c1", "GET", "/api/v1/now", soon), false},
+		{"expired", "GET", "/api/v1/now", signPass(priv, "c1", "GET", "/api/v1/now", time.Now().Add(-5*time.Minute)), false},
+		{"public file", "GET", "/manifest.json", "", true},
+	} {
+		served = 0
+		in := relayed{ID: "1", Method: c.method, Path: c.path, Headers: map[string]string{}}
+		if c.pass != "" {
+			in.Headers["x-misalatv-pass"] = c.pass
+		}
+		out := serveRelayed(ctx, h, in, pub, "c1")
+		if c.ok != (served == 1) || c.ok == (out.Status == http.StatusUnauthorized) {
+			t.Fatalf("%s: status %d, served %d", c.name, out.Status, served)
+		}
+	}
+}
+
+// A big answer goes in pieces under the message limit, and they add up to it.
+func TestBigAnswerInPieces(t *testing.T) {
+	body := []byte(strings.Repeat("0123456789", answerPiece/4)) // 2.5 pieces
+	ps := pieces(relayed{ID: "x", Status: 200, Headers: map[string]string{"content-type": "text/csv"}, Body: b64.EncodeToString(body)})
+	if len(ps) != 3 || ps[0].Status != 200 || ps[0].Headers["content-type"] != "text/csv" || !ps[0].More || !ps[1].More || ps[2].More {
+		t.Fatalf("%d pieces: %+v", len(ps), ps[2])
+	}
+	var all []byte
+	for _, p := range ps {
+		b, _ := b64.DecodeString(p.Body)
+		if len(b) > answerPiece || p.ID != "x" {
+			t.Fatal("piece too big or without its id")
+		}
+		all = append(all, b...)
+	}
+	if string(all) != string(body) {
+		t.Fatal("pieces do not add up")
+	}
+	if small := pieces(relayed{ID: "y", Status: 204}); len(small) != 1 || small[0].More {
+		t.Fatal("a small answer is one message")
 	}
 }

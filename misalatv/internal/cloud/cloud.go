@@ -39,7 +39,8 @@ type Settings interface {
 const (
 	keyConnector = "cloud:connector"
 	keyAccount   = "cloud:account"
-	keyName      = "cloud:name" // the name you gave this computer; "" = Name
+	keyName      = "cloud:name"     // the name you gave this computer; "" = Name
+	keyPass      = "cloud:pass_key" // misala.tv's key for relay passes (relay.go)
 )
 
 // State is what Settings and the menu show.
@@ -219,6 +220,7 @@ func (l *Link) poll(ctx context.Context, secret string) {
 			State     string `json:"state"`
 			Connector string `json:"connector"`
 			Account   string `json:"account"`
+			PassKey   string `json:"pass_key"`
 		}
 		if err := l.post(ctx, "/link/poll", map[string]string{"poll": secret}, &r); err != nil {
 			continue // a blip: ask again
@@ -236,6 +238,7 @@ func (l *Link) poll(ctx context.Context, secret string) {
 				return
 			}
 			_ = l.Settings.Set(bg, keyAccount, r.Account)
+			l.savePassKey(bg, r.PassKey)
 			l.log().Info("linked to misala.tv", "account", r.Account)
 			if err := l.Hello(bg); err != nil { // so the account sees it at once
 				l.log().Debug("misala.tv hello", "err", err)
@@ -300,6 +303,7 @@ func (l *Link) Hello(ctx context.Context) error {
 	var r struct {
 		Linked  bool   `json:"linked"`
 		Account string `json:"account"`
+		PassKey string `json:"pass_key"`
 	}
 	if err := l.signed(ctx, "hello", &r); err != nil {
 		return err
@@ -308,7 +312,30 @@ func (l *Link) Hello(ctx context.Context) error {
 		l.log().Info("misala.tv: this MiSalaTV was removed from the account")
 		return l.forget(ctx)
 	}
+	l.savePassKey(ctx, r.PassKey)
 	return l.Settings.Set(ctx, keyAccount, r.Account)
+}
+
+// savePassKey keeps the key misala.tv signs relay passes with, as its
+// signed check-in says. An empty one (a misala.tv without passes yet)
+// changes nothing.
+func (l *Link) savePassKey(ctx context.Context, k string) {
+	if b, err := b64.DecodeString(k); err != nil || len(b) != ed25519.PublicKeySize || k == l.Settings.Get(ctx, keyPass) {
+		return
+	}
+	if err := l.Settings.Set(ctx, keyPass, k); err != nil {
+		l.log().Warn("misala.tv pass key not saved", "err", err)
+	}
+}
+
+// passKey is the key relay passes must be signed with, or nil before
+// misala.tv has handed one over.
+func (l *Link) passKey(ctx context.Context) ed25519.PublicKey {
+	b, err := b64.DecodeString(l.Settings.Get(ctx, keyPass))
+	if err != nil || len(b) != ed25519.PublicKeySize {
+		return nil
+	}
+	return b
 }
 
 // Unlink takes this MiSalaTV out of the account, here and on misala.tv.
@@ -324,6 +351,7 @@ func (l *Link) forget(ctx context.Context) error {
 	if err := l.Settings.Delete(ctx, keyConnector); err != nil {
 		return err
 	}
+	_ = l.Settings.Delete(ctx, keyPass)
 	return l.Settings.Delete(ctx, keyAccount)
 }
 

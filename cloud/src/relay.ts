@@ -14,10 +14,16 @@ const MAX_BODY = 8 << 20
 const REQ_HEADERS = ['accept', 'content-type', 'if-none-match']
 const RES_HEADERS = ['content-type', 'cache-control', 'content-disposition', 'etag', 'last-modified', 'x-misalatv-pair']
 
-interface Answer { id: string; status: number; headers: Record<string, string>; body: string }
+interface Answer { id: string; status: number; headers: Record<string, string>; body: string; more?: boolean }
+
+// a big answer (an export, a long history) comes in several messages, each
+// under the WebSocket's size limit: the first has status and headers, every
+// one a piece of the body, and all but the last say more
+const MAX_ANSWER = 64 << 20
 
 export class Relay extends DurableObject<Env> {
-  private pending = new Map<string, (a: Answer) => void>()
+  private pending = new Map<string, (a: Answer, body: Uint8Array) => void>()
+  private parts = new Map<string, { first: Answer; pieces: Uint8Array[]; size: number }>()
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env)
@@ -56,6 +62,8 @@ export class Relay extends DurableObject<Env> {
       const v = req.headers.get(h)
       if (v) headers[h] = v
     }
+    const pass = req.headers.get('X-Relay-Pass')
+    if (pass) headers['x-misalatv-pass'] = pass
     if (req.headers.get('X-Relay-Browser') === '1') {
       // the extension away from home: MiSalaTV lets only its calls in, and
       // its token says which browser it is
@@ -66,9 +74,9 @@ export class Relay extends DurableObject<Env> {
       if (ua) headers['user-agent'] = ua
     }
     const id = crypto.randomUUID()
-    const answer = new Promise<Answer | undefined>(resolve => {
-      this.pending.set(id, resolve)
-      setTimeout(() => { this.pending.delete(id); resolve(undefined) }, ANSWER_MS)
+    const answer = new Promise<{ a: Answer; body: Uint8Array } | undefined>(resolve => {
+      this.pending.set(id, (a, body) => resolve({ a, body }))
+      setTimeout(() => { this.pending.delete(id); this.parts.delete(id); resolve(undefined) }, ANSWER_MS)
     })
     try {
       ws.send(JSON.stringify({ id, method: req.method, path, headers, body: b64url(body) }))
@@ -77,11 +85,13 @@ export class Relay extends DurableObject<Env> {
       this.pending.delete(id)
       return offline()
     }
-    const a = await answer
-    if (!a) return new Response('Your MiSalaTV did not answer in time', { status: 504 })
+    const got = await answer
+    if (!got) return new Response('Your MiSalaTV did not answer in time', { status: 504 })
+    const { a, body: answerBody } = got
+    if (a.status === 0) return new Response('That answer was too large to pass', { status: 502 })
     const out = new Headers()
-    for (const h of RES_HEADERS) if (a.headers[h]) out.set(h, a.headers[h])
-    return new Response(a.status === 204 || a.status === 304 ? null : fromB64url(a.body), { status: a.status, headers: out })
+    for (const h of RES_HEADERS) if (a.headers?.[h]) out.set(h, a.headers[h])
+    return new Response(a.status === 204 || a.status === 304 ? null : answerBody, { status: a.status, headers: out })
   }
 
   async webSocketMessage(_ws: WebSocket, msg: string | ArrayBuffer) {
@@ -89,7 +99,21 @@ export class Relay extends DurableObject<Env> {
     let a: Answer
     try { a = JSON.parse(msg) } catch { return }
     const done = this.pending.get(a.id)
-    if (done) { this.pending.delete(a.id); done(a) }
+    if (!done) return
+    let piece: Uint8Array
+    try { piece = fromB64url(a.body ?? '') } catch { piece = new Uint8Array() }
+    let p = this.parts.get(a.id)
+    if (!p) { p = { first: a, pieces: [], size: 0 }; this.parts.set(a.id, p) }
+    p.pieces.push(piece)
+    p.size += piece.length
+    if (p.size > MAX_ANSWER) { this.parts.delete(a.id); this.pending.delete(a.id); done({ ...p.first, status: 0 }, new Uint8Array()); return }
+    if (a.more) return
+    this.parts.delete(a.id)
+    this.pending.delete(a.id)
+    const body = new Uint8Array(p.size)
+    let at = 0
+    for (const x of p.pieces) { body.set(x, at); at += x.length }
+    done(p.first, body)
   }
 
   async webSocketError(_ws: WebSocket, e: unknown) {

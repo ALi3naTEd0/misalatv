@@ -14,7 +14,18 @@
     { "binding": "DB", "database_name": "misalatv", "database_id": "cf80db18-f405-4c95-bcf7-89e2e8ddf5dc", "migrations_dir": "migrations" }
   ],
   // episode lengths from TheTVDB (src/tvdb.ts): asks per home per minute
-  "ratelimits": [{ "name": "TVDB_LIMIT", "namespace_id": "1001", "simple": { "limit": 30, "period": 60 } }],
+  "ratelimits": [
+    { "name": "TVDB_LIMIT", "namespace_id": "1001", "simple": { "limit": 30, "period": 60 } },
+    // per address (IP) a minute, so nobody floods sign-up, emails or codes (src/limits.ts)
+    { "name": "LIMIT_EMAIL", "namespace_id": "1002", "simple": { "limit": 3, "period": 60 } },
+    { "name": "LIMIT_EMAIL_ALL", "namespace_id": "1003", "simple": { "limit": 20, "period": 60 } },
+    { "name": "LIMIT_AUTH", "namespace_id": "1004", "simple": { "limit": 30, "period": 60 } },
+    { "name": "LIMIT_LINK", "namespace_id": "1005", "simple": { "limit": 5, "period": 60 } },
+    { "name": "LIMIT_CODE", "namespace_id": "1006", "simple": { "limit": 10, "period": 60 } }
+  ],
+  // the public half of the key relay passes are signed with (src/pass.ts);
+  // the private half is the PASS_KEY secret
+  "vars": { "PASS_PUBLIC": "zlX6q7yrmbh-BDYW9RmXuQYHrzSeNsWYEPRv4lp1xog" },
   "durable_objects": {
     "bindings": [{ "name": "RELAY", "class_name": "Relay" }]
   },

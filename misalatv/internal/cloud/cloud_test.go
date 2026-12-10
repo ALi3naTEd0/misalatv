@@ -71,7 +71,7 @@ func fakeCloudNamed(t *testing.T) (*httptest.Server, *bool, *string) {
 				return
 			}
 			name, _ = in["name"].(string)
-			json.NewEncoder(w).Encode(map[string]any{"linked": linked, "account": "you@example.com", "ok": true})
+			json.NewEncoder(w).Encode(map[string]any{"linked": linked, "account": "you@example.com", "ok": true, "pass_key": testPassKey})
 		}
 	}))
 	t.Cleanup(srv.Close)
@@ -100,9 +100,15 @@ func TestLinkHelloUnlink(t *testing.T) {
 	if err := l.Hello(ctx); err != nil {
 		t.Fatalf("signed hello: %v", err)
 	}
+	if l.passKey(ctx) == nil { // the key relay passes are checked with
+		t.Fatal("pass key not kept from the check-in")
+	}
 	*linked = false // removed on misala.tv
 	if err := l.Hello(ctx); err != nil || l.State(ctx).State != "off" {
 		t.Fatalf("removed there, still linked here: %v %+v", err, l.State(ctx))
+	}
+	if l.passKey(ctx) != nil {
+		t.Fatal("pass key kept after unlinking")
 	}
 	_ = set.Set(ctx, keyConnector, "c1")
 	if err := l.Unlink(ctx); err != nil || l.State(ctx).State != "off" {
@@ -138,3 +144,6 @@ func TestRenameTellsTheAccount(t *testing.T) {
 		t.Fatal("too long accepted")
 	}
 }
+
+// a fixed Ed25519 public key (32 bytes), as misala.tv hands it over
+var testPassKey = b64.EncodeToString(make([]byte, 32))

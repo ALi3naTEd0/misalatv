@@ -33,7 +33,8 @@ export const page = `<!doctype html>
       <div class="or">or create an account</div>
       <input id="email" type="email" autocomplete="username webauthn" placeholder="Your email">
       <button class="ghost" id="create">Create account</button>
-      <p id="nopk" hidden style="font-size:13px">This browser cannot keep a passkey on this device (Firefox and Zen on Linux cannot). Create account sends you a link by email instead; or open this page on your phone.</p>
+      <p id="nopk" hidden style="font-size:13px">This browser cannot keep a passkey on this device (Firefox and Zen on Linux cannot). Once in, you can sign in again with a link by email; or open this page on your phone and add a passkey there.</p>
+      <p style="font-size:13px;color:#6c6f78">Create account sends a link to your email: open it and you are in. Then add a passkey to come back with your fingerprint or face.</p>
       <div class="or">no passkey on this device?</div>
       <button class="ghost" id="mail">Email me a sign-in link</button>
     </div>
@@ -78,8 +79,8 @@ function device() {
   const br = /Edg\\//.test(ua) ? 'Edge' : /Firefox\\//.test(ua) ? 'Firefox' : /Chrome\\//.test(ua) ? 'Chrome' : /Safari\\//.test(ua) ? 'Safari' : ''
   return br ? os + ' · ' + br : os
 }
-async function create(email) {
-  const o = await post('/auth/register/options', email ? { email } : {})
+async function create() {
+  const o = await post('/auth/register/options', {})
   const pk = o.publicKey
   const cred = await navigator.credentials.create({ publicKey: { ...pk,
     challenge: unb64(pk.challenge), user: { ...pk.user, id: unb64(pk.user.id) },
@@ -162,11 +163,9 @@ $('claim').onclick = () => run(async () => {
   $('msg').textContent = r.name + ' is linked to your account. Its Settings shows it in a few seconds.'
 })
 $('signin').onclick = () => run(signin)
-$('create').onclick = () => run(async () => {
-  await checked
-  if (!canPasskey) return mailLink() // the account is made when the link is opened
-  await create($('email').value)
-})
+// the account is made when the link sent to the email is opened (so nobody
+// takes an address that is not theirs); a passkey is added right after
+$('create').onclick = () => run(mailLink)
 $('add').onclick = () => run(async () => { await create(); fromLink = false })
 $('logout').onclick = () => run(() => post('/auth/logout'))
 if (!token) show()
