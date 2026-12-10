@@ -125,18 +125,41 @@ func (s *Server) LinkTVApp(ctx context.Context, model, ip string) (string, strin
 	return token, d.Name, nil
 }
 
+// tvReadable is what a linked TV app may read for its own screen: what
+// plays, Up next, For you, your list and where a title is. No settings,
+// history or approvals.
+func tvReadable(r *http.Request) bool {
+	if r.Method != http.MethodGet {
+		return false
+	}
+	switch p := r.URL.Path; p {
+	case "/api/v1/now", "/api/v1/upnext", "/api/v1/foryou", "/api/v1/watchlist":
+		return true
+	default:
+		return strings.HasPrefix(p, "/api/v1/where/")
+	}
+}
+
+// tvDevice is the device of the TV app whose token the request carries.
+func (s *Server) tvDevice(r *http.Request) string {
+	tok, _ := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	if tok = strings.TrimSpace(tok); tok == "" {
+		return ""
+	}
+	s.tvMu.Lock()
+	defer s.tvMu.Unlock()
+	return s.tvApps(r.Context())[hashToken(tok)]
+}
+
+func (s *Server) tvReads(r *http.Request) bool {
+	return tvReadable(r) && s.tvDevice(r) != ""
+}
+
 func (s *Server) tvAppRoutes(mux *http.ServeMux) {
 	// The app reports a batch of snapshots in order, each with its time:
 	// the latest one, or what it kept while this computer was off.
 	mux.HandleFunc("POST "+tvReportPath, func(w http.ResponseWriter, r *http.Request) {
-		tok, _ := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
-		tok = strings.TrimSpace(tok)
-		s.tvMu.Lock()
-		name := ""
-		if tok != "" {
-			name = s.tvApps(r.Context())[hashToken(tok)]
-		}
-		s.tvMu.Unlock()
+		name := s.tvDevice(r)
 		s.mu.Lock()
 		feed := s.tvFeeds[name]
 		s.mu.Unlock()

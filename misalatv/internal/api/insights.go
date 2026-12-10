@@ -513,7 +513,10 @@ type UpNext struct {
 	Episode      int         `json:"episode"`
 	EpisodeTitle string      `json:"episode_title,omitempty"`
 	Service      ServiceInfo `json:"service"` // where you watched the last one
-	LastAt       time.Time   `json:"last_at"`
+	// App is the app it played in (the Android package on a TV): the TV
+	// app's button opens it there.
+	App    string    `json:"app,omitempty"`
+	LastAt time.Time `json:"last_at"`
 }
 
 func (a *API) upNext(w http.ResponseWriter, r *http.Request) {
@@ -564,7 +567,7 @@ func (a *API) upNext(w http.ResponseWriter, r *http.Request) {
 			}
 			out = append(out, UpNext{TMDB: it.TMDB, Title: it.Title, Poster: poster, Season: nx.Season,
 				Episode: nx.Episode, EpisodeTitle: nx.EpisodeTitle, Service: ServiceOf(p.sess.App.ID, p.sess.App.Name),
-				LastAt: p.sess.StartedAt})
+				App: p.sess.App.ID, LastAt: p.sess.StartedAt})
 		}
 		if len(out) >= 8 {
 			break

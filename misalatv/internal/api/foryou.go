@@ -132,7 +132,9 @@ func (a *API) computeForYou(ctx context.Context, fresh bool) ([]ForYou, error) {
 	}
 	a.fy.mu.Lock()
 	defer a.fy.mu.Unlock()
-	if !fresh && a.fy.out != nil && a.now().Sub(a.fy.at) < forYouTTL {
+	// an empty list is not kept: right after a start TMDB or the lists may
+	// not have answered yet, and the next ask tries again
+	if !fresh && len(a.fy.out) > 0 && a.now().Sub(a.fy.at) < forYouTTL {
 		return a.fy.out, nil
 	}
 

@@ -23,7 +23,11 @@ func TestTVAppLinksAndHandsOver(t *testing.T) {
 	s.runCtx, s.wg = ctx, &wg
 	rm := newRemote(ctx, s.Store, "127.0.0.1:7791")
 	rm.linkTV = s.LinkTVApp
-	mux := http.NewServeMux()
+	rm.tvReads = s.tvReads
+	mux0 := http.NewServeMux()
+	mux0.HandleFunc("GET /api/v1/now", func(w http.ResponseWriter, r *http.Request) { w.Write([]byte(`{"sessions":[]}`)) })
+	mux0.HandleFunc("GET /api/v1/history", func(w http.ResponseWriter, r *http.Request) { w.Write([]byte(`[]`)) })
+	mux := mux0
 	rm.routes(mux)
 	s.tvAppRoutes(mux)
 	h := guard(rm.gate(mux), nil)
@@ -82,8 +86,18 @@ func TestTVAppLinksAndHandsOver(t *testing.T) {
 	if w := do("POST", tvReportPath, tv, "wrong", body); w.Code != http.StatusUnauthorized {
 		t.Fatalf("a wrong token reported: %d", w.Code)
 	}
-	if w := do("GET", "/api/v1/now", tv, tok, ""); w.Code != http.StatusUnauthorized {
-		t.Fatalf("the TV app got into the dashboard: %d", w.Code)
+	// it reads what its screen shows, and nothing else
+	if w := do("GET", "/api/v1/now", tv, tok, ""); w.Code != http.StatusOK {
+		t.Fatalf("the TV app cannot read what plays: %d", w.Code)
+	}
+	if w := do("GET", "/api/v1/now", tv, "wrong", ""); w.Code != http.StatusUnauthorized {
+		t.Fatalf("a wrong token read what plays: %d", w.Code)
+	}
+	if w := do("GET", "/api/v1/history", tv, tok, ""); w.Code != http.StatusUnauthorized {
+		t.Fatalf("the TV app read the history: %d", w.Code)
+	}
+	if w := do("GET", "/api/v1/remote", tv, tok, ""); w.Code != http.StatusUnauthorized {
+		t.Fatalf("the TV app read the approvals: %d", w.Code)
 	}
 	// the session starts when the TV saw it, not when it got here
 	deadline := time.Now().Add(5 * time.Second)

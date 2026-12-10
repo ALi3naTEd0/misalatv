@@ -1,0 +1,115 @@
+package tv.misala.app
+
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.util.LruCache
+import java.net.HttpURLConnection
+import java.net.URL
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * Where the screen reads from: MiSalaTV on the computer this TV is linked
+ * to (with the TV's token, which reads only what the screen shows), or the
+ * MiSalaTV running inside this app.
+ */
+class Home(private val context: Context) {
+    private val prefs = context.getSharedPreferences("emitter", Context.MODE_PRIVATE)
+
+    val token: String? get() = prefs.getString("token", null)
+    val linked get() = token != null
+    val base: String get() = if (linked) prefs.getString("server", null) ?: LOCAL else LOCAL
+    val server: String get() = base.removePrefix("http://").substringBefore(':')
+
+    fun get(path: String): String {
+        val c = URL(base + path).openConnection() as HttpURLConnection
+        c.connectTimeout = 3000
+        c.readTimeout = 30_000 // Up next takes seconds after a restart
+        token?.takeIf { linked }?.let { c.setRequestProperty("Authorization", "Bearer $it") }
+        return try {
+            if (c.responseCode != 200) throw RuntimeException("$path: ${c.responseCode}")
+            c.inputStream.bufferedReader().readText()
+        } finally {
+            c.disconnect()
+        }
+    }
+
+    fun obj(path: String) = JSONObject(get(path))
+    fun arr(path: String) = JSONArray(get(path))
+
+    /** Answers a device waiting with a code (this TV's own MiSalaTV only). */
+    fun answer(id: String, allow: Boolean) {
+        val c = URL("$LOCAL/api/v1/remote/pending/$id").openConnection() as HttpURLConnection
+        c.requestMethod = "POST"
+        c.doOutput = true
+        c.setRequestProperty("Content-Type", "application/json")
+        try {
+            c.outputStream.use { it.write("{\"allow\":$allow}".toByteArray()) }
+            c.responseCode
+        } finally {
+            c.disconnect()
+        }
+    }
+
+    companion object {
+        const val LOCAL = "http://127.0.0.1:7791"
+
+        private val posters = object : LruCache<String, Bitmap>(24 * 1024 * 1024) {
+            override fun sizeOf(key: String, value: Bitmap) = value.byteCount
+        }
+
+        fun poster(url: String): Bitmap? {
+            posters.get(url)?.let { return it }
+            return try {
+                val c = URL(url).openConnection() as HttpURLConnection
+                c.connectTimeout = 3000
+                c.readTimeout = 8000
+                val b = c.inputStream.use { BitmapFactory.decodeStream(it) }
+                c.disconnect()
+                b?.also { posters.put(url, it) }
+            } catch (e: Exception) {
+                null
+            }
+        }
+
+        /** The Android TV app of each service MiSalaTV knows. */
+        private val apps = mapOf(
+            "netflix" to listOf("com.netflix.ninja"),
+            "prime" to listOf("com.amazon.amazonvideo.livingroom"),
+            "hbomax" to listOf("com.wbd.stream", "com.hbo.hbonow"),
+            "disney" to listOf("com.disney.disneyplus"),
+            "youtube" to listOf("com.google.android.youtube.tv"),
+            "tubi" to listOf("com.tubitv"),
+            "plex" to listOf("com.plexapp.android"),
+            "jellyfin" to listOf("org.jellyfin.androidtv"),
+            "emby" to listOf("tv.emby.embyatv"),
+            "kodi" to listOf("org.xbmc.kodi"),
+            "pluto" to listOf("tv.pluto.android"),
+            "vix" to listOf("com.univision.prendetv"),
+            "appletv" to listOf("com.apple.atve.androidtv.appletv"),
+            "paramount" to listOf("com.cbs.ott"),
+            "crunchyroll" to listOf("com.crunchyroll.crunchyroid"),
+            "mubi" to listOf("com.mubi"),
+            "hulu" to listOf("com.hulu.livingroomplus"),
+            "peacock" to listOf("com.peacocktv.peacockandroid"),
+        )
+
+        /**
+         * Opens the app where it plays: the app it was last played in when
+         * it is on this TV, else the service's app. False if none is
+         * installed.
+         */
+        fun open(context: Context, app: String?, service: String?): Boolean {
+            val pm = context.packageManager
+            val candidates = listOfNotNull(app) + (apps[service] ?: emptyList())
+            for (pkg in candidates) {
+                val i = pm.getLeanbackLaunchIntentForPackage(pkg) ?: pm.getLaunchIntentForPackage(pkg) ?: continue
+                context.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                return true
+            }
+            return false
+        }
+    }
+}

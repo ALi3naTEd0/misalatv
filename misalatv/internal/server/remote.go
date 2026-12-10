@@ -93,6 +93,9 @@ type remote struct {
 	// linkTV links MiSalaTV's app on a TV that asked with its code, from ip:
 	// the token it reports with and the device it reports as.
 	linkTV func(ctx context.Context, name, ip string) (string, string, error)
+	// tvReads says the request comes from a linked TV app reading what its
+	// screen shows (tvReadable): with its token, nothing else.
+	tvReads func(r *http.Request) bool
 	// browserRelay is where a browser reaches this MiSalaTV away from home
 	// (misala.tv), or "": a linked browser keeps it for when home's address
 	// does not answer
@@ -179,7 +182,7 @@ func (rm *remote) saveLocked() {
 func (rm *remote) gate(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p := r.URL.Path
-		if !strings.HasPrefix(p, "/api/") || p == "/api/v1/pair" || p == browserEventsPath || p == browserPairPath || strings.HasPrefix(p, browserPairPath+"/") || p == tvReportPath || p == tvPairPath || strings.HasPrefix(p, tvPairPath+"/") || strings.HasPrefix(p, "/api/v1/pair/") || rm.allowed(r) {
+		if !strings.HasPrefix(p, "/api/") || p == "/api/v1/pair" || p == browserEventsPath || p == browserPairPath || strings.HasPrefix(p, browserPairPath+"/") || p == tvReportPath || p == tvPairPath || strings.HasPrefix(p, tvPairPath+"/") || strings.HasPrefix(p, "/api/v1/pair/") || rm.allowed(r) || (rm.tvReads != nil && rm.tvReads(r)) {
 			next.ServeHTTP(w, r)
 			return
 		}
