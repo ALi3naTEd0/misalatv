@@ -1,4 +1,6 @@
 <script lang="ts">
+  // media servers: where you play from, not a screen you play on
+  const LIBRARIES = ['plex', 'jellyfin']
   import { app, go, guesses, toIdentify, type Route } from './store.svelte'
   import { sinkName } from './format'
   import Logo from './Logo.svelte'
@@ -59,7 +61,7 @@
     <div class="side">
       <div class="label"><Fold id="nav-devices" controls="nav-devices">Devices</Fold></div>
       <div id="nav-devices" hidden={folded('nav-devices')}>
-      {#each app.status.devices.filter(d => d.kind !== 'plex') as d (d.id)}
+      {#each app.status.devices.filter(d => !LIBRARIES.includes(d.kind)) as d (d.id)}
         <div class="dev">
           <span class="dot {dotClass(d.id)}"></span>
           <span class="grow nm">{d.name}{#if d.test}<small class="test" title="Test mode: kept apart from your history">test</small>{/if}{#if d.state?.model}<small title="What the device says it is">{d.state.model}</small>{/if}</span>
@@ -68,14 +70,17 @@
       {/each}
       <a class="add" href="#/setup">+ Add a TV or box</a>
       </div>
-      {#if app.status.devices.some(d => d.kind === 'plex')}
+      {#if app.status.devices.some(d => LIBRARIES.includes(d.kind))}
         <div class="label"><Fold id="nav-library" controls="nav-library">Library</Fold></div>
         <div id="nav-library" hidden={folded('nav-library')}>
-        <a class="dev link" href="#/setup" title="What plays on Plex, on any device, comes from your Plex server">
-          <Logo slug="plex" size={24} fallback="Plex" />
-          <span class="grow">Plex</span>
-          <span class="state">{app.now.some(x => x.device.kind === 'plex') ? 'Playing' : 'Connected'}</span>
-        </a>
+        {#each app.status.devices.filter(d => LIBRARIES.includes(d.kind)) as d (d.id)}
+          {@const name = d.kind === 'plex' ? 'Plex' : 'Jellyfin'}
+          <a class="dev link" href="#/setup" title="What plays on {name}, on any device, comes from your {name} server">
+            <Logo slug={d.kind} size={24} fallback={name} />
+            <span class="grow nm">{name}{#if d.kind !== 'plex' && d.state?.model}<small>{d.state.model.replace(/^Jellyfin · /, '')}</small>{/if}</span>
+            <span class="state">{app.now.some(x => x.device.id === d.id) ? 'Playing' : d.kind === 'plex' || d.state?.state !== 'off' ? 'Connected' : 'Off'}</span>
+          </a>
+        {/each}
         </div>
       {/if}
       {#if app.status.sinks.length || app.status.discord !== 'off'}

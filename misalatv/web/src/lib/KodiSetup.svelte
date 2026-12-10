@@ -27,8 +27,8 @@
 <p class="tip">On that Kodi, turn on <b>Settings → Services → Control → Allow remote control via HTTP</b>, and give it a password there. Then type its address and that user and password.</p>
 <form class="manual" onsubmit={(e) => { e.preventDefault(); add() }}>
   <input bind:value={host} placeholder="IP address, like 192.168.1.20 (port 8080)" aria-label="Kodi address" required />
-  <input bind:value={user} placeholder="User (kodi)" aria-label="Kodi user" autocomplete="off" />
-  <input bind:value={password} type="password" placeholder="Password" aria-label="Kodi password" autocomplete="off" />
+  <input bind:value={user} placeholder="User (kodi)" aria-label="Kodi user" autocomplete="off" name="kodi-user" />
+  <input bind:value={password} type="password" placeholder="Password" aria-label="Kodi password" autocomplete="new-password" name="kodi-password" />
   <input bind:value={name} placeholder="Name (Living room Kodi)" aria-label="Name" />
   <button class="primary" type="submit" disabled={busy || !host.trim()}>{busy ? 'Checking…' : 'Add Kodi'}</button>
 </form>

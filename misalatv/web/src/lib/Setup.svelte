@@ -110,7 +110,7 @@
       setTimeout(() => { loadStatus() }, 2500)
     } catch (e) { toast((e as Error).message) } finally { busyTest = undefined }
   }
-  const tvs = $derived(app.status?.devices.filter(d => d.kind !== 'plex') ?? [])
+  const tvs = $derived(app.status?.devices.filter(d => d.kind !== 'plex' && d.kind !== 'jellyfin') ?? [])
   const waiting = $derived(tvs.filter(d => d.state?.state === 'waiting'))
 
   async function scan() {
