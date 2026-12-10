@@ -29,6 +29,11 @@ type Session struct {
 	// Progress is 0-1 of the current item's runtime, from the live position
 	// while open, else the furthest one. Omitted without a runtime.
 	Progress *float64 `json:"progress,omitempty"`
+	// Estimated: the app gives no position (Prime on a phone, Netflix on a
+	// TV), so the live position shown is the time played in this session,
+	// as if it started at the beginning. Only for the dashboard: nothing
+	// sent uses it.
+	Estimated bool `json:"position_estimated,omitempty"`
 	// DurationSecs is the length of what plays as the device says it, while
 	// open (the browser's video): exacter than TMDB's runtime, and known for
 	// titles TMDB has none for.
@@ -157,6 +162,11 @@ func (a *API) view(ctx context.Context, s *model.Session, devs map[int64]store.D
 			total = *d
 			v.DurationSecs = secs(d)
 		}
+	}
+	if s.Open && s.ID != 0 && s.Position == nil && s.LivePosition == nil && s.Played > 0 && total > 0 {
+		played := s.Played
+		v.LiveSec, v.Estimated = secs(&played), true
+		s = func() *model.Session { c := *s; c.LivePosition = &played; return &c }()
 	}
 	if total > 0 {
 		pos := s.Position

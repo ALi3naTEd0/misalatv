@@ -105,10 +105,10 @@
               <span class="pct">{pct}%</span>
             </div>
             <div class="meta">
-              <span>{clockTime(pos)} / {it?.runtime_estimated && !session.duration_secs ? '~' : ''}{clockTime(total)}</span>
+              <span title={session.position_estimated ? "The app gives no position: this is the time watched in this session" : undefined}>{session.position_estimated ? "≈ " : ""}{clockTime(pos)} / {it?.runtime_estimated && !session.duration_secs ? '~' : ''}{clockTime(total)}</span>
               <span>
                 {#if session.ends_at}Ends at <strong>{time(session.ends_at)}</strong> · {/if}
-                {Math.round((left ?? 0) / 60)} min left
+                {session.position_estimated ? '≈ ' : ''}{Math.round((left ?? 0) / 60)} min left
               </span>
             </div>
           </div>
