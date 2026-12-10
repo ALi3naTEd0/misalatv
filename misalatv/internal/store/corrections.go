@@ -429,3 +429,37 @@ func (s *Store) unsure(ctx context.Context, appIDs []string, since time.Time, su
 	}
 	return out, rows.Err()
 }
+
+// ResumePoint is where an earlier viewing of the same movie or episode
+// (same TMDB id, season and episode) stopped, for a session before a time:
+// its furthest position, or the time it played when it had no position
+// and that title alone. 0 when there is none, it is older than 60 days, or
+// it reached 90% of the runtime (this one starts over).
+func (s *Store) ResumePoint(ctx context.Context, userID int64, kind model.ItemKind, tmdb, season, episode int, before time.Time) (time.Duration, error) {
+	var pos, played, runtime sql.NullInt64
+	var alone int
+	err := s.db.QueryRowContext(ctx, `SELECT s.position_ms, s.played_ms, i.runtime_min,
+		(SELECT COUNT(*) FROM items x WHERE x.session_id = s.id AND x.replaced_at IS NULL)
+		FROM items i JOIN sessions s ON s.id = i.session_id
+		WHERE s.user_id = ? AND i.kind = ? AND i.tmdb = ? AND COALESCE(i.season, 0) = ? AND COALESCE(i.episode, 0) = ?
+		AND i.replaced_at IS NULL AND s.hidden <> 'ignored' AND s.state = 'closed' AND s.started_at < ? AND s.started_at > ?
+		ORDER BY s.started_at DESC LIMIT 1`, userID, string(kind), tmdb, season, episode, ms(before), ms(before.AddDate(0, 0, -60))).
+		Scan(&pos, &played, &runtime, &alone)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, fmt.Errorf("store: %w", err)
+	}
+	var at time.Duration
+	switch {
+	case pos.Valid && pos.Int64 > 0:
+		at = time.Duration(pos.Int64) * time.Millisecond
+	case alone == 1 && played.Valid:
+		at = time.Duration(played.Int64) * time.Millisecond
+	}
+	if runtime.Valid && runtime.Int64 > 0 && at >= time.Duration(runtime.Int64)*time.Minute*9/10 {
+		return 0, nil
+	}
+	return at, nil
+}
