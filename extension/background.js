@@ -17,6 +17,28 @@ function current() {
   return best && best.ev
 }
 
+// browserInfo is this browser's short name, for the device ("Chrome",
+// "Brave", "Zen"), and its full name with the version, shown under it
+// ("Google Chrome 143", "Zen 1.25.1b"). Zen says it is Firefox but adds its
+// own version; Chromium's browsers say theirs among their brands.
+let infoCache
+function browserInfo() {
+  return infoCache ??= (async () => {
+    const info = globalThis.browser && browser.runtime.getBrowserInfo
+    if (info) {
+      const i = await info().catch(() => null)
+      if (i && i.zen && i.zen.version) return { name: 'Zen', label: 'Zen ' + i.zen.version }
+      if (i) return { name: i.name, label: i.name + ' ' + String(i.version).split('.')[0] }
+      return { name: 'Firefox', label: 'Firefox' }
+    }
+    const brands = (navigator.userAgentData && navigator.userAgentData.brands) || []
+    const b = brands.find(b => !/Not.?A.?Brand|Chromium/i.test(b.brand)) || brands.find(b => /Chromium/i.test(b.brand))
+    if (!b) return { name: 'Chrome', label: 'Chrome' }
+    const short = { 'Google Chrome': 'Chrome', 'Microsoft Edge': 'Edge' }[b.brand] || b.brand
+    return { name: short, label: b.brand + ' ' + b.version }
+  })()
+}
+
 async function push(force) {
   const ev = current()
   if (!ev || sending) return
@@ -32,7 +54,7 @@ async function push(force) {
     const r = await fetch(server + '/api/v1/browser/events', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
-      body: JSON.stringify(ev),
+      body: JSON.stringify({ ...ev, browser: (await browserInfo()).label }),
     })
     status = r.ok ? 'ok' : r.status === 401 ? 'unlinked' : 'error ' + r.status
   } catch {
@@ -52,11 +74,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   } else if (msg.type === 'gone' && sender.tab) {
     tabs.delete(sender.tab.id)
   } else if (msg.type === 'name') {
-    // Firefox and its forks say their own name (Zen, LibreWolf, Floorp);
-    // Chromium's are told apart by link.js
-    const info = globalThis.browser && browser.runtime.getBrowserInfo
-    if (!info) return
-    info().then(i => reply(i && i.name), () => reply(null))
+    browserInfo().then(b => reply(b.name), () => reply(null))
     return true
   } else if (msg.type === 'link') {
     chrome.storage.local.set({ server: msg.server, token: msg.token, status: 'linked' }).then(() => reply(true))
@@ -80,10 +98,7 @@ async function pairIfAllowed() {
   if (!pairing || pairing.state !== 'asking' || Date.now() - pairing.at > 5 * 60000) return
   if (!(await chrome.permissions.contains({ origins: [pairing.origin] }).catch(() => false))) return
   await chrome.storage.local.set({ pairing: { ...pairing, state: 'starting' } }) // once, even if asked twice
-  let name = pairing.name
-  const info = globalThis.browser && browser.runtime.getBrowserInfo
-  if (info) name = (await info().catch(() => null))?.name || name // Firefox, Zen, LibreWolf…
-  pair(pairing.server, name)
+  pair(pairing.server, (await browserInfo()).name)
 }
 chrome.permissions.onAdded.addListener(pairIfAllowed)
 

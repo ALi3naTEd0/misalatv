@@ -9,15 +9,6 @@ function say(el, cls, word, rest) {
   el.replaceChildren(span, rest)
 }
 
-// Chrome, Edge, Brave… (Firefox and its forks say their own name, see background.js)
-function browserName() {
-  const names = ((navigator.userAgentData && navigator.userAgentData.brands) || []).map(b => b.brand)
-  for (const [brand, name] of [['Microsoft Edge', 'Edge'], ['Brave', 'Brave'], ['Opera', 'Opera'], ['Vivaldi', 'Vivaldi'], ['Google Chrome', 'Chrome']])
-    if (names.includes(brand)) return name
-  if (/Firefox\//.test(navigator.userAgent)) return 'Firefox'
-  return 'Chrome'
-}
-
 const isHere = server => { try { return ['127.0.0.1', 'localhost', '[::1]'].includes(new URL(server).hostname) } catch { return true } }
 
 async function show() {
@@ -90,7 +81,7 @@ $('pair').onclick = async () => {
   // the code as soon as the address is allowed, with this menu open or not.
   // Firefox only asks inside the click itself, before anything is awaited
   const asked = chrome.permissions.request({ origins: [origin] })
-  await chrome.storage.local.set({ pairing: { state: 'asking', server, origin, name: browserName(), at: Date.now() } })
+  await chrome.storage.local.set({ pairing: { state: 'asking', server, origin, at: Date.now() } })
   chrome.runtime.sendMessage({ type: 'pair' }).catch(() => {})
   const ok = await asked.catch(() => false)
   if (!ok) await chrome.storage.local.set({ pairing: { state: 'failed', server, at: Date.now(), error: 'The browser did not allow reaching that address.' } })

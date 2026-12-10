@@ -91,9 +91,16 @@ func TestBrowserFromAnotherComputer(t *testing.T) {
 	if dev != "Chrome on Windows" {
 		t.Fatalf("device %q", dev)
 	}
-	ev := `{"state":"playing","site":"youtube","media_id":"v1","title":"A video","position":30,"duration":900}`
+	ev := `{"state":"playing","site":"youtube","media_id":"v1","title":"A video","position":30,"duration":900,"browser":"Google Chrome 143"}`
 	if w := do("POST", browserEventsPath, laptop, tok, ev); w.Code != http.StatusOK {
 		t.Fatalf("report from the laptop: %d %s", w.Code, w.Body)
+	}
+	for _, tr := range s.deviceTrackers() { // shown under its name, like a TV's model
+		if tr.name == dev {
+			if m := s.modelOf(tr.host); m != "Google Chrome 143" {
+				t.Fatalf("model %q", m)
+			}
+		}
 	}
 	// it still cannot open the dashboard's API
 	if w := do("GET", "/api/v1/remote", laptop, tok, ""); w.Code != http.StatusUnauthorized {

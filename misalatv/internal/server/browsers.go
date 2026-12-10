@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -139,6 +141,35 @@ func (s *Server) isBrowser(name string) bool {
 	return false
 }
 
+// setBrowserModel keeps what browser a device is ("Google Chrome 143"),
+// shown under its name like a TV's model, in models.json.
+func (s *Server) setBrowserModel(id int64, label string) {
+	label = strings.TrimSpace(label)
+	if label == "" || len(label) > 40 || strings.ContainsAny(label, "<>\"\n") {
+		return
+	}
+	host := ""
+	for _, t := range s.deviceTrackers() {
+		if t.id == id {
+			host = t.host
+		}
+	}
+	s.mu.Lock()
+	if host == "" || s.models[host] == label {
+		s.mu.Unlock()
+		return
+	}
+	if s.models == nil {
+		s.models = map[string]string{}
+	}
+	s.models[host] = label
+	b, _ := json.MarshalIndent(s.models, "", " ")
+	s.mu.Unlock()
+	if s.DataDir != "" {
+		_ = os.WriteFile(filepath.Join(s.DataDir, "models.json"), b, 0o600)
+	}
+}
+
 // browserDevice is the device a token reports for, or 0.
 func (s *Server) browserDevice(ctx context.Context, token string) (int64, string) {
 	if token == "" {
@@ -189,6 +220,7 @@ func (s *Server) browserRoutes(mux *http.ServeMux) {
 			http.Error(w, "unknown site "+ev.Site, http.StatusBadRequest)
 			return
 		}
+		s.setBrowserModel(id, ev.Browser)
 		if !s.browserHub.Send(o) {
 			s.Log.Warn("browser report dropped", "device", name)
 		}

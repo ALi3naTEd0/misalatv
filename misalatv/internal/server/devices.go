@@ -606,7 +606,7 @@ func (s *Server) learnModels(ctx context.Context) {
 		}
 		wait := 6 * time.Hour
 		for _, d := range s.deviceTrackers() {
-			if s.modelOf(d.host) == "" {
+			if d.kind != "browser" && s.modelOf(d.host) == "" { // a browser says its own, when it reports
 				wait = 10 * time.Minute
 				break
 			}

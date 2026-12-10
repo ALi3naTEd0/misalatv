@@ -41,6 +41,9 @@ type Event struct {
 	// names them (schema.org)
 	People    []string `json:"people"`
 	AudioType string   `json:"audio_type"`
+	// Browser is the browser and its version, as the extension says it
+	// ("Google Chrome 143", "Zen 1.25.1b"): shown under the device's name
+	Browser string `json:"browser"`
 }
 
 // Sites are the streaming sites the extension reads, by the key it sends,
