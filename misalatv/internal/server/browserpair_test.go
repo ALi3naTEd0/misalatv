@@ -88,7 +88,7 @@ func TestBrowserFromAnotherComputer(t *testing.T) {
 		t.Fatal(err)
 	}
 	tok, dev := pair(`{"name":"Chrome"}`)
-	if dev != "Chrome on Windows" {
+	if dev != "Chrome 2" { // "Chrome" is this computer's own
 		t.Fatalf("device %q", dev)
 	}
 	ev := `{"state":"playing","site":"youtube","media_id":"v1","title":"A video","position":30,"duration":900,"browser":"Google Chrome 143"}`
@@ -107,15 +107,15 @@ func TestBrowserFromAnotherComputer(t *testing.T) {
 		t.Fatalf("token opened the dashboard: %d", w.Code)
 	}
 	// a second laptop with the same browser gets its own device
-	if _, dev2 := pair(`{"name":"Chrome"}`); dev2 != "Chrome on Windows 2" {
+	if _, dev2 := pair(`{"name":"Chrome"}`); dev2 != "Chrome 3" {
 		t.Fatalf("second laptop %q", dev2)
 	}
 	// asking again as the device it was (reinstalled) keeps it
-	if _, dev3 := pair(`{"name":"Chrome","again":"Chrome on Windows"}`); dev3 != "Chrome on Windows" {
+	if _, dev3 := pair(`{"name":"Chrome","again":"Chrome 2"}`); dev3 != "Chrome 2" {
 		t.Fatalf("again %q", dev3)
 	}
 	// but never as another browser's device
-	if _, dev4 := pair(`{"name":"Chrome","again":"Chrome"}`); dev4 != "Chrome on Windows 3" {
+	if _, dev4 := pair(`{"name":"Chrome","again":"Firefox"}`); dev4 != "Chrome 4" {
 		t.Fatalf("took another device: %q", dev4)
 	}
 	if id, _ := s.browserDevice(ctx, tok); id != 0 {

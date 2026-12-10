@@ -223,16 +223,13 @@ func (rm *remote) askPair(w http.ResponseWriter, r *http.Request) {
 // lets it report and nothing else.
 func (rm *remote) askBrowser(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		Name  string `json:"name"`  // the browser: Chrome, Edge, Zen…
+		Name  string `json:"name"`  // the browser's family: Chromium or Firefox
 		Again string `json:"again"` // the device it was linked as before, if any
 	}
 	_ = json.NewDecoder(http.MaxBytesReader(w, r.Body, 2048)).Decode(&req)
 	name := strings.TrimSpace(req.Name)
 	if name == "" || len([]rune(name)) > 30 {
 		name = "Browser"
-	}
-	if os := osName(r.UserAgent()); os != "" {
-		name += " on " + os
 	}
 	rm.mu.Lock()
 	defer rm.mu.Unlock()
@@ -418,19 +415,6 @@ func writeJSONResp(w http.ResponseWriter, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
 	_ = json.NewEncoder(w).Encode(v)
-}
-
-// osName is the system a browser says it runs on, or "".
-func osName(ua string) string {
-	for _, k := range []struct{ in, name string }{
-		{"iPhone", "iPhone"}, {"iPad", "iPad"}, {"Android", "Android"}, {"CrOS", "ChromeOS"},
-		{"Windows", "Windows"}, {"Macintosh", "Mac"}, {"Linux", "Linux"},
-	} {
-		if strings.Contains(ua, k.in) {
-			return k.name
-		}
-	}
-	return ""
 }
 
 // deviceName is a plain name for a browser, from what it says it is.

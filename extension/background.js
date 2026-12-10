@@ -17,25 +17,27 @@ function current() {
   return best && best.ev
 }
 
-// browserInfo is this browser's short name, for the device ("Chrome",
-// "Brave", "Zen"), and its full name with the version, shown under it
-// ("Google Chrome 143", "Zen 1.25.1b"). Zen says it is Firefox but adds its
-// own version; Chromium's browsers say theirs among their brands.
+// browserInfo is this browser's family, the device's name ("Chromium" for
+// Chrome, Edge, Brave, Opera…, or "Firefox" for Firefox, Zen, LibreWolf…), and the browser itself with its version and system, shown
+// under it ("Brave 143 · Windows", "Zen 1.25.1b · Linux"). Zen says it is
+// Firefox but adds its own version; Chromium's browsers say theirs among
+// their brands.
 let infoCache
 function browserInfo() {
   return infoCache ??= (async () => {
+    const ua = navigator.userAgent
+    const os = [['Windows', 'Windows'], ['Mac OS X', 'Mac'], ['CrOS', 'ChromeOS'], ['Android', 'Android'], ['Linux', 'Linux']].find(([k]) => ua.includes(k))
+    const on = os ? ' · ' + os[1] : ''
     const info = globalThis.browser && browser.runtime.getBrowserInfo
     if (info) {
       const i = await info().catch(() => null)
-      if (i && i.zen && i.zen.version) return { name: 'Zen', label: 'Zen ' + i.zen.version }
-      if (i) return { name: i.name, label: i.name + ' ' + String(i.version).split('.')[0] }
-      return { name: 'Firefox', label: 'Firefox' }
+      if (i && i.zen && i.zen.version) return { name: 'Firefox', label: 'Zen ' + i.zen.version + on }
+      if (i) return { name: 'Firefox', label: i.name + ' ' + String(i.version).split('.')[0] + on }
+      return { name: 'Firefox', label: 'Firefox' + on }
     }
     const brands = (navigator.userAgentData && navigator.userAgentData.brands) || []
     const b = brands.find(b => !/Not.?A.?Brand|Chromium/i.test(b.brand)) || brands.find(b => /Chromium/i.test(b.brand))
-    if (!b) return { name: 'Chrome', label: 'Chrome' }
-    const short = { 'Google Chrome': 'Chrome', 'Microsoft Edge': 'Edge' }[b.brand] || b.brand
-    return { name: short, label: b.brand + ' ' + b.version }
+    return { name: 'Chromium', label: (b ? b.brand + ' ' + b.version : 'Chromium') + on }
   })()
 }
 
