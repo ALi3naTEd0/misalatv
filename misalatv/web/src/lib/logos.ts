@@ -59,6 +59,8 @@ export function slugFor(appId: string, appName = ''): string | undefined {
   if (s.includes('netflix')) return 'netflix'
   if (s.includes('hbo') || s.includes('wbd')) return 'hbomax'
   if (s.includes('plex')) return 'plex'
+  if (s.includes('jellyfin')) return 'jellyfin'
+  if (s.includes('kodi') || s.includes('xbmc')) return 'kodi'
   if (s.includes('youtube')) return 'youtube'
   if (s.includes('tubi')) return 'tubi'
   if (s.includes('disney')) return 'disney'

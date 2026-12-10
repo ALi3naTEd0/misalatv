@@ -143,7 +143,7 @@
             </div>
             <div class="meta">
               <Logo slug={slugFor(s.app.id, s.app.name)} size={16} fallback={s.app.name} />
-              {s.app.name} on {s.device.name} · {time(s.started_at)} · {s.open ? 'playing' : minutes(s.played_secs)}
+              {s.app.name}{s.device.name !== s.app.name ? ` on ${s.device.name}` : ""} · {time(s.started_at)} · {s.open ? 'playing' : minutes(s.played_secs)}
             </div>
             {#if n}<div class="note {n.tone}">{n.text}</div>{/if}
             {#if it?.ids.tmdb && !it.guessed && !s.open}

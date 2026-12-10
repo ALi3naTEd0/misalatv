@@ -76,7 +76,7 @@
         {/if}
         <div class="where">
           <Logo {slug} size={22} fallback={session.app.name} />
-          {session.app.name} on {session.device.name}
+          {session.app.name}{session.device.name !== session.app.name ? ` on ${session.device.name}` : ""}
         </div>
         {#if waiting}
           <div class="identifying" role="status">
