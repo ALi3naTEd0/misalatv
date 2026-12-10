@@ -38,6 +38,8 @@ class SignIn : Activity() {
         }
     }
     private val service by lazy { intent.getStringExtra(EXTRA) ?: "netflix" }
+    /** The Prime profile to pick: then it waits for Done, not for the sign-in. */
+    private val pick by lazy { intent.getStringExtra(PICK) }
     private val site get() = if (service == "prime") "https://www.primevideo.com" else "https://www.netflix.com"
 
     override fun onCreate(state: Bundle?) {
@@ -46,7 +48,8 @@ class SignIn : Activity() {
         note = TextView(this).apply {
             setPadding(32, 24, 32, 24)
             textSize = 14f
-            text = "Sign in to $name and pick your profile. Your password stays with $name."
+            text = if (pick != null) "Sign in to $name, open its profile menu (top right), pick $pick, then tap Done. Your password stays with $name."
+            else "Sign in to $name and pick your profile. Your password stays with $name."
         }
         val cookies = CookieManager.getInstance()
         cookies.removeAllCookies(null) // start signed out: the session handed over is this one
@@ -59,7 +62,7 @@ class SignIn : Activity() {
         }
         // if it does not notice by itself (the page changed in a way it did not see)
         val done = android.widget.Button(this).apply {
-            text = "I'm signed in: connect"
+            text = if (pick != null) "Done: I picked $pick" else "I'm signed in: connect"
             isAllCaps = false
             setOnClickListener { check(web.url.orEmpty(), true) }
         }
@@ -93,12 +96,15 @@ class SignIn : Activity() {
         }
         // not while the sign-in page is still up (Netflix sets NetflixId
         // before you are in), nor more than once every 30 s
+        if (!asked && pick != null) return // picking a profile: wait for Done
         if (!asked && (url.contains("/login") || url.contains("/signin") || System.currentTimeMillis() < tryAgainAt)) return
         sending = true
         if (asked) note.text = "Handing the session to MiSalaTV…"
         io.execute {
             val msg = try {
-                val r = Home(this).post("/api/v1/app/$service", JSONObject().put("cookies", JSONObject(jar as Map<*, *>)))
+                val body = JSONObject().put("cookies", JSONObject(jar as Map<*, *>))
+                if (pick != null) body.put("picked", true)
+                val r = Home(this).post("/api/v1/app/$service", body)
                 val who = r.optString("profile")
                 if (who.isNotEmpty()) "Connected as $who" else "Connected"
             } catch (e: Exception) {
@@ -132,6 +138,7 @@ class SignIn : Activity() {
     companion object {
         const val EXTRA = "service"
         const val RESULT = "result"
+        const val PICK = "pick"
 
         fun cookieMap(header: String?): Map<String, String> =
             header.orEmpty().split(';').mapNotNull { part ->

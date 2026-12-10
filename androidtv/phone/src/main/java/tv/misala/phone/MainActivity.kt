@@ -221,8 +221,7 @@ class MainActivity : Activity() {
         if (p?.optBoolean("connected") != true || p.optBoolean("confirmed") || who.isEmpty()) return
         val others = p.optJSONArray("profiles")?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty() - who
         primeAsk.addView(text(14f, GREY).apply {
-            text = "MiSalaTV reads $who's Prime history." +
-                (if (others.isNotEmpty()) " If you watch as ${others.joinToString(" or ")}, connect again and pick that profile in Prime." else "")
+            text = "Prime keeps a history per profile, and MiSalaTV reads $who's. Is that the one you watch as?"
         })
         primeAsk.addView(button("Yes, $who is mine", small = true) {
             io.execute {
@@ -232,6 +231,11 @@ class MainActivity : Activity() {
                 }
             }
         })
+        for (other in others) {
+            primeAsk.addView(button("No, I'm $other", ghost = true, small = true) {
+                startActivityForResult(Intent(this, SignIn::class.java).putExtra(SignIn.EXTRA, "prime").putExtra(SignIn.PICK, other), 2)
+            })
+        }
     }
 
     private fun show(b: Button, name: String, s: JSONObject?) {

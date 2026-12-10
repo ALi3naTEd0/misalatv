@@ -248,7 +248,7 @@ func (s *Server) phoneAppRoutes(mux *http.ServeMux) {
 		writeJSONResp(w, map[string]string{"tv": tv})
 	}))
 	mux.HandleFunc("POST "+appNetflixPath, phone(func(w http.ResponseWriter, r *http.Request, dev string) {
-		cookies, ok := readCookies(w, r)
+		cookies, _, ok := readCookies(w, r)
 		if !ok {
 			return
 		}
@@ -272,13 +272,14 @@ func (s *Server) phoneAppRoutes(mux *http.ServeMux) {
 		writeJSONResp(w, map[string]string{"profile": p.Name})
 	}))
 	mux.HandleFunc("POST "+appPrimePath, phone(func(w http.ResponseWriter, r *http.Request, dev string) {
-		cookies, ok := readCookies(w, r)
+		cookies, picked, ok := readCookies(w, r)
 		if !ok {
 			return
 		}
 		// Amazon is not asked here: the identify loop reads the history at
 		// its own pace (it refuses quick repeats)
-		saved := prime.Saved{Cookies: cookies, SavedAt: time.Now(), ConnectedAt: time.Now()}
+		// picked: you chose the profile in Prime's own menu on the phone
+		saved := prime.Saved{Cookies: cookies, SavedAt: time.Now(), ConnectedAt: time.Now(), Confirmed: picked}
 		if !prime.SignedIn(cookies) {
 			http.Error(w, "not signed in to Prime Video yet", http.StatusBadRequest)
 			return
@@ -344,14 +345,16 @@ func (s *Server) phoneAppRoutes(mux *http.ServeMux) {
 	}))
 }
 
-// readCookies reads {"cookies": {name: value}} from a phone.
-func readCookies(w http.ResponseWriter, r *http.Request) (map[string]string, bool) {
+// readCookies reads {"cookies": {name: value}, "picked": bool} from a
+// phone; picked says you chose the profile on the phone.
+func readCookies(w http.ResponseWriter, r *http.Request) (map[string]string, bool, bool) {
 	var req struct {
 		Cookies map[string]string `json:"cookies"`
+		Picked  bool              `json:"picked"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(&req); err != nil || len(req.Cookies) == 0 || len(req.Cookies) > 200 {
 		http.Error(w, "bad request", http.StatusBadRequest)
-		return nil, false
+		return nil, false, false
 	}
-	return req.Cookies, true
+	return req.Cookies, req.Picked, true
 }
