@@ -277,3 +277,70 @@ func TestPacedReadsTogetherAskOnce(t *testing.T) {
 		t.Errorf("%d requests to Amazon, want 1", *served)
 	}
 }
+
+// handlerTransport serves every host from h, so a test can be Prime Video
+// and Amazon's site at once.
+type handlerTransport struct{ h http.Handler }
+
+func (t handlerTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	w := httptest.NewRecorder()
+	in := r.Clone(r.Context())
+	in.Host = r.URL.Host // the mux matches the host the request goes to
+	t.h.ServeHTTP(w, in)
+	resp := w.Result()
+	resp.Request = r
+	return resp, nil
+}
+
+// Prime's own token runs out and Prime sends the session through Amazon's
+// site, which renews it with its own cookies, as in a browser; without
+// them the hop ends on the sign-in page.
+func TestTokenRenewedThroughAmazonsSite(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("www.primevideo.com/settings/watch-history", func(w http.ResponseWriter, r *http.Request) {
+		if c, err := r.Cookie("at-main-av"); err != nil || c.Value != "fresh" {
+			http.Redirect(w, r, "https://www.amazon.com.mx/ap/auth", http.StatusFound)
+			return
+		}
+		w.Write([]byte(pageFor("Eduardo", "Patricia", eduardo)))
+	})
+	mux.HandleFunc("www.primevideo.com/auth/return", func(w http.ResponseWriter, r *http.Request) {
+		http.SetCookie(w, &http.Cookie{Name: "at-main-av", Value: "fresh", Path: "/", Domain: "primevideo.com"})
+		http.Redirect(w, r, "/settings/watch-history", http.StatusFound)
+	})
+	mux.HandleFunc("www.amazon.com.mx/ap/auth", func(w http.ResponseWriter, r *http.Request) {
+		if c, err := r.Cookie("at-acbmx"); err != nil || c.Value != "a1" {
+			http.Redirect(w, r, "/ap/signin", http.StatusFound)
+			return
+		}
+		http.SetCookie(w, &http.Cookie{Name: "at-acbmx", Value: "a2", Path: "/", Domain: "amazon.com.mx"})
+		http.Redirect(w, r, "https://www.primevideo.com/auth/return", http.StatusFound)
+	})
+	mux.HandleFunc("www.amazon.com.mx/ap/signin", func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("sign in")) })
+
+	for _, withSite := range []bool{false, true} {
+		path := filepath.Join(t.TempDir(), "prime-session.json")
+		s := &Saved{Cookies: map[string]string{"at-main-av": "old", "x-main-av": "x"}}
+		if withSite {
+			s.Sites = map[string]map[string]string{"amazon.com.mx": {"at-acbmx": "a1"}}
+		}
+		if err := s.Save(path); err != nil {
+			t.Fatal(err)
+		}
+		c := &Client{Cookies: SessionCookies(path), SessionPath: path, HTTP: &http.Client{Transport: handlerTransport{mux}}}
+		_, err := c.History(context.Background())
+		if !withSite {
+			if !errors.Is(err, ErrSignedOut) {
+				t.Errorf("without Amazon's site: %v, want signed out", err)
+			}
+			continue
+		}
+		if err != nil {
+			t.Fatalf("with Amazon's site: %v", err)
+		}
+		got, _ := LoadSaved(path)
+		if got.Cookies["at-main-av"] != "fresh" || got.Sites["amazon.com.mx"]["at-acbmx"] != "a2" {
+			t.Errorf("saved %v / %v, want the renewed tokens", got.Cookies["at-main-av"], got.Sites)
+		}
+	}
+}

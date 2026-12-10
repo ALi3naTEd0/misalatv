@@ -35,7 +35,14 @@ var Apps = []string{"com.amazon.amazonvideo.livingroom", "com.amazon.avod.thirdp
 // next to the database and is only ever sent to primevideo.com.
 type Saved struct {
 	Cookies map[string]string `json:"cookies"`
-	SavedAt time.Time         `json:"saved_at"`
+	// Sites are the cookies of Amazon's own site the sign-in went through
+	// (amazon.com.mx, say), by domain. Prime's own tokens last about an
+	// hour; then Prime sends the session to Amazon's site, which renews
+	// them with these, as a browser does. Without them that hop lands on
+	// the sign-in page: Prime sessions handed over without them were
+	// signed out an hour or two later (2026-12-10).
+	Sites   map[string]map[string]string `json:"sites,omitempty"`
+	SavedAt time.Time                    `json:"saved_at"`
 	// ConnectedAt changes only when you connect again (SavedAt also moves
 	// with every renewal), so a running loop knows to start over.
 	ConnectedAt time.Time `json:"connected_at"`
@@ -291,6 +298,20 @@ func newSaved(cookies map[string]string, c *Client, old *Saved, picked bool, now
 	return saved
 }
 
+// AmazonSite is the domain of an Amazon sign-in host, for Saved.Sites:
+// "www.amazon.com.mx" is "amazon.com.mx". "" for any other host.
+func AmazonSite(host string) string {
+	h := strings.TrimPrefix(strings.ToLower(host), "www.")
+	if !amazonSite(h) {
+		return ""
+	}
+	return h
+}
+
+func amazonSite(d string) bool {
+	return strings.HasPrefix(d, "amazon.") && !strings.ContainsAny(d, "/:@ ") && len(d) <= 20
+}
+
 // signInCookie is a cookie Amazon sets when signing in: at-*-av, or
 // x-main*-av. Chrome keeps a cookie's creation time when it is overwritten,
 // so on 2026-12-03 a sign-in renewed at-main-av without a new creation time
@@ -366,6 +387,7 @@ type Client struct {
 	mu    sync.Mutex
 	jar   http.CookieJar
 	fresh map[string]string // every cookie Amazon set, on any of its hosts
+	sites map[string]bool   // the Amazon sites (Saved.Sites) the jar holds
 	gone  map[string]bool   // cookies Amazon deleted
 	// seen is the saved session's SavedAt the jar matches: when someone
 	// else saves it (connecting again), the jar is built again from it
@@ -426,7 +448,7 @@ type recordingJar struct {
 func (j recordingJar) SetCookies(u *url.URL, cs []*http.Cookie) {
 	j.CookieJar.SetCookies(u, cs)
 	if b, _ := url.Parse(j.c.base()); !strings.HasSuffix(u.Hostname(), "primevideo.com") && u.Hostname() != b.Hostname() {
-		return
+		return // an Amazon site's renewals stay in the jar (keepSession reads them there)
 	}
 	j.c.mu.Lock()
 	defer j.c.mu.Unlock()
@@ -626,6 +648,23 @@ func (c *Client) cookieJar() (http.CookieJar, error) {
 		}
 	}
 	jar.SetCookies(u, list)
+	c.sites = map[string]bool{}
+	if c.SessionPath != "" {
+		if sv, err := LoadSaved(c.SessionPath); err == nil {
+			for site, cs := range sv.Sites {
+				su, err := url.Parse("https://www." + site + "/")
+				if err != nil || !amazonSite(site) {
+					continue
+				}
+				var l []*http.Cookie
+				for k, v := range cs {
+					l = append(l, &http.Cookie{Name: k, Value: v, Domain: site, Path: "/"})
+				}
+				jar.SetCookies(su, l)
+				c.sites[site] = true
+			}
+		}
+	}
 	c.jar = recordingJar{jar, c}
 	return c.jar, nil
 }
@@ -798,6 +837,27 @@ func (c *Client) keepSession() {
 	}
 	if !signedInCookies(s.Cookies) {
 		return // Amazon took the sign-in away: keep what there was, to show it
+	}
+	// the Amazon sites' cookies as the jar now holds them (renewed on the
+	// hop through the site; one it deleted is gone)
+	for site := range c.sites {
+		if c.jar == nil {
+			break
+		}
+		su, err := url.Parse("https://www." + site + "/")
+		if err != nil {
+			continue
+		}
+		cs := map[string]string{}
+		for _, k := range c.jar.Cookies(su) {
+			cs[k.Name] = k.Value // a host cookie set on the hop comes after the seeded domain one
+		}
+		if len(cs) > 0 {
+			if s.Sites == nil {
+				s.Sites = map[string]map[string]string{}
+			}
+			s.Sites[site] = cs
+		}
 	}
 	s.LastRead = time.Now() // called once per request
 	s.SavedAt = s.LastRead

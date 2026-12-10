@@ -248,7 +248,8 @@ func (s *Server) phoneAppRoutes(mux *http.ServeMux) {
 		writeJSONResp(w, map[string]string{"tv": tv})
 	}))
 	mux.HandleFunc("POST "+appNetflixPath, phone(func(w http.ResponseWriter, r *http.Request, dev string) {
-		cookies, _, ok := readCookies(w, r)
+		in, ok := readCookies(w, r)
+		cookies := in.Cookies
 		if !ok {
 			return
 		}
@@ -272,14 +273,15 @@ func (s *Server) phoneAppRoutes(mux *http.ServeMux) {
 		writeJSONResp(w, map[string]string{"profile": p.Name})
 	}))
 	mux.HandleFunc("POST "+appPrimePath, phone(func(w http.ResponseWriter, r *http.Request, dev string) {
-		cookies, picked, ok := readCookies(w, r)
+		in, ok := readCookies(w, r)
 		if !ok {
 			return
 		}
+		cookies, picked, sites := in.Cookies, in.Picked, amazonSites(in.Sites)
 		// Amazon is not asked here: the identify loop reads the history at
 		// its own pace (it refuses quick repeats)
 		// picked: you chose the profile in Prime's own menu on the phone
-		saved := prime.Saved{Cookies: cookies, SavedAt: time.Now(), ConnectedAt: time.Now(), Confirmed: picked}
+		saved := prime.Saved{Cookies: cookies, Sites: sites, SavedAt: time.Now(), ConnectedAt: time.Now(), Confirmed: picked}
 		if !prime.SignedIn(cookies) {
 			http.Error(w, "not signed in to Prime Video yet", http.StatusBadRequest)
 			return
@@ -289,7 +291,11 @@ func (s *Server) phoneAppRoutes(mux *http.ServeMux) {
 			return
 		}
 		s.primeKick()
-		s.Log.Info("Prime Video connected from a phone", "phone", dev)
+		names := []string{}
+		for site := range sites {
+			names = append(names, site)
+		}
+		s.Log.Info("Prime Video connected from a phone", "phone", dev, "amazon_sites", names)
 		writeJSONResp(w, map[string]bool{"saved": true})
 	}))
 	// whether Netflix and Prime Video are connected, for the phone's
@@ -345,16 +351,36 @@ func (s *Server) phoneAppRoutes(mux *http.ServeMux) {
 	}))
 }
 
-// readCookies reads {"cookies": {name: value}, "picked": bool} from a
+// readCookies reads {"cookies": {name: value}, "picked": bool, "sites": …} from a
 // phone; picked says you chose the profile on the phone.
-func readCookies(w http.ResponseWriter, r *http.Request) (map[string]string, bool, bool) {
-	var req struct {
-		Cookies map[string]string `json:"cookies"`
-		Picked  bool              `json:"picked"`
-	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(&req); err != nil || len(req.Cookies) == 0 || len(req.Cookies) > 200 {
+// sites: the cookies of the sites the sign-in went through, by host
+// ({"www.amazon.com.mx": {name: value}}), for Prime (see amazonSites).
+type phoneCookies struct {
+	Cookies map[string]string            `json:"cookies"`
+	Picked  bool                         `json:"picked"`
+	Sites   map[string]map[string]string `json:"sites"`
+}
+
+func readCookies(w http.ResponseWriter, r *http.Request) (phoneCookies, bool) {
+	var req phoneCookies
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 128<<10)).Decode(&req); err != nil || len(req.Cookies) == 0 || len(req.Cookies) > 200 {
 		http.Error(w, "bad request", http.StatusBadRequest)
-		return nil, false, false
+		return req, false
 	}
-	return req.Cookies, req.Picked, true
+	return req, true
+}
+
+// amazonSites keeps the Amazon sites among the ones the phone's sign-in
+// went through, by domain: Prime renews its tokens there (prime.Saved).
+func amazonSites(in map[string]map[string]string) map[string]map[string]string {
+	out := map[string]map[string]string{}
+	for host, cs := range in {
+		if site := prime.AmazonSite(host); site != "" && len(cs) > 0 && len(cs) <= 200 && len(out) < 5 {
+			out[site] = cs
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
 }

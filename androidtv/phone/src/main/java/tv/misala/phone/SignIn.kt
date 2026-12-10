@@ -31,6 +31,8 @@ class SignIn : Activity() {
     private lateinit var note: TextView
     private var sending = false
     private var tryAgainAt = 0L
+    /** Amazon's own sites the sign-in went through (www.amazon.com.mx, say). */
+    private val amazonHosts = mutableSetOf<String>()
     private var verifyOnLoad = false // Done in pick mode: check the history page's profile // after MiSalaTV could not open a profile yet
     private val poll = object : Runnable {
         override fun run() {
@@ -59,6 +61,7 @@ class SignIn : Activity() {
             settings.domStorageEnabled = true
             webViewClient = object : WebViewClient() {
                 override fun onPageFinished(view: WebView, url: String) {
+                    android.net.Uri.parse(url).host?.let { if (it.startsWith("www.amazon.") || it.startsWith("amazon.")) amazonHosts.add(it) }
                     if (verifyOnLoad && url.contains("watch-history")) {
                         verifyOnLoad = false
                         verify()
@@ -120,6 +123,17 @@ class SignIn : Activity() {
         io.execute {
             val msg = try {
                 val body = JSONObject().put("cookies", JSONObject(jar as Map<*, *>))
+                if (service == "prime") {
+                    // Prime renews its tokens (about hourly) through Amazon's
+                    // site with that site's cookies, as a browser does: without
+                    // them MiSalaTV's session got signed out an hour or two later
+                    val sites = JSONObject()
+                    for (h in amazonHosts) {
+                        val c = cookieMap(CookieManager.getInstance().getCookie("https://$h"))
+                        if (c.isNotEmpty()) sites.put(h, JSONObject(c as Map<*, *>))
+                    }
+                    body.put("sites", sites)
+                }
                 if (pick != null) body.put("picked", true)
                 val r = Home(this).post("/api/v1/app/$service", body)
                 val who = r.optString("profile")
