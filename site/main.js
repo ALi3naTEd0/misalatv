@@ -172,7 +172,7 @@ document.querySelectorAll('.flowswitch button').forEach((btn) => {
         const dev = svg.querySelector('.dev:not(.opt)')
         dev.querySelector('use').setAttribute('href', src.icon)
         dev.querySelector('text').textContent = svg.classList.contains('narrow') ? src.narrow : src.wide
-        svg.setAttribute('aria-label', `Streaming apps ${src.label} and Plex flow into MiSalaTV at home, which sends your history to Trakt, Simkl and Discord.`)
+        svg.setAttribute('aria-label', `Streaming apps, Plex, Jellyfin, Emby and Kodi ${src.label} flow into MiSalaTV at home, which sends your history to Trakt, Simkl and Discord.`)
       })
       stepsHow.forEach((li) => { li.innerHTML = btn.dataset.src === 'browser' ? li.dataset.browser : li.dataset.tv })
       flow.classList.remove('swapping')
