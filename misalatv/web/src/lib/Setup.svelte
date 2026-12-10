@@ -4,6 +4,7 @@
   import Logo from './Logo.svelte'
   import ImportPanel from './ImportPanel.svelte'
   import JellyfinSetup from './JellyfinSetup.svelte'
+  import KodiSetup from './KodiSetup.svelte'
   import SignInDialog from './SignInDialog.svelte'
   import { app, go, loadHistory, loadStatus, toast } from './store.svelte'
 
@@ -100,11 +101,11 @@
       setTimeout(() => { loadStatus(); loadHistory() }, 2500)
     } catch (e) { toast((e as Error).message) } finally { busyTest = undefined }
   }
-  async function removeBrowser(d: { id: number; name: string }) {
+  async function removeBrowser(d: { id: number; name: string; kind: string }) {
     if (!confirm(`Remove ${d.name}? It stops sending what it plays; what it already played stays in your history.`)) return
     busyTest = d.id
     try {
-      await api.removeBrowser(d.id)
+      await (d.kind === 'kodi' ? api.removeKodi(d.id) : api.removeBrowser(d.id))
       toast(`${d.name} was removed. MiSalaTV restarts…`)
       setTimeout(() => { loadStatus() }, 2500)
     } catch (e) { toast((e as Error).message) } finally { busyTest = undefined }
@@ -290,7 +291,7 @@
                 Test mode
               </label>
               {/if}
-              {#if d.kind === 'browser'}
+              {#if d.kind === 'browser' || d.kind === 'kodi'}
                 <button class="ghost" disabled={busyTest === d.id} onclick={() => removeBrowser(d)}>Remove</button>
               {/if}
             </li>
@@ -403,6 +404,14 @@
     <div class="body">
       <h2><Logo slug="jellyfin" size={26} fallback="Jellyfin" /> Jellyfin</h2>
       <JellyfinSetup />
+    </div>
+  </section>
+
+  <section class="step" id="kodi">
+    <div class="num"></div>
+    <div class="body">
+      <h2><Logo slug="kodi" size={26} fallback="Kodi" /> Kodi</h2>
+      <KodiSetup />
     </div>
   </section>
 

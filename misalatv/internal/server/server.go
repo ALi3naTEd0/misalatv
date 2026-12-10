@@ -128,6 +128,8 @@ func (s *Server) source(d config.Device, id int64) source.Source {
 		return &browser.Source{Hub: &s.browserHub, DeviceID: id}
 	case "jellyfin":
 		return s.jellyfinSource(d, id)
+	case "kodi":
+		return s.kodiSource(d, id)
 	default:
 		return &androidtv.Source{Addr: d.Host, DeviceID: id, KeyPath: d.KeyFile, Log: s.Log.With("device", d.Name),
 			Serial: d.ID, Moved: moved,
@@ -479,7 +481,7 @@ func (s *Server) autoIdentify(ctx context.Context, sess *model.Session) error {
 		if err := s.Store.Identify(ctx, sess.ID, []model.Item{*it}, s.Config.Sinks, time.Now()); err != nil {
 			return err
 		}
-		s.Log.Info("identified", "session", sess.ID, "title", it.Title, "season", it.Season, "episode", it.Episode, "by", "jellyfin")
+		s.Log.Info("identified", "session", sess.ID, "title", it.Title, "season", it.Season, "episode", it.Episode, "by", sess.App.Name)
 		return nil
 	}
 	if it := s.plexOnBox(ctx, sess); it != nil {
@@ -1370,6 +1372,7 @@ func (s *Server) serveHTTP(ctx context.Context, wg *sync.WaitGroup, addr string)
 	s.browserRoutes(mux)
 	cloudRoutes(mux, cl)
 	s.jellyfinRoutes(mux)
+	s.kodiRoutes(mux)
 	mux.Handle("/api/", a.Handler())
 	mux.Handle("/", web.Handler())
 	cloudRelay(ctx, wg, cl, mux)

@@ -17,6 +17,7 @@ import (
 	"github.com/ALi3naTEd0/misalatv/internal/config"
 	"github.com/ALi3naTEd0/misalatv/internal/model"
 	"github.com/ALi3naTEd0/misalatv/internal/source/jellyfin"
+	"github.com/ALi3naTEd0/misalatv/internal/source/kodi"
 )
 
 // Jellyfin is linked like a TV: MiSalaTV asks the server for a Quick
@@ -41,9 +42,9 @@ type jellyfinLink struct {
 	seen   map[string]model.Identity // what each item played is, by its id
 }
 
-// jellyfinItem is what a Jellyfin session played, exactly, or nil.
+// jellyfinItem is what a Jellyfin or Kodi session played, exactly, or nil.
 func (s *Server) jellyfinItem(ctx context.Context, sess *model.Session) *model.Item {
-	if sess.App.ID != jellyfin.App.ID || sess.MediaID == "" {
+	if (sess.App.ID != jellyfin.App.ID && sess.App.ID != kodi.App.ID) || sess.MediaID == "" {
 		return nil
 	}
 	s.jf.mu.Lock()
@@ -73,14 +74,7 @@ func (s *Server) jellyfinSource(d config.Device, id int64) *jellyfin.Source {
 		key = t.AccessToken
 	}
 	return &jellyfin.Source{URL: d.Host, Key: key, User: d.ID, DeviceID: id, Log: s.Log.With("device", d.Name),
-		Seen: func(mediaID string, id model.Identity) {
-			s.jf.mu.Lock()
-			defer s.jf.mu.Unlock()
-			if s.jf.seen == nil || len(s.jf.seen) > 500 {
-				s.jf.seen = map[string]model.Identity{}
-			}
-			s.jf.seen[mediaID] = id
-		}}
+		Seen: s.exactSeen}
 }
 
 // jellyfinURL cleans what was typed: a bare address gets Jellyfin's port.
