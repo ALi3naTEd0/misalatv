@@ -289,12 +289,12 @@ jobs:
         run: |
           docker buildx create --use
           docker buildx build --platform linux/amd64 --load -t misalatv:test ctx
-          docker run -d --name m --network host -e TZ=America/Mexico_City misalatv:test
+          docker run -d --name misalatv --network host -e TZ=America/Mexico_City misalatv:test
           ok=""; for i in $(seq 1 30); do if curl -fs http://127.0.0.1:7791/api/v1/status >/dev/null; then ok=1; break; fi; sleep 1; done
-          docker logs m
+          docker logs misalatv
           [ -n "$ok" ]
-          docker exec m misalatv allow
-          docker rm -f m
+          docker exec misalatv misalatv allow
+          docker rm -f misalatv
           docker buildx build --platform linux/amd64,linux/arm64 ctx
       - name: Push to GHCR
         if: startsWith(github.ref, 'refs/tags/')
