@@ -9,6 +9,7 @@ import android.os.Handler
 import android.os.Looper
 import android.service.notification.NotificationListenerService
 import android.util.Log
+import org.json.JSONObject
 import java.util.TimeZone
 import tv.misala.engine.mobile.Mobile
 
@@ -21,6 +22,7 @@ class SessionListener : NotificationListenerService() {
     private val main = Handler(Looper.getMainLooper())
     private val watched = mutableMapOf<MediaController, MediaController.Callback>()
     private var last = ""
+    private var emitter: Emitter? = null
 
     private val tick = object : Runnable {
         override fun run() {
@@ -35,12 +37,11 @@ class SessionListener : NotificationListenerService() {
     }
 
     override fun onListenerConnected() {
-        // MiSalaTV itself: database and dashboard (:7791) inside this app
-        try {
-            Mobile.start(filesDir.resolve("misalatv").path, TimeZone.getDefault().id, BuildConfig_VERSION)
-        } catch (e: Exception) {
-            Log.e(TAG, "MiSalaTV did not start", e)
-        }
+        // With MiSalaTV on a computer of the home, this TV sends it what
+        // plays; on its own, it runs MiSalaTV itself.
+        emitter = Emitter(this, onLinked = { Mobile.stop() }, onUnlinked = { startEngine() })
+        if (!emitter!!.linked) startEngine()
+        emitter!!.start()
         val msm = getSystemService(MediaSessionManager::class.java)
         msm.addOnActiveSessionsChangedListener(changed, ComponentName(this, SessionListener::class.java), main)
         watch(Snapshots.controllers(this))
@@ -48,7 +49,17 @@ class SessionListener : NotificationListenerService() {
         Log.i(TAG, "connected: reading media sessions")
     }
 
+    private fun startEngine() {
+        try {
+            Mobile.start(filesDir.resolve("misalatv").path, TimeZone.getDefault().id, BuildConfig_VERSION)
+        } catch (e: Exception) {
+            Log.e(TAG, "MiSalaTV did not start", e)
+        }
+    }
+
     override fun onListenerDisconnected() {
+        emitter?.stop()
+        emitter = null
         getSystemService(MediaSessionManager::class.java).removeOnActiveSessionsChangedListener(changed)
         watch(emptyList())
         main.removeCallbacks(tick)
@@ -71,8 +82,8 @@ class SessionListener : NotificationListenerService() {
         val snap = Snapshots.take(this)
         val s = snap.toString()
         // the uptime moves every time: compare without it
-        val key = snap.apply { remove("uptime_ms") }.toString()
-        Mobile.report(s)
+        val key = JSONObject(s).apply { remove("uptime_ms"); remove("at") }.toString()
+        if (emitter?.linked == true) emitter?.send(snap) else Mobile.report(s)
         if (key != last) {
             Log.i(TAG, s)
         }

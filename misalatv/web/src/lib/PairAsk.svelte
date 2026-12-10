@@ -32,7 +32,9 @@
 
 {#each pending as p (p.id)}
   <div class="ask" role="alert">
-    {#if p.kind === 'browser'}
+    {#if p.kind === 'tv'}
+      <span class="what"><b>{p.name}</b> ({p.ip}) wants to send what plays on it, with MiSalaTV's TV app. It shows the code</span>
+    {:else if p.kind === 'browser'}
       <span class="what"><b>{p.name}</b> ({p.ip}) wants to add what it plays to MiSalaTV, with the extension. Its screen shows the code</span>
     {:else}
       <span class="what"><b>{p.name}</b> ({p.ip}) wants to open MiSalaTV. Its screen shows the code</span>

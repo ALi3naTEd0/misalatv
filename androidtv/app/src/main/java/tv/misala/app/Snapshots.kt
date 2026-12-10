@@ -24,6 +24,7 @@ object Snapshots {
             sessions.put(session(c))
         }
         return JSONObject()
+            .put("at", System.currentTimeMillis())
             .put("awake", power.isInteractive)
             .put("uptime_ms", SystemClock.elapsedRealtime().toDouble())
             .put("sessions", sessions)

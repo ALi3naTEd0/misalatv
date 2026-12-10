@@ -56,7 +56,7 @@ func Start(dataDir, zone, version string) error {
 		return err
 	}
 	if !hasLocal(cfg) {
-		cfg.Devices = append(cfg.Devices, config.Device{Kind: "local", Name: "This TV"})
+		cfg.Devices = append(cfg.Devices, config.Device{Kind: "local", Name: "This TV", Host: "this-tv"})
 		if err := cfg.Save(cfgPath); err != nil {
 			return err
 		}

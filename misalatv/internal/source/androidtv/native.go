@@ -2,6 +2,7 @@ package androidtv
 
 import (
 	"context"
+	"sync/atomic"
 	"time"
 
 	"github.com/ALi3naTEd0/misalatv/internal/model"
@@ -11,7 +12,10 @@ import (
 // MiSalaTV's own app on the box reads from Android (MediaSessionManager,
 // with notification access) and reports. Both go through the same rules.
 type Snapshot struct {
-	Awake bool `json:"awake"` // the screen is on (PowerManager.isInteractive)
+	// At is when it was taken (Unix ms); 0 = now. The app keeps what it
+	// reads while MiSalaTV's computer is off and hands it over later.
+	At    int64 `json:"at,omitempty"`
+	Awake bool  `json:"awake"` // the screen is on (PowerManager.isInteractive)
 	// Front is the package of the app in front; "" when the platform does
 	// not say (the app on the box without usage access): then the app with
 	// a playing session, else a paused one.
@@ -33,26 +37,34 @@ type Session struct {
 	Subtitle string  `json:"subtitle,omitempty"`
 }
 
-// Local is the box MiSalaTV runs on, as its app reports it: no ADB, no
-// "Allow USB debugging". The app calls Report on every change and every
-// few seconds; a box that stops reporting for staleAfter reads as off.
+// Local is what MiSalaTV's app on a TV reports: the TV MiSalaTV runs on
+// (inside the app), or a box whose app sends here (then the ADB Source
+// steps aside while it reports). The app reports on every change and every
+// few seconds.
 type Local struct {
 	DeviceID int64
-	in       chan Snapshot
+	// OffWhenSilent: the TV reads as off when the app stops reporting for
+	// staleAfter (it is the only way to know the TV). Without it, silence
+	// just ends the app's turn (ADB takes over).
+	OffWhenSilent bool
+	in            chan Snapshot
+	last          atomic.Int64 // when the latest report arrived (Unix ns)
 }
 
 const staleAfter = 30 * time.Second
 
-// NewLocal makes the source for this box.
+// NewLocal makes the source for the TV MiSalaTV runs on.
 func NewLocal(deviceID int64) *Local {
-	return &Local{DeviceID: deviceID, in: make(chan Snapshot, 1)}
+	return &Local{DeviceID: deviceID, OffWhenSilent: true, in: make(chan Snapshot, 64)}
 }
 
 // Kind implements source.Source.
 func (l *Local) Kind() string { return "androidtv" }
 
-// Report hands the box's state over; the latest one wins.
+// Report hands over the TV's state now; if the reader is behind, the
+// oldest waiting state gives way.
 func (l *Local) Report(s Snapshot) {
+	l.last.Store(time.Now().UnixNano())
 	for {
 		select {
 		case l.in <- s:
@@ -60,14 +72,34 @@ func (l *Local) Report(s Snapshot) {
 		default:
 		}
 		select {
-		case <-l.in: // drop the one not read yet
+		case <-l.in:
 		default:
 		}
 	}
 }
 
-// Run implements source.Source: one observation per report, and off when
-// the app stops reporting.
+// Feed hands over states in order, none dropped (what the app kept while
+// this computer was off), waiting for the reader.
+func (l *Local) Feed(ctx context.Context, snaps []Snapshot) error {
+	for _, s := range snaps {
+		l.last.Store(time.Now().UnixNano())
+		select {
+		case l.in <- s:
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
+	return nil
+}
+
+// Recent says the app reported within staleAfter: it has the TV.
+func (l *Local) Recent() bool {
+	t := l.last.Load()
+	return t != 0 && time.Since(time.Unix(0, t)) < staleAfter
+}
+
+// Run implements source.Source: one observation per report, at the time it
+// was taken.
 func (l *Local) Run(ctx context.Context, emit func(model.Observation)) error {
 	r := &reader{seenCodecs: map[string]bool{}}
 	stale := time.NewTimer(staleAfter)
@@ -77,10 +109,16 @@ func (l *Local) Run(ctx context.Context, emit func(model.Observation)) error {
 		case <-ctx.Done():
 			return nil
 		case <-stale.C:
-			emit(model.Observation{DeviceID: l.DeviceID, At: time.Now(), State: model.StateOff})
+			if l.OffWhenSilent {
+				emit(model.Observation{DeviceID: l.DeviceID, At: time.Now(), State: model.StateOff})
+			}
 			stale.Reset(staleAfter)
 		case s := <-l.in:
-			o := model.Observation{DeviceID: l.DeviceID, At: time.Now()}
+			at := time.Now()
+			if s.At > 0 && s.At < at.UnixMilli() {
+				at = time.UnixMilli(s.At)
+			}
+			o := model.Observation{DeviceID: l.DeviceID, At: at}
 			r.rebase(&o, applySnapshot(s, &o))
 			emit(o)
 			stale.Reset(staleAfter)

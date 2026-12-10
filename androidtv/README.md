@@ -5,6 +5,14 @@ media sessions (with notification access, which reads no notifications)
 and runs MiSalaTV's engine inside it, with its database and the dashboard
 on port 7791 for the home network. No computer and no ADB needed.
 
+With MiSalaTV on a computer of the home, the app finds it on the home
+network (not through a VPN the TV may have on), asks to be linked with a
+4-digit code you allow there (the dashboard, or `misalatv allow <code>`),
+and sends it what plays instead: a box MiSalaTV read over ADB keeps its
+device and history, and ADB steps aside while the app reports. While that
+computer is off, the app keeps what it reads (up to a day) and hands it
+over in order when it is back, so nothing watched meanwhile is lost.
+
 Work in progress: no screen of its own yet beyond a status line, and the
 first phone has no way to be let in from the TV.
 

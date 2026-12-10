@@ -70,6 +70,14 @@ type Source struct {
 	// Moved is told the box's address and serial when either is new, to
 	// save them.
 	Moved func(addr, serial string)
+	// App is what MiSalaTV's app on the box reports, nil = no app: while it
+	// reports, ADB is not read (the app knows better, and needs no "Allow
+	// debugging"); when it stops, ADB takes over again.
+	App *Local
+	// WaitForApp: a linked app gets this long after a start to hand over
+	// what it kept, before ADB reads the box (so the history stays in
+	// order).
+	WaitForApp time.Duration
 }
 
 // lookFirst and lookMax pace the search for a box that stopped answering:
@@ -123,8 +131,25 @@ func (s *Source) Run(ctx context.Context, emit func(model.Observation)) error {
 			conn.Close()
 		}
 	}()
+	if s.App != nil {
+		go s.App.Run(ctx, emit)
+	}
+	waitUntil := time.Now().Add(s.WaitForApp)
 	for n := 0; ; n++ {
 		now := time.Now()
+		if s.App != nil && (s.App.Recent() || now.Before(waitUntil)) {
+			if conn != nil {
+				s.log().Info("Android TV: MiSalaTV's app on the box reports it; ADB steps aside")
+				conn.Close()
+				conn = nil
+			}
+			select {
+			case <-ctx.Done():
+				return nil
+			case <-tick.C:
+			}
+			continue
+		}
 		if conn == nil && !now.Before(retryAt) {
 			c, err := dialADB(ctx, s.addr(), key, 60*time.Second)
 			if err != nil {

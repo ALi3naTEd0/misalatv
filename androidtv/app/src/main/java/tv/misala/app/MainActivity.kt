@@ -23,7 +23,7 @@ class MainActivity : Activity() {
         val allowed = Settings.Secure.getString(contentResolver, "enabled_notification_listeners")
             ?.contains(packageName) == true
         text.text = if (allowed) {
-            "MiSalaTV\n\nReading what plays on this TV.\n\n" + Snapshots.take(this).toString(2)
+            "MiSalaTV\n\n" + Emitter.status + "\n\n" + Snapshots.take(this).toString(2)
         } else {
             "MiSalaTV\n\nAllow notification access for MiSalaTV in Settings → Apps → Special app access. " +
                 "It reads only what plays (app, title, position), not your notifications."

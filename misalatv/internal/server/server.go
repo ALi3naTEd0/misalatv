@@ -79,7 +79,9 @@ type Server struct {
 	browserHub browser.Hub  // the browser extension's reports, to each browser's source
 	browserMu  sync.Mutex   // the browsers' tokens
 	discord    *presence.Runner
-	local      *androidtv.Local // this TV, when MiSalaTV runs on it (kind "local")
+	local      *androidtv.Local            // this TV, when MiSalaTV runs on it (kind "local")
+	tvFeeds    map[string]*androidtv.Local // what each TV's MiSalaTV app reports, by device name (guarded by mu)
+	tvMu       sync.Mutex                  // the TV apps' tokens
 	// Restart makes Run return so the command starts again with the saved
 	// settings (the setup assistant); nil = changes wait for a restart.
 	Restart func()
@@ -140,9 +142,16 @@ func (s *Server) source(d config.Device, id int64) source.Source {
 		return s.kodiSource(d, id)
 	case "emby":
 		return s.embySource(d, id)
+	case "tvapp":
+		// a TV with MiSalaTV's app and no ADB: only what the app reports
+		return s.tvFeed(d.Name, id, true)
 	default:
+		var wait time.Duration
+		if s.tvAppLinked(d.Name) {
+			wait = tvAppGrace // let the app hand over what it kept first
+		}
 		return &androidtv.Source{Addr: d.Host, DeviceID: id, KeyPath: d.KeyFile, Log: s.Log.With("device", d.Name),
-			Serial: d.ID, Moved: moved,
+			Serial: d.ID, Moved: moved, App: s.tvFeed(d.Name, id, false), WaitForApp: wait,
 			Find: func(ctx context.Context) []string {
 				var out []string
 				for _, h := range discover.ADBHosts(ctx) {
@@ -439,7 +448,17 @@ func (s *Server) follow(ctx context.Context, name string, src source.Source, tr 
 		if err := src.Run(ctx, func(o model.Observation) {
 			select {
 			case obs <- o:
+				return
 			default:
+			}
+			// a burst (the TV app handing over what it kept while this
+			// computer was off) waits for the tracker a while
+			t := time.NewTimer(30 * time.Second)
+			defer t.Stop()
+			select {
+			case obs <- o:
+			case <-ctx.Done():
+			case <-t.C:
 				s.Log.Warn("observations dropped: the tracker is behind", "device", name)
 			}
 		}); err != nil {
@@ -1290,6 +1309,7 @@ func (s *Server) serveHTTP(ctx context.Context, wg *sync.WaitGroup, addr string)
 	}
 	rm := newRemote(ctx, s.Store, addr)
 	rm.linkBrowser = s.LinkOtherBrowser
+	rm.linkTV = s.LinkTVApp
 	a := &api.API{Store: s.Store, Ident: s.Ident, Version: s.Version, Sinks: s.Config.Sinks, ReadOnly: s.Config.ReadOnly,
 		Presence: s.Config.Presence, Log: s.Log.With("part", "api")}
 	a.Devices = api.DeviceHooks{States: s.DeviceStates, Scan: s.Scan, Add: s.AddDevice, SetTest: s.SetDeviceTest, RemoveBrowser: s.RemoveBrowser,
@@ -1390,6 +1410,7 @@ func (s *Server) serveHTTP(ctx context.Context, wg *sync.WaitGroup, addr string)
 	mux := http.NewServeMux()
 	rm.routes(mux)
 	s.browserRoutes(mux)
+	s.tvAppRoutes(mux)
 	cloudRoutes(mux, cl)
 	s.jellyfinRoutes(mux)
 	s.kodiRoutes(mux)

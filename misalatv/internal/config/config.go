@@ -153,8 +153,13 @@ func Load(path string) (*Config, error) {
 			c.Dropped = append(c.Dropped, d.Name)
 			continue
 		}
-		if d.Kind != "androidtv" && d.Kind != "browser" && d.Kind != "jellyfin" && d.Kind != "emby" && d.Kind != "kodi" {
-			return nil, fmt.Errorf("config: device %q: kind must be androidtv, browser, jellyfin, emby or kodi, not %q", d.Name, d.Kind)
+		switch d.Kind {
+		case "androidtv", "tvapp", "local", "browser", "jellyfin", "emby", "kodi":
+		default:
+			return nil, fmt.Errorf("config: device %q: kind must be androidtv, tvapp, local, browser, jellyfin, emby or kodi, not %q", d.Name, d.Kind)
+		}
+		if d.Kind == "local" && d.Host == "" {
+			d.Host = "this-tv" // the TV MiSalaTV runs on (0.0.1 saved it without one)
 		}
 		if d.Host == "" || d.Name == "" {
 			return nil, fmt.Errorf("config: every device needs a name and a host")

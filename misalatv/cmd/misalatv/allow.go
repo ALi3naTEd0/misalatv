@@ -64,7 +64,9 @@ func allowCmd(ctx context.Context, args []string, stdout, stderr io.Writer) erro
 		}
 		for _, p := range st.Pending {
 			what := "dashboard"
-			if p.Kind == "browser" {
+			if p.Kind == "tv" {
+				what = "TV app"
+			} else if p.Kind == "browser" {
 				what = "browser extension"
 			}
 			fmt.Fprintf(stdout, "%s  %s (%s, %s)\n", p.Code, p.Name, what, p.IP)
@@ -81,6 +83,8 @@ func allowCmd(ctx context.Context, args []string, stdout, stderr io.Writer) erro
 		}
 		if *refuse {
 			fmt.Fprintf(stdout, "Refused %s.\n", p.Name)
+		} else if p.Kind == "tv" || p.Kind == "browser" {
+			fmt.Fprintf(stdout, "%s is linked: what it plays comes here.\n", p.Name)
 		} else {
 			fmt.Fprintf(stdout, "%s is in. It opens on its own in a few seconds.\n", p.Name)
 		}

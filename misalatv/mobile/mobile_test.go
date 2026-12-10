@@ -8,6 +8,19 @@ import (
 	"time"
 )
 
+// The TV starts MiSalaTV again on every boot, with the settings it saved.
+func TestStartsAgain(t *testing.T) {
+	listen = "127.0.0.1:17794"
+	t.Setenv("MISALATV_TMDB_KEY", "")
+	dir := t.TempDir()
+	for i := 0; i < 2; i++ {
+		if err := Start(dir, "America/Mexico_City", "test"); err != nil {
+			t.Fatalf("start %d: %v", i+1, err)
+		}
+		Stop()
+	}
+}
+
 func TestStartReportStop(t *testing.T) {
 	listen = "127.0.0.1:17793"
 	t.Setenv("MISALATV_TMDB_KEY", "")
