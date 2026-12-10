@@ -27,7 +27,7 @@ func TestStartReportStop(t *testing.T) {
 		if err == nil {
 			var now struct {
 				Sessions []struct {
-					App  struct{ Name string } `json:"app"`
+					App  struct{ Name string }  `json:"app"`
 					Hint struct{ Title string } `json:"hint"`
 				} `json:"sessions"`
 			}
