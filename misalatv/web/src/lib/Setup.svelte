@@ -5,6 +5,7 @@
   import ImportPanel from './ImportPanel.svelte'
   import JellyfinSetup from './JellyfinSetup.svelte'
   import KodiSetup from './KodiSetup.svelte'
+  import EmbySetup from './EmbySetup.svelte'
   import SignInDialog from './SignInDialog.svelte'
   import { app, go, loadHistory, loadStatus, toast } from './store.svelte'
 
@@ -110,7 +111,7 @@
       setTimeout(() => { loadStatus() }, 2500)
     } catch (e) { toast((e as Error).message) } finally { busyTest = undefined }
   }
-  const tvs = $derived(app.status?.devices.filter(d => d.kind !== 'plex' && d.kind !== 'jellyfin') ?? [])
+  const tvs = $derived(app.status?.devices.filter(d => d.kind !== 'plex' && d.kind !== 'jellyfin' && d.kind !== 'emby') ?? [])
   const waiting = $derived(tvs.filter(d => d.state?.state === 'waiting'))
 
   async function scan() {
@@ -404,6 +405,14 @@
     <div class="body">
       <h2><Logo slug="jellyfin" size={26} fallback="Jellyfin" /> Jellyfin</h2>
       <JellyfinSetup />
+    </div>
+  </section>
+
+  <section class="step" id="emby">
+    <div class="num"></div>
+    <div class="body">
+      <h2><Logo slug="emby" size={26} fallback="Emby" /> Emby</h2>
+      <EmbySetup />
     </div>
   </section>
 

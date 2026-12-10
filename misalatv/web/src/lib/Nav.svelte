@@ -1,6 +1,6 @@
 <script lang="ts">
   // media servers: where you play from, not a screen you play on
-  const LIBRARIES = ['plex', 'jellyfin']
+  const LIBRARIES = ['plex', 'jellyfin', 'emby']
   import { app, go, guesses, toIdentify, type Route } from './store.svelte'
   import { sinkName } from './format'
   import Logo from './Logo.svelte'
@@ -74,7 +74,7 @@
         <div class="label"><Fold id="nav-library" controls="nav-library">Library</Fold></div>
         <div id="nav-library" hidden={folded('nav-library')}>
         {#each app.status.devices.filter(d => LIBRARIES.includes(d.kind)) as d (d.id)}
-          {@const name = d.kind === 'plex' ? 'Plex' : 'Jellyfin'}
+          {@const name = ({ plex: 'Plex', jellyfin: 'Jellyfin', emby: 'Emby' } as Record<string, string>)[d.kind]}
           <a class="dev link" href="#/setup" title="What plays on {name}, on any device, comes from your {name} server">
             <Logo slug={d.kind} size={24} fallback={name} />
             <span class="grow">{name}</span>

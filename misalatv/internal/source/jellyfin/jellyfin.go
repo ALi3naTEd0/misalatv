@@ -1,4 +1,5 @@
-// Package jellyfin is the source for a Jellyfin server: what it streams
+// Package jellyfin is the source for a Jellyfin server (and Emby, which
+// Jellyfin was forked from and still speaks the same way): what it streams
 // now, to any of its apps (TV, phone, browser), read from its sessions
 // list every few seconds. Jellyfin knows exactly what plays (its TMDB,
 // IMDb and TVDB ids), so nothing is guessed.
@@ -20,8 +21,11 @@ import (
 	"github.com/ALi3naTEd0/misalatv/internal/model"
 )
 
-// App is what Jellyfin's sessions are recorded as.
-var App = model.App{ID: "jellyfin", Name: "Jellyfin"}
+// App is what Jellyfin's sessions are recorded as; EmbyApp, Emby's.
+var (
+	App     = model.App{ID: "jellyfin", Name: "Jellyfin"}
+	EmbyApp = model.App{ID: "emby", Name: "Emby"}
+)
 
 const (
 	every    = 5 * time.Second
@@ -33,6 +37,7 @@ type Source struct {
 	URL      string // http://127.0.0.1:8096
 	Key      string // its sign-in (Quick Connect) or an API key
 	User     string // only this user's playback; "" = anyone's
+	Emby     bool   // an Emby server: its own headers, sessions recorded as Emby
 	DeviceID int64
 	Log      *slog.Logger
 	HTTP     *http.Client
@@ -44,7 +49,32 @@ type Source struct {
 	series map[string]ids // a show's ids, by Jellyfin's id
 }
 
-func (s *Source) Kind() string { return "jellyfin" }
+func (s *Source) Kind() string {
+	if s.Emby {
+		return "emby"
+	}
+	return "jellyfin"
+}
+
+func (s *Source) app() model.App {
+	if s.Emby {
+		return EmbyApp
+	}
+	return App
+}
+
+// setAuth names this MiSalaTV, with its sign-in: Jellyfin reads
+// Authorization, Emby its own X-Emby-* headers.
+func setAuth(h http.Header, token string, emby bool) {
+	if emby {
+		h.Set("X-Emby-Authorization", authHeader(""))
+		if token != "" {
+			h.Set("X-Emby-Token", token)
+		}
+		return
+	}
+	h.Set("Authorization", authHeader(token))
+}
 
 type ids struct {
 	TMDB, TVDB int
@@ -104,7 +134,7 @@ func (s *Source) get(ctx context.Context, path string, out any) error {
 	if err != nil {
 		return err
 	}
-	req.Header.Set("Authorization", authHeader(s.Key))
+	setAuth(req.Header, s.Key, s.Emby)
 	req.Header.Set("Accept", "application/json")
 	res, err := s.client().Do(req)
 	if err != nil {
@@ -180,7 +210,7 @@ func (s *Source) Run(ctx context.Context, emit func(model.Observation)) error {
 // Poll reads what plays now: the first film or episode streaming (to this
 // user, when one is set), playing before paused.
 func (s *Source) Poll(ctx context.Context) (model.Observation, error) {
-	o := model.Observation{DeviceID: s.DeviceID, At: time.Now(), State: model.StateIdle, App: App}
+	o := model.Observation{DeviceID: s.DeviceID, At: time.Now(), State: model.StateIdle, App: s.app()}
 	var ss []session
 	path := "/Sessions?ActiveWithinSeconds=120"
 	if s.User != "" {
@@ -257,7 +287,11 @@ func (s *Source) showIDs(ctx context.Context, seriesID string) ids {
 	var res struct {
 		Items []item `json:"Items"`
 	}
-	if err := s.get(ctx, "/Items?Ids="+url.QueryEscape(seriesID)+"&Fields=ProviderIds", &res); err != nil || len(res.Items) == 0 {
+	q := "/Items?Ids=" + url.QueryEscape(seriesID) + "&Fields=ProviderIds"
+	if s.Emby && s.User != "" { // Emby lists items as a user
+		q = "/Users/" + url.PathEscape(s.User) + q
+	}
+	if err := s.get(ctx, q, &res); err != nil || len(res.Items) == 0 {
 		return ids{}
 	}
 	v = idsOf(res.Items[0].ProviderIDs)
@@ -375,11 +409,15 @@ func authHeader(token string) string {
 }
 
 func call(ctx context.Context, hc *http.Client, method, base, path, body string, out any) error {
+	return callAs(ctx, hc, false, method, base, path, body, out)
+}
+
+func callAs(ctx context.Context, hc *http.Client, emby bool, method, base, path, body string, out any) error {
 	req, err := http.NewRequestWithContext(ctx, method, strings.TrimRight(base, "/")+path, strings.NewReader(body))
 	if err != nil {
 		return err
 	}
-	req.Header.Set("Authorization", authHeader(""))
+	setAuth(req.Header, "", emby)
 	req.Header.Set("Accept", "application/json")
 	if body != "" {
 		req.Header.Set("Content-Type", "application/json")
@@ -458,4 +496,34 @@ func (q *Quick) Wait(ctx context.Context, hc *http.Client) (Signed, error) {
 		case <-time.After(2 * time.Second):
 		}
 	}
+}
+
+// ErrBadSignIn: the user name or password was refused.
+var ErrBadSignIn = errors.New("that user name or password was refused")
+
+// SignIn signs this MiSalaTV in with a user name and password (Emby has no
+// Quick Connect); only the sign-in it gets back is kept.
+func SignIn(ctx context.Context, hc *http.Client, base, user, password string, emby bool) (Signed, error) {
+	if hc == nil {
+		hc = &http.Client{Timeout: 15 * time.Second}
+	}
+	var a struct {
+		AccessToken string `json:"AccessToken"`
+		User        struct {
+			ID   string `json:"Id"`
+			Name string `json:"Name"`
+		} `json:"User"`
+	}
+	b, _ := json.Marshal(map[string]string{"Username": user, "Pw": password})
+	err := callAs(ctx, hc, emby, http.MethodPost, base, "/Users/AuthenticateByName", string(b), &a)
+	if errors.Is(err, ErrQuickConnectOff) { // 401: the generic refusal
+		return Signed{}, ErrBadSignIn
+	}
+	if err != nil {
+		return Signed{}, err
+	}
+	if a.AccessToken == "" {
+		return Signed{}, ErrBadSignIn
+	}
+	return Signed{Token: a.AccessToken, UserID: a.User.ID, User: a.User.Name}, nil
 }

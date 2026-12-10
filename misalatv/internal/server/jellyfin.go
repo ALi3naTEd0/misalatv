@@ -44,7 +44,7 @@ type jellyfinLink struct {
 
 // jellyfinItem is what a Jellyfin or Kodi session played, exactly, or nil.
 func (s *Server) jellyfinItem(ctx context.Context, sess *model.Session) *model.Item {
-	if (sess.App.ID != jellyfin.App.ID && sess.App.ID != kodi.App.ID) || sess.MediaID == "" {
+	if (sess.App.ID != jellyfin.App.ID && sess.App.ID != jellyfin.EmbyApp.ID && sess.App.ID != kodi.App.ID) || sess.MediaID == "" {
 		return nil
 	}
 	s.jf.mu.Lock()

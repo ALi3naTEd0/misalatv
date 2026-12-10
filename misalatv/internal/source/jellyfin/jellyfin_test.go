@@ -2,6 +2,7 @@ package jellyfin
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -15,7 +16,7 @@ func fake(t *testing.T, sessions string) *Source {
 	t.Helper()
 	asked := map[string]int{}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !strings.Contains(r.Header.Get("Authorization"), `Token="k1"`) {
+		if !strings.Contains(r.Header.Get("Authorization"), `Token="k1"`) && r.Header.Get("X-Emby-Token") != "k1" {
 			http.Error(w, "no", 401)
 			return
 		}
@@ -23,7 +24,7 @@ func fake(t *testing.T, sessions string) *Source {
 		switch r.URL.Path {
 		case "/Sessions":
 			w.Write([]byte(sessions))
-		case "/Items":
+		case "/Items", "/Users/u1/Items":
 			if r.URL.Query().Get("Ids") != "s1" || asked["/Items"] > 1 {
 				t.Errorf("show asked again or wrong: %v %d", r.URL, asked["/Items"])
 			}
@@ -91,6 +92,39 @@ func TestNothingAndWrongKey(t *testing.T) {
 	}
 	s.Key = "bad"
 	if _, err := s.Check(context.Background()); err != ErrUnauthorized {
+		t.Fatal(err)
+	}
+}
+
+func TestEmbyItsOwnHeadersAndApp(t *testing.T) {
+	s := fake(t, `[{"UserId":"u1","NowPlayingItem":{"Id":"e1","Name":"Pilot","Type":"Episode","SeriesName":"Breaking Bad","SeriesId":"s1",
+	  "ParentIndexNumber":1,"IndexNumber":1},"PlayState":{"PositionTicks":0}}]`)
+	s.Emby, s.User = true, "u1"
+	o, err := s.Poll(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if o.App.ID != "emby" || s.Kind() != "emby" || o.Identity == nil || o.Identity.TMDB != 1396 {
+		t.Fatalf("%+v %+v", o.App, o.Identity)
+	}
+}
+
+func TestSignIn(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var b map[string]string
+		json.NewDecoder(r.Body).Decode(&b)
+		if r.URL.Path != "/Users/AuthenticateByName" || r.Header.Get("X-Emby-Authorization") == "" || b["Username"] != "ed" || b["Pw"] != "pw" {
+			http.Error(w, "no", 401)
+			return
+		}
+		w.Write([]byte(`{"AccessToken":"tok","User":{"Id":"u1","Name":"ed"}}`))
+	}))
+	defer srv.Close()
+	ctx := context.Background()
+	if s, err := SignIn(ctx, nil, srv.URL, "ed", "pw", true); err != nil || s.Token != "tok" || s.UserID != "u1" {
+		t.Fatal(s, err)
+	}
+	if _, err := SignIn(ctx, nil, srv.URL, "ed", "bad", true); err != ErrBadSignIn {
 		t.Fatal(err)
 	}
 }

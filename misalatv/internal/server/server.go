@@ -130,6 +130,8 @@ func (s *Server) source(d config.Device, id int64) source.Source {
 		return s.jellyfinSource(d, id)
 	case "kodi":
 		return s.kodiSource(d, id)
+	case "emby":
+		return s.embySource(d, id)
 	default:
 		return &androidtv.Source{Addr: d.Host, DeviceID: id, KeyPath: d.KeyFile, Log: s.Log.With("device", d.Name),
 			Serial: d.ID, Moved: moved,
@@ -1373,6 +1375,7 @@ func (s *Server) serveHTTP(ctx context.Context, wg *sync.WaitGroup, addr string)
 	cloudRoutes(mux, cl)
 	s.jellyfinRoutes(mux)
 	s.kodiRoutes(mux)
+	s.embyRoutes(mux)
 	mux.Handle("/api/", a.Handler())
 	mux.Handle("/", web.Handler())
 	cloudRelay(ctx, wg, cl, mux)
