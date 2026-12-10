@@ -306,9 +306,71 @@ jobs:
           docker buildx build --platform linux/amd64,linux/arm64 --push \
             -t "$image:${GITHUB_REF_NAME#v}" -t "$image:latest" ctx
 
+  android:
+    name: Android TV app
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: misalatv/go.mod
+          cache-dependency-path: misalatv/go.sum
+      - name: Android SDK, NDK and Gradle
+        run: |
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=$ANDROID_NDK_LATEST_HOME" >> "$GITHUB_ENV"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0" >/dev/null
+          curl -fsSL -o /tmp/gradle.zip https://services.gradle.org/distributions/gradle-9.9.3-bin.zip
+          unzip -q /tmp/gradle.zip -d /tmp && echo "/tmp/gradle-9.9.3/bin" >> "$GITHUB_PATH"
+      - name: The engine, with MiSalaTV's TMDB key
+        working-directory: misalatv
+        env:
+          TMDB_KEY: ${{ secrets.TMDB_API_KEY }}
+        run: |
+          if [ -z "$TMDB_KEY" ]; then echo "TMDB_API_KEY secret missing: the app could not identify anything"; exit 1; fi
+          # gomobile and gobind at the version go.mod pins
+          go install golang.org/x/mobile/cmd/gomobile golang.org/x/mobile/cmd/gobind
+          export PATH="$PATH:$(go env GOPATH)/bin"
+          gomobile init
+          mkdir -p ../androidtv/app/libs
+          gomobile bind -target=android/arm,android/arm64 -androidapi 24 -javapkg tv.misala.engine \
+            -ldflags "-s -w -X github.com/ALi3naTEd0/misalatv/internal/identify.DefaultKey=$TMDB_KEY" \
+            -o ../androidtv/app/libs/misalatv.aar ./mobile
+      - name: The app
+        working-directory: androidtv
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE }}
+          MISALATV_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          MISALATV_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          MISALATV_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          ver="${GITHUB_REF_NAME#v}"
+          case "$GITHUB_REF" in refs/tags/*) ;; *) ver="0.0.0-dev.${GITHUB_SHA::7}";; esac
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+          props="-PmisalatvVersion=$ver -PmisalatvVersionCode=${{ github.run_number }}"
+          if [ -n "$KEYSTORE_B64" ]; then
+            # signed with MiSalaTV's key: every version installs over the last
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            export MISALATV_KEYSTORE="$RUNNER_TEMP/release.jks"
+            gradle --no-daemon -q assembleRelease $props
+            apk=app/build/outputs/apk/release/app-release.apk
+          else
+            case "$GITHUB_REF" in refs/tags/*) echo "ANDROID_KEYSTORE secret missing: a release must be signed with MiSalaTV's key"; exit 1;; esac
+            echo "No ANDROID_KEYSTORE secret: a debug build, for trying only"
+            gradle --no-daemon -q assembleDebug $props
+            apk=app/build/outputs/apk/debug/app-debug.apk
+          fi
+          mkdir -p ../dist && cp "$apk" "../dist/misalatv-androidtv_${ver}.apk"
+          ls -la ../dist
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android
+          path: dist/*.apk
+          retention-days: 3
+
   release:
     name: Publish the release
-    needs: [build, pkg, winsetup, linuxtest, docker]
+    needs: [build, pkg, winsetup, linuxtest, docker, android]
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     steps:

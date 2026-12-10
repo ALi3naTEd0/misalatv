@@ -1,11 +1,18 @@
-// MiSalaTV's app for Android TV and Google TV (the phone apps will be separate). For now it reads the media
-// sessions of the apps on the box (with notification access) and logs a
-// snapshot in the shape of androidtv.Snapshot (misalatv/internal/source/
-// androidtv/native.go), to compare with what ADB reads. The Go engine comes
-// inside it later (gomobile).
+// MiSalaTV's app for Android TV and Google TV (the phone apps will be
+// separate). It reads what plays from the box's media sessions (with
+// notification access) and runs MiSalaTV's engine inside it
+// (libs/misalatv.aar, made by `gomobile bind ./mobile`, see README.md).
+//
+// The version comes from Gradle properties (-PmisalatvVersion=0.2.0
+// -PmisalatvVersionCode=12); a release build is signed with the key the
+// MISALATV_KEYSTORE* environment variables name (CI has it as secrets).
 plugins {
     id("com.android.application")
 }
+
+val misalatvVersion = (findProperty("misalatvVersion") as String?) ?: "0.0.0-dev"
+val misalatvVersionCode = ((findProperty("misalatvVersionCode") as String?) ?: "1").toInt()
+val keystore: String? = System.getenv("MISALATV_KEYSTORE")
 
 android {
     namespace = "tv.misala.app"
@@ -14,8 +21,27 @@ android {
         applicationId = "tv.misala.androidtv"
         minSdk = 24
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.0.1-probe"
+        versionCode = misalatvVersionCode
+        versionName = misalatvVersion
+    }
+    signingConfigs {
+        if (keystore != null) {
+            create("release") {
+                storeFile = file(keystore)
+                storePassword = System.getenv("MISALATV_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("MISALATV_KEY_ALIAS")
+                keyPassword = System.getenv("MISALATV_KEY_PASSWORD")
+            }
+        }
+    }
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            if (keystore != null) signingConfig = signingConfigs.getByName("release")
+        }
+    }
+    buildFeatures {
+        buildConfig = true
     }
     packaging {
         jniLibs.useLegacyPackaging = true // the engine's .so unpacked, as Go expects

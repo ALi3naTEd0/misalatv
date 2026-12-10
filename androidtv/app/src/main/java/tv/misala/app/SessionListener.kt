@@ -51,7 +51,7 @@ class SessionListener : NotificationListenerService() {
 
     private fun startEngine() {
         try {
-            Mobile.start(filesDir.resolve("misalatv").path, TimeZone.getDefault().id, BuildConfig_VERSION)
+            Mobile.start(filesDir.resolve("misalatv").path, TimeZone.getDefault().id, BuildConfig.VERSION_NAME)
         } catch (e: Exception) {
             Log.e(TAG, "MiSalaTV did not start", e)
         }
@@ -92,6 +92,5 @@ class SessionListener : NotificationListenerService() {
 
     companion object {
         const val TAG = "MiSalaTV"
-        const val BuildConfig_VERSION = "0.0.1-probe"
     }
 }
