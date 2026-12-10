@@ -20,8 +20,8 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
-	"strings"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -358,6 +358,10 @@ type Client struct {
 	SessionPath string // updated with the cookies Amazon renews, so the session lasts
 	BaseURL     string // "" = https://www.primevideo.com (tests override)
 	HTTP        *http.Client
+	// Log, when set, gets one line per request to Amazon: the answer, the
+	// pages it went through and the names of the cookies it renewed or
+	// deleted (never their values), to see why a session gets signed out.
+	Log func(msg string, args ...any)
 
 	mu    sync.Mutex
 	jar   http.CookieJar
@@ -659,11 +663,33 @@ func (c *Client) fetch(ctx context.Context, path string, follow bool) ([]byte, e
 			return nil
 		}
 	}
+	var hops []string
+	prev := hc.CheckRedirect
+	hc.CheckRedirect = func(r *http.Request, via []*http.Request) error {
+		hops = append(hops, r.URL.Host+r.URL.Path)
+		if prev != nil {
+			return prev(r, via)
+		}
+		if len(via) >= 10 {
+			return errors.New("stopped after 10 redirects")
+		}
+		return nil
+	}
+	sentNames := c.cookieNames(jar)
 	resp, err := hc.Do(req)
 	// Whatever Amazon answered, the tokens it renewed (or deleted) are saved
 	// right away, before the body is read: going on after a restart with
 	// ones it replaced signs the session out.
+	renewed, deleted := c.changedNames()
 	c.keepSession()
+	if c.Log != nil {
+		status := 0
+		if resp != nil {
+			status = resp.StatusCode
+		}
+		c.Log("Prime Video request", "path", strings.SplitN(path, "?", 2)[0], "status", status, "hops", strings.Join(hops, " > "),
+			"sent", sentNames, "renewed", renewed, "deleted", deleted, "err", err)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("prime: %w", err)
 	}
@@ -685,6 +711,42 @@ func (c *Client) fetch(ctx context.Context, path string, follow bool) ([]byte, e
 		return nil, ErrSignedOut
 	}
 	return b, nil
+}
+
+// cookieNames is how many cookies the jar sends to the site, and the names
+// of the session's tokens among them (never values).
+func (c *Client) cookieNames(jar http.CookieJar) string {
+	u, err := url.Parse(c.base())
+	if err != nil {
+		return ""
+	}
+	var names []string
+	n := 0
+	for _, k := range jar.Cookies(u) {
+		n++
+		if strings.HasPrefix(k.Name, "at-") || strings.HasPrefix(k.Name, "sess-") || strings.HasPrefix(k.Name, "x-") || k.Name == "session-token" || k.Name == "session-id" {
+			names = append(names, k.Name)
+		}
+	}
+	sort.Strings(names)
+	return fmt.Sprintf("%d (%s)", n, strings.Join(names, " "))
+}
+
+// changedNames are the names of the cookies Amazon set or deleted since
+// the jar was made (never values).
+func (c *Client) changedNames() (renewed, deleted string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	var r, d []string
+	for k := range c.fresh {
+		r = append(r, k)
+	}
+	for k := range c.gone {
+		d = append(d, k)
+	}
+	sort.Strings(r)
+	sort.Strings(d)
+	return strings.Join(r, " "), strings.Join(d, " ")
 }
 
 // keepSession writes the cookies Amazon set back to the saved session, so

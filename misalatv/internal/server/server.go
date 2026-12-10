@@ -958,7 +958,7 @@ func (s *Server) primeClient() *prime.Client {
 	defer s.pv.mu.Unlock()
 	s.pv.confirmed = saved.Confirmed
 	if s.pv.client == nil || !saved.ConnectedAt.Equal(s.pv.connected) {
-		s.pv.client = &prime.Client{Cookies: prime.SessionCookies(path), SessionPath: path}
+		s.pv.client = &prime.Client{Cookies: prime.SessionCookies(path), SessionPath: path, Log: s.Log.With("part", "prime").Info}
 		// The wait after a refusal outlives a restart (connecting again saves
 		// a session without one).
 		s.pv.connected, s.pv.err, s.pv.checked, s.pv.retried = saved.ConnectedAt, nil, time.Time{}, false
