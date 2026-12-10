@@ -41,9 +41,9 @@ Your history stays at home. Trakt and Simkl get it by ID. Your phone opens it fr
 
 ---
 
-MiSalaTV listens to your **Android TV / Google TV** (a box, or a TV that runs it), **Plex** and, with its extension, **your browser**, works out what you watched (even from apps that never say, like Netflix and Prime Video), keeps it in a local database, and sends it to **Trakt** and **Simkl** by ID. It runs on your computer, with a dashboard in the browser, and your history never leaves it. An optional free account on misala.tv opens the dashboard from anywhere; it passes requests to your computer and keeps nothing.
+MiSalaTV listens to your **Android TV / Google TV** (a box, or a TV that runs it), your media server (**Plex**, **Jellyfin** or **Emby**), **Kodi** and, with its extension, **your browser**, works out what you watched (even from apps that never say, like Netflix and Prime Video), keeps it in a local database, and sends it to **Trakt** and **Simkl** by ID. It runs on your computer, with a dashboard in the browser, and your history never leaves it. An optional free account on misala.tv opens the dashboard from anywhere; it passes requests to your computer and keeps nothing.
 
-> **Beta.** Tested every day on an Android TV box (Mi Box) and Plex. TVs that run Google TV (Sony, TCL, Hisense, Philips…) should work the same way, but have not been tried yet. LG webOS and Roku are not supported: they say only which app is open, or nothing at all. Reports from other devices are welcome.
+> **Beta.** Tested every day on an Android TV box (Mi Box) and Plex; Jellyfin, Emby and Kodi are new. TVs that run Google TV (Sony, TCL, Hisense, Philips…) should work the same way, but have not been tried yet. LG webOS and Roku are not supported: they say only which app is open, or nothing at all. Reports from other devices are welcome.
 
 > **Beta.** It works every day on the author's setup. Expect rough edges, and please [open an issue](https://github.com/ALi3naTEd0/misalatv/issues) when something is off.
 
@@ -62,6 +62,9 @@ MiSalaTV listens to your **Android TV / Google TV** (a box, or a TV that runs it
 | Android TV / Google TV box | ADB over the LAN | app, playing/paused, real position, resolution, codec, HDR and audio format, the title when the app publishes it | daily (Mi Box) |
 | Plex app on the box | like any app, over ADB | the title it shows, position | new |
 | Your Plex server (optional) | its own API | exact title and IDs, live position, any device on your account | daily |
+| Your Jellyfin or Emby server (optional) | its own API, linked with a Quick Connect code (Jellyfin) or your Emby user | exact title and IDs, live position, any app of your user | new |
+| Kodi (optional) | its web interface (JSON-RPC) | exact title and IDs, file, position, quality | new |
+| Your browser (extension) | the MiSalaTV extension for Chrome/Firefox | the site, the title it shows, position | new |
 | Netflix (optional) | your account's viewing activity | the exact episode | daily, through the Android TV box |
 | Prime Video (optional) | your account's watch history | the exact title and episode | daily, through the Android TV box |
 
@@ -159,6 +162,9 @@ Settings land in `~/.config/misalatv/config.toml` (secrets in the `.env` next to
 - **TMDB:** MiSalaTV's own key is built into release builds, so you never see it. A build of your own needs `MISALATV_TMDB_KEY` (environment or one of the `env_files`); Settings asks for it only then.
 - **Netflix and Prime Video:** optional. You sign in yourself in a browser window MiSalaTV opens, and MiSalaTV keeps that session to read your own viewing history every few minutes while a session waits to be identified. Your password never reaches MiSalaTV. Reading your own account this way is not an official API: if Netflix or Amazon change their pages it can stop working until MiSalaTV is updated.
 - **Plex** without Connect: `MISALATV_PLEX_TOKEN`, or "Use a token instead" in Settings.
+- **Jellyfin:** Settings → Jellyfin shows a Quick Connect code; type it in Jellyfin (your profile → Quick Connect). **Emby** has no Quick Connect: Settings → Emby signs in with your Emby user once and keeps only the sign-in Emby gives back.
+- **Kodi:** turn on Settings → Services → Control → *Allow remote control via HTTP* in Kodi, give it a password, and add its address, user and password in Settings → Kodi.
+- **Kodi, Emby or Jellyfin on the box** are the box's session: the box says that you watch, the app says exactly what. Played anywhere else, the app's own source records it.
 
 Secrets never go in `config.toml`, so it can be shared.
 
