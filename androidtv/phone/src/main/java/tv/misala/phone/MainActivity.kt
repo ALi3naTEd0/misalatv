@@ -78,7 +78,11 @@ class MainActivity : Activity() {
         col.addView(text(18f, Color.WHITE, bold = true).apply { text = "For you"; setPadding(0, dp(16), 0, dp(4)) })
         forYou = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }.also { col.addView(it) }
 
-        setContentView(ScrollView(this).apply { setBackgroundColor(BG); addView(col) })
+        setContentView(ScrollView(this).apply {
+            setBackgroundColor(BG)
+            fitsSystemWindows = true // Android 15 draws apps under the bars
+            addView(col)
+        })
 
         Alerts.channels(this)
         Alerts.schedule(this)

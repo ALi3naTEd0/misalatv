@@ -30,6 +30,12 @@ class SignIn : Activity() {
     private lateinit var web: WebView
     private lateinit var note: TextView
     private var sending = false
+    private val poll = object : Runnable {
+        override fun run() {
+            check(web.url.orEmpty(), false)
+            main.postDelayed(this, 2_000)
+        }
+    }
     private val service by lazy { intent.getStringExtra(EXTRA) ?: "netflix" }
     private val site get() = if (service == "prime") "https://www.primevideo.com" else "https://www.netflix.com"
 
@@ -47,28 +53,41 @@ class SignIn : Activity() {
             settings.javaScriptEnabled = true // the sign-in pages need it
             settings.domStorageEnabled = true
             webViewClient = object : WebViewClient() {
-                override fun onPageFinished(view: WebView, url: String) = check(url)
+                override fun onPageFinished(view: WebView, url: String) = check(url, false)
             }
+        }
+        // if it does not notice by itself (the page changed in a way it did not see)
+        val done = android.widget.Button(this).apply {
+            text = "I'm signed in: connect"
+            isAllCaps = false
+            setOnClickListener { check(web.url.orEmpty(), true) }
         }
         setContentView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
+            fitsSystemWindows = true
             addView(note)
+            addView(done)
             addView(web, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         })
         web.loadUrl(if (service == "prime") "$site/settings/watch-history" else "$site/login")
+        main.postDelayed(poll, 2_000)
     }
 
-    /** Signed in, with a profile picked: hand the session over. */
-    private fun check(url: String) {
+    /**
+     * Signed in, with a profile picked: hand the session over. Checked on
+     * each page, every 2 s (Netflix changes pages without loading them) and
+     * on the button (asked: says what is missing).
+     */
+    private fun check(url: String, asked: Boolean) {
         if (sending) return
         val jar = cookieMap(CookieManager.getInstance().getCookie(site))
-        val ready = if (service == "prime") {
-            jar.keys.any { it.startsWith("at-") && it.endsWith("-av") }
-        } else {
-            // NetflixId comes with the sign-in; the browse page once a profile is picked
-            jar.containsKey("NetflixId") && url.contains("/browse")
+        val signedIn = if (service == "prime") jar.keys.any { it.startsWith("at-") && it.endsWith("-av") } else jar.containsKey("NetflixId")
+        // Netflix sets profilesNewSession when a profile is picked (as the computer's Connect waits for)
+        val ready = signedIn && (service == "prime" || asked || jar.containsKey("profilesNewSession") || url.contains("/browse"))
+        if (!ready) {
+            if (asked) note.text = "Not signed in yet: sign in on the page below first."
+            return
         }
-        if (!ready) return
         sending = true
         note.text = "Handing the session to MiSalaTV…"
         io.execute {
@@ -96,6 +115,7 @@ class SignIn : Activity() {
     }
 
     override fun onDestroy() {
+        main.removeCallbacks(poll)
         web.destroy()
         io.shutdown()
         super.onDestroy()

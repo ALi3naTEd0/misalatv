@@ -10,7 +10,7 @@
     <application
         android:label="MiSalaTV"
         android:icon="@mipmap/ic_launcher"
-        android:theme="@android:style/Theme.DeviceDefault"
+        android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
         android:usesCleartextTraffic="true">
 
         <activity android:name=".MainActivity" android:exported="true">
