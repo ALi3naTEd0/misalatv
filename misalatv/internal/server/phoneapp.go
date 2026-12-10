@@ -34,6 +34,8 @@ const (
 	appNetflixPath = "/api/v1/app/netflix"
 	appPrimePath   = "/api/v1/app/prime"
 	appAlertsPath  = "/api/v1/app/alerts"
+	appStatusPath  = "/api/v1/app/services"
+	appConfirmPath = "/api/v1/app/prime/confirm"
 	// tvOpenFor: an order not picked up by then is dropped (the TV is off).
 	tvOpenFor = time.Minute
 )
@@ -174,7 +176,7 @@ func (s *Server) phoneDevice(r *http.Request) string {
 // phoneUses is what a linked phone app may do beyond what a TV reads.
 func phoneUses(r *http.Request) bool {
 	switch r.Method + " " + r.URL.Path {
-	case "GET " + appTVsPath, "POST " + appOpenPath, "POST " + appNetflixPath, "POST " + appPrimePath, "GET " + appAlertsPath:
+	case "GET " + appTVsPath, "POST " + appOpenPath, "POST " + appNetflixPath, "POST " + appPrimePath, "GET " + appAlertsPath, "GET " + appStatusPath, "POST " + appConfirmPath:
 		return true
 	}
 	return false
@@ -288,6 +290,46 @@ func (s *Server) phoneAppRoutes(mux *http.ServeMux) {
 		s.primeKick()
 		s.Log.Info("Prime Video connected from a phone", "phone", dev)
 		writeJSONResp(w, map[string]bool{"saved": true})
+	}))
+	// whether Netflix and Prime Video are connected, for the phone's
+	// buttons: Netflix's profile as Netflix says it (as the dashboard
+	// does); Prime's from what the identify loop last read, never asking
+	// Amazon here, with the profile read and whether you confirmed it
+	mux.HandleFunc("GET "+appStatusPath, phone(func(w http.ResponseWriter, r *http.Request, _ string) {
+		type state struct {
+			Connected bool     `json:"connected"`
+			Profile   string   `json:"profile,omitempty"`
+			Profiles  []string `json:"profiles,omitempty"`
+			Confirmed bool     `json:"confirmed,omitempty"`
+			Error     string   `json:"error,omitempty"`
+		}
+		nf := s.NetflixStatus(r.Context())
+		out := map[string]state{"netflix": {Connected: nf.Profile != "", Profile: nf.Profile, Error: nf.Error}}
+		// only what was already read: this never asks Amazon
+		if saved, err := prime.LoadSaved(prime.SessionPath(s.DataDir)); err == nil {
+			s.pv.mu.Lock()
+			st := state{Connected: true, Profile: s.pv.active, Profiles: s.pv.profiles, Confirmed: saved.Confirmed}
+			if s.pv.err != nil && saved.ConnectedAt.Equal(s.pv.connected) {
+				st.Connected, st.Error = false, friendlyPrime(s.pv.err)
+			}
+			s.pv.mu.Unlock()
+			if st.Profile == "" {
+				st.Profile, st.Profiles = saved.Profile, saved.Profiles
+			}
+			st.Confirmed = st.Confirmed || len(st.Profiles) == 1
+			out["prime"] = st
+		} else {
+			out["prime"] = state{}
+		}
+		writeJSONResp(w, out)
+	}))
+	// "Yes, that's mine": the Prime profile read is the one you use
+	mux.HandleFunc("POST "+appConfirmPath, phone(func(w http.ResponseWriter, r *http.Request, _ string) {
+		if err := s.ConfirmPrimeProfile(); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		writeJSONResp(w, map[string]bool{"confirmed": true})
 	}))
 	mux.HandleFunc("GET "+appAlertsPath, phone(func(w http.ResponseWriter, r *http.Request, _ string) {
 		type ask struct {

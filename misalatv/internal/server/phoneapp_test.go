@@ -119,6 +119,13 @@ func TestPhoneAppLinksSendsToTheTVAndConnects(t *testing.T) {
 	if fi, err := os.Stat(prime.SessionPath(s.DataDir)); err != nil || (runtime.GOOS != "windows" && fi.Mode().Perm() != 0o600) {
 		t.Fatalf("prime session file %v %v", fi, err)
 	}
+	st := read(do("GET", appStatusPath, phoneIP, phone, ""))
+	if p := st["prime"].(map[string]any); p["connected"] != true {
+		t.Fatalf("services %v", st)
+	}
+	if n := st["netflix"].(map[string]any); n["connected"] != false {
+		t.Fatalf("netflix connected with no session: %v", st)
+	}
 	if w := do("POST", appNetflixPath, phoneIP, phone, `{"cookies":{"other":"1"}}`); w.Code != http.StatusBadRequest {
 		t.Fatalf("a Netflix session without NetflixId was taken: %d", w.Code)
 	}

@@ -39,6 +39,9 @@ class MainActivity : Activity() {
     private lateinit var linkBox: LinearLayout
     private lateinit var listenBox: LinearLayout
     private lateinit var tvLine: TextView
+    private lateinit var netflixBtn: Button
+    private lateinit var primeBtn: Button
+    private lateinit var primeAsk: LinearLayout
     private lateinit var upNext: LinearLayout
     private lateinit var forYou: LinearLayout
     private var tvs = listOf<String>()
@@ -68,8 +71,9 @@ class MainActivity : Activity() {
         col.addView(text(14f, GREY).apply {
             text = "Netflix and Prime do not say what plays on a TV: MiSalaTV reads your account's viewing activity instead. Sign in here once."
         })
-        col.addView(button("Connect Netflix") { signIn("netflix") })
-        col.addView(button("Connect Prime Video") { signIn("prime") })
+        netflixBtn = button("Connect Netflix") { signIn("netflix") }.also { col.addView(it) }
+        primeBtn = button("Connect Prime Video") { signIn("prime") }.also { col.addView(it) }
+        primeAsk = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }.also { col.addView(it) }
 
         col.addView(heading("On the TV"))
         tvLine = text(14f, GREY).also { col.addView(it) }
@@ -161,7 +165,10 @@ class MainActivity : Activity() {
     }
 
     override fun onActivityResult(request: Int, result: Int, data: Intent?) {
-        if (request == 2 && result == RESULT_OK) toast(data?.getStringExtra(SignIn.RESULT) ?: "Connected")
+        if (request == 2 && result == RESULT_OK) {
+            toast(data?.getStringExtra(SignIn.RESULT) ?: "Connected")
+            services()
+        }
     }
 
     /** The TVs, Up next and For you, from MiSalaTV. */
@@ -186,8 +193,59 @@ class MainActivity : Activity() {
                 showTV()
             }
         }
+        services()
         row(upNext, "/api/v1/upnext")
         row(forYou, "/api/v1/foryou")
+    }
+
+    /** Netflix and Prime: "✓ Connected" once MiSalaTV has a working session. */
+    private fun services() {
+        io.execute {
+            val st = try { home.obj("/api/v1/app/services") } catch (e: Exception) { null } ?: return@execute
+            main.post {
+                show(netflixBtn, "Netflix", st.optJSONObject("netflix"))
+                show(primeBtn, "Prime Video", st.optJSONObject("prime"))
+                askProfile(st.optJSONObject("prime"))
+            }
+        }
+    }
+
+    /**
+     * Prime keeps one history per profile: until you say the one read is
+     * yours, ask (as the dashboard does). Another one: connect again and
+     * pick it in Prime's own profile menu.
+     */
+    private fun askProfile(p: JSONObject?) {
+        primeAsk.removeAllViews()
+        val who = p?.optString("profile").orEmpty()
+        if (p?.optBoolean("connected") != true || p.optBoolean("confirmed") || who.isEmpty()) return
+        val others = p.optJSONArray("profiles")?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty() - who
+        primeAsk.addView(text(14f, GREY).apply {
+            text = "MiSalaTV reads $who's Prime history." +
+                (if (others.isNotEmpty()) " If you watch as ${others.joinToString(" or ")}, connect again and pick that profile in Prime." else "")
+        })
+        primeAsk.addView(button("Yes, $who is mine", small = true) {
+            io.execute {
+                val ok = try { home.post("/api/v1/app/prime/confirm", JSONObject()); true } catch (e: Exception) { false }
+                main.post {
+                    if (ok) services() else toast("MiSalaTV did not answer: try again")
+                }
+            }
+        })
+    }
+
+    private fun show(b: Button, name: String, s: JSONObject?) {
+        val on = s?.optBoolean("connected") == true
+        val who = s?.optString("profile").orEmpty()
+        b.text = when {
+            on && who.isNotEmpty() -> "✓ $name connected · $who"
+            on -> "✓ $name connected"
+            s?.optString("error").orEmpty().isNotEmpty() -> "Connect $name again"
+            else -> "Connect $name"
+        }
+        // connected: a quiet button, still there to connect again
+        b.setTextColor(if (on) ACCENT else BG)
+        b.setBackgroundColor(if (on) Color.TRANSPARENT else ACCENT)
     }
 
     private fun showTV() {
