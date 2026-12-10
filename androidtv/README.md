@@ -26,7 +26,12 @@ finds the service's ID for it in Wikidata, which knows the popular
 titles: Netflix, HBO Max, Tubi, Disney+, Prime Video, Apple TV), and
 "Open HBO Max" when it can only open the app.
 
-Work in progress: the release build with the TMDB key is not in CI yet.
+Releases: a `v*` tag builds `misalatv-androidtv_<version>.apk` in CI (the
+"Android TV app" job in .github/workflows/release.yml), with MiSalaTV's
+TMDB key inside and signed with MiSalaTV's key (the ANDROID_KEYSTORE*
+secrets), so each version installs over the last. A manual run of the
+workflow builds the same APK, kept 3 days, published nowhere. A local
+build has no TMDB key: set MISALATV_TMDB_KEY or link the TV to a PC.
 
 ## Build
 
