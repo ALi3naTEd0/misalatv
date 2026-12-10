@@ -274,6 +274,7 @@ export interface ImportState { job?: ImportJob; imports: ImportCount[] }
 export interface RemoteDevice { id: string; name: string; added: string; seen?: string }
 export interface PairRequest { id: string; code: string; name: string; ip: string; at: string; kind?: string }
 export interface RemoteState { on: boolean; fixed?: boolean; urls?: string[]; browser_relay?: string; pending: PairRequest[]; devices: RemoteDevice[]; here: boolean; error?: string }
+export interface JellyfinState { state: 'off' | 'waiting' | 'linked' | 'error'; url?: string; code?: string; user?: string; error?: string }
 export interface Pair { id?: string; code?: string; state: 'waiting' | 'allowed' | 'refused' | 'expired' }
 
 /** This phone or tablet has not been allowed in yet (remote access): the
@@ -339,6 +340,9 @@ export const api = {
   signInStatus: (service: string) => get<SignIn>(`/api/v1/signin/${service}`),
   signOut: (service: string) => call<SignIn>('DELETE', `/api/v1/signin/${service}`),
   remote: () => get<RemoteState>('/api/v1/remote'),
+  jellyfin: () => get<JellyfinState>('/api/v1/jellyfin'),
+  linkJellyfin: (url: string) => call<JellyfinState>('POST', '/api/v1/jellyfin/link', { url }),
+  unlinkJellyfin: () => call<JellyfinState>('DELETE', '/api/v1/jellyfin'),
   setRemote: (on: boolean) => call<RemoteState>('PUT', '/api/v1/remote', { on }),
   answerPair: (id: string, allow: boolean) => call<RemoteState>('POST', `/api/v1/remote/pending/${id}`, { allow }),
   cloud: () => get<CloudState>('/api/v1/cloud'),

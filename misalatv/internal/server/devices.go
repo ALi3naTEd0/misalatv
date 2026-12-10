@@ -620,7 +620,7 @@ func (s *Server) learnModels(ctx context.Context) {
 		}
 		wait := 6 * time.Hour
 		for _, d := range s.deviceTrackers() {
-			if d.kind != "browser" && s.modelOf(d.host) == "" { // a browser says its own, when it reports
+			if d.kind == "androidtv" && s.modelOf(d.host) == "" { // a browser or Jellyfin says its own
 				wait = 10 * time.Minute
 				break
 			}

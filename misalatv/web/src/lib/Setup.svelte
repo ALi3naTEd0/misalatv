@@ -3,6 +3,7 @@
   import { api, type FoundDevice, type NetflixStatus, type PrimeStatus, type CloudState, type RemoteState, type SetupChange, type SetupState } from './api'
   import Logo from './Logo.svelte'
   import ImportPanel from './ImportPanel.svelte'
+  import JellyfinSetup from './JellyfinSetup.svelte'
   import SignInDialog from './SignInDialog.svelte'
   import { app, go, loadHistory, loadStatus, toast } from './store.svelte'
 
@@ -394,6 +395,14 @@
           <p class="tip small">Your token: open Plex Web, pick any movie, ⋯ → Get Info → View XML. It is the <code>X-Plex-Token</code> at the end of the address that opens.</p>
         {/if}
       {/if}
+    </div>
+  </section>
+
+  <section class="step" id="jellyfin">
+    <div class="num"></div>
+    <div class="body">
+      <h2><Logo slug="jellyfin" size={26} fallback="Jellyfin" /> Jellyfin</h2>
+      <JellyfinSetup />
     </div>
   </section>
 

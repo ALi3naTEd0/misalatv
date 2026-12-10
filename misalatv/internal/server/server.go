@@ -60,6 +60,7 @@ type Server struct {
 	plex      *plex.Client      // set by Run when Plex is configured
 	plexNow   plexNow
 	plexAcct  plexAccount
+	jf        jellyfinLink
 	splitDone map[string]bool // Netflix splits already made (session/entry)
 	nfTried   map[int64]int   // closed Netflix sessions already looked up by bookmark
 	nf        *netflix.Client // the Netflix connection, when Netflix is on
@@ -125,6 +126,8 @@ func (s *Server) source(d config.Device, id int64) source.Source {
 	switch d.Kind {
 	case "browser":
 		return &browser.Source{Hub: &s.browserHub, DeviceID: id}
+	case "jellyfin":
+		return s.jellyfinSource(d, id)
 	default:
 		return &androidtv.Source{Addr: d.Host, DeviceID: id, KeyPath: d.KeyFile, Log: s.Log.With("device", d.Name),
 			Serial: d.ID, Moved: moved,
@@ -470,6 +473,13 @@ func (s *Server) autoIdentify(ctx context.Context, sess *model.Session) error {
 		return err
 	}
 	if len(items) > 0 {
+		return nil
+	}
+	if it := s.jellyfinItem(ctx, sess); it != nil {
+		if err := s.Store.Identify(ctx, sess.ID, []model.Item{*it}, s.Config.Sinks, time.Now()); err != nil {
+			return err
+		}
+		s.Log.Info("identified", "session", sess.ID, "title", it.Title, "season", it.Season, "episode", it.Episode, "by", "jellyfin")
 		return nil
 	}
 	if it := s.plexOnBox(ctx, sess); it != nil {
@@ -1359,6 +1369,7 @@ func (s *Server) serveHTTP(ctx context.Context, wg *sync.WaitGroup, addr string)
 	rm.routes(mux)
 	s.browserRoutes(mux)
 	cloudRoutes(mux, cl)
+	s.jellyfinRoutes(mux)
 	mux.Handle("/api/", a.Handler())
 	mux.Handle("/", web.Handler())
 	cloudRelay(ctx, wg, cl, mux)
