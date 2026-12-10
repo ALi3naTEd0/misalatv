@@ -33,7 +33,7 @@
   function toIdentifyTab() { sessionStorage.setItem('history-tab', 'identify'); go('history'); dispatchEvent(new Event('history-tab')) }
 </script>
 
-<nav aria-label="Main">
+<nav aria-label="Main" class:inapp={inApp}>
   {#if !inApp}
     <a class="brand" href="#/" aria-label="MiSalaTV home">
       <img src="favicon.svg" alt="" width="34" height="34" />
@@ -177,5 +177,10 @@
     .find { order: 2; margin: 0; min-height: 40px; padding: 0 11px; }
     .links { flex-direction: row; gap: 2px; flex: 1; justify-content: flex-end; }
     .item { padding: 0 11px; }
+    /* in the phone app (no brand here): the icons share the whole width */
+    nav.inapp { padding: 8px 6px; gap: 0; }
+    nav.inapp .links { justify-content: space-between; gap: 0; }
+    nav.inapp .item { flex: 1; justify-content: center; padding: 0; }
+    nav.inapp .find { flex: none; width: 44px; justify-content: center; padding: 0; margin-left: 4px; }
   }
 </style>
