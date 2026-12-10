@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/ALi3naTEd0/misalatv/internal/prime"
 )
@@ -113,6 +114,8 @@ func TestPhoneAppLinksSendsToTheTVAndConnects(t *testing.T) {
 		t.Fatalf("a signed-out Prime session was kept: %d", w.Code)
 	}
 	read(do("POST", appPrimePath, phoneIP, phone, `{"cookies":{"session-id":"1","at-main-av":"x"}}`))
+	// a test never asks Amazon: the session is told to wait
+	prime.SetWait(prime.SessionPath(s.DataDir), time.Now().Add(time.Hour), 1)
 	if saved, err := prime.LoadSaved(prime.SessionPath(s.DataDir)); err != nil || saved.Cookies["at-main-av"] != "x" {
 		t.Fatalf("prime session %v %v", saved, err)
 	}

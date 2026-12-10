@@ -292,9 +292,8 @@ func (s *Server) phoneAppRoutes(mux *http.ServeMux) {
 		writeJSONResp(w, map[string]bool{"saved": true})
 	}))
 	// whether Netflix and Prime Video are connected, for the phone's
-	// buttons: Netflix's profile as Netflix says it (as the dashboard
-	// does); Prime's from what the identify loop last read, never asking
-	// Amazon here, with the profile read and whether you confirmed it
+	// buttons, as the dashboard shows them: Netflix's profile as Netflix
+	// says it; Prime's profile read and whether you confirmed it
 	mux.HandleFunc("GET "+appStatusPath, phone(func(w http.ResponseWriter, r *http.Request, _ string) {
 		type state struct {
 			Connected bool     `json:"connected"`
@@ -305,22 +304,16 @@ func (s *Server) phoneAppRoutes(mux *http.ServeMux) {
 		}
 		nf := s.NetflixStatus(r.Context())
 		out := map[string]state{"netflix": {Connected: nf.Profile != "", Profile: nf.Profile, Error: nf.Error}}
-		// only what was already read: this never asks Amazon
-		if saved, err := prime.LoadSaved(prime.SessionPath(s.DataDir)); err == nil {
-			s.pv.mu.Lock()
-			st := state{Connected: true, Profile: s.pv.active, Profiles: s.pv.profiles, Confirmed: saved.Confirmed}
-			if s.pv.err != nil && saved.ConnectedAt.Equal(s.pv.connected) {
-				st.Connected, st.Error = false, friendlyPrime(s.pv.err)
-			}
-			s.pv.mu.Unlock()
-			if st.Profile == "" {
-				st.Profile, st.Profiles = saved.Profile, saved.Profiles
-			}
-			st.Confirmed = st.Confirmed || len(st.Profiles) == 1
-			out["prime"] = st
-		} else {
-			out["prime"] = state{}
+		// as the dashboard: what was last read, and if nothing was read
+		// since connecting, one read paced like every other (it waits after
+		// a refusal and never asks right after another request)
+		ps := s.PrimeStatus(r.Context())
+		who := ps.Reading
+		if who == "" {
+			who = ps.Profile
 		}
+		out["prime"] = state{Connected: ps.Saved && ps.Error == "", Profile: who, Profiles: ps.Profiles,
+			Confirmed: ps.Confirmed || len(ps.Profiles) == 1, Error: ps.Error}
 		writeJSONResp(w, out)
 	}))
 	// "Yes, that's mine": the Prime profile read is the one you use
