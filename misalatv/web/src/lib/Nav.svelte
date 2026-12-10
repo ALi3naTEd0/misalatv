@@ -28,14 +28,18 @@
     // where devices, Plex, Netflix, Trakt and Simkl are connected
     { r: 'setup', label: 'Settings', icon: 'M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M16 4v4M10 10v4M18 16v4' },
   ])
+  // inside MiSalaTV's phone app, whose own bar already shows the icon and name
+  const inApp = navigator.userAgent.includes('MiSalaTV-App')
   function toIdentifyTab() { sessionStorage.setItem('history-tab', 'identify'); go('history'); dispatchEvent(new Event('history-tab')) }
 </script>
 
 <nav aria-label="Main">
-  <a class="brand" href="#/" aria-label="MiSalaTV home">
-    <img src="favicon.svg" alt="" width="34" height="34" />
-    <span>MiSalaTV</span>
-  </a>
+  {#if !inApp}
+    <a class="brand" href="#/" aria-label="MiSalaTV home">
+      <img src="favicon.svg" alt="" width="34" height="34" />
+      <span>MiSalaTV</span>
+    </a>
+  {/if}
   <!-- Where to watch reads as a search box: it looks anything up, not a page of yours -->
   <a class="find" class:active={app.route === 'where'} href="#/where" aria-current={app.route === 'where' ? 'page' : undefined}
     title="Where to watch: search any movie or show">

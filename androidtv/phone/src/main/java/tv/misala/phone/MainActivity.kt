@@ -20,6 +20,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Button
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import java.io.IOException
@@ -57,6 +58,8 @@ class MainActivity : Activity() {
             setBackgroundColor(BG)
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
+            // the dashboard leaves out its own icon and name: the bar above has them
+            settings.userAgentString = settings.userAgentString + " MiSalaTV-App"
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest): Boolean {
                     val base = shown ?: return false
@@ -86,8 +89,12 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(16), dp(4), dp(8), dp(4))
             setBackgroundColor(BG)
+            addView(ImageView(this@MainActivity).apply { setImageResource(R.mipmap.ic_launcher) },
+                LinearLayout.LayoutParams(dp(32), dp(32)).apply { marginEnd = dp(10) })
             addView(text(18f, Color.WHITE, bold = true).apply { text = "MiSalaTV" }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-            addView(button("Connect", ghost = true) { connect() })
+            addView(button("Connect", ghost = true) { connect() }.apply {
+                (layoutParams as LinearLayout.LayoutParams).topMargin = 0 // level with the name
+            })
         }
         val body = FrameLayout(this).apply {
             addView(web)
