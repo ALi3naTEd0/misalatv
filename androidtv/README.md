@@ -50,6 +50,21 @@ and then:
   in the app; once you are in (and picked a profile) the session goes to
   MiSalaTV, which reads your viewing activity with it, as Connect Netflix
   does with a window on the computer. The phone keeps no copy afterwards.
+  Your password stays on the service's page; MiSalaTV gets the session
+  only. Once connected the button says **✓ Netflix connected · <profile>**
+  (or Prime Video) and still connects again if the session stops working.
+- **Which Prime Video profile**: Prime keeps one watch history per
+  profile, and a session reads the history of the profile that was on
+  when it was made. After connecting, the app says whose history it reads
+  and asks: **Yes, <profile> is mine**, or **No, I'm <other>**. The second
+  one opens Prime again: sign in, open Prime's profile menu (top right),
+  pick your profile, wait for the page to load again and tap **Done**. The
+  app checks on Prime's own watch-history page which profile is on, and
+  hands the session over only when it is the one you picked (otherwise it
+  says which one Prime still has on). Later, **Read <other>'s profile
+  instead** switches again. MiSalaTV never switches profiles by itself:
+  Amazon refuses that. Netflix has no such step: its viewing activity is
+  the account's profile you picked when signing in.
 - **Play on TV**: Up next and For you, each with a button that opens the
   title (or its app) on a TV with MiSalaTV's app.
 - **Notifications** every 15 minutes while it reaches MiSalaTV: a device
