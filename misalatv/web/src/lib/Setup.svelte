@@ -559,7 +559,7 @@
           <div class="dn"><b>Linked to {cloud.account}</b><span>As “{cloud.name}” · {cloud.relay ? 'open from misala.tv, anywhere' : 'connecting to misala.tv…'}</span></div>
           <button class="ghost" disabled={cloudBusy} onclick={unlinkCloud}>Unlink</button>
         </div>
-        <p class="small">On your phone, open <a href={cloud.site} target="_blank" rel="noopener">{cloud.site.replace(/^https:\/\//, '')}</a>, sign in and choose Open: it works on mobile data too. To keep it as an app: ⋮ → Install app (Android) or Share → Add to Home Screen (iPhone).</p>
+        <p class="small">On your phone, open <a href={cloud.site} target="_blank" rel="noopener">{cloud.site.replace(/^https:\/\//, '')}</a>, sign in and choose Open: it works on mobile data too. On Android, MiSalaTV's phone app is the app: it opens this dashboard inside it at home, and misala.tv away. On iPhone, Share → Add to Home Screen keeps it as an app.</p>
       {:else if cloud?.state === 'waiting'}
         <div class="note">
           <p>On <a href={cloud.site} target="_blank" rel="noopener">{cloud.site.replace(/^https:\/\//, '')}</a>, signed in, type this code:</p>
@@ -593,7 +593,7 @@
             <div class="note">
               <p>On your phone, connected to the same Wi-Fi, open:</p>
               {#each remote.urls as u (u)}<p class="url"><a href={u}>{u.replace(/^http:\/\//, '').replace(/\/$/, '')}</a></p>{/each}
-              <p class="small">It asks to come in with a code; allow it here. Then add it to the home screen to open it like an app: on iPhone, Share → Add to Home Screen; on Android, ⋮ → Add to home screen.</p>
+              <p class="small">It asks to come in with a code; allow it here. On Android, MiSalaTV's phone app opens this dashboard inside it, with no code of its own: you need nothing else. On iPhone, Share → Add to Home Screen keeps it as an app.</p>
             </div>
           {:else}
             <p class="warn">This computer is not on a home network right now (no local address found).</p>

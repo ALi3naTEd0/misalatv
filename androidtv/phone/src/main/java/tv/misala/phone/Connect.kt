@@ -1,0 +1,378 @@
+package tv.misala.phone
+
+import android.app.Activity
+import android.app.NotificationManager
+import android.content.ComponentName
+import android.content.Intent
+import android.graphics.Color
+import android.graphics.Typeface
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
+import android.view.Gravity
+import android.view.View
+import android.widget.Button
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
+import java.util.concurrent.Executors
+import org.json.JSONArray
+import org.json.JSONObject
+import tv.misala.app.Emitter
+import tv.misala.app.Home
+
+/**
+ * Connect, the app's own screen (the dashboard is MainActivity): linking
+ * to MiSalaTV, recording what plays here, connecting Netflix and Prime
+ * Video, and Up next and For you with a button that plays each on the TV.
+ */
+class Connect : Activity() {
+    private val main = Handler(Looper.getMainLooper())
+    private val io = Executors.newFixedThreadPool(3)
+    private val home by lazy { Home(this) }
+    private val emitter by lazy { Emitter(this, "phone") }
+    private lateinit var status: TextView
+    private lateinit var linkBox: LinearLayout
+    private lateinit var listenBox: LinearLayout
+    private lateinit var tvLine: TextView
+    private lateinit var netflixBtn: Button
+    private lateinit var primeBtn: Button
+    private lateinit var primeAsk: LinearLayout
+    private lateinit var upNext: LinearLayout
+    private lateinit var forYou: LinearLayout
+    private var tvs = listOf<String>()
+    private var tv: String? = null
+
+    private val refresh = object : Runnable {
+        override fun run() {
+            showLink()
+            main.postDelayed(this, 2_000)
+        }
+    }
+
+    override fun onCreate(state: Bundle?) {
+        super.onCreate(state)
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(24), dp(20), dp(32))
+        }
+        col.addView(text(28f, Color.WHITE, bold = true).apply { text = "Connect" })
+        status = text(14f, GREY).also { col.addView(it) }
+        linkBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }.also { col.addView(it) }
+
+        col.addView(heading("What plays on this phone"))
+        listenBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }.also { col.addView(it) }
+
+        col.addView(heading("Netflix and Prime Video"))
+        col.addView(text(14f, GREY).apply {
+            text = "Netflix and Prime do not say what plays on a TV: MiSalaTV reads your account's viewing activity instead. Sign in here once."
+        })
+        netflixBtn = button("Connect Netflix") { signIn("netflix") }.also { col.addView(it) }
+        primeBtn = button("Connect Prime Video") { signIn("prime") }.also { col.addView(it) }
+        primeAsk = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }.also { col.addView(it) }
+
+        col.addView(heading("On the TV"))
+        tvLine = text(14f, GREY).also { col.addView(it) }
+        col.addView(text(18f, Color.WHITE, bold = true).apply { text = "Up next"; setPadding(0, dp(12), 0, dp(4)) })
+        upNext = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }.also { col.addView(it) }
+        col.addView(text(18f, Color.WHITE, bold = true).apply { text = "For you"; setPadding(0, dp(16), 0, dp(4)) })
+        forYou = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }.also { col.addView(it) }
+
+        setContentView(ScrollView(this).apply {
+            setBackgroundColor(BG)
+            fitsSystemWindows = true // Android 15 draws apps under the bars
+            addView(col)
+        })
+
+    }
+
+    override fun onResume() {
+        super.onResume()
+        main.post(refresh)
+        showListen()
+        load()
+    }
+
+    override fun onPause() {
+        main.removeCallbacks(refresh)
+        super.onPause()
+    }
+
+    override fun onDestroy() {
+        io.shutdownNow()
+        super.onDestroy()
+    }
+
+    private var wasLinked: Boolean? = null
+
+    private fun showLink() {
+        val linked = home.linked
+        status.text = if (linked && !Emitter.status.startsWith("Starting")) Emitter.status.let {
+            if (it.startsWith("Not linked") || it.startsWith("Linking")) "Linked to MiSalaTV on ${home.server}" else it
+        } else if (linked) "Linked to MiSalaTV on ${home.server}" else Emitter.status.let {
+            if (it == "Starting") "Not linked yet" else it
+        }
+        if (wasLinked == linked) return
+        wasLinked = linked
+        linkBox.removeAllViews()
+        if (!linked) {
+            linkBox.addView(text(14f, GREY).apply {
+                text = "At home, on the Wi-Fi of the computer running MiSalaTV: link this phone, then allow it there with the code it shows."
+            })
+            linkBox.addView(button("Link to MiSalaTV") { emitter.link() })
+        } else {
+            linkBox.addView(button("Unlink", ghost = true) {
+                emitter.unlink()
+                wasLinked = null
+            })
+            load()
+        }
+    }
+
+    /** Notification access: what lets the app read the phone's players. */
+    private fun showListen() {
+        listenBox.removeAllViews()
+        val on = getSystemService(NotificationManager::class.java)
+            .isNotificationListenerAccessGranted(ComponentName(this, PhoneListener::class.java))
+        if (on) {
+            listenBox.addView(text(14f, ACCENT).apply {
+                text = "✓ On: what plays in Netflix, YouTube, Prime, HBO Max, Disney+, Plex and other video apps goes to your history. Music and calls are left out."
+            })
+        } else {
+            listenBox.addView(text(14f, GREY).apply {
+                text = "Turn on notification access for MiSalaTV: it is what lets an app see what other apps play. No notification is read." +
+                    if (Build.VERSION.SDK_INT >= 33) " If Android says it is a restricted setting, open MiSalaTV's App info, ⋮ menu, Allow restricted settings, and try again." else ""
+            })
+            listenBox.addView(button("Open notification access") {
+                startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+            })
+        }
+    }
+
+    private fun signIn(service: String) {
+        if (!home.linked) {
+            toast("Link this phone to MiSalaTV first")
+            return
+        }
+        startActivityForResult(Intent(this, SignIn::class.java).putExtra(SignIn.EXTRA, service), 2)
+    }
+
+    override fun onActivityResult(request: Int, result: Int, data: Intent?) {
+        if (request == 2 && result == RESULT_OK) {
+            toast(data?.getStringExtra(SignIn.RESULT) ?: "Connected")
+            services()
+        }
+    }
+
+    /** The TVs, Up next and For you, from MiSalaTV. */
+    private fun load() {
+        if (!home.linked) {
+            tvLine.text = "Link this phone first."
+            return
+        }
+        io.execute {
+            val got = try {
+                home.obj("/api/v1/app/tvs").getJSONArray("tvs").let { a -> (0 until a.length()).map { a.getString(it) } }
+            } catch (e: Exception) {
+                null
+            }
+            main.post {
+                if (got == null) {
+                    tvLine.text = "MiSalaTV on ${home.server} is not answering (away from home?)"
+                    return@post
+                }
+                tvs = got
+                if (tv !in tvs) tv = tvs.firstOrNull()
+                showTV()
+            }
+        }
+        services()
+        row(upNext, "/api/v1/upnext")
+        row(forYou, "/api/v1/foryou")
+    }
+
+    /** Netflix and Prime: "✓ Connected" once MiSalaTV has a working session. */
+    private fun services() {
+        io.execute {
+            val st = try { home.obj("/api/v1/app/services") } catch (e: Exception) { null } ?: return@execute
+            main.post {
+                show(netflixBtn, "Netflix", st.optJSONObject("netflix"))
+                show(primeBtn, "Prime Video", st.optJSONObject("prime"))
+                askProfile(st.optJSONObject("prime"))
+            }
+        }
+    }
+
+    /**
+     * Prime keeps one history per profile: until you say the one read is
+     * yours, ask (as the dashboard does). Another one: connect again and
+     * pick it in Prime's own profile menu.
+     */
+    private fun askProfile(p: JSONObject?) {
+        primeAsk.removeAllViews()
+        val who = p?.optString("profile").orEmpty()
+        if (p?.optBoolean("connected") != true || who.isEmpty()) return
+        val others = p.optJSONArray("profiles")?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty() - who
+        if (p.optBoolean("confirmed")) {
+            // confirmed: a quiet way to read another profile instead
+            for (other in others) {
+                primeAsk.addView(button("Read $other's profile instead", ghost = true, small = true) {
+                    startActivityForResult(Intent(this, SignIn::class.java).putExtra(SignIn.EXTRA, "prime").putExtra(SignIn.PICK, other), 2)
+                })
+            }
+            return
+        }
+        primeAsk.addView(text(14f, GREY).apply {
+            text = "Prime keeps a history per profile, and MiSalaTV reads $who's. Is that the one you watch as?"
+        })
+        primeAsk.addView(button("Yes, $who is mine", small = true) {
+            io.execute {
+                val ok = try { home.post("/api/v1/app/prime/confirm", JSONObject()); true } catch (e: Exception) { false }
+                main.post {
+                    if (ok) services() else toast("MiSalaTV did not answer: try again")
+                }
+            }
+        })
+        for (other in others) {
+            primeAsk.addView(button("No, I'm $other", ghost = true, small = true) {
+                startActivityForResult(Intent(this, SignIn::class.java).putExtra(SignIn.EXTRA, "prime").putExtra(SignIn.PICK, other), 2)
+            })
+        }
+    }
+
+    private fun show(b: Button, name: String, s: JSONObject?) {
+        val on = s?.optBoolean("connected") == true
+        val who = s?.optString("profile").orEmpty()
+        b.text = when {
+            on && who.isNotEmpty() -> "✓ $name connected · $who"
+            on -> "✓ $name connected"
+            s?.optString("error").orEmpty().isNotEmpty() -> "Connect $name again"
+            else -> "Connect $name"
+        }
+        // connected: a quiet button, still there to connect again
+        b.setTextColor(if (on) ACCENT else BG)
+        b.setBackgroundColor(if (on) Color.TRANSPARENT else ACCENT)
+    }
+
+    private fun showTV() {
+        tvLine.text = when {
+            tvs.isEmpty() -> "No TV has MiSalaTV's app linked yet: Play on TV appears once one does."
+            tvs.size == 1 -> "Play on TV sends the title to ${tv}."
+            else -> "Play on TV sends it to $tv (tap here to change)."
+        }
+        tvLine.setOnClickListener {
+            if (tvs.size > 1) {
+                tv = tvs[(tvs.indexOf(tv) + 1) % tvs.size]
+                showTV()
+            }
+        }
+    }
+
+    private fun row(box: LinearLayout, path: String) {
+        io.execute {
+            val items = try { home.arr(path) } catch (e: Exception) { JSONArray() }
+            main.post {
+                box.removeAllViews()
+                if (items.length() == 0) box.addView(text(14f, GREY).apply { text = "Nothing yet" })
+                for (i in 0 until items.length()) box.addView(item(items.getJSONObject(i)))
+            }
+        }
+    }
+
+    /** One title: poster, what it is, and Play on TV. */
+    private fun item(it: JSONObject): View {
+        val services = it.optJSONArray("services")
+        val links = it.optJSONObject("links")
+        var svc = it.optJSONObject("service") ?: services?.optJSONObject(0)
+        var link = it.optString("link").ifEmpty { null }
+        if (link == null && links != null && services != null) {
+            for (j in 0 until services.length()) {
+                val s = services.getJSONObject(j)
+                val l = links.optString(s.optString("key"))
+                if (l.isNotEmpty()) {
+                    svc = s
+                    link = l
+                    break
+                }
+            }
+        }
+        val title = it.optString("title")
+        val line = if (it.has("season")) {
+            "S${it.optInt("season")} E${it.optInt("episode")}" + it.optString("episode_title").let { t -> if (t.isNotEmpty()) " · $t" else "" }
+        } else it.optString("because").let { b -> if (b.isEmpty()) "" else "Because you watched $b" }
+        val poster = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
+        it.optString("poster").takeIf { p -> p.isNotEmpty() }?.let { url ->
+            io.execute { Home.poster(url)?.let { b -> main.post { poster.setImageBitmap(b) } } }
+        }
+        val info = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), 0, 0, 0)
+            addView(text(16f, Color.WHITE, bold = true).apply { text = title })
+            if (line.isNotEmpty()) addView(text(13f, GREY).apply { text = line })
+            svc?.optString("name")?.takeIf { n -> n.isNotEmpty() }?.let { n -> addView(text(13f, GREY).apply { text = n }) }
+            if (tvs.isNotEmpty()) addView(button(if (link != null) "Play on TV" else "Open on TV", small = true) {
+                send(title, link, it.optString("app"), svc?.optString("key"))
+            })
+        }
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(8), 0, dp(8))
+            addView(poster, LinearLayout.LayoutParams(dp(68), dp(100)))
+            addView(info, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        }
+    }
+
+    private fun send(title: String, link: String?, app: String?, service: String?) {
+        val body = JSONObject().put("tv", tv).put("title", title)
+        link?.let { body.put("link", it) }
+        app?.takeIf { it.isNotEmpty() }?.let { body.put("app", it) }
+        service?.let { body.put("service", it) }
+        io.execute {
+            val msg = try {
+                val r = home.post("/api/v1/app/open", body)
+                "Opening $title on ${r.optString("tv")}"
+            } catch (e: Exception) {
+                "Not sent: ${e.message}"
+            }
+            main.post { toast(msg) }
+        }
+    }
+
+    private fun heading(s: String) = text(20f, Color.WHITE, bold = true).apply {
+        text = s
+        setPadding(0, dp(28), 0, dp(6))
+    }
+
+    private fun text(size: Float, color: Int, bold: Boolean = false) = TextView(this).apply {
+        textSize = size
+        setTextColor(color)
+        if (bold) typeface = Typeface.DEFAULT_BOLD
+    }
+
+    private fun button(label: String, ghost: Boolean = false, small: Boolean = false, onClick: () -> Unit) = Button(this).apply {
+        text = label
+        isAllCaps = false
+        textSize = if (small) 13f else 15f
+        setTextColor(if (ghost) ACCENT else BG)
+        setBackgroundColor(if (ghost) Color.TRANSPARENT else ACCENT)
+        gravity = Gravity.CENTER
+        setOnClickListener { onClick() }
+        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+            topMargin = dp(8)
+        }
+    }
+
+    private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_LONG).show()
+
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+
+    companion object {
+        private val BG = Color.parseColor("#0E0F12")
+        private val GREY = Color.parseColor("#9AA0A6")
+        private val ACCENT = Color.parseColor("#2DD4BF")
+    }
+}

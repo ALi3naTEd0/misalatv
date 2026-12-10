@@ -37,9 +37,22 @@ the title comes with the answer to its next report, within 5 s.
 
 ## The phone app
 
-Links to MiSalaTV the same way (at home, on its Wi-Fi, with a code you
-allow there; known by its install ID, so a new address keeps its device),
-and then:
+The only MiSalaTV app a phone needs: it opens on the **dashboard** of the
+MiSalaTV it is linked to, the same page as on the computer, inside the
+app (no need to add the dashboard to the home screen as well). The phone
+was allowed in once, with its code, so the dashboard asks for no second
+one: with its token the app asks MiSalaTV for a dashboard cookie
+(`POST /api/v1/app/dashboard`, one per phone; it shows in Remote access
+as "<phone> · app", where Remove takes it away and the app asks for a
+new one) and keeps it in its web view. Links to other sites (Trakt, IMDb…)
+open in the browser. Where the computer does not answer (away from home,
+or it is off) the app says so, with **Try again** and, when this
+MiSalaTV is linked to misala.tv, **Open misala.tv** in the browser.
+
+**Connect** (top right) is the app's own screen. It links to MiSalaTV the
+same way as the TV app (at home, on its Wi-Fi, with a code you allow
+there; known by its install ID, so a new address keeps its device), and
+then:
 
 - **What plays on the phone** goes to your history as a device of its own,
   with notification access: only the video apps MiSalaTV knows (Netflix,
@@ -78,7 +91,8 @@ and then:
   episode.
 
 The phone talks to MiSalaTV over the home network only for now (plain
-HTTP, as the TV app); away from home it keeps what plays for later.
+HTTP, as the TV app); away from home it keeps what plays for later, and
+the dashboard is on misala.tv in the browser.
 
 ## Releases
 

@@ -147,4 +147,35 @@ func TestPhoneAppLinksSendsToTheTVAndConnects(t *testing.T) {
 	if w := do("GET", "/api/v1/upnext", phoneIP, phone, ""); w.Code != http.StatusOK {
 		t.Fatalf("the phone cannot read Up next: %d", w.Code)
 	}
+	// the dashboard inside the app: the phone's token gets it a cookie,
+	// one per phone (asked again, the old one stops working); a TV's
+	// token gets none
+	if w := do("POST", appDashPath, tvIP, tv, ""); w.Code != http.StatusUnauthorized {
+		t.Fatalf("a TV got into the dashboard: %d", w.Code)
+	}
+	withCookie := func(c string) int {
+		r := httptest.NewRequest("GET", "http://192.168.1.234:7791/api/v1/remote", nil)
+		r.RemoteAddr = phoneIP + ":5000"
+		r.AddCookie(&http.Cookie{Name: remoteCookie, Value: c})
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w.Code
+	}
+	first := read(do("POST", appDashPath, phoneIP, phone, ""))
+	if first["cookie"] != remoteCookie || withCookie(first["value"].(string)) != http.StatusOK {
+		t.Fatalf("the app's cookie does not open the dashboard: %v", first)
+	}
+	second := read(do("POST", appDashPath, phoneIP, phone, ""))
+	if withCookie(first["value"].(string)) != http.StatusUnauthorized || withCookie(second["value"].(string)) != http.StatusOK {
+		t.Fatal("asked again: the old cookie should stop and the new one work")
+	}
+	apps := 0
+	for _, d := range rm.devices {
+		if d.App == dev {
+			apps++
+		}
+	}
+	if apps != 1 {
+		t.Fatalf("%d ways in for one phone", apps)
+	}
 }

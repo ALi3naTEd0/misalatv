@@ -36,6 +36,9 @@ const (
 	appAlertsPath  = "/api/v1/app/alerts"
 	appStatusPath  = "/api/v1/app/services"
 	appConfirmPath = "/api/v1/app/prime/confirm"
+	// appDashPath: the app opens the dashboard inside it with the cookie
+	// this gives it (the phone is the only app on the phone)
+	appDashPath = "/api/v1/app/dashboard"
 	// tvOpenFor: an order not picked up by then is dropped (the TV is off).
 	tvOpenFor = time.Minute
 )
@@ -176,7 +179,7 @@ func (s *Server) phoneDevice(r *http.Request) string {
 // phoneUses is what a linked phone app may do beyond what a TV reads.
 func phoneUses(r *http.Request) bool {
 	switch r.Method + " " + r.URL.Path {
-	case "GET " + appTVsPath, "POST " + appOpenPath, "POST " + appNetflixPath, "POST " + appPrimePath, "GET " + appAlertsPath, "GET " + appStatusPath, "POST " + appConfirmPath:
+	case "GET " + appTVsPath, "POST " + appOpenPath, "POST " + appNetflixPath, "POST " + appPrimePath, "GET " + appAlertsPath, "GET " + appStatusPath, "POST " + appConfirmPath, "POST " + appDashPath:
 		return true
 	}
 	return false
@@ -321,6 +324,24 @@ func (s *Server) phoneAppRoutes(mux *http.ServeMux) {
 		}
 		out["prime"] = state{Connected: ps.Saved && ps.Error == "", Profile: who, Profiles: ps.Profiles,
 			Confirmed: ps.Confirmed || len(ps.Profiles) == 1, Error: ps.Error}
+		writeJSONResp(w, out)
+	}))
+	// the dashboard, inside the app: a cookie that lets it in, as a phone
+	// allowed in from Remote access gets (the app sets it in its web view)
+	mux.HandleFunc("POST "+appDashPath, phone(func(w http.ResponseWriter, r *http.Request, dev string) {
+		s.mu.Lock()
+		rm := s.remote
+		s.mu.Unlock()
+		if rm == nil {
+			http.Error(w, "the server is not running", http.StatusServiceUnavailable)
+			return
+		}
+		out := map[string]string{"cookie": remoteCookie, "value": rm.admitApp(dev)}
+		if rm.awaySite != nil {
+			if u := rm.awaySite(r.Context()); u != "" {
+				out["away"] = u // where to open it away from home
+			}
+		}
 		writeJSONResp(w, out)
 	}))
 	// "Yes, that's mine": the Prime profile read is the one you use

@@ -42,6 +42,9 @@ type RemoteDevice struct {
 	Hash  string    `json:"hash,omitempty"` // of its cookie; never sent out
 	Added time.Time `json:"added"`
 	Seen  time.Time `json:"seen,omitzero"`
+	// App is the phone app device this way in belongs to: the app opens
+	// the dashboard inside it with this cookie (one per phone)
+	App string `json:"app,omitempty"`
 }
 
 // PairRequest is a device asking to come in, waiting for you.
@@ -102,6 +105,9 @@ type remote struct {
 	// (misala.tv), or "": a linked browser keeps it for when home's address
 	// does not answer
 	browserRelay func(ctx context.Context) string
+	// awaySite is misala.tv's page that opens this MiSalaTV away from home
+	// (for the phone app, when home does not answer), or "" if not linked
+	awaySite func(ctx context.Context) string
 }
 
 func newRemote(ctx context.Context, st *store.Store, addr string) *remote {
@@ -481,6 +487,19 @@ func (rm *remote) answer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSONResp(w, rm.snapshot(r))
+}
+
+// admitApp lets the phone app linked as device open the dashboard: the
+// cookie value for it, replacing the one it had. The phone was allowed in
+// once, with its code, so it needs no second one.
+func (rm *remote) admitApp(device string) string {
+	tok := randomID(32)
+	rm.mu.Lock()
+	defer rm.mu.Unlock()
+	rm.devices = slices.DeleteFunc(rm.devices, func(d RemoteDevice) bool { return d.App == device })
+	rm.devices = append(rm.devices, RemoteDevice{ID: randomID(6), Name: device + " · app", Hash: hashToken(tok), Added: time.Now(), App: device})
+	rm.saveLocked()
+	return tok
 }
 
 // forget takes a device's permission away.

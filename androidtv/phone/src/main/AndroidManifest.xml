@@ -15,12 +15,17 @@
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
         android:usesCleartextTraffic="true">
 
-        <activity android:name=".MainActivity" android:exported="true">
+        <!-- The dashboard of the linked MiSalaTV, inside the app -->
+        <activity android:name=".MainActivity" android:exported="true"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Connect: linking, notification access, Netflix and Prime Video, Play on TV -->
+        <activity android:name=".Connect" android:exported="false" android:label="Connect" />
 
         <!-- Signing in to Netflix or Prime Video, to hand the session to MiSalaTV -->
         <activity android:name=".SignIn" android:exported="false" />
