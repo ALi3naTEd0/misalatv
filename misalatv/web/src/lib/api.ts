@@ -45,7 +45,6 @@ export interface Session {
   played_secs: number
   position_secs?: number
   live_position_secs?: number
-  position_estimated?: boolean // the app gives no position: the time played, shown as ≈
   hint?: { title?: string; subtitle?: string; season?: number; episode?: number }
   quality?: Quality
   items: Item[]
