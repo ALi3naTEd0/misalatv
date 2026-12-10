@@ -462,34 +462,51 @@ var (
 	rePosition = regexp.MustCompile(`position=(-?\d+).*?speed=([\d.]+), updated=(\d+)`)
 	reActions  = regexp.MustCompile(`, actions=(\d+)`)
 	reDesc     = regexp.MustCompile(`description=([^\n]*)`)
+	rePackage  = regexp.MustCompile(`package=([\w.]+)`)
 	reBlock    = regexp.MustCompile(`\n    (\S)`)
 )
 
 // parseState fills an observation from the combined state command's output.
 func parseState(out string, o *model.Observation) *posSample {
+	return applySnapshot(snapshotOf(out), o)
+}
+
+// snapshotOf reads stateCmd's output: wakefulness, the resumed activity,
+// uptime and `dumpsys media_session`.
+func snapshotOf(out string) Snapshot {
 	parts := strings.SplitN(out, "@@", 4)
 	for len(parts) < 4 {
 		parts = append(parts, "")
 	}
+	snap := Snapshot{Awake: strings.Contains(parts[0], "Awake")}
+	if m := reResumed.FindStringSubmatch(parts[1]); m != nil {
+		snap.Front = m[1]
+	}
+	if f := strings.Fields(parts[2]); len(f) > 0 {
+		if v, err := strconv.ParseFloat(f[0], 64); err == nil {
+			snap.UptimeMS = v * 1000 // = elapsedRealtime, the clock "updated" uses
+		}
+	}
+	snap.Sessions = parseSessions(parts[3])
+	return snap
+}
+
+// applySnapshot fills the observation from the box's state, read over ADB
+// or reported by MiSalaTV's own app on the box.
+func applySnapshot(snap Snapshot, o *model.Observation) *posSample {
 	o.State = model.StateOff
-	if !strings.Contains(parts[0], "Awake") {
+	if !snap.Awake {
 		return nil
 	}
 	o.State = model.StateIdle
-	pkg := ""
-	if m := reResumed.FindStringSubmatch(parts[1]); m != nil {
-		pkg = m[1]
+	pkg := snap.Front
+	if pkg == "" {
+		pkg = playingPackage(snap.Sessions)
 	}
 	if pkg == "" || isSystem(pkg) {
 		return nil
 	}
-	uptimeMS := 0.0
-	if f := strings.Fields(parts[2]); len(f) > 0 {
-		if v, err := strconv.ParseFloat(f[0], 64); err == nil {
-			uptimeMS = v * 1000 // = elapsedRealtime, the clock "updated" uses
-		}
-	}
-	play, title, subtitle, pos, smp := parseMediaSession(parts[3], pkg, uptimeMS)
+	play, title, subtitle, pos, smp := pickSession(snap.Sessions, pkg, snap.UptimeMS)
 	name := KnownApps[pkg]
 	if name == "" {
 		if play == "" {
@@ -599,16 +616,62 @@ func isSystem(pkg string) bool {
 // parseMediaSession finds the package's media session in `dumpsys
 // media_session`: playing wins over paused or buffering.
 func parseMediaSession(sessions, pkg string, uptimeMS float64) (play, title, subtitle string, pos *time.Duration, smp *posSample) {
+	return pickSession(parseSessions(sessions), pkg, uptimeMS)
+}
+
+// parseSessions reads the sessions in `dumpsys media_session`.
+func parseSessions(sessions string) []Session {
+	var out []Session
 	// Sessions are blocks indented by four spaces.
 	blocks := reBlock.ReplaceAllString(sessions, "\n\x00$1")
 	for _, block := range strings.Split(blocks, "\n\x00") {
-		if !strings.Contains(block, "package="+pkg) {
+		m := rePackage.FindStringSubmatch(block)
+		if m == nil {
 			continue
 		}
-		code := 0
+		se := Session{Package: m[1], Position: -1, Actions: -1}
 		if m := reState.FindStringSubmatch(block); m != nil {
-			code, _ = strconv.Atoi(m[1])
+			se.State, _ = strconv.Atoi(m[1])
 		}
+		if m := rePosition.FindStringSubmatch(block); m != nil {
+			se.Position, _ = strconv.ParseFloat(m[1], 64)
+			se.Speed, _ = strconv.ParseFloat(m[2], 64)
+			se.Updated, _ = strconv.ParseFloat(m[3], 64)
+		}
+		if a := reActions.FindStringSubmatch(block); a != nil {
+			se.Actions, _ = strconv.ParseInt(a[1], 10, 64)
+		}
+		if m := reDesc.FindStringSubmatch(block); m != nil {
+			se.Title, se.Subtitle = splitDescription(m[1])
+		}
+		out = append(out, se)
+	}
+	return out
+}
+
+// playingPackage is the app with a playing session, else a paused one: the
+// app in front when the platform does not say.
+func playingPackage(sessions []Session) string {
+	pkg := ""
+	for _, se := range sessions {
+		switch {
+		case se.State == 3 && !isSystem(se.Package):
+			return se.Package
+		case pkg == "" && (se.State == 2 || se.State == 6) && !isSystem(se.Package):
+			pkg = se.Package
+		}
+	}
+	return pkg
+}
+
+// pickSession finds the package's session: playing wins over paused or
+// buffering.
+func pickSession(sessions []Session, pkg string, uptimeMS float64) (play, title, subtitle string, pos *time.Duration, smp *posSample) {
+	for _, se := range sessions {
+		if se.Package != pkg {
+			continue
+		}
+		code := se.State
 		// 3 playing, 6 buffering, 2 paused
 		if !(code == 3 || (play == "" && (code == 2 || code == 6))) {
 			continue
@@ -618,32 +681,23 @@ func parseMediaSession(sessions, pkg string, uptimeMS float64) (play, title, sub
 			play = "playing"
 		}
 		pos, smp = nil, nil
-		if m := rePosition.FindStringSubmatch(block); m != nil {
-			p, _ := strconv.ParseFloat(m[1], 64)
-			speed, _ := strconv.ParseFloat(m[2], 64)
-			upd, _ := strconv.ParseFloat(m[3], 64)
-			if p >= 0 {
-				smp = &posSample{base: p, speed: speed, updated: upd, at: uptimeMS, playing: code == 3}
-				// Prime's ad breaks: still "playing", at speed 0, and the
-				// actions lose seeking (SEEK_TO, 256) until the episode is back.
-				if a := reActions.FindStringSubmatch(block); a != nil && code == 3 && speed == 0 {
-					acts, _ := strconv.ParseInt(a[1], 10, 64)
-					smp.ad = acts&256 == 0
-				}
-				// sampled at `updated`: advance to now while playing
-				if code == 3 && uptimeMS > upd {
-					p += (uptimeMS - upd) * speed
-				}
-				d := time.Duration(p) * time.Millisecond
-				pos = &d
+		if p := se.Position; p >= 0 {
+			smp = &posSample{base: p, speed: se.Speed, updated: se.Updated, at: uptimeMS, playing: code == 3}
+			// Prime's ad breaks: still "playing", at speed 0, and the
+			// actions lose seeking (SEEK_TO, 256) until the episode is back.
+			if code == 3 && se.Speed == 0 && se.Actions >= 0 {
+				smp.ad = se.Actions&256 == 0
 			}
+			// sampled at `updated`: advance to now while playing
+			if code == 3 && uptimeMS > se.Updated {
+				p += (uptimeMS - se.Updated) * se.Speed
+			}
+			d := time.Duration(p) * time.Millisecond
+			pos = &d
 		}
-		title, subtitle = "", ""
-		if m := reDesc.FindStringSubmatch(block); m != nil {
-			title, subtitle = splitDescription(m[1])
-			if isAppName(title) {
-				title, subtitle = "", "" // Prime Video says only "PrimeVideo"
-			}
+		title, subtitle = se.Title, se.Subtitle
+		if isAppName(title) {
+			title, subtitle = "", "" // Prime Video says only "PrimeVideo"
 		}
 	}
 	return

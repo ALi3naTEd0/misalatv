@@ -1,0 +1,76 @@
+package tv.misala.app
+
+import android.media.session.MediaController
+import android.media.session.MediaSessionManager
+import android.media.session.PlaybackState
+import android.media.MediaMetadata
+import android.content.ComponentName
+import android.os.Handler
+import android.os.Looper
+import android.service.notification.NotificationListenerService
+import android.util.Log
+
+/**
+ * Runs while notification access is on: Android keeps it alive. Logs a
+ * snapshot when any session changes and every 5 s (tag MiSalaTV).
+ * Notifications themselves are never read.
+ */
+class SessionListener : NotificationListenerService() {
+    private val main = Handler(Looper.getMainLooper())
+    private val watched = mutableMapOf<MediaController, MediaController.Callback>()
+    private var last = ""
+
+    private val tick = object : Runnable {
+        override fun run() {
+            report(force = true)
+            main.postDelayed(this, 5_000)
+        }
+    }
+
+    private val changed = MediaSessionManager.OnActiveSessionsChangedListener { list ->
+        watch(list ?: emptyList())
+        report(force = false)
+    }
+
+    override fun onListenerConnected() {
+        val msm = getSystemService(MediaSessionManager::class.java)
+        msm.addOnActiveSessionsChangedListener(changed, ComponentName(this, SessionListener::class.java), main)
+        watch(Snapshots.controllers(this))
+        main.post(tick)
+        Log.i(TAG, "connected: reading media sessions")
+    }
+
+    override fun onListenerDisconnected() {
+        getSystemService(MediaSessionManager::class.java).removeOnActiveSessionsChangedListener(changed)
+        watch(emptyList())
+        main.removeCallbacks(tick)
+    }
+
+    private fun watch(list: List<MediaController>) {
+        for ((c, cb) in watched) c.unregisterCallback(cb)
+        watched.clear()
+        for (c in list) {
+            val cb = object : MediaController.Callback() {
+                override fun onPlaybackStateChanged(state: PlaybackState?) = report(force = false)
+                override fun onMetadataChanged(metadata: MediaMetadata?) = report(force = false)
+            }
+            c.registerCallback(cb, main)
+            watched[c] = cb
+        }
+    }
+
+    private fun report(force: Boolean) {
+        val snap = Snapshots.take(this)
+        val s = snap.toString()
+        // the uptime moves every time: compare without it
+        val key = snap.apply { remove("uptime_ms") }.toString()
+        if (force || key != last) {
+            Log.i(TAG, s)
+        }
+        last = key
+    }
+
+    companion object {
+        const val TAG = "MiSalaTV"
+    }
+}
