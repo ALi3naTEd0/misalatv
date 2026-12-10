@@ -25,6 +25,25 @@ type History interface {
 	RecentShow(ctx context.Context, userID int64, appID string, since time.Time) (*model.Identity, error)
 }
 
+// reFullFilm is a YouTube video that says it is a whole film, uploaded by
+// whoever distributes it ("Dave Not Coming Back | FULL DOCUMENTARY",
+// "FULL MOVIE: …", "… (Película completa)"): what is left is the film's
+// name, identified only by an exact match, like any app's title.
+var reFullFilm = regexp.MustCompile(`(?i)^\s*(?:(?:free\s+)?full(?:[\s-]+length)?\s+(?:documentary|movie|film)|documental\s+completo|pel[ií]cula\s+completa)\s*[:|\-–—]\s*(.+?)\s*$|^\s*(.+?)\s*(?:[|\-–—:]\s*|[(\[]\s*)(?:(?:free\s+)?full(?:[\s-]+length)?\s+(?:documentary|movie|film)|documental\s+completo|pel[ií]cula\s+completa)(?:\s*[)\]])?(?:\s*[|\-–—]\s*.*)?\s*$`)
+
+// fullFilm is the film's name in a YouTube video that says it is a whole
+// film, or "".
+func fullFilm(title string) string {
+	m := reFullFilm.FindStringSubmatch(title)
+	if m == nil {
+		return ""
+	}
+	if m[1] != "" {
+		return m[1]
+	}
+	return m[2]
+}
+
 // YouTubeMovieChannels are the names YouTube gives its own film and series
 // store: a video there is a real film, so it is identified like any app.
 var YouTubeMovieChannels = map[string]bool{
@@ -319,10 +338,23 @@ func (id *Identifier) auto(ctx context.Context, userID int64, s *model.Session) 
 		noGuess = DefaultNoGuessApps
 	}
 	if noGuess[s.App.ID] {
-		if !YouTubeMovieChannels[strings.ToLower(sub)] {
+		switch {
+		case YouTubeMovieChannels[strings.ToLower(sub)]:
+			hasEp, sub = false, "" // YouTube's film store: the title is a film
+		case fullFilm(title) != "":
+			// a whole film a channel uploads: only its exact name counts
+			mv, err := id.Unique(ctx, fullFilm(title), Movie, 0)
+			if err != nil || mv == nil {
+				return nil, "", err
+			}
+			it, err := id.Item(ctx, Movie, mv.TMDB, 0, 0)
+			if err != nil {
+				return nil, "", err
+			}
+			return &it, ByMatch, nil
+		default:
 			return nil, "", nil
 		}
-		hasEp, sub = false, "" // YouTube's film store: the title is a film
 	}
 
 	// 2. Season and episode known.
