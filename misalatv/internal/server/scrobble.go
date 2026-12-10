@@ -271,7 +271,7 @@ func (s *Server) livePlays(ctx context.Context) (out []play, hidden []int64) {
 		item    model.Item
 	}
 	var onBox []boxPlex // Plex on the box, told by the server: the same viewing
-	for _, d := range filterKind(s.deviceTrackers(), "androidtv", "browser") {
+	for _, d := range filterKind(s.deviceTrackers(), playerKinds...) {
 		o, sess := d.tr.Last()
 		if sess == nil || notShownOnTV[o.App.ID] || o.PositionUnsure || (o.State != model.StatePlaying && o.State != model.StatePaused) {
 			continue

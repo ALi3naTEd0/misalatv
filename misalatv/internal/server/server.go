@@ -357,7 +357,7 @@ func (s *Server) presenceLoop(ctx context.Context, r *presence.Runner, px *plex.
 	for {
 		// read each time: devices added from the dashboard join without a restart
 		trackers := s.deviceTrackers()
-		order := filterKind(trackers, "androidtv", "browser")
+		order := filterKind(trackers, playerKinds...)
 		r.Show(s.nowPlaying(ctx, order, px), time.Now())
 		select {
 		case <-ctx.Done():
@@ -367,6 +367,11 @@ func (s *Server) presenceLoop(ctx context.Context, r *presence.Runner, px *plex.
 		}
 	}
 }
+
+// playerKinds are the devices whose plays Discord shows and Live follows:
+// the box read by ADB, the TV's and the phone's own apps, and browsers.
+// The phone and the TV app were left out when they came (2026-12-10).
+var playerKinds = []string{"androidtv", "tvapp", "phoneapp", "browser"}
 
 // filterKind keeps the devices of one kind that are yours: a device in test
 // mode is never shown on Discord nor followed live by Trakt or Simkl.
