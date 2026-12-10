@@ -30,6 +30,7 @@ class SignIn : Activity() {
     private lateinit var web: WebView
     private lateinit var note: TextView
     private var sending = false
+    private var tryAgainAt = 0L // after MiSalaTV could not open a profile yet
     private val poll = object : Runnable {
         override fun run() {
             check(web.url.orEmpty(), false)
@@ -83,13 +84,16 @@ class SignIn : Activity() {
         val jar = cookieMap(CookieManager.getInstance().getCookie(site))
         val signedIn = if (service == "prime") jar.keys.any { it.startsWith("at-") && it.endsWith("-av") } else jar.containsKey("NetflixId")
         // Netflix sets profilesNewSession when a profile is picked (as the computer's Connect waits for)
-        val ready = signedIn && (service == "prime" || asked || jar.containsKey("profilesNewSession") || url.contains("/browse"))
-        if (!ready) {
+        // Signed in is enough to try: MiSalaTV checks that Netflix opens a
+        // profile with the session, whatever page Netflix shows next (its
+        // "open the app" page included). Not yet: it tries again in 10 s.
+        if (!signedIn) {
             if (asked) note.text = "Not signed in yet: sign in on the page below first."
             return
         }
+        if (!asked && System.currentTimeMillis() < tryAgainAt) return
         sending = true
-        note.text = "Handing the session to MiSalaTV…"
+        if (asked) note.text = "Handing the session to MiSalaTV…"
         io.execute {
             val msg = try {
                 val r = Home(this).post("/api/v1/app/$service", JSONObject().put("cookies", JSONObject(jar as Map<*, *>)))
@@ -107,7 +111,9 @@ class SignIn : Activity() {
                     setResult(RESULT_OK, intent.putExtra(RESULT, msg))
                     finish()
                 } else {
-                    note.text = msg
+                    // tried by itself: keep waiting quietly; asked: say why
+                    if (asked) note.text = msg
+                    tryAgainAt = System.currentTimeMillis() + 10_000
                     sending = false
                 }
             }
