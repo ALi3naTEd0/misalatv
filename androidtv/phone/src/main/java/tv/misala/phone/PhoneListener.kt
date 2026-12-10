@@ -31,6 +31,8 @@ class PhoneListener : NotificationListenerService() {
         }
     }
 
+    private val stopRecording = Runnable { if (!playing) Recording.stop(this) }
+
     private val changed = MediaSessionManager.OnActiveSessionsChangedListener { list ->
         watch(list ?: emptyList())
         report()
@@ -52,6 +54,7 @@ class PhoneListener : NotificationListenerService() {
     }
 
     override fun onListenerDisconnected() {
+        main.removeCallbacks(stopRecording)
         Recording.stop(this)
         emitter?.stop()
         emitter = null
@@ -83,8 +86,14 @@ class PhoneListener : NotificationListenerService() {
         val wasPlaying = playing
         playing = now
         emitter?.send(snap)
-        if (playing != wasPlaying) {
-            if (playing) Recording.start(this, appName(sessions)) else Recording.stop(this)
+        if (playing) {
+            main.removeCallbacks(stopRecording)
+            if (!wasPlaying) Recording.start(this, appName(sessions))
+        } else if (wasPlaying) {
+            // switching titles stops playback for a moment: stay awake a while,
+            // or Samsung freezes the app before the next one starts
+            main.removeCallbacks(stopRecording)
+            main.postDelayed(stopRecording, 120_000)
         }
         if (playing && !wasPlaying) {
             main.removeCallbacks(tick)
