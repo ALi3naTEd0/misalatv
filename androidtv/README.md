@@ -19,8 +19,12 @@ settings, opening the app brings it back. On the Mi Box it was sending
 again 27 s after a reboot (what it read before the network was up waited
 and went over) and 4 s after its process was killed mid-video.
 
-Work in progress: no screen of its own yet beyond a status line, and the
-first phone has no way to be let in from the TV.
+Its screen shows whether it works and where it sends, what plays, devices
+asking to come in (when MiSalaTV runs on the TV), Up next and For you;
+each card opens the app where it plays.
+
+Work in progress: cards open the app, not the title itself yet, and the
+release build with the TMDB key is not in CI yet.
 
 ## Build
 
