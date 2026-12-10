@@ -13,6 +13,12 @@ device and history, and ADB steps aside while the app reports. While that
 computer is off, the app keeps what it reads (up to a day) and hands it
 over in order when it is back, so nothing watched meanwhile is lost.
 
+It starts on its own: Android starts the reader (notification access) at
+boot and again if the system kills it; after "Force stop" in the TV's
+settings, opening the app brings it back. On the Mi Box it was sending
+again 27 s after a reboot (what it read before the network was up waited
+and went over) and 4 s after its process was killed mid-video.
+
 Work in progress: no screen of its own yet beyond a status line, and the
 first phone has no way to be let in from the TV.
 

@@ -74,6 +74,12 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         rowsAt = 0
+        // Android starts the reader on its own at boot and after a crash,
+        // but not after "Force stop": opening the app brings it back
+        if (Settings.Secure.getString(contentResolver, "enabled_notification_listeners")?.contains(packageName) == true) {
+            android.service.notification.NotificationListenerService.requestRebind(
+                android.content.ComponentName(this, SessionListener::class.java))
+        }
         main.post(refresh)
     }
 
