@@ -3,7 +3,7 @@
   import Logo from './Logo.svelte'
   import Fold from './Fold.svelte'
   import { folded } from './fold.svelte'
-  let { items }: { items: UpNext[] } = $props()
+  let { items, onhide }: { items: UpNext[]; onhide?: (n: UpNext) => void } = $props()
 </script>
 
 {#if items.length}
@@ -18,6 +18,7 @@
           <div class="poster">
             {#if n.poster}<img src={n.poster} alt="" loading="lazy" />{:else}<span class="pt">{n.title}</span>{/if}
             <span class="logo"><Logo slug={n.service.key} size={28} fallback={n.service.name} /></span>
+            {#if onhide}<button class="hide" title="Hide until you watch another episode" aria-label={`Hide ${n.title} from Up next`} onclick={() => onhide(n)}>×</button>{/if}
           </div>
           <div class="t">{n.title}</div>
           <div class="ep">S{n.season} · E{n.episode}{n.episode_title ? ` · ${n.episode_title}` : ''}</div>
@@ -38,6 +39,10 @@
     box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.05); display: flex; align-items: flex-end; padding: 12px; }
   .poster img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   .pt { font-family: var(--display); font-weight: 700; font-size: 18px; position: relative; }
+  .hide { position: absolute; top: 8px; right: 8px; width: 30px; height: 30px; border-radius: 50%; border: 0; background: rgba(14, 15, 18, 0.7);
+    color: #fff; font-size: 18px; line-height: 1; cursor: pointer; opacity: 0; transition: opacity .15s; }
+  article:hover .hide, .hide:focus-visible { opacity: 1; }
+  @media (hover: none) { .hide { opacity: 1; } }
   .logo { position: absolute; top: 10px; left: 10px; filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.5)); }
   .t { margin-top: 10px; font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .ep { font-size: 13px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

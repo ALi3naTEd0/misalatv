@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"sort"
@@ -526,6 +527,12 @@ func (a *API) upNext(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, err)
 		return
 	}
+	// shows you hid, at the episode that was next then
+	hidden, err := a.Store.SettingsWithPrefix(r.Context(), store.LocalUserID, upNextHidden)
+	if err != nil {
+		a.fail(w, err)
+		return
+	}
 	// newest first: the first episode seen per show is the latest one
 	done := map[int]bool{}
 	for _, p := range ps {
@@ -539,6 +546,9 @@ func (a *API) upNext(w http.ResponseWriter, r *http.Request) {
 			nx, err := a.Ident.Next(r.Context(), it)
 			if err != nil || nx.Episode == 0 {
 				continue
+			}
+			if hidden[strconv.Itoa(it.TMDB)] == fmt.Sprintf("%d:%d", nx.Season, nx.Episode) {
+				continue // hidden at this episode: back once you watch another
 			}
 			seen, err := a.Store.WatchedEpisodes(r.Context(), store.LocalUserID, it.TMDB)
 			if err != nil {
@@ -561,6 +571,27 @@ func (a *API) upNext(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeJSON(w, out)
+}
+
+const upNextHidden = "upnext:hidden:"
+
+// hideUpNext takes a show out of Up next until you watch another of its
+// episodes (its next one changes).
+func (a *API) hideUpNext(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.Atoi(r.PathValue("tmdb"))
+	var b struct {
+		Season  int `json:"season"`
+		Episode int `json:"episode"`
+	}
+	if err != nil || id <= 0 || json.NewDecoder(r.Body).Decode(&b) != nil || b.Episode <= 0 || b.Season < 0 {
+		http.Error(w, "bad show or episode", http.StatusBadRequest)
+		return
+	}
+	if err := a.Store.SetSetting(r.Context(), store.LocalUserID, upNextHidden+strconv.Itoa(id), fmt.Sprintf("%d:%d", b.Season, b.Episode)); err != nil {
+		a.fail(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // currencyOf is a country's currency, for prices before you pick one;

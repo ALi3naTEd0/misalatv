@@ -65,7 +65,7 @@
     </a>
   {/if}
   <News items={news} />
-  <UpNext items={next} />
+  <UpNext items={next} onhide={n => { next = next.filter(x => x.tmdb !== n.tmdb); api.hideUpNext(n).catch(() => api.upNext().then(x => { next = x })) }} />
   <Watchlist bind:items={list} />
   <ForYou bind:items={picks} onlist={() => api.watchlist().then(l => { list = l }).catch(() => {})} />
   <div class="cols">

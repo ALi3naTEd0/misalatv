@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net"
 	"os"
 	"path/filepath"
@@ -218,12 +219,15 @@ func (s *Server) SetDeviceTest(ctx context.Context, id int64, test bool) error {
 // restarts to stop listening to it.
 func (s *Server) RemoveBrowser(ctx context.Context, id int64) error {
 	var name string
+	keep := map[string]bool{} // the other browsers' models
 	for _, t := range s.deviceTrackers() {
 		if t.id == id {
 			if t.kind != "browser" {
 				return errors.New("only a browser can be removed here")
 			}
 			name = t.name
+		} else if t.kind == "browser" {
+			keep[t.host] = true
 		}
 	}
 	if name == "" {
@@ -250,6 +254,16 @@ func (s *Server) RemoveBrowser(ctx context.Context, id int64) error {
 	s.browserMu.Unlock()
 	if err != nil {
 		return err
+	}
+	// its model goes too (and any left by browsers removed before)
+	s.mu.Lock()
+	n := len(s.models)
+	maps.DeleteFunc(s.models, func(h, _ string) bool { return strings.HasPrefix(h, "browser-") && !keep[h] })
+	b, _ = json.MarshalIndent(s.models, "", " ")
+	changed := len(s.models) != n
+	s.mu.Unlock()
+	if changed && s.DataDir != "" {
+		_ = os.WriteFile(filepath.Join(s.DataDir, "models.json"), b, 0o600)
 	}
 	s.Log.Info("browser removed", "name", name)
 	if s.Restart != nil {

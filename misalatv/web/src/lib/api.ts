@@ -301,6 +301,8 @@ export const api = {
   history: (days: number, test = false) => get<Sessions>(`/api/v1/history?days=${days}${test ? '&profile=test' : ''}`),
   insights: (days: number) => get<Insights>(`/api/v1/insights?days=${days}`),
   upNext: () => get<UpNext[]>('/api/v1/upnext'),
+  hideUpNext: (n: { tmdb: number; season: number; episode: number }) =>
+    call<void>('POST', `/api/v1/upnext/${n.tmdb}/hide`, { season: n.season, episode: n.episode }),
   forYou: () => get<ForYou[]>('/api/v1/foryou'),
   news: () => get<News[]>('/api/v1/news'),
   recap: (year: number) => get<Recap>(`/api/v1/recap?year=${year}`),

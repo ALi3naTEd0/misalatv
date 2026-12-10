@@ -102,6 +102,16 @@ func TestIdentifyRemembersAndCounts(t *testing.T) {
 	if len(up) != 1 || up[0].Episode != 5 || up[0].Service.Key != "hbomax" {
 		t.Errorf("up next %+v", up)
 	}
+	// hidden, it stays out until you watch the show again
+	if rec := do(a, "POST", "/api/v1/upnext/277831/hide", `{"season":1,"episode":5}`); rec.Code != 204 {
+		t.Fatalf("hide: %d %s", rec.Code, rec.Body)
+	}
+	rec = do(a, "GET", "/api/v1/upnext", "")
+	up = nil
+	json.Unmarshal(rec.Body.Bytes(), &up)
+	if len(up) != 0 {
+		t.Errorf("hidden still in up next: %+v", up)
+	}
 }
 
 func TestWritesNeedJSON(t *testing.T) {

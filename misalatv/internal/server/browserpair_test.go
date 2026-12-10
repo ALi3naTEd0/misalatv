@@ -126,16 +126,30 @@ func TestBrowserFromAnotherComputer(t *testing.T) {
 	// removing a browser unlinks it: its token stops working
 	tok5, dev5 := pair(`{"name":"Chrome"}`)
 	var id int64
+	var host5, host2 string
 	for _, tr := range s.deviceTrackers() {
 		if tr.name == dev5 {
-			id = tr.id
+			id, host5 = tr.id, tr.host
 		}
+		if tr.name == dev {
+			host2 = tr.host
+		}
+	}
+	if w := do("POST", browserEventsPath, laptop, tok5, ev); w.Code != http.StatusOK || s.modelOf(host5) == "" {
+		t.Fatalf("report: %d, model %q", w.Code, s.modelOf(host5))
 	}
 	if err := s.RemoveBrowser(ctx, id); err != nil {
 		t.Fatal(err)
 	}
 	if id, _ := s.browserDevice(ctx, tok5); id != 0 {
 		t.Fatal("a removed browser still reports")
+	}
+	// its model goes with it; another browser's stays
+	if m := s.modelOf(host5); m != "" {
+		t.Fatalf("a removed browser's model stays: %q", m)
+	}
+	if m := s.modelOf(host2); m != "Google Chrome 143" {
+		t.Fatalf("another browser's model went: %q", m)
 	}
 	for _, d := range s.Config.Devices {
 		if d.Name == dev5 {
