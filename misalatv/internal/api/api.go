@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/ALi3naTEd0/misalatv/internal/links"
 	"github.com/ALi3naTEd0/misalatv/internal/sink"
 	"log/slog"
 	"net/http"
@@ -24,8 +25,13 @@ import (
 
 // API serves /api/v1.
 type API struct {
-	Store    *store.Store
-	Ident    *identify.Identifier // nil without a TMDB key: no search, identify or up next
+	Store *store.Store
+	Ident *identify.Identifier // nil without a TMDB key: no search, identify or up next
+	// Links finds where titles open in each service's app (nil: cards
+	// open the app only).
+	Links interface {
+		Links(ctx context.Context, refs []links.Ref) map[links.Ref]map[string]string
+	}
 	Version  string
 	Sinks    []string // destinations set up ("trakt", "simkl")
 	ReadOnly bool

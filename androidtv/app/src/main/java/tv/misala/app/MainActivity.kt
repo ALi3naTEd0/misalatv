@@ -191,21 +191,35 @@ class MainActivity : Activity() {
         for (i in 0 until minOf(items.length(), 12)) {
             val it = items.getJSONObject(i)
             val services = it.optJSONArray("services")
-            val svc = it.optJSONObject("service") ?: services?.optJSONObject(0)
+            val links = it.optJSONObject("links")
+            // For you: the first of your services that opens the title itself
+            var svc = it.optJSONObject("service") ?: services?.optJSONObject(0)
+            var link = it.optString("link").ifEmpty { null }
+            if (link == null && links != null && services != null) {
+                for (j in 0 until services.length()) {
+                    val s = services.getJSONObject(j)
+                    val l = links.optString(s.optString("key"))
+                    if (l.isNotEmpty()) {
+                        svc = s
+                        link = l
+                        break
+                    }
+                }
+            }
             val line = if (upNext) {
                 "S${it.optInt("season")} E${it.optInt("episode")}" + it.optString("episode_title").let { t -> if (t.isEmpty()) "" else " · $t" }
             } else {
                 it.optString("because").let { b -> if (b.isEmpty()) "" else "Because you watched $b" }
             }
-            row.addView(card(it.optString("title"), line, svc?.optString("name").orEmpty(), it.optString("poster")) {
-                if (!Home.open(this, it.optString("app").ifEmpty { null }, svc?.optString("key"))) {
+            row.addView(card(it.optString("title"), line, svc?.optString("name").orEmpty(), it.optString("poster"), link != null) {
+                if (!Home.open(this, it.optString("app").ifEmpty { null }, svc?.optString("key"), link)) {
                     Toast.makeText(this, "${svc?.optString("name") ?: "That app"} is not on this TV", Toast.LENGTH_SHORT).show()
                 }
             })
         }
     }
 
-    private fun card(title: String, line: String, service: String, poster: String, onClick: () -> Unit): View {
+    private fun card(title: String, line: String, service: String, poster: String, exact: Boolean, onClick: () -> Unit): View {
         val img = ImageView(this).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
             setBackgroundColor(CARD)
@@ -222,7 +236,8 @@ class MainActivity : Activity() {
             addView(img)
             addView(text(16f, Color.WHITE, bold = true).apply { text = title; maxLines = 2 })
             if (line.isNotEmpty()) addView(text(14f, DIM).apply { text = line; maxLines = 2 })
-            if (service.isNotEmpty()) addView(text(14f, ACCENT).apply { text = "Open in $service" })
+            // "Watch on": opens the title itself; "Open": the app, to find it there
+            if (service.isNotEmpty()) addView(text(14f, ACCENT).apply { text = if (exact) "Watch on $service" else "Open $service" })
             setOnClickListener { onClick() }
             setOnFocusChangeListener { v, f -> v.animate().scaleX(if (f) 1.06f else 1f).scaleY(if (f) 1.06f else 1f).setDuration(120).start() }
         }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/ALi3naTEd0/misalatv/internal/links"
 	"net/http"
 	"sort"
 	"strconv"
@@ -515,7 +516,10 @@ type UpNext struct {
 	Service      ServiceInfo `json:"service"` // where you watched the last one
 	// App is the app it played in (the Android package on a TV): the TV
 	// app's button opens it there.
-	App    string    `json:"app,omitempty"`
+	App string `json:"app,omitempty"`
+	// Link opens the show itself in its service's app, when the service's
+	// ID for it is known (links.Finder).
+	Link   string    `json:"link,omitempty"`
 	LastAt time.Time `json:"last_at"`
 }
 
@@ -571,6 +575,16 @@ func (a *API) upNext(w http.ResponseWriter, r *http.Request) {
 		}
 		if len(out) >= 8 {
 			break
+		}
+	}
+	if a.Links != nil && len(out) > 0 {
+		refs := make([]links.Ref, len(out))
+		for i, u := range out {
+			refs[i] = links.Ref{Kind: "show", TMDB: u.TMDB}
+		}
+		got := a.Links.Links(r.Context(), refs)
+		for i, u := range out {
+			out[i].Link = got[refs[i]][u.Service.Key]
 		}
 	}
 	writeJSON(w, out)

@@ -21,10 +21,12 @@ and went over) and 4 s after its process was killed mid-video.
 
 Its screen shows whether it works and where it sends, what plays, devices
 asking to come in (when MiSalaTV runs on the TV), Up next and For you;
-each card opens the app where it plays.
+a card says "Watch on Netflix" when it opens the title itself (MiSalaTV
+finds the service's ID for it in Wikidata, which knows the popular
+titles: Netflix, HBO Max, Tubi, Disney+, Prime Video, Apple TV), and
+"Open HBO Max" when it can only open the app.
 
-Work in progress: cards open the app, not the title itself yet, and the
-release build with the TMDB key is not in CI yet.
+Work in progress: the release build with the TMDB key is not in CI yet.
 
 ## Build
 

@@ -8,6 +8,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"github.com/ALi3naTEd0/misalatv/internal/links"
 	"log/slog"
 	"net"
 	"net/http"
@@ -1313,6 +1314,9 @@ func (s *Server) serveHTTP(ctx context.Context, wg *sync.WaitGroup, addr string)
 	rm.tvReads = s.tvReads
 	a := &api.API{Store: s.Store, Ident: s.Ident, Version: s.Version, Sinks: s.Config.Sinks, ReadOnly: s.Config.ReadOnly,
 		Presence: s.Config.Presence, Log: s.Log.With("part", "api")}
+	if s.Ident != nil {
+		a.Links = &links.Finder{Store: s.Store, Version: s.Version, HTTP: &http.Client{Timeout: 10 * time.Second}}
+	}
 	a.Devices = api.DeviceHooks{States: s.DeviceStates, Scan: s.Scan, Add: s.AddDevice, SetTest: s.SetDeviceTest, RemoveBrowser: s.RemoveBrowser,
 		ConnectNetflix: s.ConnectNetflix, NetflixStatus: s.NetflixStatus,
 		ConnectPrime: s.ConnectPrime, PrimeStatus: s.PrimeStatus, ConfirmPrime: s.ConfirmPrimeProfile,

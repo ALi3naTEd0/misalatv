@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"fmt"
+	"github.com/ALi3naTEd0/misalatv/internal/links"
 	"math"
 	"net/http"
 	"sort"
@@ -27,6 +28,9 @@ type ForYou struct {
 	Overview string        `json:"overview,omitempty"`
 	Services []ServiceInfo `json:"services"`
 	Because  string        `json:"because"` // the title you watched it is most like
+	// Links open the title itself in the app of each of Services whose ID
+	// for it is known (links.Finder): service key → link.
+	Links map[string]string `json:"links,omitempty"`
 }
 
 // Recommender is a catalog that suggests titles like another (*TMDB).
@@ -62,6 +66,24 @@ func (a *API) forYou(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		a.fail(w, err)
 		return
+	}
+	if a.Links != nil && len(out) > 0 {
+		out = append([]ForYou(nil), out...) // the kept list stays as it was
+		refs := make([]links.Ref, len(out))
+		for i, f := range out {
+			refs[i] = links.Ref{Kind: f.Kind, TMDB: f.TMDB}
+		}
+		got := a.Links.Links(r.Context(), refs)
+		for i, f := range out {
+			for _, svc := range f.Services {
+				if l := got[refs[i]][svc.Key]; l != "" {
+					if out[i].Links == nil {
+						out[i].Links = map[string]string{}
+					}
+					out[i].Links[svc.Key] = l
+				}
+			}
+		}
 	}
 	writeJSON(w, out)
 }

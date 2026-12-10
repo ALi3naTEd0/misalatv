@@ -97,13 +97,29 @@ class Home(private val context: Context) {
         )
 
         /**
-         * Opens the app where it plays: the app it was last played in when
-         * it is on this TV, else the service's app. False if none is
-         * installed.
+         * Opens what a card shows: the title itself when its link is known
+         * (MiSalaTV finds the service's ID for it), else the app it was
+         * last played in when it is on this TV, else the service's app.
+         * False if none is installed.
          */
-        fun open(context: Context, app: String?, service: String?): Boolean {
+        fun open(context: Context, app: String?, service: String?, link: String? = null): Boolean {
             val pm = context.packageManager
             val candidates = listOfNotNull(app) + (apps[service] ?: emptyList())
+            // the title itself, in the service's app
+            if (!link.isNullOrEmpty()) {
+                for (pkg in candidates) {
+                    val i = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(link)).setPackage(pkg)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    if (i.resolveActivity(pm) != null) {
+                        try {
+                            context.startActivity(i)
+                            return true
+                        } catch (e: Exception) {
+                            // the app said no: open it instead
+                        }
+                    }
+                }
+            }
             for (pkg in candidates) {
                 val i = pm.getLeanbackLaunchIntentForPackage(pkg) ?: pm.getLaunchIntentForPackage(pkg) ?: continue
                 context.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
