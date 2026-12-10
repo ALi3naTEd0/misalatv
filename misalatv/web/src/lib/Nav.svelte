@@ -13,7 +13,7 @@
   const STATE: Record<string, string> = { playing: 'Playing', paused: 'Paused', idle: 'On', off: 'Off', waiting: 'Not connected' }
   function deviceState(id: number) {
     const d = app.status?.devices.find(x => x.id === id)
-    if (d?.state) return STATE[d.state.state] ?? ''
+    if (d?.state) return d.kind === 'phoneapp' && d.state.state === 'off' ? 'Linked' : STATE[d.state.state] ?? ''
     return app.now.some(s => s.device.id === id) ? 'Playing' : ''
   }
   const dotClass = (id: number) => app.status?.devices.find(x => x.id === id)?.state?.state ?? (app.now.some(s => s.device.id === id) ? 'playing' : '')
@@ -80,7 +80,7 @@
           <a class="dev link" href="#/setup" title="What plays on {name}, on any device, comes from your {name} server">
             <Logo slug={d.kind} size={24} fallback={name} />
             <span class="grow">{name}</span>
-            <span class="state">{app.now.some(x => x.device.id === d.id) ? 'Playing' : d.kind === 'plex' || d.state?.state !== 'off' ? 'Connected' : 'Off'}</span>
+            <span class="state">{app.now.some(x => x.device.id === d.id) ? 'Playing' : d.kind === 'plex' || d.state?.state !== 'off' ? 'Connected' : d.kind === 'phoneapp' ? 'Linked' : 'Off'}</span>
           </a>
         {/each}
         </div>

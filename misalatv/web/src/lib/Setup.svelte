@@ -282,6 +282,7 @@
               <span class="ds">
                 {#if !d.state}—
                 {:else if d.state.state === 'waiting'}Waiting for you to accept on the TV
+                {:else if d.state.state === 'off' && d.kind === 'phoneapp'}Linked · nothing playing (a phone reports only while a video plays)
                 {:else if d.state.state === 'off'}Off or unreachable
                 {:else if d.state.state === 'playing' || d.state.state === 'paused'}Connected · {d.state.app ?? d.state.state}
                 {:else}Connected{/if}
