@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -254,5 +255,25 @@ func TestPacedReadAndLast(t *testing.T) {
 	active, profiles, _, ok := c.Last()
 	if !ok || active != "Patricia" || len(profiles) != 2 || *served != 1 {
 		t.Fatalf("%v %q %v, %d pages", ok, active, profiles, *served)
+	}
+}
+
+// Callers asking together (the identify loop, the phone app, the
+// dashboard) make one request: the others find the page just read.
+func TestPacedReadsTogetherAskOnce(t *testing.T) {
+	srv, _, served := fakeAmazon(t)
+	path := savedSession(t)
+	c := &Client{Cookies: SessionCookies(path), SessionPath: path, BaseURL: srv.URL}
+	var wg sync.WaitGroup
+	for range 5 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			c.HistoryPaced(context.Background())
+		}()
+	}
+	wg.Wait()
+	if *served != 1 {
+		t.Errorf("%d requests to Amazon, want 1", *served)
 	}
 }

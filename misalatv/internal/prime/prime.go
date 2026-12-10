@@ -377,6 +377,12 @@ type Client struct {
 	// inflight are the requests to Amazon under way: MiSalaTV waits for
 	// them before it stops (see fetch).
 	inflight sync.WaitGroup
+	// One request at a time, and one paced read at a time: each answer
+	// renews the session's tokens, and requests sent together with the
+	// same tokens are a reuse Amazon answers with 503s and then a sign-out
+	// (three at once on 2026-12-10, from the identify loop, the phone app
+	// and the dashboard asking together).
+	reqMu, paceMu sync.Mutex
 }
 
 // Wait returns when no request to Amazon is under way.
@@ -555,6 +561,8 @@ func (c *Client) page(ctx context.Context) (*page, error) {
 // HistoryPaced reads the history unless it was read less than MinGap ago
 // (ErrTooSoon): for loops and checks that should never ask twice in a row.
 func (c *Client) HistoryPaced(ctx context.Context) ([]Viewed, error) {
+	c.paceMu.Lock() // a second caller waits, then finds the page just read
+	defer c.paceMu.Unlock()
 	c.mu.Lock()
 	soon := c.last != nil && time.Since(c.lastAt) < MinGap
 	c.mu.Unlock()
@@ -632,6 +640,8 @@ func (c *Client) get(ctx context.Context, path string) ([]byte, error) {
 // ends on (a heavy page Amazon sometimes refuses to scripts), taking that
 // last redirect as success.
 func (c *Client) fetch(ctx context.Context, path string, follow bool) ([]byte, error) {
+	c.reqMu.Lock() // the jar too: one taken after the last answer's renewals
+	defer c.reqMu.Unlock()
 	jar, err := c.cookieJar()
 	if err != nil {
 		return nil, err
