@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -115,7 +116,7 @@ func TestPhoneAppLinksSendsToTheTVAndConnects(t *testing.T) {
 	if saved, err := prime.LoadSaved(prime.SessionPath(s.DataDir)); err != nil || saved.Cookies["at-main-av"] != "x" {
 		t.Fatalf("prime session %v %v", saved, err)
 	}
-	if fi, err := os.Stat(prime.SessionPath(s.DataDir)); err != nil || fi.Mode().Perm() != 0o600 {
+	if fi, err := os.Stat(prime.SessionPath(s.DataDir)); err != nil || (runtime.GOOS != "windows" && fi.Mode().Perm() != 0o600) {
 		t.Fatalf("prime session file %v %v", fi, err)
 	}
 	if w := do("POST", appNetflixPath, phoneIP, phone, `{"cookies":{"other":"1"}}`); w.Code != http.StatusBadRequest {
