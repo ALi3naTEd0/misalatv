@@ -86,12 +86,14 @@ class SignIn : Activity() {
         // Netflix sets profilesNewSession when a profile is picked (as the computer's Connect waits for)
         // Signed in is enough to try: MiSalaTV checks that Netflix opens a
         // profile with the session, whatever page Netflix shows next (its
-        // "open the app" page included). Not yet: it tries again in 10 s.
+        // "open the app" page included). Not yet: it tries again in 30 s.
         if (!signedIn) {
             if (asked) note.text = "Not signed in yet: sign in on the page below first."
             return
         }
-        if (!asked && System.currentTimeMillis() < tryAgainAt) return
+        // not while the sign-in page is still up (Netflix sets NetflixId
+        // before you are in), nor more than once every 30 s
+        if (!asked && (url.contains("/login") || url.contains("/signin") || System.currentTimeMillis() < tryAgainAt)) return
         sending = true
         if (asked) note.text = "Handing the session to MiSalaTV…"
         io.execute {
@@ -113,7 +115,7 @@ class SignIn : Activity() {
                 } else {
                     // tried by itself: keep waiting quietly; asked: say why
                     if (asked) note.text = msg
-                    tryAgainAt = System.currentTimeMillis() + 10_000
+                    tryAgainAt = System.currentTimeMillis() + 30_000
                     sending = false
                 }
             }
