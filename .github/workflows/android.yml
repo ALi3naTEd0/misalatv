@@ -1,0 +1,33 @@
+name: android
+
+# The phone app (one app: the dashboard inside, plus the phone's own parts)
+# and the shared code build on every change. The TV app needs the Go engine
+# (gomobile), built only in a release (release.yml).
+on:
+  push:
+    branches: [main]
+    paths: ["androidtv/**", ".github/workflows/android.yml"]
+  pull_request:
+    paths: ["androidtv/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  phone:
+    name: Phone app builds
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Android SDK and Gradle
+        run: |
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0" >/dev/null
+          curl -fsSL -o /tmp/gradle.zip https://services.gradle.org/distributions/gradle-9.9.3-bin.zip
+          unzip -q /tmp/gradle.zip -d /tmp && echo "/tmp/gradle-9.9.3/bin" >> "$GITHUB_PATH"
+      - name: Build
+        working-directory: androidtv
+        run: |
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+          gradle --no-daemon -q :phone:assembleDebug :phone:lintDebug -PmisalatvVersion=0.0.0-dev.${GITHUB_SHA::7}

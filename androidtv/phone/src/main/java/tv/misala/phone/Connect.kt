@@ -136,8 +136,10 @@ class Connect : Activity() {
     /** Notification access: what lets the app read the phone's players. */
     private fun showListen() {
         listenBox.removeAllViews()
-        val on = getSystemService(NotificationManager::class.java)
-            .isNotificationListenerAccessGranted(ComponentName(this, PhoneListener::class.java))
+        val me = ComponentName(this, PhoneListener::class.java)
+        val on = if (Build.VERSION.SDK_INT >= 27) getSystemService(NotificationManager::class.java).isNotificationListenerAccessGranted(me)
+        else Settings.Secure.getString(contentResolver, "enabled_notification_listeners").orEmpty()
+            .split(':').any { ComponentName.unflattenFromString(it) == me } // Android 8.0 has no call for it
         if (on) {
             listenBox.addView(text(14f, ACCENT).apply {
                 text = "✓ On: what plays in Netflix, YouTube, Prime, HBO Max, Disney+, Plex and other video apps goes to your history. Music and calls are left out."

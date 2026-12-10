@@ -347,7 +347,9 @@ jobs:
           ver="${GITHUB_REF_NAME#v}"
           case "$GITHUB_REF" in refs/tags/*) ;; *) ver="0.0.0-dev.${GITHUB_SHA::7}";; esac
           echo "sdk.dir=$ANDROID_HOME" > local.properties
-          props="-PmisalatvVersion=$ver -PmisalatvVersionCode=${{ github.run_number }}"
+          # above the builds made by hand while trying (up to 999), so a
+          # release always installs over them
+          props="-PmisalatvVersion=$ver -PmisalatvVersionCode=$((1000 + ${{ github.run_number }}))"
           if [ -n "$KEYSTORE_B64" ]; then
             # signed with MiSalaTV's key: every version installs over the last
             echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
