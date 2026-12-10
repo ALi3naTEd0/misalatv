@@ -1,0 +1,117 @@
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync"
+	"testing"
+)
+
+// A browser on another computer of the house links with a code you allow
+// here, and then reports with its own token; it never gets into the
+// dashboard, and it never takes another browser's device.
+func TestBrowserFromAnotherComputer(t *testing.T) {
+	s, _ := setupServer(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	var wg sync.WaitGroup
+	t.Cleanup(func() { cancel(); wg.Wait() })
+	s.runCtx, s.wg = ctx, &wg
+	rm := newRemote(ctx, s.Store, "127.0.0.1:7791")
+	rm.linkBrowser = s.LinkOtherBrowser
+	mux := http.NewServeMux()
+	rm.routes(mux)
+	s.browserRoutes(mux)
+	h := guard(rm.gate(mux), nil)
+	const windows = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36"
+	do := func(method, path, from, token, body string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(method, "http://192.168.1.234:7791"+path, strings.NewReader(body))
+		r.RemoteAddr = from + ":5000"
+		r.Header.Set("User-Agent", windows)
+		if from != "127.0.0.1" { // the extension, from its own origin
+			r.Header.Set("Origin", "chrome-extension://abcdef")
+			r.Header.Set("Sec-Fetch-Site", "cross-site")
+		}
+		if token != "" {
+			r.Header.Set("Authorization", "Bearer "+token)
+		}
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w
+	}
+	read := func(w *httptest.ResponseRecorder) map[string]string {
+		t.Helper()
+		if w.Code != http.StatusOK {
+			t.Fatalf("%d %s", w.Code, w.Body)
+		}
+		out := map[string]string{}
+		if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	const laptop = "192.168.1.50"
+	pair := func(body string) (string, string) {
+		t.Helper()
+		p := read(do("POST", browserPairPath, laptop, "", body))
+		if p["state"] != "waiting" || len(p["code"]) != 4 {
+			t.Fatalf("pair %v", p)
+		}
+		if st := read(do("GET", browserPairPath+"/"+p["id"], laptop, "", "")); st["state"] != "waiting" || st["token"] != "" {
+			t.Fatalf("before allowing %v", st)
+		}
+		// the laptop cannot allow itself
+		if w := do("POST", "/api/v1/remote/pending/"+p["id"], laptop, "", `{"allow":true}`); w.Code < 400 {
+			t.Fatalf("laptop allowed itself: %d", w.Code)
+		}
+		var rs RemoteState
+		w := do("POST", "/api/v1/remote/pending/"+p["id"], "127.0.0.1", "", `{"allow":true}`)
+		if err := json.Unmarshal(w.Body.Bytes(), &rs); err != nil || w.Code != http.StatusOK {
+			t.Fatalf("allow: %d %s", w.Code, w.Body)
+		}
+		if len(rs.Devices) != 0 {
+			t.Fatalf("a browser is not let into the dashboard: %+v", rs.Devices)
+		}
+		st := read(do("GET", browserPairPath+"/"+p["id"], laptop, "", ""))
+		if st["state"] != "allowed" || st["token"] == "" {
+			t.Fatalf("after allowing %v", st)
+		}
+		if again := read(do("GET", browserPairPath+"/"+p["id"], laptop, "", "")); again["state"] != "expired" {
+			t.Fatalf("the token is handed out once: %v", again)
+		}
+		return st["token"], st["device"]
+	}
+
+	if _, err := s.LinkBrowser(ctx, "Chrome"); err != nil { // this computer's own
+		t.Fatal(err)
+	}
+	tok, dev := pair(`{"name":"Chrome"}`)
+	if dev != "Chrome on Windows" {
+		t.Fatalf("device %q", dev)
+	}
+	ev := `{"state":"playing","site":"youtube","media_id":"v1","title":"A video","position":30,"duration":900}`
+	if w := do("POST", browserEventsPath, laptop, tok, ev); w.Code != http.StatusOK {
+		t.Fatalf("report from the laptop: %d %s", w.Code, w.Body)
+	}
+	// it still cannot open the dashboard's API
+	if w := do("GET", "/api/v1/remote", laptop, tok, ""); w.Code != http.StatusUnauthorized {
+		t.Fatalf("token opened the dashboard: %d", w.Code)
+	}
+	// a second laptop with the same browser gets its own device
+	if _, dev2 := pair(`{"name":"Chrome"}`); dev2 != "Chrome on Windows 2" {
+		t.Fatalf("second laptop %q", dev2)
+	}
+	// asking again as the device it was (reinstalled) keeps it
+	if _, dev3 := pair(`{"name":"Chrome","again":"Chrome on Windows"}`); dev3 != "Chrome on Windows" {
+		t.Fatalf("again %q", dev3)
+	}
+	// but never as another browser's device
+	if _, dev4 := pair(`{"name":"Chrome","again":"Chrome"}`); dev4 != "Chrome on Windows 3" {
+		t.Fatalf("took another device: %q", dev4)
+	}
+	if id, _ := s.browserDevice(ctx, tok); id != 0 {
+		t.Fatal("the old token of a browser linked again still works")
+	}
+}

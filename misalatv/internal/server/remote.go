@@ -46,13 +46,19 @@ type RemoteDevice struct {
 
 // PairRequest is a device asking to come in, waiting for you.
 type PairRequest struct {
-	ID    string    `json:"id"`
-	Code  string    `json:"code"`
-	Name  string    `json:"name"`
-	IP    string    `json:"ip"`
-	At    time.Time `json:"at"`
-	state string    // waiting | allowed | refused
-	token string    // the cookie it gets once allowed
+	ID   string    `json:"id"`
+	Code string    `json:"code"`
+	Name string    `json:"name"`
+	IP   string    `json:"ip"`
+	At   time.Time `json:"at"`
+	// Kind is "browser" for the extension in a browser of another computer
+	// asking to report what it plays (it gets a browser token, not a way in
+	// to the dashboard); empty for a device asking to open the dashboard.
+	Kind  string `json:"kind,omitempty"`
+	state string // waiting | allowed | refused
+	token string // the cookie (or, for a browser, the token) it gets once allowed
+	again string // a browser: the device it was linked as before
+	dev   string // a browser: the device it was linked as
 }
 
 // RemoteState is what Settings shows.
@@ -78,6 +84,9 @@ type remote struct {
 	devices []RemoteDevice
 	saved   time.Time        // when Seen times were last saved
 	rebind  func(bool) error // opens or closes the listener to the network
+	// linkBrowser adds a browser that asked from another computer and
+	// returns its token (Server.LinkOtherBrowser)
+	linkBrowser func(ctx context.Context, name, again string) (string, string, error)
 }
 
 func newRemote(ctx context.Context, st *store.Store, addr string) *remote {
@@ -160,7 +169,7 @@ func (rm *remote) saveLocked() {
 func (rm *remote) gate(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p := r.URL.Path
-		if !strings.HasPrefix(p, "/api/") || p == "/api/v1/pair" || p == browserEventsPath || strings.HasPrefix(p, "/api/v1/pair/") || rm.allowed(r) {
+		if !strings.HasPrefix(p, "/api/") || p == "/api/v1/pair" || p == browserEventsPath || p == browserPairPath || strings.HasPrefix(p, browserPairPath+"/") || strings.HasPrefix(p, "/api/v1/pair/") || rm.allowed(r) {
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -172,6 +181,8 @@ func (rm *remote) gate(next http.Handler) http.Handler {
 func (rm *remote) routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/pair", rm.askPair)
 	mux.HandleFunc("GET /api/v1/pair/{id}", rm.pairStatus)
+	mux.HandleFunc("POST "+browserPairPath, rm.askBrowser)
+	mux.HandleFunc("GET "+browserPairPath+"/{id}", rm.pairStatus)
 	mux.HandleFunc("GET /api/v1/remote", rm.state)
 	mux.HandleFunc("PUT /api/v1/remote", rm.setOn)
 	mux.HandleFunc("POST /api/v1/remote/pending/{id}", rm.answer)
@@ -206,6 +217,37 @@ func (rm *remote) askPair(w http.ResponseWriter, r *http.Request) {
 	writeJSONResp(w, map[string]string{"id": p.ID, "code": p.Code, "state": "waiting"})
 }
 
+// askBrowser: the extension in a browser of another computer asks to
+// report what it plays here. Like a phone asking to come in, it shows a
+// code and waits for you to allow it; it then gets a browser token, which
+// lets it report and nothing else.
+func (rm *remote) askBrowser(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Name  string `json:"name"`  // the browser: Chrome, Edge, Zen…
+		Again string `json:"again"` // the device it was linked as before, if any
+	}
+	_ = json.NewDecoder(http.MaxBytesReader(w, r.Body, 2048)).Decode(&req)
+	name := strings.TrimSpace(req.Name)
+	if name == "" || len([]rune(name)) > 30 {
+		name = "Browser"
+	}
+	if os := osName(r.UserAgent()); os != "" {
+		name += " on " + os
+	}
+	rm.mu.Lock()
+	defer rm.mu.Unlock()
+	rm.expireLocked()
+	if len(rm.pending) >= maxPending {
+		http.Error(w, "too many devices waiting; try again in a few minutes", http.StatusTooManyRequests)
+		return
+	}
+	n, _ := rand.Int(rand.Reader, big.NewInt(10000))
+	ip, _, _ := net.SplitHostPort(r.RemoteAddr)
+	p := &PairRequest{ID: randomID(12), Code: fmt.Sprintf("%04d", n.Int64()), Name: name, IP: ip, At: time.Now(), Kind: "browser", state: "waiting", again: strings.TrimSpace(req.Again)}
+	rm.pending[p.ID] = p
+	writeJSONResp(w, map[string]string{"id": p.ID, "code": p.Code, "state": "waiting"})
+}
+
 // pairStatus: the waiting device asks how it went; once allowed, it gets
 // its cookie here.
 func (rm *remote) pairStatus(w http.ResponseWriter, r *http.Request) {
@@ -215,6 +257,17 @@ func (rm *remote) pairStatus(w http.ResponseWriter, r *http.Request) {
 	p := rm.pending[r.PathValue("id")]
 	if p == nil {
 		writeJSONResp(w, map[string]string{"state": "expired"})
+		return
+	}
+	if p.Kind == "browser" {
+		if p.state != "waiting" {
+			delete(rm.pending, p.ID)
+		}
+		out := map[string]string{"state": p.state}
+		if p.state == "allowed" {
+			out["token"], out["device"] = p.token, p.dev
+		}
+		writeJSONResp(w, out)
 		return
 	}
 	if p.state == "allowed" {
@@ -314,6 +367,26 @@ func (rm *remote) answer(w http.ResponseWriter, r *http.Request) {
 	}
 	rm.mu.Lock()
 	p := rm.pending[r.PathValue("id")]
+	if p != nil && p.state == "waiting" && p.Kind == "browser" && req.Allow {
+		name, again, link := p.Name, p.again, rm.linkBrowser
+		rm.mu.Unlock()
+		if link == nil {
+			http.Error(w, "the server is not running", http.StatusServiceUnavailable)
+			return
+		}
+		tok, dev, err := link(r.Context(), name, again)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		rm.mu.Lock()
+		if p.state == "waiting" {
+			p.state, p.token, p.dev = "allowed", tok, dev
+		}
+		rm.mu.Unlock()
+		writeJSONResp(w, rm.snapshot(r))
+		return
+	}
 	if p != nil && p.state == "waiting" {
 		if req.Allow {
 			p.state, p.token = "allowed", randomID(32)
@@ -345,6 +418,19 @@ func writeJSONResp(w http.ResponseWriter, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
 	_ = json.NewEncoder(w).Encode(v)
+}
+
+// osName is the system a browser says it runs on, or "".
+func osName(ua string) string {
+	for _, k := range []struct{ in, name string }{
+		{"iPhone", "iPhone"}, {"iPad", "iPad"}, {"Android", "Android"}, {"CrOS", "ChromeOS"},
+		{"Windows", "Windows"}, {"Macintosh", "Mac"}, {"Linux", "Linux"},
+	} {
+		if strings.Contains(ua, k.in) {
+			return k.name
+		}
+	}
+	return ""
 }
 
 // deviceName is a plain name for a browser, from what it says it is.

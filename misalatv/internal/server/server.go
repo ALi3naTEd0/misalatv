@@ -1257,6 +1257,7 @@ func (s *Server) serveHTTP(ctx context.Context, wg *sync.WaitGroup, addr string)
 		return err
 	}
 	rm := newRemote(ctx, s.Store, addr)
+	rm.linkBrowser = s.LinkOtherBrowser
 	a := &api.API{Store: s.Store, Ident: s.Ident, Version: s.Version, Sinks: s.Config.Sinks, ReadOnly: s.Config.ReadOnly,
 		Presence: s.Config.Presence, Log: s.Log.With("part", "api")}
 	a.Devices = api.DeviceHooks{States: s.DeviceStates, Scan: s.Scan, Add: s.AddDevice, SetTest: s.SetDeviceTest,

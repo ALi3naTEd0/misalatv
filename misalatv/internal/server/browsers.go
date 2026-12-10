@@ -25,6 +25,10 @@ const browsersSetting = "browser:tokens" // token hash → device name, as JSON
 // lets it by: the token is what lets it in.
 const browserEventsPath = "/api/v1/browser/events"
 
+// browserPairPath is where the extension in a browser of another computer
+// asks to be linked (remote.askBrowser), and asks how it went.
+const browserPairPath = "/api/v1/browser/pair"
+
 func (s *Server) browserTokens(ctx context.Context) map[string]string {
 	out := map[string]string{}
 	if v, err := s.Store.Setting(ctx, store.LocalUserID, browsersSetting, ""); err == nil && v != "" {
@@ -94,6 +98,45 @@ func (s *Server) LinkBrowser(ctx context.Context, name string) (string, error) {
 	}
 	s.Log.Info("browser linked", "name", d.Name, "new", added)
 	return token, nil
+}
+
+// LinkOtherBrowser links a browser of another computer, allowed with its
+// code. Its name says the browser and the system ("Chrome on Windows"); a
+// second one with the same name gets a number, so it never takes the
+// token of a browser already linked. again is the device it was linked as
+// before (the extension remembers it): asking again keeps that device and
+// its history.
+func (s *Server) LinkOtherBrowser(ctx context.Context, name, again string) (string, string, error) {
+	s.mu.Lock()
+	taken := map[string]string{} // lower name → name
+	for _, d := range s.Config.Devices {
+		taken[strings.ToLower(d.Name)] = d.Name
+	}
+	s.mu.Unlock()
+	pick := name
+	// again only counts for a name this one could have got ("Chrome on
+	// Windows" or "Chrome on Windows 2"): never another browser's device
+	sameKind := strings.EqualFold(again, name) || (len(again) > len(name)+1 && strings.EqualFold(again[:len(name)+1], name+" ") && strings.Trim(again[len(name)+1:], "0123456789") == "")
+	if again != "" && sameKind && taken[strings.ToLower(again)] != "" && s.isBrowser(again) {
+		pick = again
+	} else {
+		for n := 2; taken[strings.ToLower(pick)] != ""; n++ {
+			pick = fmt.Sprintf("%s %d", name, n)
+		}
+	}
+	tok, err := s.LinkBrowser(ctx, pick)
+	return tok, pick, err
+}
+
+func (s *Server) isBrowser(name string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, d := range s.Config.Devices {
+		if strings.EqualFold(d.Name, name) {
+			return d.Kind == "browser"
+		}
+	}
+	return false
 }
 
 // browserDevice is the device a token reports for, or 0.

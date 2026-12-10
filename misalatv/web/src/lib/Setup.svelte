@@ -560,8 +560,8 @@
           {/if}
           {#each remote.pending as p (p.id)}
             <div class="sink">
-              <div class="dn"><b>{p.name} wants to come in</b><span>{p.ip} · its screen shows <b class="pcode">{p.code}</b></span></div>
-              <button class="primary" onclick={async () => { remote = await api.answerPair(p.id, true); toast(`${p.name} can open MiSalaTV now`) }}>Allow</button>
+              <div class="dn"><b>{p.kind === 'browser' ? `${p.name} wants to add what it plays (extension)` : `${p.name} wants to come in`}</b><span>{p.ip} · its screen shows <b class="pcode">{p.code}</b></span></div>
+              <button class="primary" onclick={async () => { remote = await api.answerPair(p.id, true); toast(p.kind === 'browser' ? `${p.name} is linked` : `${p.name} can open MiSalaTV now`) }}>Allow</button>
               <button class="ghost" onclick={async () => { remote = await api.answerPair(p.id, false) }}>Refuse</button>
             </div>
           {/each}

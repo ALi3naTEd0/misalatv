@@ -61,8 +61,46 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   } else if (msg.type === 'link') {
     chrome.storage.local.set({ server: msg.server, token: msg.token, status: 'linked' }).then(() => reply(true))
     return true
+  } else if (msg.type === 'pair') {
+    pair(msg.server, msg.name)
   }
 })
+
+// pair links this browser to MiSalaTV on another computer of the house:
+// MiSalaTV there gives a code, you allow it on its screen, and this browser
+// gets its token. It runs here, not in the menu, so you can close the menu
+// and walk to the other computer.
+let pairingNow = 0
+async function pair(server, name) {
+  const run = ++pairingNow
+  const set = pairing => chrome.storage.local.set({ pairing: { server, at: Date.now(), ...pairing } })
+  try {
+    const { device } = await chrome.storage.local.get('device') // linked as before (reinstalled, or linked again)
+    const r = await fetch(server + '/api/v1/browser/pair', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, again: device || '' }),
+    })
+    if (!r.ok) throw new Error((await r.text()).trim() || 'MiSalaTV answered ' + r.status)
+    const { id, code } = await r.json()
+    await set({ state: 'waiting', code })
+    const until = Date.now() + 10 * 60000
+    while (run === pairingNow && Date.now() < until) {
+      await new Promise(ok => setTimeout(ok, 2000))
+      const s = await (await fetch(server + '/api/v1/browser/pair/' + encodeURIComponent(id))).json()
+      if (s.state === 'waiting') continue
+      if (s.state === 'allowed' && s.token) {
+        await chrome.storage.local.set({ server, token: s.token, device: s.device, status: 'linked', pairing: null })
+        lastKey = ''
+        push(true)
+      } else await set({ state: s.state })
+      return
+    }
+    if (run === pairingNow) await set({ state: 'expired' })
+  } catch (e) {
+    await set({ state: 'failed', error: e instanceof TypeError ? 'MiSalaTV is not answering at ' + server + '. Is Remote access on there, and are both computers on the same network?' : String(e.message || e) })
+  }
+}
 
 chrome.tabs.onRemoved.addListener(id => tabs.delete(id))
 

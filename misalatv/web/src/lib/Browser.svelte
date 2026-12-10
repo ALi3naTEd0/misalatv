@@ -3,14 +3,19 @@
   // it is here (and which browser), the page asks MiSalaTV for a token and
   // hands it over. No code to copy.
   import { onMount } from 'svelte'
-  import { api } from './api'
+  import { api, type RemoteState } from './api'
 
   let browser = $state('') // the extension's browser, once it says hello
   let looked = $state(false)
   let phase = $state<'idle' | 'linking' | 'linked' | 'error'>('idle')
   let error = $state('')
 
+  // another computer of the house: its extension reaches this one over
+  // the network (remote access) and asks with a code
+  let remote = $state<RemoteState | null>(null)
+
   onMount(() => {
+    api.remote().then(r => { remote = r }, () => {})
     const hello = (e: MessageEvent) => {
       if (e.source !== window || e.data?.type !== 'misalatv:hello') return
       browser = String(e.data.browser || 'Browser')
@@ -62,6 +67,19 @@
       <p>Looking for the extension…</p>
     {/if}
   </section>
+
+  <section class="card">
+    <h2>On another computer</h2>
+    {#if remote?.on && remote.urls?.length}
+      <p>Install the extension in that computer's browser, open its menu and, under <b>Another computer</b>, type this address:</p>
+      {#each remote.urls as u (u)}<p class="url">{u.replace(/\/$/, '')}</p>{/each}
+      <p>Its menu shows a 4-digit code; allow it on the notice that comes up here. It works while both computers are on the same network.</p>
+    {:else if remote?.on}
+      <p>This computer is not on a home network right now (no local address found).</p>
+    {:else}
+      <p>A laptop or work computer on the same Wi-Fi can send what it plays here too. First turn on <b>Remote access</b> in <a href="#/setup">Settings</a>, so the other computer can reach this one; then come back here for the address.</p>
+    {/if}
+  </section>
 </div>
 
 <style>
@@ -74,5 +92,7 @@
   .primary { min-height: 44px; padding: 0 20px; border-radius: 11px; border: 0; background: var(--accent); color: #0e0f12; font-weight: 700; font-size: 15px; cursor: pointer; }
   .primary:disabled { opacity: .6; cursor: default; }
   .err { color: #ff8a80; }
+  .url { font-family: var(--display); font-size: 18px; font-weight: 700; color: var(--accent); user-select: all; }
+  a { color: var(--accent); }
   @media (max-width: 640px) { .page { padding: 24px 16px 40px; } }
 </style>

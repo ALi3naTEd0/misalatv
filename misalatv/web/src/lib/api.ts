@@ -272,7 +272,7 @@ export interface ImportJob { source: string; state: 'matching' | 'done' | 'faile
 export interface ImportState { job?: ImportJob; imports: ImportCount[] }
 
 export interface RemoteDevice { id: string; name: string; added: string; seen?: string }
-export interface PairRequest { id: string; code: string; name: string; ip: string; at: string }
+export interface PairRequest { id: string; code: string; name: string; ip: string; at: string; kind?: string }
 export interface RemoteState { on: boolean; fixed?: boolean; urls?: string[]; pending: PairRequest[]; devices: RemoteDevice[]; here: boolean; error?: string }
 export interface Pair { id?: string; code?: string; state: 'waiting' | 'allowed' | 'refused' | 'expired' }
 

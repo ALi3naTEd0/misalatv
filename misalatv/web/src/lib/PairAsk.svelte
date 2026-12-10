@@ -25,14 +25,18 @@
     busy = p.id
     try {
       pending = (await api.answerPair(p.id, allow)).pending
-      toast(allow ? `${p.name} can open MiSalaTV now` : `${p.name} was not let in`)
+      toast(allow ? (p.kind === 'browser' ? `${p.name} is linked: what it plays comes here now` : `${p.name} can open MiSalaTV now`) : `${p.name} was not let in`)
     } catch (e) { toast((e as Error).message) } finally { busy = '' }
   }
 </script>
 
 {#each pending as p (p.id)}
   <div class="ask" role="alert">
-    <span class="what"><b>{p.name}</b> ({p.ip}) wants to open MiSalaTV. Its screen shows the code</span>
+    {#if p.kind === 'browser'}
+      <span class="what"><b>{p.name}</b> ({p.ip}) wants to add what it plays to MiSalaTV, with the extension. Its screen shows the code</span>
+    {:else}
+      <span class="what"><b>{p.name}</b> ({p.ip}) wants to open MiSalaTV. Its screen shows the code</span>
+    {/if}
     <span class="code">{p.code}</span>
     <span class="acts">
       <button class="primary" disabled={busy === p.id} onclick={() => answer(p, true)}>Allow</button>

@@ -15,6 +15,8 @@
     details { color: #a6a9b3; }
     input { width: 100%; box-sizing: border-box; margin-top: 6px; padding: 6px 8px; border-radius: 7px; border: 1px solid #2c303a; background: #111317; color: #e8e9ec; }
     .ok { color: #7cf2c4; } .bad { color: #ff8a80; }
+    .small { font-size: 12.5px; margin-top: 6px; }
+    .code { display: block; font-size: 28px; font-weight: 800; letter-spacing: .18em; color: #7cf2c4; margin: 4px 0; }
   </style>
 </head>
 <body>
@@ -28,9 +30,17 @@
     </div>
     <div class="now" id="now" hidden></div>
     <button id="link">Link to MiSalaTV</button>
-    <details>
-      <summary>MiSalaTV's address</summary>
-      <input id="server" spellcheck="false">
+    <div class="now" id="pairing" hidden>
+      <b>Allow this code on the computer running MiSalaTV</b>
+      <span class="code" id="code"></span>
+      <span id="pairNote"></span>
+    </div>
+    <details id="other">
+      <summary>Another computer</summary>
+      <p class="small">If MiSalaTV runs on another computer of the house, type the address its page “Your browser” shows (with Remote access on).</p>
+      <input id="server" spellcheck="false" placeholder="192.168.1.20:7791">
+      <button id="pair" style="margin-top:8px;width:100%">Link</button>
+      <p class="small bad" id="pairErr" hidden></p>
     </details>
   </main>
   <script src="popup.js"></script>

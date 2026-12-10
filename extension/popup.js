@@ -9,20 +9,34 @@ function say(el, cls, word, rest) {
   el.replaceChildren(span, rest)
 }
 
+// Chrome, Edge, Brave… (Firefox and its forks say their own name, see background.js)
+function browserName() {
+  const names = ((navigator.userAgentData && navigator.userAgentData.brands) || []).map(b => b.brand)
+  for (const [brand, name] of [['Microsoft Edge', 'Edge'], ['Brave', 'Brave'], ['Opera', 'Opera'], ['Vivaldi', 'Vivaldi'], ['Google Chrome', 'Chrome']])
+    if (names.includes(brand)) return name
+  if (/Firefox\//.test(navigator.userAgent)) return 'Firefox'
+  return 'Chrome'
+}
+
+const isHere = server => { try { return ['127.0.0.1', 'localhost', '[::1]'].includes(new URL(server).hostname) } catch { return true } }
+
 async function show() {
-  const { server = DEFAULT_SERVER, token, status, sent, sentAt } = await chrome.storage.local.get(['server', 'token', 'status', 'sent', 'sentAt'])
-  $('server').value = server
+  const { server = DEFAULT_SERVER, token, status, sent, sentAt, pairing } = await chrome.storage.local.get(['server', 'token', 'status', 'sent', 'sentAt', 'pairing'])
+  if (document.activeElement !== $('server')) $('server').value = isHere(server) ? '' : server.replace(/^http:\/\//, '')
   const state = $('state')
+  const where = isHere(server) ? '' : ' on ' + new URL(server).host
   if (!token || status === 'unlinked') {
     say(state, 'bad', 'Not linked.', ' Link this browser to your MiSalaTV to add what you watch here.')
     $('link').textContent = 'Link to MiSalaTV'
   } else if (status === 'offline') {
-    say(state, 'bad', 'MiSalaTV is not answering', ' at ' + server + '. Is it running?')
+    say(state, 'bad', 'MiSalaTV is not answering', ' at ' + server + '. Is it running' + (isHere(server) ? '?' : ', with Remote access on?'))
     $('link').textContent = 'Open MiSalaTV'
   } else {
-    say(state, 'ok', 'Linked', ' to MiSalaTV.')
+    say(state, 'ok', 'Linked', ' to MiSalaTV' + where + '.')
     $('link').textContent = 'Open MiSalaTV'
   }
+  // linked to another computer: its dashboard is not open from here
+  $('link').hidden = !!token && status !== 'unlinked' && !isHere(server)
   const now = $('now')
   if (token && sent && sent.state !== 'idle' && Date.now() - sentAt < 60000) {
     now.hidden = false
@@ -34,20 +48,45 @@ async function show() {
     now.hidden = false
     now.textContent = 'Nothing playing on a streaming site.'
   } else now.hidden = true
+
+  const p = pairing && pairing.state === 'waiting' && Date.now() - pairing.at < 10 * 60000 ? pairing : null
+  $('pairing').hidden = !p
+  if (p) {
+    $('code').textContent = p.code
+    $('pairNote').textContent = 'A notice on MiSalaTV at ' + new URL(p.server).host + ' asks for it. You can close this menu meanwhile.'
+  }
+  const err = pairing && ({ refused: 'MiSalaTV refused this browser.', expired: 'The code expired; ask again.', failed: pairing.error })[pairing.state]
+  $('pairErr').hidden = !err
+  $('pairErr').textContent = err || ''
 }
 
 $('link').onclick = async () => {
   const { server = DEFAULT_SERVER, token, status } = await chrome.storage.local.get(['server', 'token', 'status'])
   const linked = token && status !== 'unlinked'
+  if (!linked && !isHere(server)) { $('other').open = true; return }
   chrome.tabs.create({ url: server + (linked ? '/' : '/#/browser') })
   window.close()
 }
 
-$('server').onchange = async e => {
-  let v = e.target.value.trim().replace(/\/+$/, '')
+// Another computer: this browser may reach that address (asked now, while
+// you click), then it asks MiSalaTV there for a code to allow
+$('pair').onclick = async () => {
+  let v = $('server').value.trim().replace(/\/+$/, '')
+  if (!v) { $('server').focus(); return }
   if (!/^https?:\/\//.test(v)) v = 'http://' + v
-  await chrome.storage.local.set({ server: v })
-  // Firefox lets the user decide each site an extension reads, and does not
+  let url
+  try { url = new URL(v) } catch { $('pairErr').hidden = false; $('pairErr').textContent = 'That is not an address.'; return }
+  if (!url.port && url.protocol === 'http:' && !/:\d+$/.test(v)) url.port = '7791' // MiSalaTV's port unless you typed one
+  const server = url.origin
+  if (isHere(server)) { chrome.tabs.create({ url: server + '/#/browser' }); window.close(); return }
+  const ok = await chrome.permissions.request({ origins: [url.protocol + '//' + url.hostname + '/*'] }).catch(() => false)
+  if (!ok) { $('pairErr').hidden = false; $('pairErr').textContent = 'The browser did not allow reaching that address.'; return }
+  let name = browserName()
+  try { name = (await chrome.runtime.sendMessage({ type: 'name' })) || name } catch {}
+  chrome.runtime.sendMessage({ type: 'pair', server, name })
+}
+
+// Firefox lets the user decide each site an extension reads, and does not
 // grant a site added in an update: the sites still missing get one button.
 const SITES = chrome.runtime.getManifest().content_scripts[0].matches.map(m => m.replace(/^(https:\/\/[^/]+)\/.*$/, '$1/*')).filter((m, i, a) => a.indexOf(m) === i)
 
@@ -68,8 +107,6 @@ $('allow').onclick = async () => {
   showPerm()
 }
 
+chrome.storage.onChanged.addListener(show)
 show()
 showPerm()
-}
-
-show()
