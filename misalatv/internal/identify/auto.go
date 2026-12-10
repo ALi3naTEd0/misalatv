@@ -118,6 +118,25 @@ func foldText(s string) string {
 	}, s)
 }
 
+// onlyPlaceholders: no part of the hint names anything ("Episode 1",
+// "S1:E1 - Episode 1", as Netflix's phone app gives): searching TMDB for
+// it finds a show called "Episode 1".
+func onlyPlaceholders(h model.Hint) bool {
+	if strings.TrimSpace(h.Title) == "" || strings.TrimSpace(h.Subtitle) == "" {
+		// nothing to search, or a title alone: a film can be called "Episode 1"
+		return false
+	}
+	for _, part := range []string{h.Title, h.Subtitle} {
+		if _, _, rest, ok := parseEpisodeRef(part); ok {
+			part = rest
+		}
+		if strings.TrimSpace(part) != "" && !isPlaceholder(part) {
+			return false
+		}
+	}
+	return true
+}
+
 // isPlaceholder: the name is "Episode 3" or its kin, not a real name.
 func isPlaceholder(name string) bool { return rePlaceholder.MatchString(foldText(name)) }
 
@@ -173,6 +192,9 @@ func splitEpisodeRef(s string) (season, episode int, before, after string, ok bo
 // YouTube titles are video names, so there only aliases and YouTube's own
 // film store count.
 func (id *Identifier) Auto(ctx context.Context, userID int64, s *model.Session) (*model.Item, Method, error) {
+	if onlyPlaceholders(s.Hint) {
+		return nil, "", nil // no show name to search by: left to the account's activity or to you
+	}
 	first, firstHow, err := id.auto(ctx, userID, s)
 	if err != nil || (first != nil && first.Kind == model.KindEpisode) {
 		return first, firstHow, err

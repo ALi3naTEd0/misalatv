@@ -197,6 +197,11 @@ func TestAutoLeavesDoubtsToTheUser(t *testing.T) {
 		"no title published":          session("netflix", "", 0, 0),
 		"title without a match":       session("netflix", "Something else", 0, 0),
 		"show with no episode number": session("netflix", "The Curse", 0, 0), // only the 1987 film matches as a movie
+		"no show name (Netflix's phone app)": func() *model.Session {
+			s := session("com.netflix.mediaclient", "Episode 1", 0, 0)
+			s.Hint.Subtitle = "S1:E1 - Episode 1"
+			return s
+		}(),
 	} {
 		it, _, err := id.Auto(ctx, 1, s)
 		if name == "show with no episode number" {
