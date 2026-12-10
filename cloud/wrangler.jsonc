@@ -6,7 +6,9 @@
   "main": "src/index.ts",
   "upload_source_maps": true,
   "compatibility_date": "2026-12-01",
-  "observability": { "enabled": true },
+  // 1 in 10 requests logged: the dashboard through the relay asks every
+  // 5 s, and full logging used 75% of the free daily allowance (2026-12-10)
+  "observability": { "enabled": true, "head_sampling_rate": 0.1 },
   // the landing page (site/); the Worker answers first
   // and hands anything it doesn't know to it
   "assets": { "directory": "../site", "binding": "ASSETS", "run_worker_first": true },
