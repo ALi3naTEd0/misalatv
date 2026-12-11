@@ -143,6 +143,7 @@ func (s *Source) Run(ctx context.Context, emit func(model.Observation)) error {
 		go s.App.Run(ctx, emit)
 	}
 	waitUntil := time.Now().Add(s.WaitForApp)
+	var grantAt time.Time
 	for n := 0; ; n++ {
 		now := time.Now()
 		if s.App != nil && (s.App.Recent() || now.Before(waitUntil)) {
@@ -150,6 +151,10 @@ func (s *Source) Run(ctx context.Context, emit func(model.Observation)) error {
 				s.log().Info("Android TV: MiSalaTV's app on the box reports it; ADB steps aside")
 				conn.Close()
 				conn = nil
+			}
+			if s.App.NeedsDump() && !now.Before(grantAt) {
+				grantAt = now.Add(10 * time.Minute) // once; again only if it did not take
+				s.grantDump(ctx, key)
 			}
 			select {
 			case <-ctx.Done():
@@ -217,6 +222,29 @@ func (s *Source) Run(ctx context.Context, emit func(model.Observation)) error {
 		}
 	}
 }
+
+// grantDump gives MiSalaTV's app on the box the DUMP permission, once,
+// over ADB: with it the app reads the picture's size, range, codec and
+// audio as ADB does (Android lets ADB grant it to an app that asks for it
+// in its manifest; nothing else on the box changes). pm revoke takes it
+// back.
+func (s *Source) grantDump(ctx context.Context, key *Key) {
+	c, err := dialADB(ctx, s.addr(), key, 10*time.Second)
+	if err != nil {
+		s.log().Debug("Android TV: could not reach the box to let the app read quality", "err", err)
+		return
+	}
+	defer c.Close()
+	out, err := c.Shell("pm grant "+AppPackage+" android.permission.DUMP", 20*time.Second)
+	if err != nil || strings.TrimSpace(out) != "" {
+		s.log().Info("Android TV: the app could not be let read quality", "err", err, "out", strings.TrimSpace(out))
+		return
+	}
+	s.log().Info("Android TV: MiSalaTV's app on the box may now read the picture's quality")
+}
+
+// AppPackage is MiSalaTV's app for TVs.
+const AppPackage = "tv.misala.androidtv"
 
 // look tries the hosts Find gives, with the saved key only (no prompt on a
 // box that does not trust it), and keeps the one with the box's serial.
@@ -295,6 +323,13 @@ func (r *reader) read(c *adbConn, o *model.Observation) error {
 	}
 	r.rebase(o, parseState(out, o))
 	r.dropStale(o, float64(time.Now().UnixNano())/1e9)
+	r.decorate(o)
+	return nil
+}
+
+// decorate gives the observation the quality read last (formats): the
+// decoder's size and codec, the driver's live size and range, the audio.
+func (r *reader) decorate(o *model.Observation) {
 	// A decoder record is written when the decoder is released, at the end
 	// of a video: it describes the video before, so it only stands for the
 	// one playing (or paused) now when it was read after that one started.
@@ -328,7 +363,6 @@ func (r *reader) read(c *adbConn, o *model.Observation) error {
 		}
 		o.Video.Codec = r.liveCodec
 	}
-	return nil
 }
 
 var validPkg = regexp.MustCompile(`^[\w.]+$`)
@@ -446,8 +480,14 @@ func (r *reader) applyHDR(o *model.Observation) {
 	o.Video.HDR = r.hdr
 }
 
-func (r *reader) formats(c *adbConn) {
-	if out, err := c.Shell("dumpsys media.metrics | grep 'mediacodec.height' | grep 'mime=video' | tail -15", 20*time.Second); err == nil {
+// shell runs a command on the box: over ADB, or the outputs MiSalaTV's
+// app on the box ran itself (appShell).
+type shell interface {
+	Shell(cmd string, timeout time.Duration) (string, error)
+}
+
+func (r *reader) formats(c shell) {
+	if out, err := c.Shell(videoMetricsCmd, 20*time.Second); err == nil {
 		for _, d := range parseDecoders(out, r.seenCodecs, !r.codecsRead) {
 			v := model.Video{Codec: d.codec, Width: d.width, Height: d.height}
 			r.video, r.videoApp, r.videoAt = &v, d.app, float64(time.Now().UnixNano())/1e9
@@ -465,7 +505,7 @@ func (r *reader) formats(c *adbConn) {
 	if out, err := c.Shell(audioCmd, 20*time.Second); err == nil {
 		r.audio, r.audioCh = parseAudio(out)
 	}
-	if out, err := c.Shell("dumpsys media.metrics | grep 'mode=audio' | tail -20", 20*time.Second); err == nil {
+	if out, err := c.Shell(audioMetricsCmd, 20*time.Second); err == nil {
 		if r.audioByApp == nil {
 			r.audioByApp = map[string]string{}
 		}
@@ -475,7 +515,7 @@ func (r *reader) formats(c *adbConn) {
 	}
 	r.liveCodec, r.liveAudio, r.liveApp = "", "", ""
 	if app := r.playApp; app != "" && validPkg.MatchString(app) {
-		if out, err := c.Shell("pidof "+app+"; echo @@; dumpsys media.resource_manager | grep -E 'Pid:|Name:|-codec'", 20*time.Second); err == nil {
+		if out, err := c.Shell(CodecCmd(app), 20*time.Second); err == nil {
 			r.liveCodec, r.liveAudio, r.liveApp = parseLiveCodec(out), parseLiveAudio(out), app
 		}
 	}
@@ -915,6 +955,32 @@ func (r *reader) audioFor(app string) (string, int) {
 //
 // The channels come from the output's effect buffer (its channel mask,
 // 0x3f = 5.1), filled once the box decodes the stream for the TV.
+// The commands quality is read with. MiSalaTV's app on the box runs the
+// same ones when it holds the DUMP permission (its Quality.kt; a test
+// checks they match), all but the kernel log: since Android 13 an app
+// reading the log asks the user every time.
+const (
+	videoMetricsCmd = "dumpsys media.metrics | grep 'mediacodec.height' | grep 'mime=video' | tail -15" + metricsTrim
+	audioMetricsCmd = "dumpsys media.metrics | grep 'mode=audio' | tail -20" + metricsTrim
+	// metricsTrim keeps of each decoder record the fields the parsers read
+	// (a record has some 60: 70 KB a read, 3 KB trimmed).
+	metricsTrim = ` | sed -E 's/android\.media\.mediacodec\.(encoder|height|width|mime|mode|codec)=/K~\1=/g; ` +
+		`s/android\.media\.mediacodec\.[a-zA-Z0-9_.-]+=[^,)]*(, )?//g; s/K~/android.media.mediacodec./g'`
+	// SurfaceCmd lists the video layers on screen (SurfaceView, about 2
+	// KB): the app's says the picture's size and its range (dataspace
+	// BT2020_ITU_PQ is HDR10).
+	SurfaceCmd = `dumpsys SurfaceFlinger | awk '/^\* Layer/{v=/SurfaceView\[/} v&&/^\* Layer|geomContentCrop|dataspace=/'`
+)
+
+// CodecCmd reads the decoders app holds open now: its processes' ids,
+// then the decoders by process. The ids come from pidof and from the
+// owner of its media session: since Android 10 an app sees no other app's
+// processes, so pidof gives MiSalaTV's app nothing.
+func CodecCmd(app string) string {
+	return "{ pidof " + app + "; dumpsys media_session | awk '/ownerPid=/{p=$1} /package=" + app +
+		`$/{sub(/ownerPid=/,"",p); sub(/,/,"",p); print p}'; } | sort -u; echo @@; dumpsys media.resource_manager | grep -E 'Pid:|Name:|-codec'`
+}
+
 const audioCmd = `dumpsys media.audio_flinger | grep -E "Output thread|Standby: |HAL format: |Tracks|\(AUDIO_FORMAT_PCM_FLOAT\)"`
 
 var (

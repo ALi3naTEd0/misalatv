@@ -92,12 +92,20 @@ class SessionListener : NotificationListenerService() {
 
     private fun report() {
         val snap = Snapshots.take(this, me)
+        // quality, for the computer when linked (the engine in the app
+        // has no ADB reader to grant it)
+        if (emitter?.linked == true) {
+            val sessions = snap.optJSONArray("sessions")
+            val playing = (0 until (sessions?.length() ?: 0)).map { sessions!!.getJSONObject(it) }
+                .firstOrNull { it.optInt("state") == 3 }?.optString("package")
+            Quality.attach(this, snap, playing)
+        }
         val s = snap.toString()
         // the uptime moves every time: compare without it
-        val key = JSONObject(s).apply { remove("uptime_ms"); remove("at") }.toString()
+        val key = JSONObject(s).apply { remove("uptime_ms"); remove("at"); remove("shell") }.toString()
         if (emitter?.linked == true) emitter?.send(snap) else Mobile.report(s)
         if (key != last) {
-            Log.i(TAG, s)
+            Log.i(TAG, key) // without the quality outputs (long)
         }
         last = key
     }

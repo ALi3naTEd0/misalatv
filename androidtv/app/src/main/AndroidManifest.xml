@@ -4,6 +4,12 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <!-- Granted only over ADB (MiSalaTV on the computer does it once): to
+         read the picture's size, HDR, codec and audio as ADB does. Without
+         it the app works the same, with no quality shown. -->
+    <uses-permission android:name="android.permission.DUMP"
+        xmlns:tools="http://schemas.android.com/tools"
+        tools:ignore="ProtectedPermissions" />
 
     <!-- to open the app where something plays (Up next, For you) -->
     <queries>

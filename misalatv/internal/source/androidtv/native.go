@@ -2,6 +2,10 @@ package androidtv
 
 import (
 	"context"
+	"errors"
+	"regexp"
+	"strconv"
+	"strings"
 	"sync/atomic"
 	"time"
 
@@ -22,6 +26,13 @@ type Snapshot struct {
 	Front    string    `json:"front,omitempty"`
 	UptimeMS float64   `json:"uptime_ms"` // SystemClock.elapsedRealtime, the clock of Session.Updated
 	Sessions []Session `json:"sessions"`
+	// Shell is what the app on the box read about quality (the decoders,
+	// the layers on screen, the audio), by the command it ran; only with
+	// the DUMP permission, which MiSalaTV grants it over ADB once.
+	Shell map[string]string `json:"shell,omitempty"`
+	// Dump says whether the app holds that permission (nil: an app from
+	// before it asked).
+	Dump *bool `json:"dump,omitempty"`
 }
 
 // Session is one media session (MediaController).
@@ -53,7 +64,12 @@ type Local struct {
 	OffWhenSilent bool
 	in            chan Snapshot
 	last          atomic.Int64 // when the latest report arrived (Unix ns)
+	needsDump     atomic.Bool  // the app said it lacks the DUMP permission
 }
+
+// NeedsDump says the app on the box reported lately without the DUMP
+// permission it reads quality with: MiSalaTV can grant it over ADB.
+func (l *Local) NeedsDump() bool { return l.Recent() && l.needsDump.Load() }
 
 const staleAfter = 30 * time.Second
 
@@ -69,6 +85,7 @@ func (l *Local) Kind() string { return "androidtv" }
 // oldest waiting state gives way.
 func (l *Local) Report(s Snapshot) {
 	l.last.Store(time.Now().UnixNano())
+	l.noteDump(s)
 	for {
 		select {
 		case l.in <- s:
@@ -87,6 +104,7 @@ func (l *Local) Report(s Snapshot) {
 func (l *Local) Feed(ctx context.Context, snaps []Snapshot) error {
 	for _, s := range snaps {
 		l.last.Store(time.Now().UnixNano())
+		l.noteDump(s)
 		select {
 		case l.in <- s:
 		case <-ctx.Done():
@@ -94,6 +112,12 @@ func (l *Local) Feed(ctx context.Context, snaps []Snapshot) error {
 		}
 	}
 	return nil
+}
+
+func (l *Local) noteDump(s Snapshot) {
+	if s.Dump != nil {
+		l.needsDump.Store(!*s.Dump)
+	}
 }
 
 // Recent says the app reported within staleAfter: it has the TV.
@@ -106,6 +130,8 @@ func (l *Local) Recent() bool {
 // was taken.
 func (l *Local) Run(ctx context.Context, emit func(model.Observation)) error {
 	r := &reader{seenCodecs: map[string]bool{}}
+	var sh appShell    // what the app read last
+	var shAt time.Time // when it came
 	stale := time.NewTimer(staleAfter)
 	defer stale.Stop()
 	for {
@@ -124,8 +150,108 @@ func (l *Local) Run(ctx context.Context, emit func(model.Observation)) error {
 			}
 			o := model.Observation{DeviceID: l.DeviceID, At: at}
 			r.rebase(&o, applySnapshot(s, &o))
+			if len(s.Shell) > 0 {
+				// the same reads as over ADB (the app sends them once
+				// every 10 s or so; the kernel log is not the app's),
+				// after the app playing is known (the decoders are its)
+				sh, shAt = appShell(s.Shell), at
+				r.dropStale(&o, float64(at.UnixNano())/1e9)
+				r.formats(sh)
+			} else if sh != nil {
+				r.dropStale(&o, float64(at.UnixNano())/1e9)
+			}
+			if sh != nil && at.Sub(shAt) < 30*time.Second {
+				r.decorate(&o)
+				surface(&o, sh) // the layer on screen: size and range
+			}
 			emit(o)
 			stale.Reset(staleAfter)
 		}
+	}
+}
+
+// appShell is what MiSalaTV's app on the box ran itself (Snapshot.Shell):
+// the output of each command, by the command.
+type appShell map[string]string
+
+func (a appShell) Shell(cmd string, _ time.Duration) (string, error) {
+	if out, ok := a[cmd]; ok {
+		return out, nil
+	}
+	return "", errNotRun
+}
+
+var errNotRun = errors.New("androidtv: the app did not run that command")
+
+var (
+	reLayer = regexp.MustCompile(`^\* Layer \S+ \((.*)\)\s*$`)
+	reCrop  = regexp.MustCompile(`geomContentCrop=\[0 0 (\d+) (\d+)\]`)
+	reSpace = regexp.MustCompile(`dataspace=([^(]*?)\s*(?:\(|$)`)
+)
+
+// surfaceVideo reads SurfaceCmd's output for app's video: the biggest of
+// its SurfaceView layers with a picture, its size and its range ("HDR10",
+// "HLG", "" for SDR). ok is false when the app shows no such layer (a
+// player that hands the picture to the hardware directly).
+func surfaceVideo(out, app string) (w, h int, hdr string, ok bool) {
+	in := false
+	var cw, ch int
+	space := ""
+	done := func() {
+		if in && cw*ch > w*h {
+			w, h, ok = cw, ch, true
+			hdr = rangeOf(space)
+		}
+	}
+	for _, line := range strings.Split(out, "\n") {
+		line = strings.TrimSpace(line)
+		if m := reLayer.FindStringSubmatch(line); m != nil {
+			done()
+			in, cw, ch, space = strings.Contains(m[1], "SurfaceView["+app+"/"), 0, 0, ""
+			continue
+		}
+		if !in {
+			continue
+		}
+		if m := reCrop.FindStringSubmatch(line); m != nil {
+			cw, _ = strconv.Atoi(m[1])
+			ch, _ = strconv.Atoi(m[2])
+		}
+		if m := reSpace.FindStringSubmatch(line); m != nil && space == "" {
+			space = m[1]
+		}
+	}
+	done()
+	return w, h, hdr, ok
+}
+
+func rangeOf(space string) string {
+	s := strings.ToUpper(space)
+	switch {
+	case strings.Contains(s, "PQ") || strings.Contains(s, "2084"):
+		return "HDR10"
+	case strings.Contains(s, "HLG"):
+		return "HLG"
+	}
+	return ""
+}
+
+// surface gives a playing observation the size and range of its app's
+// video layer, as the app on the box read it.
+func surface(o *model.Observation, sh appShell) {
+	out, ok := sh[SurfaceCmd]
+	if !ok || o.State != model.StatePlaying || o.App.ID == "" {
+		return
+	}
+	w, h, hdr, ok := surfaceVideo(out, o.App.ID)
+	if !ok {
+		return
+	}
+	if o.Video == nil {
+		o.Video = &model.Video{}
+	}
+	o.Video.Width, o.Video.Height = w, h
+	if hdr != "" {
+		o.Video.HDR = hdr
 	}
 }
