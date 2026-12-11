@@ -49,7 +49,8 @@ const myCard = mine && document.querySelector(`.os[data-os="${mine}"]`)
 if (myCard) { myCard.classList.add('mine'); oses.prepend(myCard) }
 // The extension has its own releases ("extension-v0.1.10"): the Firefox
 // card takes the signed .xpi when there is one, else the zip.
-const extFiles = { chrome: [/^misalatv-chrome-.*\.zip$/], firefox: [/^misalatv-firefox-.*\.xpi$/, /^misalatv-firefox-.*\.zip$/] }
+// Chrome's card goes to the Chrome Web Store (index.html); Firefox's to the release
+const extFiles = { firefox: [/^misalatv-firefox-.*\.xpi$/, /^misalatv-firefox-.*\.zip$/] }
 const isFirefox = /Firefox\//.test(ua)
 const exts = document.querySelector('.exts')
 const myExt = document.querySelector(`.ext[data-ext="${isFirefox ? 'firefox' : 'chrome'}"]`)
