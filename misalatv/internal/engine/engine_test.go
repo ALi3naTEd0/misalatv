@@ -482,15 +482,20 @@ func TestHDRDoesNotCarryOver(t *testing.T) {
 	if ss[0].HDRTime["HDR10"] == 0 {
 		t.Errorf("Hope: %v", ss[0].HDRTime)
 	}
-	if len(ss[1].HDRTime) != 0 {
+	if ss[1].HDRTime["HDR10"] != 0 || ss[1].Video == nil || ss[1].Video.HDR != "" {
 		t.Errorf("the SDR episode counted %v", ss[1].HDRTime)
 	}
 
 	r2 := newRig(t, false)
 	r2.play(0, 300, netflix, media("m"), video(3840, "HDR10"))
 	r2.play(305, 600, netflix, media("m"), video(1920, "")) // the stream dropped to SDR
-	got := r2.wantSessions(1)[0].HDRTime["HDR10"]
-	if got < 290*time.Second || got > 305*time.Second {
+	s2 := r2.wantSessions(1)[0]
+	if got := s2.HDRTime["HDR10"]; got < 290*time.Second || got > 305*time.Second {
 		t.Errorf("HDR10 for %v, want the first 5 minutes", got)
+	}
+	// then mostly SDR: the session is SDR
+	r2.play(605, 1500, netflix, media("m"), video(1920, ""))
+	if s2 = r2.wantSessions(1)[0]; s2.Video == nil || s2.Video.HDR != "" {
+		t.Errorf("mostly SDR, shown as %+v (%v)", s2.Video, s2.HDRTime)
 	}
 }

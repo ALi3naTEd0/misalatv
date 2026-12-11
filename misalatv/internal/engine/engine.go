@@ -135,6 +135,7 @@ type Tracker struct {
 	playerDown  bool      // the app in front reported no player since it last played
 	hdr         string    // dynamic range playing now
 	hdrFor      int64     // the session it was seen in
+	sdr         bool      // the picture was read, with no range: SDR
 
 	// OnEvent, if set, is called for every session change.
 	OnEvent func(Event)
@@ -353,7 +354,7 @@ func (t *Tracker) observe(ctx context.Context, o model.Observation) (*model.Sess
 	if sess.ID != t.hdrFor {
 		// a range belongs to the video it was seen in: Hope's HDR10 is not
 		// the HBO episode's that plays next (2026-12-10)
-		t.hdr, t.hdrFor = "", sess.ID
+		t.hdr, t.hdrFor, t.sdr = "", sess.ID, false
 	}
 	if o.Video != nil {
 		if o.Video.Width > 0 {
@@ -363,9 +364,9 @@ func (t *Tracker) observe(ctx context.Context, o model.Observation) (*model.Sess
 		}
 		switch {
 		case o.Video.HDR != "":
-			t.hdr = o.Video.HDR
+			t.hdr, t.sdr = o.Video.HDR, false
 		case o.Video.Width > 0:
-			t.hdr = "" // a picture read without a range is SDR
+			t.hdr, t.sdr = "", true // a picture read without a range is SDR
 		}
 		if o.Video.Audio != "" && playing {
 			if err := t.st.SetAudio(ctx, sess.ID, *o.Video); err != nil {
@@ -390,8 +391,11 @@ func (t *Tracker) observe(ctx context.Context, o model.Observation) (*model.Sess
 				return nil, err
 			}
 		}
-		if add > 0 && t.hdr != "" {
-			if err := t.st.AddHDRTime(ctx, sess.ID, t.hdr, add); err != nil {
+		if r := t.hdr; add > 0 && (r != "" || t.sdr) {
+			if r == "" {
+				r = store.SDR
+			}
+			if err := t.st.AddHDRTime(ctx, sess.ID, r, add); err != nil {
 				return nil, err
 			}
 		}

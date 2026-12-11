@@ -188,6 +188,10 @@ func (s *Store) SetAudio(ctx context.Context, id int64, v model.Video) error {
 // AddHDRTime adds played time to one dynamic range and sets video_hdr to the
 // range that has played longest, so an SDR trailer before an HDR film does
 // not decide what the film was.
+// SDR is the key AddHDRTime counts time read as standard range under, so
+// a video mostly in SDR is not named by a stretch in HDR.
+const SDR = "SDR"
+
 func (s *Store) AddHDRTime(ctx context.Context, id int64, hdr string, d time.Duration) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -206,6 +210,9 @@ func (s *Store) AddHDRTime(ctx context.Context, id int64, hdr string, d time.Dur
 		if top == "" || v > m[top] || (v == m[top] && k < top) {
 			top = k
 		}
+	}
+	if top == SDR {
+		top = "" // played mostly in SDR: no range shown
 	}
 	b, _ := json.Marshal(m)
 	if _, err := tx.ExecContext(ctx, "UPDATE sessions SET video_hdr = ?, video_hdr_ms = ? WHERE id = ?", top, string(b), id); err != nil {
