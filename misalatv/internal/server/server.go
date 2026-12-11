@@ -82,6 +82,7 @@ type Server struct {
 	discord    *presence.Runner
 	local      *androidtv.Local            // this TV, when MiSalaTV runs on it (kind "local")
 	tvFeeds    map[string]*androidtv.Local // what each TV's MiSalaTV app reports, by device name (guarded by mu)
+	tvRel      *androidtv.AppRelease       // the TV app installed over ADB
 	tvMu       sync.Mutex                  // the TV apps' tokens
 	tvOpen     tvOrders                    // titles phones sent to each TV
 	remote     *remote                     // remote access: devices waiting to come in
@@ -156,6 +157,11 @@ func (s *Server) source(d config.Device, id int64) source.Source {
 		}
 		return &androidtv.Source{Addr: d.Host, DeviceID: id, KeyPath: d.KeyFile, Log: s.Log.With("device", d.Name),
 			Serial: d.ID, Moved: moved, App: s.tvFeed(d.Name, id, false), WaitForApp: wait,
+			Release: s.tvRelease(), AppInstalled: func(host string) {
+				if rm := s.remote; rm != nil {
+					rm.expectTV(host)
+				}
+			},
 			Find: func(ctx context.Context) []string {
 				var out []string
 				for _, h := range discover.ADBHosts(ctx) {

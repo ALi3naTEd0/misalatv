@@ -184,6 +184,7 @@ type adbConn struct {
 	mu      sync.Mutex
 	c       net.Conn
 	localID uint32
+	maxData uint32 // the most a packet to the device may carry (its CNXN)
 }
 
 // dialADB connects and authenticates. A key the box has not seen yet shows
@@ -215,7 +216,7 @@ func dialADB(ctx context.Context, addr string, key *Key, authWait time.Duration)
 		switch p.cmd {
 		case cmdCNXN:
 			c.SetDeadline(time.Time{})
-			return &adbConn{c: c}, nil
+			return &adbConn{c: c, maxData: p.arg1}, nil
 		case cmdSTLS:
 			return fail(errors.New("adb: device wants TLS (wireless debugging pairing); use classic network debugging on port 5555"))
 		case cmdAUTH:
@@ -284,6 +285,76 @@ func (a *adbConn) Shell(cmd string, timeout time.Duration) (string, error) {
 		case cmdCLSE:
 			writePacket(a.c, packet{cmdCLSE, local, p.arg0, nil})
 			return out.String(), nil
+		}
+	}
+}
+
+// Install installs (or replaces) an app from its APK, streamed to the
+// package manager ("cmd package install -S", what adb install does on
+// Android 7 and up), and returns what it said ("Success", or why not).
+func (a *adbConn) Install(apk io.Reader, size int64, timeout time.Duration) (string, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.c.SetDeadline(time.Now().Add(timeout))
+	defer a.c.SetDeadline(time.Time{})
+	a.localID++
+	local := a.localID
+	cmd := fmt.Sprintf("exec:cmd package install -r -S %d\x00", size)
+	if err := writePacket(a.c, packet{cmdOPEN, local, 0, []byte(cmd)}); err != nil {
+		return "", err
+	}
+	chunk := int(min(a.maxData, 64*1024))
+	if chunk <= 0 {
+		chunk = 4096 // the oldest devices' limit
+	}
+	var out bytes.Buffer
+	var remote uint32
+	// wait reads until the device acknowledges (OKAY), keeping what it says
+	wait := func() (closed bool, err error) {
+		for {
+			p, err := readPacket(a.c)
+			if err != nil {
+				return false, err
+			}
+			if p.arg1 != local {
+				continue
+			}
+			switch p.cmd {
+			case cmdOKAY:
+				remote = p.arg0
+				return false, nil
+			case cmdWRTE:
+				remote = p.arg0
+				out.Write(p.data)
+				if err := writePacket(a.c, packet{cmdOKAY, local, remote, nil}); err != nil {
+					return false, err
+				}
+			case cmdCLSE:
+				writePacket(a.c, packet{cmdCLSE, local, p.arg0, nil})
+				return true, nil
+			}
+		}
+	}
+	if closed, err := wait(); err != nil || closed {
+		return out.String(), errors.Join(err, errors.New("adb: the box would not take the app"))
+	}
+	buf := make([]byte, chunk)
+	for sent := int64(0); sent < size; {
+		n, err := io.ReadFull(apk, buf[:min(int64(chunk), size-sent)])
+		if err != nil {
+			return out.String(), err
+		}
+		if err := writePacket(a.c, packet{cmdWRTE, local, remote, buf[:n]}); err != nil {
+			return out.String(), err
+		}
+		sent += int64(n)
+		if closed, err := wait(); err != nil || closed {
+			return strings.TrimSpace(out.String()), errors.Join(err, errors.New("adb: the box stopped taking the app"))
+		}
+	}
+	for { // what the package manager says, then it closes
+		if closed, err := wait(); err != nil || closed {
+			return strings.TrimSpace(out.String()), err
 		}
 	}
 }

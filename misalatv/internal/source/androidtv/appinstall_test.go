@@ -1,0 +1,136 @@
+package androidtv
+
+import (
+	"bytes"
+	"context"
+	"crypto/rsa"
+	"crypto/sha256"
+	"encoding/hex"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"slices"
+	"testing"
+	"time"
+)
+
+func TestAppReleaseWants(t *testing.T) {
+	for _, c := range []struct {
+		ours, box string
+		want      bool
+	}{
+		{"0.1.0-beta.4", "", true},                    // not on the box
+		{"0.1.0-beta.4", "0.1.0-beta.3", true},        // older
+		{"0.1.0", "0.1.0-beta.9", true},               // a beta before the release
+		{"0.1.0-beta.4", "0.1.0-beta.4", false},       // the same
+		{"0.1.0-beta.3", "0.1.0-beta.4", false},       // newer on the box: never down
+		{"0.1.0-beta.4", "0.0.0-dev.quality4", false}, // a hand build on the box: left alone
+		{"0.0.0-dev.abc1234", "", false},              // this MiSalaTV is a hand build: no release
+		{"0.0.0-dryrun.abc1234", "", false},
+		{"", "", false},
+	} {
+		if got := (&AppRelease{Version: c.ours}).Wants(c.box); got != c.want {
+			t.Errorf("ours %q, box %q: %v, want %v", c.ours, c.box, got, c.want)
+		}
+	}
+	var none *AppRelease
+	if none.Wants("") {
+		t.Error("no release wants something")
+	}
+}
+
+// a release on a test server: the APK and checksums.txt under /v<version>/
+func releaseServer(t *testing.T, ver string, apk []byte, sum string) (*httptest.Server, *int) {
+	if sum == "" {
+		h := sha256.Sum256(apk)
+		sum = hex.EncodeToString(h[:])
+	}
+	gets := new(int)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		*gets++
+		switch r.URL.Path {
+		case "/v" + ver + "/checksums.txt":
+			w.Write([]byte("abc  misalatv_" + ver + "_linux_amd64.tar.gz\n" + sum + "  misalatv-androidtv_" + ver + ".apk\n"))
+		case "/v" + ver + "/misalatv-androidtv_" + ver + ".apk":
+			w.Write(apk)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	return srv, gets
+}
+
+func TestAppReleaseFetch(t *testing.T) {
+	apk := bytes.Repeat([]byte("PK apk "), 1000)
+	srv, gets := releaseServer(t, "0.1.0", apk, "")
+	a := &AppRelease{Version: "0.1.0", Dir: t.TempDir(), BaseURL: srv.URL}
+	path, err := a.Fetch(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(path); !bytes.Equal(b, apk) {
+		t.Error("the kept APK is not the release's")
+	}
+	n := *gets
+	if _, err := a.Fetch(context.Background()); err != nil || *gets != n {
+		t.Errorf("a second fetch downloaded again (%v)", err)
+	}
+
+	// a download that does not match the release's checksum is not kept
+	bad, _ := releaseServer(t, "0.1.0", apk, "00"+hex.EncodeToString(make([]byte, 31)))
+	b := &AppRelease{Version: "0.1.0", Dir: t.TempDir(), BaseURL: bad.URL}
+	if _, err := b.Fetch(context.Background()); err == nil {
+		t.Error("a mismatching APK was accepted")
+	}
+	if left, _ := filepath.Glob(filepath.Join(b.Dir, "*")); len(left) > 0 {
+		t.Errorf("left behind: %v", left)
+	}
+}
+
+// MiSalaTV finds an older app on the box, installs its release's, lets it
+// read what plays, and says its pairing is expected.
+func TestInstallAppOverADB(t *testing.T) {
+	key, err := LoadOrCreateKey(filepath.Join(t.TempDir(), "adbkey"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	apk := bytes.Repeat([]byte("0123456789"), 30_000) // 300 KB: several packets
+	srv, _ := releaseServer(t, "0.2.0", apk, "")
+	d := &fakeADBD{trusted: []*rsa.PublicKey{&key.priv.PublicKey}, shell: map[string]string{
+		"dumpsys package " + AppPackage + " | grep -m1 versionName=": "    versionName=0.1.0\n",
+	}}
+	d.start(t)
+	var told string
+	s := &Source{Addr: d.addr, Release: &AppRelease{Version: "0.2.0", Dir: t.TempDir(), BaseURL: srv.URL},
+		AppInstalled: func(host string) { told = host }}
+	if err := s.installApp(context.Background(), key); err != nil {
+		t.Fatal(err)
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if !bytes.Equal(d.installed, apk) {
+		t.Fatalf("the box got %d bytes, want the %d of the APK", len(d.installed), len(apk))
+	}
+	for _, cmd := range []string{"pm grant " + AppPackage + " android.permission.DUMP",
+		"cmd notification allow_listener " + AppPackage + "/tv.misala.app.SessionListener"} {
+		if !slices.Contains(d.ran, cmd) {
+			t.Errorf("did not run %q", cmd)
+		}
+	}
+	if told != "127.0.0.1" {
+		t.Errorf("AppInstalled told %q", told)
+	}
+
+	// the same version on the box: nothing downloaded or installed
+	d.installed = nil
+	d.shell["dumpsys package "+AppPackage+" | grep -m1 versionName="] = "    versionName=0.2.0\n"
+	d.mu.Unlock()
+	err = s.installApp(context.Background(), key)
+	time.Sleep(10 * time.Millisecond)
+	d.mu.Lock()
+	if err != nil || d.installed != nil {
+		t.Errorf("installed again over the same version (%v)", err)
+	}
+}

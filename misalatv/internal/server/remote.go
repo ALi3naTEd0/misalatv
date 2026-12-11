@@ -96,6 +96,9 @@ type remote struct {
 	// linkTV links MiSalaTV's app on a TV that asked with its code, from ip:
 	// the token it reports with and the device it reports as.
 	linkTV func(ctx context.Context, name, ip string) (string, string, error)
+	// expected: boxes MiSalaTV just installed its TV app on, over ADB (it
+	// trusts them already), by address: their app's pairing needs no code.
+	expected map[string]time.Time
 	// linkPhone links MiSalaTV's app on a phone, known by its install ID.
 	linkPhone func(ctx context.Context, name, install string) (string, string, error)
 	// tvReads says the request comes from a linked TV app reading what its
@@ -273,6 +276,24 @@ func (rm *remote) askBrowser(w http.ResponseWriter, r *http.Request) {
 
 // askTV: MiSalaTV's app on a TV asks to send what plays on it here. It
 // shows a code and waits for you to allow it, like the extension.
+// expectTV: MiSalaTV just installed its app on the box at host.
+func (rm *remote) expectTV(host string) {
+	rm.mu.Lock()
+	defer rm.mu.Unlock()
+	if rm.expected == nil {
+		rm.expected = map[string]time.Time{}
+	}
+	rm.expected[host] = time.Now()
+}
+
+// expectedTV says the app asking from ip is one MiSalaTV installed in the
+// last 30 minutes, once.
+func (rm *remote) expectedTVLocked(ip string) bool {
+	at, ok := rm.expected[ip]
+	delete(rm.expected, ip)
+	return ok && time.Since(at) < 30*time.Minute
+}
+
 func (rm *remote) askTV(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Name    string `json:"name"`    // the TV's (or phone's) model
@@ -289,9 +310,9 @@ func (rm *remote) askTV(w http.ResponseWriter, r *http.Request) {
 		name = map[string]string{"tv": "TV", "phone": "Phone"}[kind]
 	}
 	rm.mu.Lock()
-	defer rm.mu.Unlock()
 	rm.expireLocked()
 	if len(rm.pending) >= maxPending {
+		rm.mu.Unlock()
 		http.Error(w, "too many devices waiting; try again in a few minutes", http.StatusTooManyRequests)
 		return
 	}
@@ -299,6 +320,19 @@ func (rm *remote) askTV(w http.ResponseWriter, r *http.Request) {
 	ip, _, _ := net.SplitHostPort(r.RemoteAddr)
 	p := &PairRequest{ID: randomID(12), Code: fmt.Sprintf("%04d", n.Int64()), Name: name, IP: ip, At: time.Now(), Kind: kind, state: "waiting", again: strings.TrimSpace(req.Install)}
 	rm.pending[p.ID] = p
+	auto := kind == "tv" && rm.expectedTVLocked(ip) && rm.linkTV != nil
+	link := rm.linkTV
+	rm.mu.Unlock()
+	if auto {
+		// MiSalaTV put this app on the box itself: allowed without a code
+		if tok, dev, err := link(r.Context(), name, ip); err == nil {
+			rm.mu.Lock()
+			if p.state == "waiting" {
+				p.state, p.token, p.dev = "allowed", tok, dev
+			}
+			rm.mu.Unlock()
+		}
+	}
 	writeJSONResp(w, map[string]string{"id": p.ID, "code": p.Code, "state": "waiting"})
 }
 

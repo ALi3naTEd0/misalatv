@@ -116,3 +116,47 @@ func TestTVAppLinksAndHandsOver(t *testing.T) {
 		time.Sleep(50 * time.Millisecond)
 	}
 }
+
+// The app MiSalaTV installed on a box itself (over ADB, which trusts it)
+// links with no code; another box's still waits for one, and the box's
+// next pairing too.
+func TestTVAppInstalledHereLinksWithoutCode(t *testing.T) {
+	s, _ := setupServer(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	var wg sync.WaitGroup
+	t.Cleanup(func() { cancel(); wg.Wait() })
+	s.runCtx, s.wg = ctx, &wg
+	rm := newRemote(ctx, s.Store, "127.0.0.1:7791")
+	rm.linkTV = s.LinkTVApp
+	mux := http.NewServeMux()
+	rm.routes(mux)
+	s.tvAppRoutes(mux)
+	h := guard(rm.gate(mux), nil)
+	ask := func(from string) map[string]any {
+		t.Helper()
+		r := httptest.NewRequest("POST", "http://192.168.1.234:7791"+tvPairPath, strings.NewReader(`{"name":"MIBOX4"}`))
+		r.RemoteAddr = from + ":5000"
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		p := map[string]any{}
+		json.Unmarshal(w.Body.Bytes(), &p)
+		r = httptest.NewRequest("GET", "http://192.168.1.234:7791"+tvPairPath+"/"+p["id"].(string), nil)
+		r.RemoteAddr = from + ":5000"
+		w = httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		st := map[string]any{}
+		json.Unmarshal(w.Body.Bytes(), &st)
+		return st
+	}
+	rm.expectTV("192.168.1.249")
+	if st := ask("192.168.1.250"); st["state"] != "waiting" {
+		t.Fatalf("another box got in: %v", st)
+	}
+	st := ask("192.168.1.249")
+	if st["state"] != "allowed" || st["token"] == "" || st["device"] != "MIBOX4" {
+		t.Fatalf("the box MiSalaTV installed on: %v", st)
+	}
+	if st := ask("192.168.1.249"); st["state"] != "waiting" {
+		t.Fatalf("a second pairing got in without a code: %v", st)
+	}
+}

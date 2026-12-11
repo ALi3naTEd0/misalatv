@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -27,6 +28,17 @@ const (
 	tvAppGrace = 90 * time.Second
 	maxTVBatch = 2000
 )
+
+// tvRelease is the TV app of this MiSalaTV's release, installed on the
+// boxes over ADB (kept in DataDir/apps).
+func (s *Server) tvRelease() *androidtv.AppRelease {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.tvRel == nil {
+		s.tvRel = &androidtv.AppRelease{Version: s.Version, Dir: filepath.Join(s.DataDir, "apps")}
+	}
+	return s.tvRel
+}
 
 func (s *Server) tvApps(ctx context.Context) map[string]string {
 	out := map[string]string{}

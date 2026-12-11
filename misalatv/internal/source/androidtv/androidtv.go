@@ -16,6 +16,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/ALi3naTEd0/misalatv/internal/model"
@@ -86,6 +87,14 @@ type Source struct {
 	// what it kept, before ADB reads the box (so the history stays in
 	// order).
 	WaitForApp time.Duration
+	// Release is the app this MiSalaTV installs on the box when it is
+	// missing or older; nil = never.
+	Release *AppRelease
+	// AppInstalled is told the box's address when MiSalaTV just installed
+	// its app there: the app's pairing from it needs no code.
+	AppInstalled func(host string)
+
+	appBusy atomic.Bool
 }
 
 // lookFirst and lookMax pace the search for a box that stopped answering:
@@ -143,7 +152,13 @@ func (s *Source) Run(ctx context.Context, emit func(model.Observation)) error {
 		go s.App.Run(ctx, emit)
 	}
 	waitUntil := time.Now().Add(s.WaitForApp)
-	var grantAt time.Time
+	var grantAt, appAt time.Time
+	checkApp := func(now time.Time) {
+		if !now.Before(appAt) {
+			appAt = now.Add(appEvery)
+			s.checkApp(ctx, key)
+		}
+	}
 	for n := 0; ; n++ {
 		now := time.Now()
 		if s.App != nil && (s.App.Recent() || now.Before(waitUntil)) {
@@ -156,6 +171,7 @@ func (s *Source) Run(ctx context.Context, emit func(model.Observation)) error {
 				grantAt = now.Add(10 * time.Minute) // once; again only if it did not take
 				s.grantDump(ctx, key)
 			}
+			checkApp(now) // a newer release of the app
 			select {
 			case <-ctx.Done():
 				return nil
@@ -194,6 +210,7 @@ func (s *Source) Run(ctx context.Context, emit func(model.Observation)) error {
 			}
 			if conn != nil {
 				s.log().Info("connected to Android TV", "addr", s.addr())
+				checkApp(now)
 				fails, lookAt, lookEvery, warned = 0, time.Time{}, lookFirst, false
 				if serial := serialOf(conn); serial != "" && (serial != s.Serial || s.addr() != savedAddr) {
 					s.Serial, savedAddr = serial, s.addr()

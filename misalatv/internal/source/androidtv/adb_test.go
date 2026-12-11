@@ -11,7 +11,9 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -25,6 +27,10 @@ type fakeADBD struct {
 	shell    map[string]string
 	addr     string
 	gotPubKy string
+
+	mu        sync.Mutex
+	ran       []string // shell commands run
+	installed []byte   // an APK streamed to "cmd package install"
 }
 
 func (f *fakeADBD) start(t *testing.T) {
@@ -84,8 +90,33 @@ func (f *fakeADBD) serve(c net.Conn) {
 			if !authed {
 				return
 			}
-			cmd := strings.TrimSuffix(strings.TrimPrefix(string(p.data), "shell:"), "\x00")
 			const remote = 99
+			if size, ok := strings.CutPrefix(strings.TrimSuffix(string(p.data), "\x00"), "exec:cmd package install -r -S "); ok {
+				// the package manager: takes size bytes, acknowledging each packet
+				writePacket(c, packet{cmdOKAY, remote, p.arg0, nil})
+				n, _ := strconv.Atoi(size)
+				var got []byte
+				for len(got) < n {
+					w, err := readPacket(c)
+					if err != nil || w.cmd != cmdWRTE || len(w.data) > 64*1024 {
+						return
+					}
+					got = append(got, w.data...)
+					writePacket(c, packet{cmdOKAY, remote, p.arg0, nil})
+				}
+				f.mu.Lock()
+				f.installed = got
+				f.mu.Unlock()
+				writePacket(c, packet{cmdWRTE, remote, p.arg0, []byte("Success\n")})
+				readPacket(c) // OKAY
+				writePacket(c, packet{cmdCLSE, remote, p.arg0, nil})
+				readPacket(c) // our CLSE
+				continue
+			}
+			cmd := strings.TrimSuffix(strings.TrimPrefix(string(p.data), "shell:"), "\x00")
+			f.mu.Lock()
+			f.ran = append(f.ran, cmd)
+			f.mu.Unlock()
 			writePacket(c, packet{cmdOKAY, remote, p.arg0, nil})
 			out := f.shell[cmd]
 			// send in small chunks, each acknowledged
