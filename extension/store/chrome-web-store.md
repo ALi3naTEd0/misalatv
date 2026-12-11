@@ -49,6 +49,10 @@ Adds what the user watches on streaming sites to their own MiSalaTV watch histor
   ```
   The only place the extension sends data: MiSalaTV, running on the user's own computer. It also lets the MiSalaTV dashboard page see that the extension is installed and hand it the link token.
   ```
+- Optional host permissions (`http://*/*`, `https://*/*`, since 0.1.18; if asked):
+  ```
+  Optional, never asked at install. Requested only when the user links the extension to MiSalaTV running on another computer of their home (for example from a laptop): the browser asks the user to allow that one address, and misala.tv, MiSalaTV's own service that passes the reports on while the laptop is away from home. No other site is requested or read.
+  ```
 - Content scripts on the streaming sites (if asked):
   ```
   Reads, only while a video plays on these streaming sites, the title the page shows and the video's position and length, to add it to the user's history.
