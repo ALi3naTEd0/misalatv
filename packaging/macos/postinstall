@@ -64,7 +64,9 @@ launchctl bootstrap "gui/$uid" "$plist"
 # open the dashboard once it answers (first run: the setup screen)
 i=0
 while [ $i -lt 30 ]; do
-  if curl -fs -o /dev/null http://127.0.0.1:7791/api/v1/status; then
+  # the user's own MiSalaTV: it answers with the key it wrote in their folder
+  pin="$home/Library/Application Support/misalatv/dashboard-pub.pem"
+  if [ -f "$pin" ] && curl -fsk --pinnedpubkey "$pin" -o /dev/null https://127.0.0.1:7791/api/v1/status; then
     launchctl asuser "$uid" sudo -u "$user" open http://127.0.0.1:7791/
     break
   fi

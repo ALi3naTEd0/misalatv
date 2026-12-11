@@ -3,6 +3,7 @@
 // email, so nobody can take an address that is not theirs; after that you
 // sign in with a passkey (fingerprint, face or the phone's PIN), or with
 // another link on a new device.
+import { allow } from './limits'
 import { b64url, random, sha256 } from './b64'
 import type { Env } from './index'
 import { send, signInMail } from './mail'
@@ -227,6 +228,10 @@ async function emailLink(req: Request, env: Env, url: URL) {
   const recent = await env.DB.prepare('SELECT 1 FROM email_links WHERE email = ? AND expires_at > ?')
     .bind(email, now() + LINK_MINUTES * 60_000 - LINK_EVERY_MS).first()
   if (recent) return bad('A link was just sent: wait a minute before asking again', 429)
+  // the whole service's ceiling, counted only now: a request this address
+  // could not send (its own limit, a bad email, one just sent) spends none
+  // of it, so one client cannot use it up for everyone
+  if (!(await allow(env, 'LIMIT_EMAIL_ALL', 'all'))) return bad('Many sign-in emails are going out right now: try again in a minute', 429)
   const token = b64url(random(32))
   await env.DB.prepare('INSERT INTO email_links(hash, email, expires_at) VALUES (?,?,?)')
     .bind(b64url(await sha256(token)), email, now() + LINK_MINUTES * 60_000).run()

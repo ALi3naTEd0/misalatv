@@ -8,7 +8,7 @@ import { currentUser } from './auth'
 import { allow, tooMany } from './limits'
 import { makePass } from './pass'
 import type { Env } from './index'
-import { action as pushAction, parse as parsePush, send as sendPush } from './push'
+import { action as pushAction, bind as bindPush, parse as parsePush, send as sendPush, unbind as unbindPush } from './push'
 
 const CODE_MINUTES = 10
 const SIGNED_SKEW_MS = 5 * 60_000
@@ -220,8 +220,14 @@ async function push(req: Request, env: Env) {
   const p = parsePush(b.payload)
   if (!p) return bad('bad request')
   if (env.LIMIT_PUSH && !(await env.LIMIT_PUSH.limit({ key: s.c.id })).success) return bad('too many notices: wait a minute', 429)
+  // only to the phones of this MiSalaTV (a token another one holds is skipped,
+  // not reported gone: this one keeps it for when it is free)
+  const tokens = await bindPush(env, s.c.id, p.tokens)
+  if (!tokens.length) return Response.json({ sent: 0, gone: [] })
   try {
-    return Response.json(await sendPush(env, p.tokens, p.notices))
+    const r = await sendPush(env, tokens, p.notices)
+    await unbindPush(env, r.gone)
+    return Response.json(r)
   } catch (e) {
     return bad((e as Error).message, 503)
   }

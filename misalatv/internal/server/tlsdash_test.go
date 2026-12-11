@@ -1,16 +1,21 @@
 package server
 
 import (
+	"bytes"
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
 	"crypto/tls"
+	"crypto/x509"
 	"encoding/hex"
 	"encoding/json"
+	"encoding/pem"
 	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -104,5 +109,24 @@ func TestTVCertForLinkedApp(t *testing.T) {
 	m.Write([]byte("misalatv-cert:fp"))
 	if code != 200 || out["cert"] != "fp" || out["proof"] != hex.EncodeToString(m.Sum(nil)) {
 		t.Fatalf("%d %v", code, out)
+	}
+}
+
+// The launchers' key file is the certificate's public key.
+func TestDashCertWritesPublicKey(t *testing.T) {
+	dir := t.TempDir()
+	cert, _, err := dashCert(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(filepath.Join(dir, pubFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	blk, _ := pem.Decode(b)
+	leaf, _ := x509.ParseCertificate(cert.Certificate[0])
+	want, _ := x509.MarshalPKIXPublicKey(leaf.PublicKey)
+	if blk == nil || !bytes.Equal(blk.Bytes, want) {
+		t.Fatal("the key file is not the certificate's key")
 	}
 }

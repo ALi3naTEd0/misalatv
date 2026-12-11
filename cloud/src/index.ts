@@ -27,7 +27,8 @@ export interface Env extends TVDBEnv, PushEnv {
 
 // what anyone can ask without an account, and how often (src/limits.ts)
 const limits: Record<string, [Limit, string][]> = {
-  'POST /auth/email': [['LIMIT_EMAIL', ''], ['LIMIT_EMAIL_ALL', 'all']],
+  // the whole service's email ceiling is spent only for a mail that goes out (auth.ts emailLink)
+  'POST /auth/email': [['LIMIT_EMAIL', '']],
   'POST /auth/email/open': [['LIMIT_CODE', 'open']],
   'POST /auth/login/options': [['LIMIT_AUTH', '']],
   'POST /auth/register/options': [['LIMIT_AUTH', '']],

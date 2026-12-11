@@ -2,7 +2,8 @@
 // for them, signed with its key, and this sends them through Firebase
 // Cloud Messaging with MiSalaTV's own Firebase project, so no one sets up
 // anything. The service account stays here (secret FIREBASE_SA); the
-// phones' FCM tokens come with each request and are not kept.
+// phones' FCM tokens come with each request; only a hash of each is kept,
+// with the MiSalaTV it belongs to (bind).
 import { b64url, fromB64url, sha256 } from './b64'
 import type { Env } from './index'
 
@@ -110,4 +111,38 @@ export async function send(env: Env, tokens: string[], notices: Notice[]): Promi
     }
   }
   return { sent, gone: [...gone] }
+}
+
+const FREE_AFTER = 60 * 24 * 3600_000 // a binding unused this long is free again
+
+/**
+ * The tokens this connector may send to: each is bound to the first
+ * MiSalaTV that sends to it (and kept bound while it does). A token bound to
+ * another one is left out: a copy of a phone's token is not enough to send
+ * it notices.
+ */
+export async function bind(env: Env, connector: string, tokens: string[]): Promise<string[]> {
+  const hashes = await Promise.all(tokens.map(async t => b64url(await sha256(t))))
+  const rows = await env.DB.prepare(`SELECT hash, connector_id, used_at FROM push_tokens WHERE hash IN (${hashes.map(() => '?').join(',')})`)
+    .bind(...hashes).all<{ hash: string; connector_id: string; used_at: number }>()
+  const held = new Map(rows.results.map(r => [r.hash, r]))
+  const at = Date.now()
+  const mine: string[] = []
+  const claims: D1PreparedStatement[] = []
+  tokens.forEach((t, i) => {
+    const h = held.get(hashes[i])
+    if (h && h.connector_id !== connector && at - h.used_at < FREE_AFTER) return
+    mine.push(t)
+    claims.push(env.DB.prepare('INSERT INTO push_tokens (hash, connector_id, used_at) VALUES (?, ?, ?) ON CONFLICT(hash) DO UPDATE SET connector_id = excluded.connector_id, used_at = excluded.used_at')
+      .bind(hashes[i], connector, at))
+  })
+  if (claims.length) await env.DB.batch(claims)
+  return mine
+}
+
+/** Forgets the bindings of tokens FCM says are gone. */
+export async function unbind(env: Env, tokens: string[]): Promise<void> {
+  if (!tokens.length) return
+  const hashes = await Promise.all(tokens.map(async t => b64url(await sha256(t))))
+  await env.DB.prepare(`DELETE FROM push_tokens WHERE hash IN (${hashes.map(() => '?').join(',')})`).bind(...hashes).run()
 }

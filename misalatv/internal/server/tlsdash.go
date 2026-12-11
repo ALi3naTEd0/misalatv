@@ -2,6 +2,7 @@ package server
 
 import (
 	"bufio"
+	"bytes"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -28,6 +29,7 @@ import (
 const (
 	certFile = "dashboard-cert.pem"
 	keyFile  = "dashboard-key.pem"
+	pubFile  = "dashboard-pub.pem" // its public key: what the launchers check
 )
 
 // dashCert loads the certificate in dir, making it on first start. fp is
@@ -71,6 +73,18 @@ func dashCert(dir string) (cert tls.Certificate, fp string, err error) {
 	}
 	if len(cert.Certificate) == 0 {
 		return cert, "", errors.New("dashboard certificate: empty")
+	}
+	// its public key, for the launchers (misalatv-open, MiSalaTV.app): they
+	// open the dashboard only when the port answers with this key, so a
+	// MiSalaTV of another account on 127.0.0.1:7791 is not taken for yours
+	if leaf, perr := x509.ParseCertificate(cert.Certificate[0]); perr == nil {
+		if pub, merr := x509.MarshalPKIXPublicKey(leaf.PublicKey); merr == nil {
+			pp := filepath.Join(dir, pubFile)
+			want := pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: pub})
+			if have, _ := os.ReadFile(pp); !bytes.Equal(have, want) {
+				_ = os.WriteFile(pp, want, 0o644)
+			}
+		}
 	}
 	sum := sha256.Sum256(cert.Certificate[0])
 	return cert, hex.EncodeToString(sum[:]), nil

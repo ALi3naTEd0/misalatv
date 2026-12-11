@@ -1,11 +1,23 @@
 #!/bin/sh
 # MiSalaTV in the app menu: opens the dashboard, starting MiSalaTV first
-# when it is not running.
+# when it is not running. It counts as running only when the port answers
+# with this account's own key (written by MiSalaTV in its settings folder):
+# another account's MiSalaTV on the same port is not yours.
 url="http://127.0.0.1:7791/"
-up() { curl -fs -o /dev/null "${url}api/v1/status" 2>/dev/null || wget -q -O /dev/null "${url}api/v1/status" 2>/dev/null; }
+pin="${XDG_CONFIG_HOME:-$HOME/.config}/misalatv/dashboard-pub.pem"
+if command -v curl >/dev/null 2>&1; then
+	up() { [ -f "$pin" ] && curl -fsk --pinnedpubkey "$pin" -o /dev/null https://127.0.0.1:7791/api/v1/status 2>/dev/null; }
+else
+	up() { wget -q -O /dev/null "${url}api/v1/status" 2>/dev/null; }
+fi
 if ! up; then
 	systemctl --user start misalatv.service 2>/dev/null || (setsid misalatv server >/dev/null 2>&1 &)
 	i=0
 	while [ $i -lt 30 ] && ! up; do sleep 0.5; i=$((i + 1)); done
+fi
+if ! up; then
+	msg="MiSalaTV did not start, or port 7791 is taken by another account's MiSalaTV. See: journalctl --user -u misalatv"
+	notify-send "MiSalaTV" "$msg" 2>/dev/null || echo "$msg" >&2
+	exit 1
 fi
 exec xdg-open "$url"
