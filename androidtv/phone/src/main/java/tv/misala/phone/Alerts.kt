@@ -33,6 +33,7 @@ class Alerts : JobService() {
             } catch (e: Exception) {
                 // away from home or MiSalaTV off: next time
             }
+            NowWidget.refresh(this) // the widget, every 15 min too
             jobFinished(params, false)
         }
         return true

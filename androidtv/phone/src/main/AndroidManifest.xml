@@ -40,6 +40,14 @@
             </intent-filter>
         </service>
 
+        <!-- The home screen widget: what plays at home, or what is next -->
+        <receiver android:name=".NowWidget" android:exported="false" android:label="MiSalaTV">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_now" />
+        </receiver>
+
         <!-- Every 15 minutes: devices waiting to come in, new episodes -->
         <service
             android:name=".Alerts"

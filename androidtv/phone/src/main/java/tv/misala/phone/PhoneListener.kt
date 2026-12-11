@@ -74,6 +74,10 @@ class PhoneListener : NotificationListenerService() {
         val wasPlaying = playing
         playing = now
         emitter?.send(snap)
+        if (playing != wasPlaying) {
+            // the widget, once MiSalaTV has taken it in
+            main.postDelayed({ NowWidget.update(this) }, 4_000)
+        }
         if (playing && !wasPlaying) {
             main.removeCallbacks(tick)
             main.postDelayed(tick, 5_000)
