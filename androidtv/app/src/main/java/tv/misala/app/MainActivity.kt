@@ -138,7 +138,6 @@ class MainActivity : Activity() {
                 android.content.ComponentName(this, SessionListener::class.java))
         }
         main.post(refresh)
-        WatchNext.schedule(this)
     }
 
     override fun onPause() {
@@ -194,7 +193,6 @@ class MainActivity : Activity() {
             if (upNext) {
                 this.upNext = items
                 showHero(nowJson, items)
-                items?.let { WatchNext.update(this, it) } // the TV's own "Play next" row
             }
             val key = items?.toString() ?: "x"
             if (row.tag != key) { // redrawn only when it changes: the focus stays put
