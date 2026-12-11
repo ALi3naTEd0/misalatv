@@ -7,7 +7,7 @@
   import QualityChips from './QualityChips.svelte'
   import SiteLinks from './SiteLinks.svelte'
   import Share from './Share.svelte'
-  import { autoBusy, autoIdentify, identify, nextEpisode, notMine } from './actions.svelte'
+  import { autoBusy, autoIdentify, identify, notMine } from './actions.svelte'
 
   let { session }: { session?: Session } = $props()
 
@@ -126,7 +126,6 @@
             <button class="primary" onclick={() => session && identify(session)}>{it ? 'Not this? Change' : 'Identify'}</button>
             {#if !it && session.id}<button class="ghost" title="Look it up again now: Netflix activity, Prime Video history or TMDB" disabled={autoBusy[session.id]} onclick={() => session && autoIdentify(session)}>{autoBusy[session.id] ? 'Asking…' : 'Auto identify'}</button>{/if}
           {/if}
-          {#if session.id && session.open && it?.kind === 'episode' && !session.live}<button class="ghost" title="The app already went on to the next episode" onclick={() => session && nextEpisode(session)}>Next episode</button>{/if}
           <Share {session} item={it} />
           {#if session.id && !session.hidden}<button class="ghost" title="Someone else is watching: hide it and keep it out of Trakt and Simkl" onclick={() => session && notMine(session)}>Not mine</button>{/if}
           {#if it}<SiteLinks links={it.links} size={32} />{/if}

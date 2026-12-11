@@ -318,45 +318,6 @@ func (a *API) finishSession(w http.ResponseWriter, r *http.Request) {
 	a.writeOne(w, r, sess.ID)
 }
 
-// nextEpisode says the app is already on the next episode (an autoplay
-// MiSalaTV missed): the session ends where that one started, as long ago as
-// its position, and a new one goes on with the next episode.
-func (a *API) nextEpisode(w http.ResponseWriter, r *http.Request) {
-	sess, ok := a.sessionFor(w, r)
-	if !ok {
-		return
-	}
-	if a.Ident == nil {
-		http.Error(w, "no TMDB key", http.StatusServiceUnavailable)
-		return
-	}
-	items, err := a.Store.Items(r.Context(), sess.ID)
-	if err != nil {
-		a.fail(w, err)
-		return
-	}
-	if !sess.Open || len(items) == 0 || items[len(items)-1].Kind != model.KindEpisode {
-		http.Error(w, "only a playing episode has a next one", http.StatusConflict)
-		return
-	}
-	next, err := a.Ident.Next(r.Context(), items[len(items)-1])
-	if err != nil {
-		http.Error(w, "no next episode: "+err.Error(), http.StatusConflict)
-		return
-	}
-	now := a.now()
-	at := now
-	if sess.LivePosition != nil {
-		at = now.Add(-*sess.LivePosition)
-	}
-	ns, err := a.Store.SplitNextAt(r.Context(), sess.ID, next, a.Sinks, at, now)
-	if err != nil {
-		a.fail(w, err)
-		return
-	}
-	a.writeOne(w, r, ns.ID)
-}
-
 // sessionFor loads the {id} session of the local user, or answers 404.
 // AutoResult is what the Auto button found: identified, waiting for a
 // read that comes later (Prime Video's pacing), or why not.
