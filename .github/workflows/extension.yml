@@ -12,6 +12,12 @@ name: extension
 # API Keys) the Firefox build is signed as "unlisted": automatic, free, not
 # shown on the store, and installed with one click from the release. Without
 # them the release has the Firefox zip only (a temporary add-on).
+#
+# Chrome: with the CWS_SERVICE_ACCOUNT (a Google Cloud service account's
+# JSON key, added in the Chrome Web Store dashboard → Account) and
+# CWS_PUBLISHER_ID secrets, the Chrome build is uploaded to the Chrome Web
+# Store and submitted for review (extension/cws-publish.mjs); Chrome updates
+# everyone once Google approves it.
 
 on:
   push:
@@ -63,6 +69,19 @@ jobs:
           npx --yes web-ext@8 sign --channel=unlisted --source-dir dist/firefox --artifacts-dir dist/signed \
             --api-key "$AMO_JWT_ISSUER" --api-secret "$AMO_JWT_SECRET"
           mv dist/signed/*.xpi "dist/misalatv-firefox-${{ steps.v.outputs.ver }}.xpi"
+      - name: Chrome Web Store (upload and submit for review)
+        if: steps.v.outputs.done != '1'
+        continue-on-error: true # the GitHub release goes out anyway
+        working-directory: extension
+        env:
+          CWS_SERVICE_ACCOUNT: ${{ secrets.CWS_SERVICE_ACCOUNT }}
+          CWS_PUBLISHER_ID: ${{ secrets.CWS_PUBLISHER_ID }}
+        run: |
+          if [ -z "$CWS_SERVICE_ACCOUNT" ] || [ -z "$CWS_PUBLISHER_ID" ]; then
+            echo "No Chrome Web Store keys: upload it in the dashboard"
+            exit 0
+          fi
+          node cws-publish.mjs "dist/misalatv-chrome-${{ steps.v.outputs.ver }}.zip"
       - name: Publish
         if: steps.v.outputs.done != '1'
         env:
