@@ -184,7 +184,8 @@ class MainActivity : Activity() {
         val r = home.post("/api/v1/app/dashboard", JSONObject())
         val value = r.getString("value")
         prefs.edit().putString("value", value).putString("for", base)
-            .putString("away", r.optString("away").ifEmpty { null }).apply()
+            // an https page only (misala.tv): never another kind of link
+            .putString("away", r.optString("away").takeIf { it.startsWith("https://") && Uri.parse(it).host != null }).apply()
         set(base, value)
     }
 

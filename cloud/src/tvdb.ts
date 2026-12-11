@@ -1,3 +1,4 @@
+import { client } from './limits'
 // Episode lengths and names from TheTVDB for every MiSalaTV, with
 // MiSalaTV's own key kept here as a secret: no key ships inside the app.
 // Only those two are answered (the length in minutes or null, the name), and
@@ -50,8 +51,8 @@ export async function tvdbRuntime(req: Request, env: TVDBEnv, url: URL): Promise
     return Response.json({ runtime: saved.runtime, name: saved.name })
   }
 
-  const ip = req.headers.get('CF-Connecting-IP') ?? ''
-  if (env.TVDB_LIMIT && !(await env.TVDB_LIMIT.limit({ key: `tvdb:${ip}` })).success) {
+  // by client (an IPv6 /64 is one): a new address of the same block is not a new client
+  if (env.TVDB_LIMIT && !(await env.TVDB_LIMIT.limit({ key: `tvdb:${client(req)}` })).success) {
     return Response.json({ error: 'too many' }, { status: 429, headers: { 'Retry-After': '60' } })
   }
 

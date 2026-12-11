@@ -37,6 +37,7 @@ const (
 	devicesSetting = "remote:devices" // the allowed ones, as JSON
 	pairTTL        = 10 * time.Minute
 	maxPending     = 5
+	maxPendingFrom = 2 // from one address (the relay counts as one)
 )
 
 // RemoteDevice is a phone, tablet or computer allowed in.
@@ -70,6 +71,7 @@ type PairRequest struct {
 	state  string // waiting | allowed | refused
 	token  string // the cookie (or, for a browser, the token) it gets once allowed
 	again  string // a browser: the device it was linked as before; a phone: its install ID
+	from   string // the address that asked (queueFullLocked)
 	dev    string // a browser: the device it was linked as
 }
 
@@ -109,6 +111,7 @@ type remote struct {
 	// linkBrowser adds a browser that asked from another computer and
 	// returns its token (Server.LinkOtherBrowser)
 	linkBrowser func(ctx context.Context, name, again string) (string, string, error)
+	browserOf   func(token string) string // the browser device a token is, or ""
 	// linkTV links MiSalaTV's app on a TV that asked with its code, from ip:
 	// the token it reports with and the device it reports as.
 	linkTV func(ctx context.Context, name, ip string) (string, string, error)
@@ -164,6 +167,14 @@ func local(r *http.Request) bool {
 	return ip != nil && ip.IsLoopback()
 }
 
+// hostPart is the address without its port.
+func hostPart(addr string) string {
+	if h, _, err := net.SplitHostPort(addr); err == nil {
+		return h
+	}
+	return addr
+}
+
 func hashToken(t string) string {
 	h := sha256.Sum256([]byte(t))
 	return hex.EncodeToString(h[:])
@@ -200,6 +211,11 @@ func (rm *remote) allowed(r *http.Request) bool {
 	h := hashToken(c.Value)
 	rm.mu.Lock()
 	defer rm.mu.Unlock()
+	if !rm.on && !rm.fixed && net.ParseIP(hostPart(r.RemoteAddr)) != nil {
+		// remote access is off: no device on the network comes in, not even
+		// over a connection it opened before (misala.tv has its own switch)
+		return false
+	}
 	for i := range rm.devices {
 		if rm.devices[i].Hash == h {
 			now := time.Now()
@@ -246,6 +262,21 @@ func (rm *remote) routes(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE /api/v1/remote/devices/{id}", rm.forget)
 }
 
+// queueFullLocked: the waiting list is full, or this address already has
+// its share of it (one device on the network cannot fill it for others).
+func (rm *remote) queueFullLocked(r *http.Request) bool {
+	if len(rm.pending) >= maxPending {
+		return true
+	}
+	from, n := hostPart(r.RemoteAddr), 0
+	for _, p := range rm.pending {
+		if p.from == from {
+			n++
+		}
+	}
+	return n >= maxPendingFrom
+}
+
 func (rm *remote) expireLocked() {
 	for id, p := range rm.pending {
 		if time.Since(p.At) > pairTTL {
@@ -263,13 +294,13 @@ func (rm *remote) askPair(w http.ResponseWriter, r *http.Request) {
 	rm.mu.Lock()
 	defer rm.mu.Unlock()
 	rm.expireLocked()
-	if len(rm.pending) >= maxPending {
+	if rm.queueFullLocked(r) {
 		http.Error(w, "too many devices waiting; try again in a few minutes", http.StatusTooManyRequests)
 		return
 	}
 	n, _ := rand.Int(rand.Reader, big.NewInt(10000))
 	ip, _, _ := net.SplitHostPort(r.RemoteAddr)
-	p := &PairRequest{ID: randomID(12), Code: fmt.Sprintf("%04d", n.Int64()), Name: deviceName(r.UserAgent()), IP: ip, At: time.Now(), state: "waiting"}
+	p := &PairRequest{ID: randomID(12), Code: fmt.Sprintf("%04d", n.Int64()), Name: deviceName(r.UserAgent()), IP: ip, At: time.Now(), state: "waiting", from: hostPart(r.RemoteAddr)}
 	rm.pending[p.ID] = p
 	writeJSONResp(w, map[string]string{"id": p.ID, "code": p.Code, "state": "waiting"})
 }
@@ -282,16 +313,23 @@ func (rm *remote) askBrowser(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Name  string `json:"name"`  // the browser's family: Chromium or Firefox
 		Again string `json:"again"` // the device it was linked as before, if any
+		Token string `json:"token"` // and the token it had: proof it was that device
 	}
 	_ = json.NewDecoder(http.MaxBytesReader(w, r.Body, 2048)).Decode(&req)
 	name := strings.TrimSpace(req.Name)
-	if name == "" || len([]rune(name)) > 30 {
+	if name == "" || len([]rune(name)) > 30 || strings.ContainsAny(name, "<>\"\n\r") {
 		name = "Browser"
+	}
+	// linked again as the same device only with that device's token: a
+	// name alone would let anyone take a linked browser's place
+	again := strings.TrimSpace(req.Again)
+	if again != "" && (req.Token == "" || rm.browserOf == nil || !strings.EqualFold(rm.browserOf(req.Token), again)) {
+		again = ""
 	}
 	rm.mu.Lock()
 	defer rm.mu.Unlock()
 	rm.expireLocked()
-	if len(rm.pending) >= maxPending {
+	if rm.queueFullLocked(r) {
 		http.Error(w, "too many devices waiting; try again in a few minutes", http.StatusTooManyRequests)
 		return
 	}
@@ -300,7 +338,7 @@ func (rm *remote) askBrowser(w http.ResponseWriter, r *http.Request) {
 	if r.RemoteAddr == "relay-browser" {
 		ip = "away, through misala.tv"
 	}
-	p := &PairRequest{ID: randomID(12), Code: fmt.Sprintf("%04d", n.Int64()), Name: name, IP: ip, At: time.Now(), Kind: "browser", state: "waiting", again: strings.TrimSpace(req.Again)}
+	p := &PairRequest{ID: randomID(12), Code: fmt.Sprintf("%04d", n.Int64()), Name: name, IP: ip, At: time.Now(), Kind: "browser", state: "waiting", again: again, from: hostPart(r.RemoteAddr)}
 	rm.pending[p.ID] = p
 	writeJSONResp(w, map[string]string{"id": p.ID, "code": p.Code, "state": "waiting"})
 }
@@ -364,14 +402,14 @@ func (rm *remote) askTV(w http.ResponseWriter, r *http.Request) {
 	}
 	rm.mu.Lock()
 	rm.expireLocked()
-	if len(rm.pending) >= maxPending {
+	if rm.queueFullLocked(r) {
 		rm.mu.Unlock()
 		http.Error(w, "too many devices waiting; try again in a few minutes", http.StatusTooManyRequests)
 		return
 	}
 	n, _ := rand.Int(rand.Reader, big.NewInt(10000))
 	ip, _, _ := net.SplitHostPort(r.RemoteAddr)
-	p := &PairRequest{ID: randomID(12), Code: fmt.Sprintf("%04d", n.Int64()), Name: name, IP: ip, At: time.Now(), Kind: kind, state: "waiting", again: strings.TrimSpace(req.Install)}
+	p := &PairRequest{ID: randomID(12), Code: fmt.Sprintf("%04d", n.Int64()), Name: name, IP: ip, At: time.Now(), Kind: kind, state: "waiting", again: strings.TrimSpace(req.Install), from: hostPart(r.RemoteAddr)}
 	if req.Proof {
 		p.Code, p.Typed = "", true
 	}

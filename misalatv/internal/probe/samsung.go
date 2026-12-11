@@ -467,8 +467,8 @@ type avTransport struct{ control string }
 func (p *Samsung) findAVTransport(ctx context.Context) *avTransport {
 	rs, _ := ssdpSearch(ctx, "urn:schemas-upnp-org:service:AVTransport:1", 3*time.Second)
 	for _, r := range rs {
-		if !strings.Contains(r.location, "//"+p.Host+":") {
-			continue
+		if lu, err := url.Parse(r.location); err != nil || lu.Hostname() != p.Host {
+			continue // only the TV's own description
 		}
 		code, b, err := p.get(ctx, r.location, nil)
 		if err != nil || code != 200 {
@@ -490,7 +490,11 @@ func (p *Samsung) findAVTransport(ctx context.Context) *avTransport {
 				if base == nil || err != nil {
 					continue
 				}
-				c := base.ResolveReference(ref).String()
+				cu := base.ResolveReference(ref)
+				if cu.Hostname() != p.Host {
+					continue // a control address elsewhere: not the TV's
+				}
+				c := cu.String()
 				p.logf("dlna", "renderer: %s", c)
 				return &avTransport{control: c}
 			}

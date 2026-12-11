@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"strings"
 	"sync"
@@ -99,6 +100,7 @@ type plexResource struct {
 	Name        string `json:"name"`
 	Provides    string `json:"provides"`
 	Owned       bool   `json:"owned"`
+	ID          string `json:"clientIdentifier"`
 	AccessToken string `json:"accessToken"`
 	Connections []plexConnection
 }
@@ -129,7 +131,7 @@ func plexResources(ctx context.Context, token, clientID string) ([]plexResource,
 		return nil, fmt.Errorf("plex.tv: %s", res.Status)
 	}
 	var rs []plexResource
-	if err := json.NewDecoder(res.Body).Decode(&rs); err != nil {
+	if err := json.NewDecoder(io.LimitReader(res.Body, 4<<20)).Decode(&rs); err != nil {
 		return nil, fmt.Errorf("plex.tv: %w", err)
 	}
 	return rs, nil

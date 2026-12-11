@@ -76,7 +76,11 @@ func parseZip(data []byte) (Parsed, error) {
 	if err != nil {
 		return Parsed{}, fmt.Errorf("the ZIP cannot be read: %w", err)
 	}
+	if len(zr.File) > 2000 {
+		return Parsed{}, fmt.Errorf("the ZIP has %d files: not an export MiSalaTV reads", len(zr.File))
+	}
 	tables := map[string]table{}
+	left := int64(300 << 20) // all the CSVs together, unpacked
 	for _, f := range zr.File {
 		n := base(f.Name)
 		if !strings.HasSuffix(n, ".csv") || f.UncompressedSize64 > 200<<20 {
@@ -86,10 +90,13 @@ func parseZip(data []byte) (Parsed, error) {
 		if err != nil {
 			continue
 		}
-		b, err := io.ReadAll(io.LimitReader(rc, 200<<20))
+		b, err := io.ReadAll(io.LimitReader(rc, min(200<<20, left)+1))
 		rc.Close()
 		if err != nil {
 			continue
+		}
+		if left -= int64(len(b)); left < 0 {
+			return Parsed{}, fmt.Errorf("the ZIP unpacks to more than 300 MB: not an export MiSalaTV reads")
 		}
 		if t, err := readTable(b); err == nil {
 			tables[n] = t

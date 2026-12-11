@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"sort"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/ALi3naTEd0/misalatv/internal/model"
@@ -25,11 +26,11 @@ func exportSince(r *http.Request, now time.Time) (time.Time, bool) {
 	return now.AddDate(0, 0, -n), true
 }
 
-func csvHeaders(w http.ResponseWriter, name string) *csv.Writer {
+func csvHeaders(w http.ResponseWriter, name string) safeCSV {
 	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
 	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, name))
 	w.Header().Set("Cache-Control", "no-store")
-	return csv.NewWriter(w)
+	return safeCSV{csv.NewWriter(w)}
 }
 
 // letterboxd writes the movies you watched in Letterboxd's import format
@@ -168,4 +169,19 @@ func (a *API) historyCSV(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	cw.Flush()
+}
+
+// safeCSV writes cells a spreadsheet will not run: a title a device reports
+// ("=HYPERLINK(...)") starts with a ' when it starts like a formula.
+type safeCSV struct{ *csv.Writer }
+
+func (c safeCSV) Write(rec []string) error {
+	out := make([]string, len(rec))
+	for i, v := range rec {
+		if v != "" && strings.ContainsRune("=+-@\t\r", rune(v[0])) {
+			v = "'" + v
+		}
+		out[i] = v
+	}
+	return c.Writer.Write(out)
 }

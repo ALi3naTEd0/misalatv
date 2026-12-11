@@ -77,7 +77,7 @@ func allowCmd(ctx context.Context, args []string, stdout, stderr io.Writer) erro
 			if p.Typed {
 				shown = "------" // its own code: type the one its screen shows
 			}
-			fmt.Fprintf(stdout, "%s  %s (%s, %s)\n", shown, p.Name, what, p.IP)
+			fmt.Fprintf(stdout, "%s  %s (%s, %s)\n", printable(shown), printable(p.Name), what, printable(p.IP))
 		}
 		fmt.Fprintln(stdout, "Let one in with: misalatv allow <code>")
 		return nil
@@ -90,6 +90,16 @@ func allowCmd(ctx context.Context, args []string, stdout, stderr io.Writer) erro
 		if p.Typed {
 			typed = append(typed, i)
 		}
+	}
+	// a short code two devices happen to show: which one is not clear
+	same := 0
+	for _, p := range st.Pending {
+		if !p.Typed && p.Code == code {
+			same++
+		}
+	}
+	if same > 1 {
+		return fmt.Errorf("%d devices show the code %s: allow the right one from the dashboard", same, code)
 	}
 	for i, p := range st.Pending {
 		match := !p.Typed && p.Code == code
@@ -106,11 +116,11 @@ func allowCmd(ctx context.Context, args []string, stdout, stderr io.Writer) erro
 			return err
 		}
 		if *refuse {
-			fmt.Fprintf(stdout, "Refused %s.\n", p.Name)
+			fmt.Fprintf(stdout, "Refused %s.\n", printable(p.Name))
 		} else if p.Kind == "tv" || p.Kind == "phone" || p.Kind == "browser" {
-			fmt.Fprintf(stdout, "%s is linked: what it plays comes here.\n", p.Name)
+			fmt.Fprintf(stdout, "%s is linked: what it plays comes here.\n", printable(p.Name))
 		} else {
-			fmt.Fprintf(stdout, "%s is in. It opens on its own in a few seconds.\n", p.Name)
+			fmt.Fprintf(stdout, "%s is in. It opens on its own in a few seconds.\n", printable(p.Name))
 		}
 		return nil
 	}
@@ -143,4 +153,15 @@ func callLocal(ctx context.Context, hc *http.Client, method, url string, in, out
 		return json.Unmarshal(b, out)
 	}
 	return nil
+}
+
+// printable is s with control characters (a device names itself) shown as
+// escapes, so a name cannot move the cursor or recolor the terminal.
+func printable(s string) string {
+	return strings.Map(func(r rune) rune {
+		if r < 0x20 || r == 0x7f || (r >= 0x80 && r < 0xa0) || r == 0x2028 || r == 0x2029 || (r >= 0x202a && r <= 0x202e) || (r >= 0x2066 && r <= 0x2069) {
+			return '?'
+		}
+		return r
+	}, s)
 }

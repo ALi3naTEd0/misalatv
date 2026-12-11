@@ -6,6 +6,7 @@
 package chromium
 
 import (
+	"bufio"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -129,9 +130,11 @@ func CookieTimes(profileDir, domain string) (map[string]CookieTime, error) {
 		return nil, err
 	}
 	defer db.Close()
-	rows, err := db.Query("SELECT name, creation_utc, last_access_utc, last_update_utc FROM cookies WHERE host_key LIKE ?", "%"+domain)
+	// the service and its subdomains only: not a look-alike that ends the same
+	const hosts = "(host_key = ? OR host_key = '.' || ? OR host_key LIKE '%.' || ?)"
+	rows, err := db.Query("SELECT name, creation_utc, last_access_utc, last_update_utc FROM cookies WHERE "+hosts, domain, domain, domain)
 	if err != nil {
-		rows, err = db.Query("SELECT name, creation_utc, last_access_utc, 0 FROM cookies WHERE host_key LIKE ?", "%"+domain)
+		rows, err = db.Query("SELECT name, creation_utc, last_access_utc, 0 FROM cookies WHERE "+hosts, domain, domain, domain)
 	}
 	if err != nil {
 		return nil, err
@@ -159,13 +162,42 @@ func chromeTime(us int64) time.Time {
 }
 
 // devtools opens the profile with no window and no page and runs fn with a
-// call to the browser's debugging protocol, then closes it.
+// call to the browser's debugging protocol, then closes it. On Linux and
+// macOS it talks over a pipe only MiSalaTV holds: a debugging port on
+// 127.0.0.1 would let any program or user of this computer read the
+// profile's cookies meanwhile. Windows keeps the port (no pipe there).
 func devtools(ctx context.Context, bin, profileDir string, fn func(call func(method string, params any, result any) error) error) error {
+	args := []string{"--headless=new", "--user-data-dir=" + profileDir, "--no-first-run", "--no-default-browser-check"}
 	portFile := filepath.Join(profileDir, "DevToolsActivePort")
-	os.Remove(portFile)
-	cmd := exec.Command(bin, "--headless=new", "--user-data-dir="+profileDir, "--remote-debugging-port=0",
-		"--remote-debugging-address=127.0.0.1", "--no-first-run", "--no-default-browser-check", "about:blank")
-	if err := cmd.Start(); err != nil {
+	usePipe := runtime.GOOS != "windows"
+	var toBrowser, fromBrowser, theirIn, theirOut *os.File
+	if usePipe {
+		var err error
+		if theirIn, toBrowser, err = os.Pipe(); err != nil {
+			return err
+		}
+		if fromBrowser, theirOut, err = os.Pipe(); err != nil {
+			theirIn.Close()
+			toBrowser.Close()
+			return err
+		}
+		defer toBrowser.Close()
+		defer fromBrowser.Close()
+		args = append(args, "--remote-debugging-pipe")
+	} else {
+		os.Remove(portFile)
+		args = append(args, "--remote-debugging-port=0", "--remote-debugging-address=127.0.0.1")
+	}
+	cmd := exec.Command(bin, append(args, "about:blank")...)
+	if usePipe {
+		cmd.ExtraFiles = []*os.File{theirIn, theirOut} // fds 3 and 4
+	}
+	err := cmd.Start()
+	if usePipe {
+		theirIn.Close() // the browser's ends: its copies stay open there
+		theirOut.Close()
+	}
+	if err != nil {
 		return err
 	}
 	exited := make(chan struct{})
@@ -181,18 +213,58 @@ func devtools(ctx context.Context, bin, profileDir string, fn func(call func(met
 			<-exited
 		}
 	}()
-	ws, err := debuggerURL(ctx, portFile)
-	if err != nil {
-		cmd.Process.Kill() // nothing written yet: no need to wait
-		return err
+	var send func(msg any) error
+	var recv func(v any) error
+	if usePipe {
+		go func() { // a read on the pipe ends when the browser does
+			select {
+			case <-ctx.Done():
+				cmd.Process.Kill()
+			case <-exited:
+			}
+		}()
+		in := bufio.NewReaderSize(fromBrowser, 64<<10)
+		send = func(msg any) error {
+			b, err := json.Marshal(msg)
+			if err != nil {
+				return err
+			}
+			_, err = toBrowser.Write(append(b, 0)) // one message, ended by a NUL
+			return err
+		}
+		recv = func(v any) error {
+			var buf []byte
+			for {
+				part, err := in.ReadSlice(0)
+				buf = append(buf, part...)
+				if len(buf) > 8<<20 {
+					return errors.New("a message of more than 8 MB")
+				}
+				if err == bufio.ErrBufferFull {
+					continue
+				}
+				if err != nil {
+					return err
+				}
+				return json.Unmarshal(buf[:len(buf)-1], v)
+			}
+		}
+	} else {
+		ws, err := debuggerURL(ctx, portFile)
+		if err != nil {
+			cmd.Process.Kill() // nothing written yet: no need to wait
+			return err
+		}
+		conn, _, err := websocket.Dial(ctx, ws, nil)
+		if err != nil {
+			cmd.Process.Kill()
+			return fmt.Errorf("opening the browser session: %w", err)
+		}
+		defer conn.CloseNow()
+		conn.SetReadLimit(8 << 20)
+		send = func(msg any) error { return wsjson.Write(ctx, conn, msg) }
+		recv = func(v any) error { return wsjson.Read(ctx, conn, v) }
 	}
-	conn, _, err := websocket.Dial(ctx, ws, nil)
-	if err != nil {
-		cmd.Process.Kill()
-		return fmt.Errorf("opening the browser session: %w", err)
-	}
-	defer conn.CloseNow()
-	conn.SetReadLimit(8 << 20)
 	id := 0
 	call := func(method string, params any, result any) error {
 		id++
@@ -200,7 +272,7 @@ func devtools(ctx context.Context, bin, profileDir string, fn func(call func(met
 		if params != nil {
 			msg["params"] = params
 		}
-		if err := wsjson.Write(ctx, conn, msg); err != nil {
+		if err := send(msg); err != nil {
 			return err
 		}
 		for {
@@ -211,7 +283,7 @@ func devtools(ctx context.Context, bin, profileDir string, fn func(call func(met
 					Message string `json:"message"`
 				} `json:"error"`
 			}
-			if err := wsjson.Read(ctx, conn, &m); err != nil {
+			if err := recv(&m); err != nil {
 				return fmt.Errorf("browser session: %w", err)
 			}
 			if m.ID != id {
@@ -247,7 +319,7 @@ func cookiesIn(call func(string, any, any) error, domain string) ([]devCookie, e
 	}
 	var out []devCookie
 	for _, c := range r.Cookies {
-		if strings.HasSuffix(c.Domain, domain) {
+		if d := strings.TrimPrefix(c.Domain, "."); d == domain || strings.HasSuffix(d, "."+domain) { // the service and its subdomains, not evilnetflix.com
 			out = append(out, c)
 		}
 	}

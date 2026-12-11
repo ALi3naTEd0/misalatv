@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"os"
@@ -70,7 +71,9 @@ func (c *Client) getWithin(ctx context.Context, wait time.Duration, path string,
 	var w struct {
 		MediaContainer json.RawMessage
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&w); err != nil {
+	// a whole library's listing fits well within 64 MB; a server (yours or
+	// one shared with you) sending more is cut off
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 64<<20)).Decode(&w); err != nil {
 		return fmt.Errorf("plex: %w", err)
 	}
 	return json.Unmarshal(w.MediaContainer, out)

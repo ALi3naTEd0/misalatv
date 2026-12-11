@@ -154,6 +154,7 @@ func (a *API) Handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/setup/devices", a.addDevice)
 	mux.HandleFunc("PUT /api/v1/devices/{id}/test", a.setDeviceTest)
 	mux.HandleFunc("DELETE /api/v1/devices/{id}", a.removeBrowser)
+	mux.HandleFunc("DELETE /api/v1/devices/{id}/app", a.unlinkApp)
 	mux.HandleFunc("GET /api/v1/netflix", a.netflixStatus)
 	mux.HandleFunc("POST /api/v1/netflix/connect", a.connectNetflix)
 	mux.HandleFunc("GET /api/v1/prime", a.primeStatus)

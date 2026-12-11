@@ -150,6 +150,14 @@ func (s *Server) ApplySetup(ctx context.Context, ch api.SetupChange) (api.SetupS
 			if err := auth.Remove(cfg.TokenDir(), "plex"); err != nil { // the account too: Disconnect means all of Plex
 				return api.SetupState{}, err
 			}
+			if envFile != "" { // and its server token: a later connect asks for one again
+				if b, err := os.ReadFile(envFile); err == nil && strings.Contains(string(b), "MISALATV_PLEX_TOKEN=") {
+					if err := config.SetEnv(envFile, "MISALATV_PLEX_TOKEN", ""); err != nil {
+						return api.SetupState{}, err
+					}
+				}
+				os.Unsetenv("MISALATV_PLEX_TOKEN")
+			}
 		} else {
 			u := strings.TrimRight(strings.TrimSpace(p.URL), "/")
 			if u == "" {
@@ -292,18 +300,24 @@ var plexHTTP = &http.Client{Timeout: 4 * time.Second}
 
 // plexAnswers checks that a Plex server answers at u (no token needed).
 func plexAnswers(ctx context.Context, u string) error {
+	_, err := plexIdentity(ctx, u)
+	return err
+}
+
+// plexIdentity is the machineIdentifier of the Plex server at u.
+func plexIdentity(ctx context.Context, u string) (string, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u+"/identity", nil)
 	if err != nil {
-		return err
+		return "", err
 	}
 	req.Header.Set("Accept", "application/json")
 	resp, err := plexHTTP.Do(req)
 	if err != nil {
-		return err
+		return "", err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("plex: %s", resp.Status)
+		return "", fmt.Errorf("plex: %s", resp.Status)
 	}
 	var out struct {
 		MediaContainer struct {
@@ -311,9 +325,9 @@ func plexAnswers(ctx context.Context, u string) error {
 		} `json:"MediaContainer"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil || out.MediaContainer.MachineIdentifier == "" {
-		return errors.New("plex: not a Plex server")
+		return "", errors.New("plex: not a Plex server")
 	}
-	return nil
+	return out.MediaContainer.MachineIdentifier, nil
 }
 
 func plexCheckToken(ctx context.Context, u, token string) error {

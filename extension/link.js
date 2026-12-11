@@ -29,7 +29,8 @@
     addEventListener('message', async e => {
       if (e.source !== window || e.origin !== location.origin || !e.data || e.data.type !== 'misalatv:token') return
       try {
-        await chrome.runtime.sendMessage({ type: 'link', server: location.origin, token: String(e.data.token) })
+        const ok = await chrome.runtime.sendMessage({ type: 'link', server: location.origin, token: String(e.data.token) })
+        if (ok !== true) throw new Error('This browser links only to MiSalaTV at ' + 'http://127.0.0.1:7791')
         postMessage({ type: 'misalatv:linked' }, location.origin)
       } catch (err) {
         postMessage({ type: 'misalatv:failed', error: String(err) }, location.origin)

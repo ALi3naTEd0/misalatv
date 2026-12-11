@@ -65,9 +65,10 @@ func Scan(ctx context.Context, wait time.Duration) ([]Found, error) {
 		return nil, err
 	}
 	var wg sync.WaitGroup
+	slots := make(chan struct{}, 8) // describe and ADB checks a few at a time
 	for _, r := range responses {
 		host := hostOf(r.location, r.from)
-		if host == "" {
+		if host == "" || !sameHost(r.location, r.from) {
 			continue
 		}
 		switch r.st {
@@ -75,6 +76,8 @@ func Scan(ctx context.Context, wait time.Duration) ([]Found, error) {
 			wg.Add(1)
 			go func(loc, host string) {
 				defer wg.Done()
+				slots <- struct{}{}
+				defer func() { <-slots }()
 				name, mfr, mdl := describe(ctx, loc)
 				if isLG(mfr, mdl) {
 					return // LG TVs answer DIAL too, and MiSalaTV does not read them
@@ -149,9 +152,27 @@ func ssdp(ctx context.Context, sts []string, wait time.Duration) ([]response, er
 		if !seen[key] {
 			seen[key] = true
 			out = append(out, r)
+			if len(out) >= maxReplies {
+				break // a home has a handful of TVs: a flood is not one
+			}
 		}
 	}
 	return out, nil
+}
+
+// maxReplies is how many SSDP answers one scan takes.
+const maxReplies = 64
+
+// sameHost says location is a plain http address on the very device that
+// answered (from), on the home network: a reply cannot send MiSalaTV to
+// another address (this computer's own services, or the internet).
+func sameHost(location string, from net.IP) bool {
+	u, err := url.Parse(location)
+	if err != nil || u.Scheme != "http" || from == nil {
+		return false
+	}
+	ip := net.ParseIP(u.Hostname())
+	return ip != nil && ip.Equal(from) && ip.IsPrivate() && !ip.IsLoopback()
 }
 
 func parseResponse(b []byte) (response, bool) {
@@ -177,6 +198,9 @@ func hostOf(location string, from net.IP) string {
 	return ""
 }
 
+// noRedirects follows no redirect: a description stays on its device.
+var noRedirects = &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+
 type description struct {
 	Device struct {
 		FriendlyName string `xml:"friendlyName"`
@@ -196,7 +220,7 @@ func describe(ctx context.Context, location string) (name, mfr, model string) {
 	if err != nil {
 		return "", "", ""
 	}
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := noRedirects.Do(req)
 	if err != nil {
 		return "", "", ""
 	}

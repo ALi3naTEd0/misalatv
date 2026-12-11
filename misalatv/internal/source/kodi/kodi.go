@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"path"
@@ -91,7 +92,7 @@ func (s *Source) call(ctx context.Context, method string, params any, out any) e
 		Result json.RawMessage `json:"result"`
 		Error  *rpcErr         `json:"error"`
 	}
-	if err := json.NewDecoder(res.Body).Decode(&r); err != nil {
+	if err := json.NewDecoder(io.LimitReader(res.Body, 4<<20)).Decode(&r); err != nil { // a reply is a few KB
 		return err
 	}
 	if r.Error != nil {

@@ -1352,6 +1352,7 @@ func (s *Server) serveHTTP(ctx context.Context, wg *sync.WaitGroup, addr string)
 	rm := newRemote(ctx, s.Store, addr)
 	rm.localKey, rm.certFP = s.LocalKey, certFP
 	rm.linkBrowser = s.LinkOtherBrowser
+	rm.browserOf = s.browserOf
 	rm.linkTV = s.LinkTVApp
 	rm.linkPhone = s.LinkPhoneApp
 	rm.tvReads = s.tvReads
@@ -1363,7 +1364,7 @@ func (s *Server) serveHTTP(ctx context.Context, wg *sync.WaitGroup, addr string)
 	if s.Ident != nil {
 		a.Links = &links.Finder{Store: s.Store, Version: s.Version, HTTP: &http.Client{Timeout: 10 * time.Second}}
 	}
-	a.Devices = api.DeviceHooks{States: s.DeviceStates, Scan: s.Scan, Add: s.AddDevice, SetTest: s.SetDeviceTest, RemoveBrowser: s.RemoveBrowser,
+	a.Devices = api.DeviceHooks{States: s.DeviceStates, Scan: s.Scan, Add: s.AddDevice, SetTest: s.SetDeviceTest, RemoveBrowser: s.RemoveBrowser, UnlinkApp: s.UnlinkApp,
 		ConnectNetflix: s.ConnectNetflix, NetflixStatus: s.NetflixStatus,
 		ConnectPrime: s.ConnectPrime, PrimeStatus: s.PrimeStatus, ConfirmPrime: s.ConfirmPrimeProfile,
 		StartSignIn: s.StartSignIn, SignInStatus: s.SignInStatus, SignOut: s.SignOut}

@@ -115,7 +115,7 @@ func readStore(path string) (map[string]string, int64, error) {
 	}
 	defer db.Close()
 	rows, err := db.Query(`SELECT name, value, lastAccessed FROM moz_cookies
-		WHERE host LIKE '%netflix.com' AND (expiry = 0 OR expiry > ?)`, time.Now().Unix())
+		WHERE (host = 'netflix.com' OR host = '.netflix.com' OR host LIKE '%.netflix.com') AND (expiry = 0 OR expiry > ?)`, time.Now().Unix())
 	if err != nil {
 		return nil, 0, fmt.Errorf("netflix: %s: %w", path, err)
 	}

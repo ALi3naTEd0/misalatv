@@ -28,6 +28,7 @@ func TestPhoneAppLinksSendsToTheTVAndConnects(t *testing.T) {
 	t.Cleanup(func() { cancel(); wg.Wait() })
 	s.runCtx, s.wg = ctx, &wg
 	rm := newRemote(ctx, s.Store, "127.0.0.1:7791")
+	rm.on = true // the phone reaches it over the network
 	rm.linkTV, rm.linkPhone, rm.tvReads = s.LinkTVApp, s.LinkPhoneApp, s.tvReads
 	s.remote = rm
 	mux := http.NewServeMux()

@@ -91,7 +91,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     browserInfo().then(b => reply(b.name), () => reply(null))
     return true
   } else if (msg.type === 'link') {
-    chrome.storage.local.set({ server: msg.server, token: msg.token, status: 'linked' }).then(() => reply(true))
+    linkHere(msg, sender).then(reply, () => reply(false))
     return true
   } else if (msg.type === 'pair') {
     pairIfAllowed()
@@ -116,15 +116,31 @@ async function pairIfAllowed() {
 }
 chrome.permissions.onAdded.addListener(pairIfAllowed)
 
+// linkHere keeps the token MiSalaTV's dashboard on this computer handed
+// over. Only from MiSalaTV's own address (the usual port, or the one it is
+// linked to): another program on another port of this computer cannot
+// point the extension at itself. The link to misala.tv (relay) is the old
+// MiSalaTV's, so it goes too.
+async function linkHere(msg, sender) {
+  const origin = sender && sender.url ? new URL(sender.url).origin : ''
+  if (!origin || origin !== msg.server) return false
+  const { server } = await chrome.storage.local.get('server')
+  const ours = [DEFAULT_SERVER, 'http://localhost:7791', server].filter(Boolean)
+  if (!ours.includes(origin)) return false
+  await chrome.storage.local.set({ server: origin, token: String(msg.token), status: 'linked', relay: null, away: null, device: null, pairing: null })
+  return true
+}
+
 async function pair(server, name) {
   const run = ++pairingNow
   const set = pairing => chrome.storage.local.set({ pairing: { server, at: Date.now(), ...pairing } })
   try {
-    const { device } = await chrome.storage.local.get('device') // linked as before (reinstalled, or linked again)
+    // linked as before (linked again): the token it had proves which device it was
+    const { device, token } = await chrome.storage.local.get(['device', 'token'])
     const r = await fetch(server + '/api/v1/browser/pair', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, again: device || '' }),
+      body: JSON.stringify({ name, again: device || '', token: device && token ? token : '' }),
     })
     if (!r.ok) throw new Error((await r.text()).trim() || 'MiSalaTV answered ' + r.status)
     const { id, code } = await r.json()

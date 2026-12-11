@@ -20,7 +20,7 @@ func TestBrowserFromAnotherComputer(t *testing.T) {
 	t.Cleanup(func() { cancel(); wg.Wait() })
 	s.runCtx, s.wg = ctx, &wg
 	rm := newRemote(ctx, s.Store, "127.0.0.1:7791")
-	rm.linkBrowser = s.LinkOtherBrowser
+	rm.linkBrowser, rm.browserOf = s.LinkOtherBrowser, s.browserOf
 	const away = "https://cloud.example/b/0f8fad5b-d9cb-469f-a165-70867728950e"
 	rm.browserRelay = func(context.Context) string { return away }
 	mux := http.NewServeMux()
@@ -112,12 +112,16 @@ func TestBrowserFromAnotherComputer(t *testing.T) {
 	if _, dev2 := pair(`{"name":"Chrome"}`); dev2 != "Chrome 3" {
 		t.Fatalf("second laptop %q", dev2)
 	}
-	// asking again as the device it was (reinstalled) keeps it
-	if _, dev3 := pair(`{"name":"Chrome","again":"Chrome 2"}`); dev3 != "Chrome 2" {
+	// a name alone does not take a linked browser's place
+	if _, dev3 := pair(`{"name":"Chrome","again":"` + dev + `"}`); dev3 != "Chrome 4" {
+		t.Fatalf("took %s with its name only: %q", dev, dev3)
+	}
+	// asking again as the device it was, with its token, keeps it
+	if _, dev3 := pair(`{"name":"Chrome","again":"` + dev + `","token":"` + tok + `"}`); dev3 != dev {
 		t.Fatalf("again %q", dev3)
 	}
 	// but never as another browser's device
-	if _, dev4 := pair(`{"name":"Chrome","again":"Firefox"}`); dev4 != "Chrome 4" {
+	if _, dev4 := pair(`{"name":"Chrome","again":"Firefox","token":"` + tok + `"}`); dev4 != "Chrome 5" {
 		t.Fatalf("took another device: %q", dev4)
 	}
 	if id, _ := s.browserDevice(ctx, tok); id != 0 {

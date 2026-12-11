@@ -113,6 +113,15 @@
       setTimeout(() => { loadStatus() }, 2500)
     } catch (e) { toast((e as Error).message) } finally { busyTest = undefined }
   }
+  async function unlinkApp(d: { id: number; name: string }) {
+    if (!confirm(`Unlink the MiSalaTV app on ${d.name}? It stops reporting here until you link it again with a code.`)) return
+    busyTest = d.id
+    try {
+      await api.unlinkApp(d.id)
+      toast(`The app on ${d.name} was unlinked.`)
+      loadStatus()
+    } catch (e) { toast((e as Error).message) } finally { busyTest = undefined }
+  }
   const tvs = $derived(app.status?.devices.filter(d => d.kind !== 'plex' && d.kind !== 'jellyfin' && d.kind !== 'emby' && d.kind !== 'kodi') ?? [])
   const waiting = $derived(tvs.filter(d => d.state?.state === 'waiting'))
 
@@ -297,6 +306,8 @@
               {/if}
               {#if d.kind === 'browser' || d.kind === 'kodi'}
                 <button class="ghost" disabled={busyTest === d.id} onclick={() => removeBrowser(d)}>Remove</button>
+              {:else if d.state?.app_linked}
+                <button class="ghost" disabled={busyTest === d.id} onclick={() => unlinkApp(d)} title="Its MiSalaTV app stops reporting here until you link it again with a code">Unlink app</button>
               {/if}
             </li>
           {/each}

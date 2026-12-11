@@ -213,6 +213,24 @@ func (s *Server) SetDeviceTest(ctx context.Context, id int64, test bool) error {
 	return nil
 }
 
+// UnlinkApp ends the link of MiSalaTV's app on the device id: its token
+// stops working at once; the app asks to link again with a code.
+func (s *Server) UnlinkApp(ctx context.Context, id int64) error {
+	for _, t := range s.deviceTrackers() {
+		if t.id == id {
+			if !s.tvAppLinked(t.name) {
+				return errors.New("no app is linked on " + t.name)
+			}
+			if err := s.unlinkApp(ctx, t.name); err != nil {
+				return err
+			}
+			s.Log.Info("app unlinked from the dashboard", "device", t.name)
+			return nil
+		}
+	}
+	return errors.New("that device is not one MiSalaTV listens to")
+}
+
 // RemoveBrowser unlinks a browser: its token stops working and it leaves
 // Your devices. What it played stays in your history. (A TV is not
 // removed this way: it would be found again on the network.) MiSalaTV
@@ -317,6 +335,7 @@ func (s *Server) DeviceStates() map[int64]api.DeviceState {
 			}
 		}
 		st.Model = s.modelOf(d.host)
+		st.AppLinked = s.tvAppLinked(d.name)
 		out[d.id] = st
 	}
 	return out

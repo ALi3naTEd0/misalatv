@@ -69,6 +69,10 @@ func writePacket(w io.Writer, p packet) error {
 	return err
 }
 
+// maxShellOut is the most output one command may give: what MiSalaTV
+// runs prints a few KiB (a dumpsys, a log tail).
+const maxShellOut = 8 << 20
+
 func readPacket(r io.Reader) (packet, error) {
 	h := make([]byte, 24)
 	if _, err := io.ReadFull(r, h); err != nil {
@@ -83,7 +87,7 @@ func readPacket(r io.Reader) (packet, error) {
 	if binary.LittleEndian.Uint32(h[20:]) != p.cmd^0xffffffff {
 		return packet{}, fmt.Errorf("adb: bad packet magic")
 	}
-	if n > 16*1024*1024 {
+	if n > 1<<20 { // ADB packets are at most 1 MiB (its CNXN says 256 KiB)
 		return packet{}, fmt.Errorf("adb: packet of %d bytes", n)
 	}
 	p.data = make([]byte, n)
@@ -278,6 +282,10 @@ func (a *adbConn) Shell(cmd string, timeout time.Duration) (string, error) {
 			remote = p.arg0
 		case cmdWRTE:
 			remote = p.arg0
+			if out.Len()+len(p.data) > maxShellOut {
+				writePacket(a.c, packet{cmdCLSE, local, remote, nil})
+				return out.String(), fmt.Errorf("adb: more than %d bytes of output", maxShellOut)
+			}
 			out.Write(p.data)
 			if err := writePacket(a.c, packet{cmdOKAY, local, remote, nil}); err != nil {
 				return out.String(), err

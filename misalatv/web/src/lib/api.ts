@@ -87,7 +87,7 @@ export interface Status {
   ui?: string
 }
 
-export interface DeviceState { state: 'playing' | 'paused' | 'idle' | 'off' | 'waiting'; since?: string; app?: string; model?: string }
+export interface DeviceState { state: 'playing' | 'paused' | 'idle' | 'off' | 'waiting'; since?: string; app?: string; model?: string; app_linked?: boolean }
 /** test: in test mode, what it plays is kept apart from your history and sends. */
 export interface DeviceInfo { id: number; kind: string; name: string; state?: DeviceState; test?: boolean }
 export interface FoundDevice { kind: 'androidtv'; name: string; host: string; model?: string; adb: boolean; added_as?: string }
@@ -332,6 +332,7 @@ export const api = {
   applySetup: (ch: SetupChange) => call<SetupState>('PUT', '/api/v1/setup', ch),
   scan: () => get<FoundDevice[]>('/api/v1/setup/scan'),
   removeBrowser: (id: number) => call<{ removed: boolean }>('DELETE', `/api/v1/devices/${id}`),
+  unlinkApp: (id: number) => call<{ unlinked: boolean }>('DELETE', `/api/v1/devices/${id}/app`),
   setDeviceTest: (id: number, test: boolean) => call<{ test: boolean }>('PUT', `/api/v1/devices/${id}/test`, { test }),
   addDevice: (kind: string, host: string, name: string) => call<{ id: number }>('POST', '/api/v1/setup/devices', { kind, host, name }),
   netflix: () => get<NetflixStatus>('/api/v1/netflix'),

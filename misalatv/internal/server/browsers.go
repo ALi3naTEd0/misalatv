@@ -39,6 +39,13 @@ func (s *Server) browserTokens(ctx context.Context) map[string]string {
 	return out
 }
 
+// browserOf is the browser device a token was given to, or "".
+func (s *Server) browserOf(tok string) string {
+	s.browserMu.Lock()
+	defer s.browserMu.Unlock()
+	return s.browserTokens(context.Background())[hashToken(tok)]
+}
+
 // LinkBrowser adds a browser with the extension as a device and returns
 // the token it reports with. A browser linked again (the extension was
 // reinstalled) keeps its device, and its history, under the same name.
@@ -193,6 +200,13 @@ func (s *Server) browserDevice(ctx context.Context, token string) (int64, string
 // browserRoutes: linking (from the dashboard) and the extension's reports.
 func (s *Server) browserRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/browser/link", func(w http.ResponseWriter, r *http.Request) {
+		// this computer's own dashboard only: a phone or laptop allowed in
+		// links its browser with a code (askBrowser), which you see and can
+		// take away; a token handed out here would outlive that device
+		if rm := s.remote; rm != nil && !rm.owner(r) {
+			http.Error(w, "link a browser of another computer from its extension, with a code", http.StatusForbidden)
+			return
+		}
 		var req struct {
 			Name string `json:"name"`
 		}

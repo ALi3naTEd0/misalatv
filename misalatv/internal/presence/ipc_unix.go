@@ -3,10 +3,12 @@
 package presence
 
 import (
+	"fmt"
 	"io"
 	"net"
 	"os"
 	"path/filepath"
+	"syscall"
 	"time"
 )
 
@@ -30,9 +32,34 @@ func ipcPaths() []string {
 	return out
 }
 
+// openIPC connects to Discord's socket, only when it is a socket of this
+// user's: in /tmp, another account could make one first and get what plays.
 func openIPC(path string) (io.ReadWriteCloser, error) {
-	if _, err := os.Stat(path); err != nil {
+	fi, err := os.Lstat(path)
+	if err != nil {
 		return nil, err
 	}
-	return net.DialTimeout("unix", path, 3*time.Second)
+	st, ok := fi.Sys().(*syscall.Stat_t)
+	if fi.Mode()&os.ModeSocket == 0 || !ok || int(st.Uid) != os.Getuid() {
+		return nil, fmt.Errorf("%s is not this user's Discord", path)
+	}
+	c, err := net.DialTimeout("unix", path, 3*time.Second)
+	if err != nil {
+		return nil, err
+	}
+	return deadlined{c}, nil
+}
+
+// deadlined gives each read and write a deadline: a socket that stops
+// answering does not hang presence.
+type deadlined struct{ net.Conn }
+
+func (d deadlined) Read(b []byte) (int, error) {
+	d.Conn.SetReadDeadline(time.Now().Add(30 * time.Second))
+	return d.Conn.Read(b)
+}
+
+func (d deadlined) Write(b []byte) (int, error) {
+	d.Conn.SetWriteDeadline(time.Now().Add(10 * time.Second))
+	return d.Conn.Write(b)
 }

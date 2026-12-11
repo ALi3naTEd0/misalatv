@@ -22,6 +22,7 @@ func TestRemotePairing(t *testing.T) {
 	}
 	defer st.Close()
 	rm := newRemote(ctx, st, "127.0.0.1:7791")
+	rm.on = true // the phone reaches it over the network
 	mux := http.NewServeMux()
 	rm.routes(mux)
 	mux.HandleFunc("GET /api/v1/status", func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("ok")) })
@@ -77,6 +78,19 @@ func TestRemotePairing(t *testing.T) {
 	}
 	if w := do("GET", "/api/v1/status", "192.168.1.51:1", "made-up", ""); w.Code != http.StatusUnauthorized {
 		t.Fatalf("a made-up cookie got in: %d", w.Code)
+	}
+	// remote access off: the phone is out at once, back in when it is on
+	rm.mu.Lock()
+	rm.on = false
+	rm.mu.Unlock()
+	if w := do("GET", "/api/v1/status", phone, cookie, ""); w.Code != http.StatusUnauthorized {
+		t.Fatalf("phone still in with remote access off: %d", w.Code)
+	}
+	rm.mu.Lock()
+	rm.on = true
+	rm.mu.Unlock()
+	if w := do("GET", "/api/v1/status", phone, cookie, ""); w.Code != 200 {
+		t.Fatalf("phone kept out once remote access is on again: %d", w.Code)
 	}
 	// it is remembered across restarts, and can be taken away
 	rm2 := newRemote(ctx, st, "127.0.0.1:7791")

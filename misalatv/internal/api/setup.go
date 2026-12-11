@@ -12,11 +12,14 @@ import (
 // DeviceHooks are what the setup screen needs from the running server;
 // any may be nil (tests, or a server without devices).
 type DeviceHooks struct {
-	States         func() map[int64]DeviceState
-	Scan           func(ctx context.Context) ([]FoundDevice, error)
-	Add            func(ctx context.Context, kind, host, name string) (int64, error)
-	SetTest        func(ctx context.Context, id int64, test bool) error
-	RemoveBrowser  func(ctx context.Context, id int64) error
+	States        func() map[int64]DeviceState
+	Scan          func(ctx context.Context) ([]FoundDevice, error)
+	Add           func(ctx context.Context, kind, host, name string) (int64, error)
+	SetTest       func(ctx context.Context, id int64, test bool) error
+	RemoveBrowser func(ctx context.Context, id int64) error
+	// UnlinkApp ends the link of MiSalaTV's app on that TV or phone: its
+	// token stops working (it links again with a code)
+	UnlinkApp      func(ctx context.Context, id int64) error
 	ConnectNetflix func() error
 	NetflixStatus  func(ctx context.Context) NetflixStatus
 	ConnectPrime   func(pick bool) error // pick: choose the profile in the window
@@ -88,6 +91,8 @@ type DeviceState struct {
 	App   string    `json:"app,omitempty"`
 	// Model is what the TV or box says it is ("OLED65C1PUB", "Xiaomi MIBOX4").
 	Model string `json:"model,omitempty"`
+	// AppLinked: MiSalaTV's app on it is linked (it can be unlinked)
+	AppLinked bool `json:"app_linked,omitempty"`
 }
 
 // FoundDevice is a TV or box seen on the network.
@@ -239,6 +244,24 @@ func (a *API) removeBrowser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, map[string]bool{"removed": true})
+}
+
+// unlinkApp ends the link of a TV's or phone's MiSalaTV app.
+func (a *API) unlinkApp(w http.ResponseWriter, r *http.Request) {
+	if a.Devices.UnlinkApp == nil {
+		http.Error(w, "not available", http.StatusServiceUnavailable)
+		return
+	}
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	if err := a.Devices.UnlinkApp(r.Context(), id); err != nil {
+		badRequest(w, err.Error())
+		return
+	}
+	writeJSON(w, map[string]bool{"unlinked": true})
 }
 
 func (a *API) connectNetflix(w http.ResponseWriter, r *http.Request) {

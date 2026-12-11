@@ -4,10 +4,8 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"net/http"
 	"slices"
 	"strings"
 	"sync"
@@ -194,42 +192,48 @@ func (s *Server) installID(ctx context.Context) (string, error) {
 // sign-in: the one on this computer when it answers, else your own server
 // as plex.tv lists it, local addresses first.
 func plexServerFor(ctx context.Context, token, clientID string) (string, error) {
-	if plexAnswers(ctx, DefaultPlexURL) == nil {
-		return DefaultPlexURL, nil
-	}
-	req, err := http.NewRequestWithContext(ctx, "GET", "https://clients.plex.tv/api/v2/resources?includeHttps=1", nil)
+	rs, err := plexResources(ctx, token, clientID)
 	if err != nil {
 		return "", err
 	}
-	req.Header.Set("Accept", "application/json")
-	req.Header.Set("X-Plex-Token", token)
-	req.Header.Set("X-Plex-Client-Identifier", clientID)
-	req.Header.Set("X-Plex-Product", "MiSalaTV")
-	res, err := plexHTTP.Do(req)
-	if err != nil {
-		return "", fmt.Errorf("could not ask plex.tv for your servers: %w", err)
+	var mine []plexServer
+	for _, r := range rs {
+		if !r.Owned || !strings.Contains(r.Provides, "server") || r.ID == "" {
+			continue
+		}
+		p := plexServer{id: r.ID, uris: map[bool][]string{}}
+		for _, c := range r.Connections {
+			if !c.Relay {
+				p.uris[c.Local] = append(p.uris[c.Local], c.URI)
+			}
+		}
+		mine = append(mine, p)
 	}
-	defer res.Body.Close()
-	var rs []struct {
-		Provides    string `json:"provides"`
-		Owned       bool   `json:"owned"`
-		Connections []struct {
-			URI   string `json:"uri"`
-			Local bool   `json:"local"`
-			Relay bool   `json:"relay"`
-		} `json:"connections"`
-	}
-	if err := json.NewDecoder(res.Body).Decode(&rs); err != nil {
-		return "", fmt.Errorf("plex.tv: %w", err)
+	return pickPlexServer(ctx, mine)
+}
+
+// plexServer is one of your Plex servers: its id and addresses.
+type plexServer struct {
+	id   string
+	uris map[bool][]string // local → its addresses (no relays)
+}
+
+// pickPlexServer: this computer's Plex when it is one of yours (its
+// machineIdentifier among your servers: a program squatting the port gets
+// no token), else the first of yours that answers here.
+func pickPlexServer(ctx context.Context, mine []plexServer) (string, error) {
+	if id, err := plexIdentity(ctx, DefaultPlexURL); err == nil {
+		for _, p := range mine {
+			if p.id == id {
+				return DefaultPlexURL, nil
+			}
+		}
 	}
 	for _, local := range []bool{true, false} {
-		for _, r := range rs {
-			if !r.Owned || !strings.Contains(r.Provides, "server") {
-				continue
-			}
-			for _, c := range r.Connections {
-				if c.Local == local && !c.Relay && plexAnswers(ctx, c.URI) == nil {
-					return c.URI, nil
+		for _, p := range mine {
+			for _, u := range p.uris[local] {
+				if id, err := plexIdentity(ctx, u); err == nil && id == p.id {
+					return u, nil
 				}
 			}
 		}
