@@ -37,6 +37,11 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".WhereActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustPan|stateVisible" />
+
         <!-- Notification access is what lets an app read other apps' media
              sessions (MediaSessionManager.getActiveSessions). It reads no
              notifications. -->

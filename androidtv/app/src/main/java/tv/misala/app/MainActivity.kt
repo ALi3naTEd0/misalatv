@@ -151,7 +151,30 @@ class MainActivity : Activity() {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
         addView(ImageView(this@MainActivity).apply { setImageResource(applicationInfo.icon) }, LinearLayout.LayoutParams(dp(22), dp(22)).apply { marginEnd = dp(10) })
-        addView(text(17f, Color.WHITE, bold = true).apply { text = "MiSalaTV" }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        addView(text(17f, Color.WHITE, bold = true).apply { text = "MiSalaTV" })
+        // the dashboard's Where to watch: any title, every service, every country
+        addView(LinearLayout(this@MainActivity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            isFocusable = true
+            isClickable = true
+            setPadding(dp(10), dp(5), dp(12), dp(5))
+            background = StateListDrawable().apply {
+                addState(intArrayOf(android.R.attr.state_focused), GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = dp(16).toFloat() })
+                addState(intArrayOf(), GradientDrawable().apply { setColor(0x22FFFFFF); cornerRadius = dp(16).toFloat() })
+            }
+            val icon = ImageView(this@MainActivity).apply { setImageResource(android.R.drawable.ic_menu_search) }
+            val label = text(12f, Color.WHITE).apply { text = "Where to watch" }
+            addView(icon, LinearLayout.LayoutParams(dp(16), dp(16)).apply { marginEnd = dp(6) })
+            addView(label)
+            setOnFocusChangeListener { _, f ->
+                label.setTextColor(if (f) BG else Color.WHITE)
+                icon.setColorFilter(if (f) BG else Color.WHITE)
+            }
+            icon.setColorFilter(Color.WHITE)
+            setOnClickListener { startActivity(android.content.Intent(this@MainActivity, WhereActivity::class.java)) }
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(20) })
+        addView(View(this@MainActivity), LinearLayout.LayoutParams(0, 1, 1f))
         addView(dot, LinearLayout.LayoutParams(dp(7), dp(7)).apply { marginEnd = dp(8) })
         addView(status.apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
     }
