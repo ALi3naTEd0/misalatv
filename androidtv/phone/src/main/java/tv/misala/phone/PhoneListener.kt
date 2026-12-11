@@ -31,8 +31,6 @@ class PhoneListener : NotificationListenerService() {
         }
     }
 
-    private val stopRecording = Runnable { if (!playing) Recording.stop(this) }
-
     private val changed = MediaSessionManager.OnActiveSessionsChangedListener { list ->
         watch(list ?: emptyList())
         report()
@@ -45,17 +43,7 @@ class PhoneListener : NotificationListenerService() {
         report()
     }
 
-    private fun appName(sessions: org.json.JSONArray): String {
-        for (i in 0 until sessions.length()) {
-            val s = sessions.getJSONObject(i)
-            if (s.optInt("state") in ACTIVE) return NAMES[s.optString("package")] ?: ""
-        }
-        return ""
-    }
-
     override fun onListenerDisconnected() {
-        main.removeCallbacks(stopRecording)
-        Recording.stop(this)
         emitter?.stop()
         emitter = null
         getSystemService(MediaSessionManager::class.java).removeOnActiveSessionsChangedListener(changed)
@@ -86,15 +74,6 @@ class PhoneListener : NotificationListenerService() {
         val wasPlaying = playing
         playing = now
         emitter?.send(snap)
-        if (playing) {
-            main.removeCallbacks(stopRecording)
-            if (!wasPlaying) Recording.start(this, appName(sessions))
-        } else if (wasPlaying) {
-            // switching titles stops playback for a moment: stay awake a while,
-            // or Samsung freezes the app before the next one starts
-            main.removeCallbacks(stopRecording)
-            main.postDelayed(stopRecording, 120_000)
-        }
         if (playing && !wasPlaying) {
             main.removeCallbacks(tick)
             main.postDelayed(tick, 5_000)
@@ -108,12 +87,6 @@ class PhoneListener : NotificationListenerService() {
             PlaybackState.STATE_FAST_FORWARDING, PlaybackState.STATE_REWINDING, PlaybackState.STATE_CONNECTING,
         )
 
-        private val NAMES = mapOf(
-            "com.netflix.mediaclient" to "Netflix", "com.amazon.avod.thirdpartyclient" to "Prime Video",
-            "com.wbd.stream" to "HBO Max", "com.hbo.hbonow" to "HBO Max", "com.disney.disneyplus" to "Disney+",
-            "com.google.android.youtube" to "YouTube", "com.tubitv" to "Tubi", "com.plexapp.android" to "Plex",
-            "tv.pluto.android" to "Pluto TV", "com.apple.atve.android.appletv" to "Apple TV",
-        )
 
         /** The phone apps of the video services MiSalaTV knows. */
         val VIDEO_APPS = setOf(
