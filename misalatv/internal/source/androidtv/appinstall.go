@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -184,7 +185,8 @@ func (s *Source) installApp(ctx context.Context, key *Key) error {
 	}
 	if s.AppInstalled != nil {
 		host, _, _ := net.SplitHostPort(s.addr())
-		s.AppInstalled(host) // its pairing is expected: no code to type
+		// its pairing is expected: no code to type, MiSalaTV reads it
+		s.AppInstalled(host, func(ctx context.Context, id string) string { return s.appPairCode(ctx, key, id) })
 	}
 	for _, cmd := range []string{
 		"pm grant " + AppPackage + " android.permission.DUMP",
@@ -197,3 +199,29 @@ func (s *Source) installApp(ctx context.Context, key *Key) error {
 	s.log().Info("Android TV: MiSalaTV's app is on the box", "version", s.Release.Version)
 	return nil
 }
+
+// appPairCode is the code the box's app shows for its pairing request id,
+// read with dumpsys (which needs DUMP: ADB has it, other apps do not), or "".
+func (s *Source) appPairCode(ctx context.Context, key *Key, id string) string {
+	if !pairIDRe.MatchString(id) {
+		return ""
+	}
+	c, err := dialADB(ctx, s.addr(), key, 0)
+	if err != nil {
+		return ""
+	}
+	defer c.Close()
+	out, err := c.Shell("dumpsys activity service "+AppPackage+"/tv.misala.app.SessionListener pair "+id, 20*time.Second)
+	if err != nil {
+		return ""
+	}
+	if m := pairCodeRe.FindStringSubmatch(out); m != nil {
+		return m[1]
+	}
+	return ""
+}
+
+var (
+	pairIDRe   = regexp.MustCompile(`^[A-Za-z0-9_-]{1,40}$`)
+	pairCodeRe = regexp.MustCompile(`(?m)^pair-code=([0-9]{6})$`)
+)

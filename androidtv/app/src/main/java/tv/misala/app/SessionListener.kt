@@ -37,6 +37,19 @@ class SessionListener : NotificationListenerService() {
         report()
     }
 
+    /**
+     * `dumpsys activity service …/SessionListener pair <id>`: the code this
+     * TV shows for its pairing request id, for the MiSalaTV that installed
+     * this app over ADB (it links with no code to type). Only a caller with
+     * DUMP (ADB, the system) gets here: other apps cannot read it.
+     */
+    override fun dump(fd: java.io.FileDescriptor?, writer: java.io.PrintWriter, args: Array<out String>?) {
+        val a = Emitter.asking
+        if (args != null && args.size == 2 && args[0] == "pair" && a != null && a.first == args[1]) {
+            writer.println("pair-code=${a.second}")
+        }
+    }
+
     override fun onListenerConnected() {
         // With MiSalaTV on a computer of the home, this TV sends it what
         // plays; on its own, it runs MiSalaTV itself.

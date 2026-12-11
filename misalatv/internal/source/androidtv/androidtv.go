@@ -80,8 +80,11 @@ type Source struct {
 	// save them.
 	Moved func(addr, serial string)
 	// App is what MiSalaTV's app on the box reports, nil = no app: while it
-	// reports, ADB is not read (the app knows better, and needs no "Allow
-	// debugging"); when it stops, ADB takes over again.
+	// reports, ADB does not read state (the app knows better, and needs no
+	// "Allow debugging"). ADB still reads the kernel log: on Android 14
+	// that is the only place the picture's size and range are, the app
+	// cannot read it, and SurfaceFlinger does not see a protected plane.
+	// When the app stops, ADB takes over the state too.
 	App *Local
 	// WaitForApp: a linked app gets this long after a start to hand over
 	// what it kept, before ADB reads the box (so the history stays in
@@ -92,7 +95,10 @@ type Source struct {
 	Release *AppRelease
 	// AppInstalled is told the box's address when MiSalaTV just installed
 	// its app there: the app's pairing from it needs no code.
-	AppInstalled func(host string)
+	// code reads, over ADB, the code the app shows for its pairing request
+	// id: only a caller with DUMP (ADB, the system) can read it, so the
+	// app knows its link was allowed by the MiSalaTV that installed it.
+	AppInstalled func(host string, code func(ctx context.Context, id string) string)
 
 	appBusy atomic.Bool
 }
@@ -153,6 +159,7 @@ func (s *Source) Run(ctx context.Context, emit func(model.Observation)) error {
 	}
 	waitUntil := time.Now().Add(s.WaitForApp)
 	var grantAt, appAt time.Time
+	kernelOn := false
 	checkApp := func(now time.Time) {
 		if !now.Before(appAt) {
 			appAt = now.Add(appEvery)
@@ -162,8 +169,16 @@ func (s *Source) Run(ctx context.Context, emit func(model.Observation)) error {
 	for n := 0; ; n++ {
 		now := time.Now()
 		if s.App != nil && (s.App.Recent() || now.Before(waitUntil)) {
-			if conn != nil {
-				s.log().Info("Android TV: MiSalaTV's app on the box reports it; ADB steps aside")
+			// State comes from the app. The kernel log does not: without
+			// it the card shows the overlay SurfaceFlinger can see (1080p,
+			// no range) while the decoder is in 4K HDR.
+			if s.App.Recent() {
+				if !kernelOn {
+					kernelOn = true
+					s.log().Info("Android TV: the app reports playback; ADB reads the kernel log")
+				}
+				s.readKernel(ctx, &conn, key, &retryAt)
+			} else if conn != nil {
 				conn.Close()
 				conn = nil
 			}
@@ -179,6 +194,7 @@ func (s *Source) Run(ctx context.Context, emit func(model.Observation)) error {
 			}
 			continue
 		}
+		kernelOn = false
 		if conn == nil && !now.Before(retryAt) {
 			c, err := dialADB(ctx, s.addr(), key, 60*time.Second)
 			if err != nil {
@@ -238,6 +254,52 @@ func (s *Source) Run(ctx context.Context, emit func(model.Observation)) error {
 		case <-tick.C:
 		}
 	}
+}
+
+// kernelPictureCmd is the kernel log of the picture now decoding: its size
+// (`visible(W x H)`) and its range (`DV: [` up to Android 11, the HDMI
+// packet's transfer function on 14). The app on the box cannot run it.
+const kernelPictureCmd = `logcat -d -b kernel -v epoch | grep -E 'visible\(|video changed to|DV: \[|hdmitx_set_drm_pkt: tf=' | tail -40`
+
+// readKernel keeps the kernel picture current while the app reports state.
+// A failed dial waits; a failed read drops the connection and tries again.
+func (s *Source) readKernel(ctx context.Context, conn **adbConn, key *Key, retryAt *time.Time) {
+	if *conn == nil {
+		if time.Now().Before(*retryAt) {
+			return
+		}
+		c, err := dialADB(ctx, s.addr(), key, 10*time.Second)
+		if err != nil {
+			s.log().Debug("Android TV kernel log unavailable", "addr", s.addr(), "err", err)
+			*retryAt = time.Now().Add(30 * time.Second)
+			return
+		}
+		*conn = c
+	}
+	out, err := (*conn).Shell(kernelPictureCmd, 20*time.Second)
+	if err != nil {
+		(*conn).Close()
+		*conn = nil
+		return
+	}
+	if p, ok := parseKernel(out); ok {
+		s.App.noteKernel(p)
+	}
+}
+
+// parseKernel is the latest size and range in one kernel-log dump. ok is
+// false when the dump names neither (the buffer wrapped, or nothing plays).
+func parseKernel(out string) (kernelPic, bool) {
+	var p kernelPic
+	if evs, _ := parseRes(out, 0); len(evs) > 0 {
+		e := evs[len(evs)-1]
+		p.width, p.height, p.codec, p.resAt = e.width, e.height, e.codec, e.at
+	}
+	if evs, _ := parseHDR(out, 0); len(evs) > 0 {
+		e := evs[len(evs)-1]
+		p.hdr, p.hdrAt = e.format, e.at
+	}
+	return p, p.hdr != "" || p.width > 0
 }
 
 // grantDump gives MiSalaTV's app on the box the DUMP permission, once,

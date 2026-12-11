@@ -435,17 +435,33 @@ class MainActivity : Activity() {
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(16), dp(12), dp(16), dp(12))
                 background = GradientDrawable().apply { setColor(CARD); cornerRadius = dp(10).toFloat() }
-                addView(text(14f, Color.WHITE).apply { text = "${p.optString("name")} (${p.optString("ip")}) wants to open MiSalaTV · code ${p.optString("code")}" },
-                    LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-                addView(button("Allow") { answer(p.getString("id"), true) })
+                val typed = p.optBoolean("typed")
+                addView(text(14f, Color.WHITE).apply {
+                    text = if (typed) "${p.optString("name")} (${p.optString("ip")}) wants to link: type the code it shows"
+                    else "${p.optString("name")} (${p.optString("ip")}) wants to open MiSalaTV · code ${p.optString("code")}"
+                }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                // a device that shows its own code: you type it, so a press
+                // of OK alone never lets anything in
+                val field = if (typed) android.widget.EditText(this@MainActivity).apply {
+                    inputType = android.text.InputType.TYPE_CLASS_NUMBER
+                    filters = arrayOf(android.text.InputFilter.LengthFilter(6))
+                    hint = "000000"
+                    setTextColor(Color.WHITE)
+                    setHintTextColor(DIM)
+                    textSize = 18f
+                    minEms = 4
+                }.also { addView(it) } else null
+                addView(button("Allow") {
+                    val code = field?.text?.toString()?.trim()
+                    if (field != null && code?.length != 6) field.error = "6 digits" else answer(p.getString("id"), true, code)
+                })
                 addView(button("Refuse") { answer(p.getString("id"), false) })
             }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(14) })
         }
-        asks.getChildAt(0)?.let { (it as LinearLayout).getChildAt(1).requestFocus() }
     }
 
-    private fun answer(id: String, allow: Boolean) = io.execute {
-        runCatching { home.answer(id, allow) }
+    private fun answer(id: String, allow: Boolean, code: String? = null) = io.execute {
+        runCatching { home.answer(id, allow, code) }
         main.post { shownAsks = ""; load() }
     }
 

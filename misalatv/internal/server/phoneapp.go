@@ -156,6 +156,25 @@ func (s *Server) newAppToken(ctx context.Context, device string) (string, error)
 	return token, nil
 }
 
+// unlinkApp ends the app link of device: its token stops working, and it
+// has to be linked again with a code.
+func (s *Server) unlinkApp(ctx context.Context, device string) error {
+	s.tvMu.Lock()
+	defer s.tvMu.Unlock()
+	toks := s.tvApps(ctx)
+	n := len(toks)
+	for h, d := range toks {
+		if d == device {
+			delete(toks, h)
+		}
+	}
+	if len(toks) == n {
+		return nil
+	}
+	b, _ := json.Marshal(toks)
+	return s.Store.SetSetting(ctx, store.LocalUserID, tvAppsKey, string(b))
+}
+
 // deviceKind is the kind of the device named name, "" if none.
 func (s *Server) deviceKind(name string) string {
 	s.mu.Lock()

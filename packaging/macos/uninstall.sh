@@ -18,9 +18,11 @@ user=$(stat -f %Su /dev/console)
 home=$(dscl . -read "/Users/$user" NFSHomeDirectory 2>/dev/null | awk '{print $2}')
 if [ -n "$home" ]; then
   launchctl bootout "gui/$(id -u "$user")/$label" 2>/dev/null || true
-  rm -f "$home/Library/LaunchAgents/$label.plist"
-  rm -rf "$home/Library/Logs/MiSalaTV"
-  if [ "${1:-}" = "--all" ]; then rm -rf "$home/Library/Application Support/misalatv"; fi
+  # as the user, never as root: a link they planted in their home must
+  # not make root delete anything outside it
+  sudo -u "$user" -H rm -f "$home/Library/LaunchAgents/$label.plist"
+  sudo -u "$user" -H rm -rf "$home/Library/Logs/MiSalaTV"
+  if [ "${1:-}" = "--all" ]; then sudo -u "$user" -H rm -rf "$home/Library/Application Support/misalatv"; fi
 fi
 rm -f /usr/local/bin/misalatv /usr/local/bin/misalatv-uninstall
 rm -rf "/Applications/MiSalaTV.app"

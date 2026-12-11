@@ -25,17 +25,22 @@ home=$(dscl . -read "/Users/$user" NFSHomeDirectory | awk '{print $2}')
 agents="$home/Library/LaunchAgents"
 logs="$home/Library/Logs/MiSalaTV"
 plist="$agents/$label.plist"
+# Everything in the user's home is done as that user, never as root: the
+# user owns those folders, and root following a link they planted there
+# could write or hand over any file on the Mac.
+as_user() { sudo -u "$user" -H "$@"; }
 
 # MiSalaTV was Couchlog: stop Couchlog and remove its files. Its settings
 # and history move to MiSalaTV's folder on the first start.
 old=io.github.ali3nated0.couchlog
 launchctl bootout "gui/$uid/$old" 2>/dev/null
-rm -f "$agents/$old.plist" /usr/local/bin/couchlog /usr/local/bin/couchlog-uninstall
-rm -rf "$home/Library/Logs/Couchlog"
+as_user rm -f "$agents/$old.plist"
+rm -f /usr/local/bin/couchlog /usr/local/bin/couchlog-uninstall
+as_user rm -rf "$home/Library/Logs/Couchlog"
 pkgutil --forget "$old" >/dev/null 2>&1
 
-mkdir -p "$agents" "$logs"
-cat > "$plist" <<EOF
+as_user mkdir -p "$agents" "$logs"
+as_user tee "$plist" >/dev/null <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -52,8 +57,6 @@ cat > "$plist" <<EOF
 </dict>
 </plist>
 EOF
-chown "$user" "$agents" "$plist"
-chown -R "$user" "$logs"
 
 launchctl bootout "gui/$uid/$label" 2>/dev/null
 launchctl bootstrap "gui/$uid" "$plist"

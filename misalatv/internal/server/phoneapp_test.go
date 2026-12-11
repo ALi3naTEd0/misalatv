@@ -178,4 +178,23 @@ func TestPhoneAppLinksSendsToTheTVAndConnects(t *testing.T) {
 	if apps != 1 {
 		t.Fatalf("%d ways in for one phone", apps)
 	}
+	// removed in Remote access: the cookie and the app's token both stop,
+	// so the phone cannot mint itself a new cookie
+	rm.forgetApp = func(ctx context.Context, d string) { _ = s.unlinkApp(ctx, d) }
+	var id string
+	for _, d := range rm.devices {
+		if d.App == dev {
+			id = d.ID
+		}
+	}
+	read(do("DELETE", "/api/v1/remote/devices/"+id, "127.0.0.1", "", ""))
+	if withCookie(second["value"].(string)) != http.StatusUnauthorized {
+		t.Fatal("the removed phone's cookie still works")
+	}
+	if w := do("POST", appDashPath, phoneIP, phone, ""); w.Code != http.StatusUnauthorized {
+		t.Fatalf("the removed phone minted a new cookie: %d", w.Code)
+	}
+	if w := do("GET", "/api/v1/upnext", tvIP, tv, ""); w.Code != http.StatusOK {
+		t.Fatalf("removing the phone cut the TV too: %d", w.Code)
+	}
 }

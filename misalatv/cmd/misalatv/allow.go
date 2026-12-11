@@ -51,6 +51,8 @@ func allowCmd(ctx context.Context, args []string, stdout, stderr io.Writer) erro
 			Name string `json:"name"`
 			IP   string `json:"ip"`
 			Kind string `json:"kind"`
+			// Typed: the device shows its own code, which only you know
+			Typed bool `json:"typed"`
 		} `json:"pending"`
 	}
 	if err := callLocal(ctx, hc, "GET", base+"/api/v1/remote", nil, &st); err != nil {
@@ -59,7 +61,7 @@ func allowCmd(ctx context.Context, args []string, stdout, stderr io.Writer) erro
 	code := strings.TrimSpace(fs.Arg(0))
 	if code == "" {
 		if len(st.Pending) == 0 {
-			fmt.Fprintln(stdout, "No device is waiting. Open MiSalaTV on the phone or computer to let in: it shows a 4-digit code.")
+			fmt.Fprintln(stdout, "No device is waiting. Open MiSalaTV on the phone or computer to let in: it shows a code.")
 			return nil
 		}
 		for _, p := range st.Pending {
@@ -71,16 +73,36 @@ func allowCmd(ctx context.Context, args []string, stdout, stderr io.Writer) erro
 			} else if p.Kind == "browser" {
 				what = "browser extension"
 			}
-			fmt.Fprintf(stdout, "%s  %s (%s, %s)\n", p.Code, p.Name, what, p.IP)
+			shown := p.Code
+			if p.Typed {
+				shown = "------" // its own code: type the one its screen shows
+			}
+			fmt.Fprintf(stdout, "%s  %s (%s, %s)\n", shown, p.Name, what, p.IP)
 		}
 		fmt.Fprintln(stdout, "Let one in with: misalatv allow <code>")
 		return nil
 	}
-	for _, p := range st.Pending {
-		if p.Code != code {
+	code = strings.ReplaceAll(code, " ", "")
+	// a device that shows its own 6-digit code: the one waiting for it
+	// (with several, the dashboard says which is which)
+	var typed []int
+	for i, p := range st.Pending {
+		if p.Typed {
+			typed = append(typed, i)
+		}
+	}
+	for i, p := range st.Pending {
+		match := !p.Typed && p.Code == code
+		if p.Typed && len(code) == 6 {
+			if len(typed) > 1 {
+				return fmt.Errorf("%d devices are waiting for their code: allow them from the dashboard, which shows which is which", len(typed))
+			}
+			match = typed[0] == i
+		}
+		if !match {
 			continue
 		}
-		if err := callLocal(ctx, hc, "POST", base+"/api/v1/remote/pending/"+p.ID, map[string]bool{"allow": !*refuse}, nil); err != nil {
+		if err := callLocal(ctx, hc, "POST", base+"/api/v1/remote/pending/"+p.ID, map[string]any{"allow": !*refuse, "code": code}, nil); err != nil {
 			return err
 		}
 		if *refuse {

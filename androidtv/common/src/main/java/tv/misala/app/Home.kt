@@ -60,13 +60,15 @@ class Home(private val context: Context) {
     fun arr(path: String) = JSONArray(get(path))
 
     /** Answers a device waiting with a code (this TV's own MiSalaTV only). */
-    fun answer(id: String, allow: Boolean) {
+    fun answer(id: String, allow: Boolean, code: String? = null) {
         val c = URL("$LOCAL/api/v1/remote/pending/$id").openConnection() as HttpURLConnection
         c.requestMethod = "POST"
         c.doOutput = true
         c.setRequestProperty("Content-Type", "application/json")
         try {
-            c.outputStream.use { it.write("{\"allow\":$allow}".toByteArray()) }
+            val body = JSONObject().put("allow", allow)
+            code?.let { body.put("code", it) }
+            c.outputStream.use { it.write(body.toString().toByteArray()) }
             c.responseCode
         } finally {
             c.disconnect()
@@ -125,8 +127,9 @@ class Home(private val context: Context) {
         fun open(context: Context, app: String?, service: String?, link: String? = null): Boolean {
             val pm = context.packageManager
             val candidates = listOfNotNull(app) + (apps[service] ?: emptyList())
-            // the title itself, in the service's app
-            if (!link.isNullOrEmpty()) {
+            // the title itself, in the service's app: only a web link (a
+            // link of another kind could make an app do something else)
+            if (!link.isNullOrEmpty() && link.startsWith("https://")) {
                 for (pkg in candidates) {
                     val i = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(link)).setPackage(pkg)
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

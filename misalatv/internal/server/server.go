@@ -158,9 +158,9 @@ func (s *Server) source(d config.Device, id int64) source.Source {
 		}
 		return &androidtv.Source{Addr: d.Host, DeviceID: id, KeyPath: d.KeyFile, Log: s.Log.With("device", d.Name),
 			Serial: d.ID, Moved: moved, App: s.tvFeed(d.Name, id, false), WaitForApp: wait,
-			Release: s.tvRelease(), AppInstalled: func(host string) {
+			Release: s.tvRelease(), AppInstalled: func(host string, code func(context.Context, string) string) {
 				if rm := s.remote; rm != nil {
-					rm.expectTV(host)
+					rm.expectTV(host, code)
 				}
 			},
 			Find: func(ctx context.Context) []string {
@@ -1437,6 +1437,13 @@ func (s *Server) serveHTTP(ctx context.Context, wg *sync.WaitGroup, addr string)
 	a.RemoteWaiting = rm.Waiting
 	cl := s.cloudLink(ctx, wg)
 	rm.browserRelay = cl.BrowserRelay
+	rm.forgetApp = func(ctx context.Context, device string) {
+		if err := s.unlinkApp(ctx, device); err != nil {
+			s.Log.Warn("could not unlink the phone app", "device", device, "err", err)
+			return
+		}
+		s.Log.Info("phone app unlinked: removed from Remote access", "device", device)
+	}
 	rm.awaySite = func(ctx context.Context) string {
 		if st := cl.State(ctx); st.State == "linked" {
 			return st.Site

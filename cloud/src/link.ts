@@ -128,7 +128,27 @@ export async function relayDashboard(req: Request, env: Env, url: URL): Promise<
   if (body.length > 8 << 20) return new Response('too large', { status: 413 })
   const pass = user ? await makePass(env, m[1], user, req.method, m[2] + url.search, body) : undefined
   if (pass) headers.set('X-Relay-Pass', pass)
-  return env.RELAY.get(env.RELAY.idFromName(m[1])).fetch(new Request(req.url, { method: req.method, headers, body: body.length ? body : undefined }))
+  const res = await env.RELAY.get(env.RELAY.idFromName(m[1])).fetch(new Request(req.url, { method: req.method, headers, body: body.length ? body : undefined }))
+  // anyone can open these of any MiSalaTV, so the MiSalaTV must not choose
+  // what they are: a page or a script here would run on this site, with
+  // the visitor's session
+  return user ? res : inert(res, PUBLIC_TYPES[m[2].slice(m[2].lastIndexOf('.'))] ?? 'application/octet-stream')
+}
+
+const PUBLIC_TYPES: Record<string, string> = {
+  '.json': 'application/manifest+json',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+}
+
+/** A relayed answer that cannot run anything on this site: its type is set
+ * here, never by the MiSalaTV that wrote it, and it is sandboxed. */
+export function inert(res: Response, type: string): Response {
+  const out = new Response(res.body, res)
+  out.headers.set('Content-Type', type)
+  out.headers.set('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox")
+  out.headers.delete('Content-Disposition')
+  return out
 }
 
 /** The browser extension of a computer away from home reaching your
@@ -155,7 +175,8 @@ export async function relayBrowser(req: Request, env: Env, url: URL): Promise<Re
   if (auth) headers.set('X-Relay-Authorization', auth)
   const body = isGet ? undefined : await req.arrayBuffer()
   if (body && body.byteLength > 32 << 10) return new Response('too large', { status: 413 })
-  return env.RELAY.get(env.RELAY.idFromName(m[1])).fetch(new Request(req.url, { method: req.method, headers, body }))
+  // any MiSalaTV answers here to anyone: only JSON, sandboxed (see inert)
+  return inert(await env.RELAY.get(env.RELAY.idFromName(m[1])).fetch(new Request(req.url, { method: req.method, headers, body })), 'application/json')
 }
 
 async function check(env: Env, action: string, b?: { id?: string; ts?: number; sig?: string; version?: string; name?: string }) {

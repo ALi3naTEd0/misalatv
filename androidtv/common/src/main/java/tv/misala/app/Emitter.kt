@@ -150,7 +150,12 @@ class Emitter(
                 return
             }
             prefs.edit().putString("server", server).apply()
-            val ask0 = JSONObject().put("name", Build.MODEL)
+            // This device's own code, never sent: you type it in MiSalaTV,
+            // and its answer proves it got it. A look-alike on the network
+            // cannot, so this device links only to the MiSalaTV you allowed
+            // it in. (The TV app MiSalaTV installed reads it over ADB.)
+            val secret = "%06d".format(java.security.SecureRandom().nextInt(1_000_000))
+            val ask0 = JSONObject().put("name", Build.MODEL).put("proof", true)
             if (kind == "phone") ask0.put("kind", "phone").put("install", install)
             val (code, body) = post("$server/api/v1/tv/pair", ask0, null)
             if (code != 200) {
@@ -159,14 +164,26 @@ class Emitter(
                 return
             }
             val ask = JSONObject(body)
-            status = "Allow this $self in MiSalaTV on ${hostOf(server)}: code ${ask.getString("code")}"
+            val id = ask.getString("id")
+            asking = id to secret
+            status = "Type ${secret.substring(0, 3)} ${secret.substring(3)} in MiSalaTV on ${hostOf(server)} to link this $self"
             val deadline = System.currentTimeMillis() + 10 * 60_000
             while (System.currentTimeMillis() < deadline) {
                 TimeUnit.SECONDS.sleep(3)
-                val st = JSONObject(get("$server/api/v1/tv/pair/${ask.getString("id")}"))
+                val st = JSONObject(get("$server/api/v1/tv/pair/$id"))
                 when (st.optString("state")) {
                     "allowed" -> {
-                        prefs.edit().putString("token", st.getString("token")).apply()
+                        val token = st.getString("token")
+                        if (!proves(st.optString("proof"), secret, id, token)) {
+                            // not the code shown here: a mistyped code, an
+                            // older MiSalaTV, or not your MiSalaTV at all
+                            status = if (st.optString("proof").isEmpty()) "MiSalaTV on ${hostOf(server)} is too old to link this $self: update it"
+                            else "The code typed in MiSalaTV on ${hostOf(server)} was not this $self's: it asks again in a few minutes"
+                            prefs.edit().remove("server").apply()
+                            lookAgainAt = System.currentTimeMillis() + 5 * 60_000
+                            return
+                        }
+                        prefs.edit().putString("token", token).apply()
                         status = "Linked to MiSalaTV on ${hostOf(server)} as ${st.optString("device")}"
                         onLinked()
                         return
@@ -182,7 +199,17 @@ class Emitter(
             lookAgainAt = System.currentTimeMillis() + 60_000
         } finally {
             pairing = false
+            asking = null
         }
+    }
+
+    /** The MiSalaTV that allowed this device got the code shown here. */
+    private fun proves(proof: String, secret: String, id: String, token: String): Boolean {
+        if (proof.isEmpty()) return false
+        val mac = javax.crypto.Mac.getInstance("HmacSHA256")
+        mac.init(javax.crypto.spec.SecretKeySpec(secret.toByteArray(), "HmacSHA256"))
+        val want = mac.doFinal("misalatv-pair:$id:$token".toByteArray()).joinToString("") { "%02x".format(it) }
+        return java.security.MessageDigest.isEqual(want.toByteArray(), proof.lowercase().toByteArray())
     }
 
     /** The home network's hosts with MiSalaTV's port open. */
@@ -255,6 +282,11 @@ class Emitter(
     private fun hostOf(server: String) = server.removePrefix("http://").substringBefore(':')
 
     companion object {
+        /** The pairing request this device is making and the code it shows:
+         * what dumpsys gives MiSalaTV on the computer (SessionListener.dump). */
+        @Volatile
+        var asking: Pair<String, String>? = null
+
         const val TAG = "MiSalaTV"
         const val PORT = 7791
         const val BATCH = 500

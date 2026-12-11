@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
@@ -12,6 +13,7 @@ import (
 	"math/big"
 	"net"
 	"net/http"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -57,11 +59,16 @@ type PairRequest struct {
 	// Kind is "tv" for MiSalaTV's app on a TV, "phone" for it on a phone, "browser" for the extension in a browser of another computer
 	// asking to report what it plays (it gets a browser token, not a way in
 	// to the dashboard); empty for a device asking to open the dashboard.
-	Kind  string `json:"kind,omitempty"`
-	state string // waiting | allowed | refused
-	token string // the cookie (or, for a browser, the token) it gets once allowed
-	again string // a browser: the device it was linked as before; a phone: its install ID
-	dev   string // a browser: the device it was linked as
+	Kind string `json:"kind,omitempty"`
+	// Typed: the device shows a code of its own that it never sends; you
+	// type it here, and the device checks this MiSalaTV got it (proof in
+	// pairStatus), so a look-alike on the network cannot pass for it
+	Typed  bool   `json:"typed,omitempty"`
+	secret string // the code you typed for a Typed request
+	state  string // waiting | allowed | refused
+	token  string // the cookie (or, for a browser, the token) it gets once allowed
+	again  string // a browser: the device it was linked as before; a phone: its install ID
+	dev    string // a browser: the device it was linked as
 }
 
 // RemoteState is what Settings shows.
@@ -98,7 +105,7 @@ type remote struct {
 	linkTV func(ctx context.Context, name, ip string) (string, string, error)
 	// expected: boxes MiSalaTV just installed its TV app on, over ADB (it
 	// trusts them already), by address: their app's pairing needs no code.
-	expected map[string]time.Time
+	expected map[string]expectedTV
 	// linkPhone links MiSalaTV's app on a phone, known by its install ID.
 	linkPhone func(ctx context.Context, name, install string) (string, string, error)
 	// tvReads says the request comes from a linked TV app reading what its
@@ -111,6 +118,9 @@ type remote struct {
 	// awaySite is misala.tv's page that opens this MiSalaTV away from home
 	// (for the phone app, when home does not answer), or "" if not linked
 	awaySite func(ctx context.Context) string
+	// forgetApp ends the link of a phone app whose dashboard entry you
+	// removed: without it the app's token would let it straight back in
+	forgetApp func(ctx context.Context, device string)
 }
 
 func newRemote(ctx context.Context, st *store.Store, addr string) *remote {
@@ -276,22 +286,41 @@ func (rm *remote) askBrowser(w http.ResponseWriter, r *http.Request) {
 
 // askTV: MiSalaTV's app on a TV asks to send what plays on it here. It
 // shows a code and waits for you to allow it, like the extension.
-// expectTV: MiSalaTV just installed its app on the box at host.
-func (rm *remote) expectTV(host string) {
+type expectedTV struct {
+	at   time.Time
+	code func(ctx context.Context, id string) string // reads the app's code over ADB
+}
+
+// expectTV: MiSalaTV just installed its app on the box at host, and can
+// read the code it shows with code.
+func (rm *remote) expectTV(host string, code func(ctx context.Context, id string) string) {
 	rm.mu.Lock()
 	defer rm.mu.Unlock()
 	if rm.expected == nil {
-		rm.expected = map[string]time.Time{}
+		rm.expected = map[string]expectedTV{}
 	}
-	rm.expected[host] = time.Now()
+	rm.expected[host] = expectedTV{time.Now(), code}
 }
 
-// expectedTV says the app asking from ip is one MiSalaTV installed in the
-// last 30 minutes, once.
-func (rm *remote) expectedTVLocked(ip string) bool {
-	at, ok := rm.expected[ip]
+// expectedTV is how to read the code of the app asking from ip, when it is
+// one MiSalaTV installed in the last 30 minutes (once), else nil.
+func (rm *remote) expectedTVLocked(ip string) func(ctx context.Context, id string) string {
+	e, ok := rm.expected[ip]
 	delete(rm.expected, ip)
-	return ok && time.Since(at) < 30*time.Minute
+	if !ok || time.Since(e.at) > 30*time.Minute {
+		return nil
+	}
+	return e.code
+}
+
+var typedCodeRe = regexp.MustCompile(`^[0-9]{6}$`)
+
+// pairProof is what shows the device that the MiSalaTV it links to got the
+// code it showed you: only that code makes it.
+func pairProof(secret, id, token string) string {
+	m := hmac.New(sha256.New, []byte(secret))
+	m.Write([]byte("misalatv-pair:" + id + ":" + token))
+	return hex.EncodeToString(m.Sum(nil))
 }
 
 func (rm *remote) askTV(w http.ResponseWriter, r *http.Request) {
@@ -299,6 +328,8 @@ func (rm *remote) askTV(w http.ResponseWriter, r *http.Request) {
 		Name    string `json:"name"`    // the TV's (or phone's) model
 		Kind    string `json:"kind"`    // "phone" for the phone app; "" = a TV
 		Install string `json:"install"` // the phone app's install ID
+		// Proof: the app shows its own code, to be typed here (Typed)
+		Proof bool `json:"proof"`
 	}
 	_ = json.NewDecoder(http.MaxBytesReader(w, r.Body, 2048)).Decode(&req)
 	name := strings.TrimSpace(req.Name)
@@ -319,21 +350,45 @@ func (rm *remote) askTV(w http.ResponseWriter, r *http.Request) {
 	n, _ := rand.Int(rand.Reader, big.NewInt(10000))
 	ip, _, _ := net.SplitHostPort(r.RemoteAddr)
 	p := &PairRequest{ID: randomID(12), Code: fmt.Sprintf("%04d", n.Int64()), Name: name, IP: ip, At: time.Now(), Kind: kind, state: "waiting", again: strings.TrimSpace(req.Install)}
+	if req.Proof {
+		p.Code, p.Typed = "", true
+	}
 	rm.pending[p.ID] = p
-	auto := kind == "tv" && rm.expectedTVLocked(ip) && rm.linkTV != nil
+	var code func(context.Context, string) string
+	if kind == "tv" && p.Typed && rm.linkTV != nil {
+		code = rm.expectedTVLocked(ip)
+	}
 	link := rm.linkTV
 	rm.mu.Unlock()
-	if auto {
-		// MiSalaTV put this app on the box itself: allowed without a code
-		if tok, dev, err := link(r.Context(), name, ip); err == nil {
-			rm.mu.Lock()
-			if p.state == "waiting" {
-				p.state, p.token, p.dev = "allowed", tok, dev
+	if code != nil {
+		// MiSalaTV put this app on the box itself: no code to type, it
+		// reads the one the app shows over ADB (the app waits a moment
+		// for it to be there)
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), time.Minute)
+		go func() {
+			defer cancel()
+			var secret string
+			for i := 0; i < 5 && secret == ""; i++ {
+				time.Sleep(2 * time.Second)
+				secret = code(ctx, p.ID)
 			}
-			rm.mu.Unlock()
-		}
+			if !typedCodeRe.MatchString(secret) {
+				return // you type it, as for any other TV
+			}
+			if tok, dev, err := link(ctx, name, ip); err == nil {
+				rm.mu.Lock()
+				if p.state == "waiting" {
+					p.state, p.token, p.dev, p.secret = "allowed", tok, dev, secret
+				}
+				rm.mu.Unlock()
+			}
+		}()
 	}
-	writeJSONResp(w, map[string]string{"id": p.ID, "code": p.Code, "state": "waiting"})
+	out := map[string]string{"id": p.ID, "state": "waiting"}
+	if !p.Typed {
+		out["code"] = p.Code
+	}
+	writeJSONResp(w, out)
 }
 
 // pairStatus: the waiting device asks how it went; once allowed, it gets
@@ -354,6 +409,9 @@ func (rm *remote) pairStatus(w http.ResponseWriter, r *http.Request) {
 		out := map[string]string{"state": p.state}
 		if p.state == "allowed" {
 			out["token"], out["device"] = p.token, p.dev
+			if p.Typed {
+				out["proof"] = pairProof(p.secret, p.ID, p.token)
+			}
 			if rm.browserRelay != nil {
 				if u := rm.browserRelay(r.Context()); u != "" {
 					out["relay"] = u
@@ -469,14 +527,21 @@ func (rm *remote) setOn(w http.ResponseWriter, r *http.Request) {
 // answer allows or refuses a device waiting to come in.
 func (rm *remote) answer(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		Allow bool `json:"allow"`
+		Allow bool   `json:"allow"`
+		Code  string `json:"code"` // for a Typed request: the code the device shows
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<10)).Decode(&req); err != nil {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
 	}
+	req.Code = strings.ReplaceAll(strings.TrimSpace(req.Code), " ", "")
 	rm.mu.Lock()
 	p := rm.pending[r.PathValue("id")]
+	if p != nil && p.Typed && req.Allow && !typedCodeRe.MatchString(req.Code) {
+		rm.mu.Unlock()
+		http.Error(w, "type the 6-digit code the device shows", http.StatusBadRequest)
+		return
+	}
 	if p != nil && p.state == "waiting" && (p.Kind == "tv" || p.Kind == "phone") && req.Allow {
 		name, ip, link := p.Name, p.IP, rm.linkTV
 		if p.Kind == "phone" {
@@ -494,7 +559,7 @@ func (rm *remote) answer(w http.ResponseWriter, r *http.Request) {
 		}
 		rm.mu.Lock()
 		if p.state == "waiting" {
-			p.state, p.token, p.dev = "allowed", tok, dev
+			p.state, p.token, p.dev, p.secret = "allowed", tok, dev, req.Code
 		}
 		rm.mu.Unlock()
 		writeJSONResp(w, rm.snapshot(r))
@@ -553,10 +618,22 @@ func (rm *remote) admitApp(device string) string {
 // forget takes a device's permission away.
 func (rm *remote) forget(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
+	var apps []string
 	rm.mu.Lock()
-	rm.devices = slices.DeleteFunc(rm.devices, func(d RemoteDevice) bool { return d.ID == id })
+	rm.devices = slices.DeleteFunc(rm.devices, func(d RemoteDevice) bool {
+		if d.ID == id && d.App != "" {
+			apps = append(apps, d.App)
+		}
+		return d.ID == id
+	})
 	rm.saveLocked()
+	forget := rm.forgetApp
 	rm.mu.Unlock()
+	if forget != nil {
+		for _, a := range apps {
+			forget(r.Context(), a)
+		}
+	}
 	writeJSONResp(w, rm.snapshot(r))
 }
 

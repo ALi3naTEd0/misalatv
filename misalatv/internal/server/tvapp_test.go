@@ -118,8 +118,10 @@ func TestTVAppLinksAndHandsOver(t *testing.T) {
 }
 
 // The app MiSalaTV installed on a box itself (over ADB, which trusts it)
-// links with no code; another box's still waits for one, and the box's
-// next pairing too.
+// links with no code to type: MiSalaTV reads the one the app shows over
+// ADB, and the app gets the proof that this MiSalaTV has it. Another box's
+// still waits for you, and so does the box's next pairing, and an app
+// that shows no code of its own.
 func TestTVAppInstalledHereLinksWithoutCode(t *testing.T) {
 	s, _ := setupServer(t)
 	ctx, cancel := context.WithCancel(context.Background())
@@ -132,31 +134,92 @@ func TestTVAppInstalledHereLinksWithoutCode(t *testing.T) {
 	rm.routes(mux)
 	s.tvAppRoutes(mux)
 	h := guard(rm.gate(mux), nil)
-	ask := func(from string) map[string]any {
+	ask := func(from, body string, wait time.Duration) (map[string]any, string) {
 		t.Helper()
-		r := httptest.NewRequest("POST", "http://192.168.1.234:7791"+tvPairPath, strings.NewReader(`{"name":"MIBOX4"}`))
+		r := httptest.NewRequest("POST", "http://192.168.1.234:7791"+tvPairPath, strings.NewReader(body))
 		r.RemoteAddr = from + ":5000"
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, r)
 		p := map[string]any{}
 		json.Unmarshal(w.Body.Bytes(), &p)
-		r = httptest.NewRequest("GET", "http://192.168.1.234:7791"+tvPairPath+"/"+p["id"].(string), nil)
-		r.RemoteAddr = from + ":5000"
-		w = httptest.NewRecorder()
-		h.ServeHTTP(w, r)
+		id := p["id"].(string)
 		st := map[string]any{}
-		json.Unmarshal(w.Body.Bytes(), &st)
-		return st
+		for end := time.Now().Add(wait); ; {
+			r = httptest.NewRequest("GET", "http://192.168.1.234:7791"+tvPairPath+"/"+id, nil)
+			r.RemoteAddr = from + ":5000"
+			w = httptest.NewRecorder()
+			h.ServeHTTP(w, r)
+			st = map[string]any{}
+			json.Unmarshal(w.Body.Bytes(), &st)
+			if st["state"] != "waiting" || time.Now().After(end) {
+				return st, id
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
 	}
-	rm.expectTV("192.168.1.249")
-	if st := ask("192.168.1.250"); st["state"] != "waiting" {
+	const secret = "482193"
+	read := func(_ context.Context, id string) string { return secret }
+	rm.expectTV("192.168.1.249", read)
+	if st, _ := ask("192.168.1.250", `{"name":"MIBOX4","proof":true}`, 0); st["state"] != "waiting" {
 		t.Fatalf("another box got in: %v", st)
 	}
-	st := ask("192.168.1.249")
+	st, id := ask("192.168.1.249", `{"name":"MIBOX4","proof":true}`, 10*time.Second)
 	if st["state"] != "allowed" || st["token"] == "" || st["device"] != "MIBOX4" {
 		t.Fatalf("the box MiSalaTV installed on: %v", st)
 	}
-	if st := ask("192.168.1.249"); st["state"] != "waiting" {
+	if st["proof"] != pairProof(secret, id, st["token"].(string)) {
+		t.Fatalf("no proof the app can check: %v", st)
+	}
+	if st, _ := ask("192.168.1.249", `{"name":"MIBOX4","proof":true}`, 0); st["state"] != "waiting" {
 		t.Fatalf("a second pairing got in without a code: %v", st)
+	}
+	rm.expectTV("192.168.1.249", read)
+	if st, _ := ask("192.168.1.249", `{"name":"MIBOX4"}`, 0); st["state"] != "waiting" {
+		t.Fatalf("an app with no code of its own got in: %v", st)
+	}
+}
+
+// A device that shows its own code is allowed only with that code typed,
+// and gets a proof made with it; a wrong code makes a proof the device
+// rejects.
+func TestTypedPairingCode(t *testing.T) {
+	s, _ := setupServer(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	var wg sync.WaitGroup
+	t.Cleanup(func() { cancel(); wg.Wait() })
+	s.runCtx, s.wg = ctx, &wg
+	rm := newRemote(ctx, s.Store, "127.0.0.1:7791")
+	rm.linkTV, rm.linkPhone = s.LinkTVApp, s.LinkPhoneApp
+	mux := http.NewServeMux()
+	rm.routes(mux)
+	s.tvAppRoutes(mux)
+	h := guard(rm.gate(mux), nil)
+	do := func(method, path, from, body string) map[string]any {
+		r := httptest.NewRequest(method, "http://192.168.1.234:7791"+path, strings.NewReader(body))
+		r.RemoteAddr = from + ":5000"
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		out := map[string]any{"_code": float64(w.Code)}
+		json.Unmarshal(w.Body.Bytes(), &out)
+		return out
+	}
+	p := do("POST", tvPairPath, "192.168.1.50", `{"name":"Pixel 8","kind":"phone","install":"3f6c2a8e-1b2d-4c5e-9f00-123456789abc","proof":true}`)
+	if p["code"] != nil {
+		t.Fatalf("the server made up a code for a device that shows its own: %v", p)
+	}
+	id := p["id"].(string)
+	if st := do("GET", "/api/v1/remote", "127.0.0.1", ""); !strings.Contains(fmt.Sprint(st["pending"]), "typed:true") {
+		t.Fatalf("the dashboard is not told to ask for the code: %v", st["pending"])
+	}
+	if got := do("POST", "/api/v1/remote/pending/"+id, "127.0.0.1", `{"allow":true}`); got["_code"] != float64(http.StatusBadRequest) {
+		t.Fatalf("allowed with no code: %v", got)
+	}
+	do("POST", "/api/v1/remote/pending/"+id, "127.0.0.1", `{"allow":true,"code":"123 456"}`)
+	st := do("GET", tvPairPath+"/"+id, "192.168.1.50", "")
+	if st["state"] != "allowed" || st["proof"] != pairProof("123456", id, st["token"].(string)) {
+		t.Fatalf("status %v", st)
+	}
+	if st["proof"] == pairProof("123457", id, st["token"].(string)) {
+		t.Fatal("a wrong code makes the same proof")
 	}
 }

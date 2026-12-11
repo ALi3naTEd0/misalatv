@@ -104,7 +104,7 @@ func TestInstallAppOverADB(t *testing.T) {
 	d.start(t)
 	var told string
 	s := &Source{Addr: d.addr, Release: &AppRelease{Version: "0.2.0", Dir: t.TempDir(), BaseURL: srv.URL},
-		AppInstalled: func(host string) { told = host }}
+		AppInstalled: func(host string, _ func(context.Context, string) string) { told = host }}
 	if err := s.installApp(context.Background(), key); err != nil {
 		t.Fatal(err)
 	}
@@ -132,5 +132,30 @@ func TestInstallAppOverADB(t *testing.T) {
 	d.mu.Lock()
 	if err != nil || d.installed != nil {
 		t.Errorf("installed again over the same version (%v)", err)
+	}
+}
+
+// MiSalaTV reads the code the box's app shows for a pairing request with
+// dumpsys, and only a well-formed one.
+func TestAppPairCode(t *testing.T) {
+	key, err := LoadOrCreateKey(filepath.Join(t.TempDir(), "adbkey"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := "dumpsys activity service " + AppPackage + "/tv.misala.app.SessionListener pair "
+	d := &fakeADBD{trusted: []*rsa.PublicKey{&key.priv.PublicKey}, shell: map[string]string{
+		cmd + "abc123": "SERVICE tv.misala.androidtv/tv.misala.app.SessionListener 1 pid=1\npair-code=482193\n",
+		cmd + "other":  "pair-code=12\n",
+	}}
+	d.start(t)
+	s := &Source{Addr: d.addr}
+	if got := s.appPairCode(context.Background(), key, "abc123"); got != "482193" {
+		t.Fatalf("code %q", got)
+	}
+	if got := s.appPairCode(context.Background(), key, "other"); got != "" {
+		t.Fatalf("a malformed code was taken: %q", got)
+	}
+	if got := s.appPairCode(context.Background(), key, "x; reboot"); got != "" {
+		t.Fatalf("an id that is not an id reached the shell: %q", got)
 	}
 }

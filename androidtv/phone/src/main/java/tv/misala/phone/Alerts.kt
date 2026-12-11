@@ -83,7 +83,8 @@ class Alerts : JobService() {
                 nowAsks += id
                 if (first || id in seenAsks) continue
                 notify(context, nm, CHANNEL_ASKS, id.hashCode(), "${a.optString("name")} wants to come in",
-                    "Code ${a.optString("code")}. Allow it in MiSalaTV on ${home.server}, if it is yours.")
+                    if (a.optString("code").isEmpty()) "If it is yours, type the code it shows in MiSalaTV on ${home.server}."
+                    else "Code ${a.optString("code")}. Allow it in MiSalaTV on ${home.server}, if it is yours.")
             }
 
             // shows back in Up next with a new episode

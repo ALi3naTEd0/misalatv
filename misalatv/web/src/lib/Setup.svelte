@@ -21,6 +21,8 @@
   let prime = $state<PrimeStatus>()
   let signingIn = $state<{ key: string; name: string }>()
   let remote = $state<RemoteState>()
+  // codes typed for devices that show their own (typed requests)
+  let pairCodes = $state<Record<string, string>>({})
   let cloud = $state<CloudState>()
   let cloudBusy = $state(false)
   let serverName = $state('')
@@ -600,8 +602,9 @@
           {/if}
           {#each remote.pending as p (p.id)}
             <div class="sink">
-              <div class="dn"><b>{p.kind === 'browser' ? `${p.name} wants to add what it plays (extension)` : `${p.name} wants to come in`}</b><span>{p.ip} · its screen shows <b class="pcode">{p.code}</b></span></div>
-              <button class="primary" onclick={async () => { remote = await api.answerPair(p.id, true); toast(p.kind === 'browser' ? `${p.name} is linked` : `${p.name} can open MiSalaTV now`) }}>Allow</button>
+              <div class="dn"><b>{p.kind === 'browser' ? `${p.name} wants to add what it plays (extension)` : `${p.name} wants to come in`}</b><span>{p.ip} · {#if p.typed}type the code its screen shows{:else}its screen shows <b class="pcode">{p.code}</b>{/if}</span></div>
+              {#if p.typed}<input class="pcode-in" inputmode="numeric" maxlength="7" placeholder="000000" aria-label="The code it shows" bind:value={pairCodes[p.id]} />{/if}
+              <button class="primary" disabled={p.typed && (pairCodes[p.id] ?? '').replace(/\s/g, '').length !== 6} onclick={async () => { try { remote = await api.answerPair(p.id, true, p.typed ? pairCodes[p.id] : undefined); toast(p.kind === 'browser' ? `${p.name} is linked` : `${p.name} can open MiSalaTV now`) } catch (e) { toast((e as Error).message) } }}>Allow</button>
               <button class="ghost" onclick={async () => { remote = await api.answerPair(p.id, false) }}>Refuse</button>
             </div>
           {/each}
@@ -705,4 +708,5 @@
   .url { font-size: 18px; font-weight: 700; } .url a { color: var(--text); }
   .pcode { color: var(--accent); letter-spacing: 0.12em; }
   @media (max-width: 640px) { .page { padding: 24px 16px 40px; } .step { padding: 18px 16px; gap: 12px; } }
+  .pcode-in { width: 7.5em; min-height: 36px; padding: 0 10px; border-radius: 10px; border: 1px solid #2e323b; background: transparent; color: var(--text); font-size: 18px; font-weight: 700; letter-spacing: 0.15em; font-variant-numeric: tabular-nums; }
 </style>
