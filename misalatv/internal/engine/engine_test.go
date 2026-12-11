@@ -469,3 +469,28 @@ func TestHintGetsExacter(t *testing.T) {
 		t.Fatalf("replaced by %q", s.Hint.Title)
 	}
 }
+
+// A range belongs to the video it was seen in: Hope in HDR10, then an HBO
+// episode in SDR on the same box, counts no HDR10 for the episode; and a
+// reading with a picture and no range ends HDR within a session.
+func TestHDRDoesNotCarryOver(t *testing.T) {
+	r := newRig(t, false)
+	r.play(0, 300, netflix, media("hope"), video(3840, "HDR10"))
+	r.play(305, 600, youtube, media("episode")) // no reading of the picture yet
+	r.play(605, 900, youtube, media("episode"), video(1920, ""))
+	ss := r.wantSessions(2)
+	if ss[0].HDRTime["HDR10"] == 0 {
+		t.Errorf("Hope: %v", ss[0].HDRTime)
+	}
+	if len(ss[1].HDRTime) != 0 {
+		t.Errorf("the SDR episode counted %v", ss[1].HDRTime)
+	}
+
+	r2 := newRig(t, false)
+	r2.play(0, 300, netflix, media("m"), video(3840, "HDR10"))
+	r2.play(305, 600, netflix, media("m"), video(1920, "")) // the stream dropped to SDR
+	got := r2.wantSessions(1)[0].HDRTime["HDR10"]
+	if got < 290*time.Second || got > 305*time.Second {
+		t.Errorf("HDR10 for %v, want the first 5 minutes", got)
+	}
+}
