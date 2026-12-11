@@ -29,6 +29,7 @@ import java.net.URL
 import java.util.concurrent.Executors
 import org.json.JSONObject
 import tv.misala.app.Home
+import tv.misala.app.Secure
 
 /**
  * The app opens on the dashboard of the MiSalaTV it is linked to, inside
@@ -71,6 +72,15 @@ class MainActivity : Activity() {
                         // nothing opens it
                     }
                     return true
+                }
+
+                // MiSalaTV's own certificate, pinned when the phone linked:
+                // that one only (tv.misala.app.Secure)
+                override fun onReceivedSslError(view: WebView, handler: android.webkit.SslErrorHandler, err: android.net.http.SslError) {
+                    val pin = Secure.cert
+                    val der = android.net.http.SslCertificate.saveState(err.certificate).getByteArray("x509-certificate")
+                    val ours = shown?.let { Uri.parse(it).host } == Uri.parse(err.url).host
+                    if (pin != null && der != null && ours && Secure.matches(der, pin)) handler.proceed() else handler.cancel()
                 }
 
                 override fun onReceivedError(view: WebView, req: WebResourceRequest, err: WebResourceError) {
@@ -180,7 +190,7 @@ class MainActivity : Activity() {
 
     /** Whether MiSalaTV still lets this cookie in. */
     private fun lets(base: String, value: String): Boolean {
-        val c = URL("$base/api/v1/remote").openConnection() as HttpURLConnection
+        val c = Secure.open("$base/api/v1/remote")
         c.connectTimeout = 3000
         c.readTimeout = 10_000
         c.setRequestProperty("Cookie", "$COOKIE=$value")

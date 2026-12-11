@@ -5,6 +5,7 @@ package server
 
 import (
 	"context"
+	"crypto/tls"
 	"database/sql"
 	"errors"
 	"fmt"
@@ -1336,8 +1337,20 @@ func (s *Server) serveHTTP(ctx context.Context, wg *sync.WaitGroup, addr string)
 	if err != nil {
 		return err
 	}
+	// HTTPS beside HTTP on the same port, for the apps (tlsdash.go)
+	dir := s.DataDir
+	if dir == "" {
+		dir = "."
+	}
+	cert, certFP, err := dashCert(dir)
+	if err != nil {
+		ln.Close()
+		return fmt.Errorf("dashboard certificate: %w", err)
+	}
+	tlsCfg := &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12}
+	ln = bothListener{ln, tlsCfg}
 	rm := newRemote(ctx, s.Store, addr)
-	rm.localKey = s.LocalKey
+	rm.localKey, rm.certFP = s.LocalKey, certFP
 	rm.linkBrowser = s.LinkOtherBrowser
 	rm.linkTV = s.LinkTVApp
 	rm.linkPhone = s.LinkPhoneApp
@@ -1472,9 +1485,10 @@ func (s *Server) serveHTTP(ctx context.Context, wg *sync.WaitGroup, addr string)
 	mux.Handle("/", web.Handler())
 	cloudRelay(ctx, wg, cl, mux)
 	s.pushLoop(ctx, wg, cl, rm, a.Handler())
-	hs := &http.Server{Handler: guard(rm.gate(mux), s.Config.AllowedHosts), ReadHeaderTimeout: 10 * time.Second}
+	hs := &http.Server{Handler: guard(rm.gate(mux), s.Config.AllowedHosts), ReadHeaderTimeout: 10 * time.Second,
+		ConnContext: markOtherUser}
 	s.Log.Info("dashboard", "url", "http://"+ln.Addr().String()+"/")
-	dl := &dashListener{hs: hs, base: addr, wg: wg, log: func(msg string, args ...any) { s.Log.Info(msg, args...) }}
+	dl := &dashListener{hs: hs, base: addr, wg: wg, tls: tlsCfg, log: func(msg string, args ...any) { s.Log.Info(msg, args...) }}
 	dl.serve(ln)
 	rm.rebind = dl.open
 	if rm.on && !rm.fixed {

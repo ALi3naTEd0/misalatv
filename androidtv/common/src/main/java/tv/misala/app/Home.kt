@@ -20,11 +20,16 @@ class Home(private val context: Context) {
 
     val token: String? get() = prefs.getString("token", null)
     val linked get() = token != null
-    val base: String get() = if (linked) prefs.getString("server", null) ?: LOCAL else LOCAL
-    val server: String get() = base.removePrefix("http://").substringBefore(':')
+    val base: String get() = if (linked) prefs.getString("server", null)?.let { Secure.base(it) } ?: LOCAL else LOCAL
+    val server: String get() = base.substringAfter("://").substringBefore(':')
+
+    init {
+        Secure.init(context)
+    }
 
     fun get(path: String): String {
-        val c = URL(base + path).openConnection() as HttpURLConnection
+        if (linked) Secure.ensure()
+        val c = Secure.open(base + path)
         c.connectTimeout = 3000
         c.readTimeout = 30_000 // Up next takes seconds after a restart
         token?.takeIf { linked }?.let { c.setRequestProperty("Authorization", "Bearer $it") }
@@ -39,7 +44,8 @@ class Home(private val context: Context) {
 
     /** Sends JSON to the linked MiSalaTV; the answer, or an error with what it said. */
     fun post(path: String, body: JSONObject): JSONObject {
-        val c = URL(base + path).openConnection() as HttpURLConnection
+        if (linked) Secure.ensure()
+        val c = Secure.open(base + path)
         c.connectTimeout = 3000
         c.readTimeout = 30_000
         c.requestMethod = "POST"
@@ -101,7 +107,7 @@ class Home(private val context: Context) {
         fun poster(url: String): Bitmap? {
             posters.get(url)?.let { return it }
             return try {
-                val c = URL(url).openConnection() as HttpURLConnection
+                val c = Secure.open(url)
                 c.connectTimeout = 3000
                 c.readTimeout = 8000
                 if (url.startsWith(LOCAL)) localKey?.let { c.setRequestProperty("X-MiSalaTV-Local", it) }

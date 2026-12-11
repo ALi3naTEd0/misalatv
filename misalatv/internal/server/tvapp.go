@@ -2,6 +2,9 @@ package server
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -23,7 +26,10 @@ import (
 const (
 	tvPairPath   = "/api/v1/tv/pair"
 	tvReportPath = "/api/v1/tv/report"
-	tvAppsKey    = "tv_apps" // token hash → device name
+	// tvCertPath gives an app linked before HTTPS the certificate to pin,
+	// vouched for with its own token
+	tvCertPath = "/api/v1/tv/cert"
+	tvAppsKey  = "tv_apps" // token hash → device name
 	// tvAppGrace: after a start, ADB waits this long for a linked app to
 	// hand over what it kept, so the box's history stays in order.
 	tvAppGrace = 90 * time.Second
@@ -164,6 +170,22 @@ func (s *Server) tvReads(r *http.Request) bool {
 }
 
 func (s *Server) tvAppRoutes(mux *http.ServeMux) {
+	// An app linked before MiSalaTV had a certificate asks for it once, over
+	// plain HTTP, and checks it with its token (which only it and MiSalaTV
+	// know): proof = HMAC-SHA256(token, "misalatv-cert:" + cert).
+	mux.HandleFunc("GET "+tvCertPath, func(w http.ResponseWriter, r *http.Request) {
+		tok, _ := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+		s.mu.Lock()
+		rm := s.remote
+		s.mu.Unlock()
+		if tok = strings.TrimSpace(tok); tok == "" || (s.tvDevice(r) == "" && s.phoneDevice(r) == "") || rm == nil || rm.certFP == "" {
+			http.Error(w, "this app is not linked: link it again from the app", http.StatusUnauthorized)
+			return
+		}
+		m := hmac.New(sha256.New, []byte(tok))
+		m.Write([]byte("misalatv-cert:" + rm.certFP))
+		writeJSONResp(w, map[string]string{"cert": rm.certFP, "proof": hex.EncodeToString(m.Sum(nil))})
+	})
 	// The app reports a batch of snapshots in order, each with its time:
 	// the latest one, or what it kept while this computer was off.
 	mux.HandleFunc("POST "+tvReportPath, func(w http.ResponseWriter, r *http.Request) {

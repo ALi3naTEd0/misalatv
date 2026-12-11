@@ -129,7 +129,7 @@ func TestTVAppInstalledHereLinksWithoutCode(t *testing.T) {
 	t.Cleanup(func() { cancel(); wg.Wait() })
 	s.runCtx, s.wg = ctx, &wg
 	rm := newRemote(ctx, s.Store, "127.0.0.1:7791")
-	rm.linkTV = s.LinkTVApp
+	rm.linkTV, rm.certFP = s.LinkTVApp, "fp"
 	mux := http.NewServeMux()
 	rm.routes(mux)
 	s.tvAppRoutes(mux)
@@ -167,7 +167,7 @@ func TestTVAppInstalledHereLinksWithoutCode(t *testing.T) {
 	if st["state"] != "allowed" || st["token"] == "" || st["device"] != "MIBOX4" {
 		t.Fatalf("the box MiSalaTV installed on: %v", st)
 	}
-	if st["proof"] != pairProof(secret, id, st["token"].(string)) {
+	if st["cert"] != "fp" || st["proof"] != pairProof(secret, id, st["token"].(string), "fp") {
 		t.Fatalf("no proof the app can check: %v", st)
 	}
 	if st, _ := ask("192.168.1.249", `{"name":"MIBOX4","proof":true}`, 0); st["state"] != "waiting" {
@@ -189,7 +189,7 @@ func TestTypedPairingCode(t *testing.T) {
 	t.Cleanup(func() { cancel(); wg.Wait() })
 	s.runCtx, s.wg = ctx, &wg
 	rm := newRemote(ctx, s.Store, "127.0.0.1:7791")
-	rm.linkTV, rm.linkPhone = s.LinkTVApp, s.LinkPhoneApp
+	rm.linkTV, rm.linkPhone, rm.certFP = s.LinkTVApp, s.LinkPhoneApp, "fp"
 	mux := http.NewServeMux()
 	rm.routes(mux)
 	s.tvAppRoutes(mux)
@@ -216,10 +216,13 @@ func TestTypedPairingCode(t *testing.T) {
 	}
 	do("POST", "/api/v1/remote/pending/"+id, "127.0.0.1", `{"allow":true,"code":"123 456"}`)
 	st := do("GET", tvPairPath+"/"+id, "192.168.1.50", "")
-	if st["state"] != "allowed" || st["proof"] != pairProof("123456", id, st["token"].(string)) {
+	if st["state"] != "allowed" || st["proof"] != pairProof("123456", id, st["token"].(string), "fp") {
 		t.Fatalf("status %v", st)
 	}
-	if st["proof"] == pairProof("123457", id, st["token"].(string)) {
+	if st["proof"] == pairProof("123457", id, st["token"].(string), "fp") {
 		t.Fatal("a wrong code makes the same proof")
+	}
+	if st["proof"] == pairProof("123456", id, st["token"].(string), "other") {
+		t.Fatal("another certificate makes the same proof")
 	}
 }

@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -44,7 +45,7 @@ func TestStartReportStop(t *testing.T) {
 	if err != nil || len(key) < 32 {
 		t.Fatalf("no local key: %v", err)
 	}
-	if fi, _ := os.Stat(filepath.Join(dir, LocalKeyFile)); fi.Mode().Perm() != 0o600 {
+	if fi, _ := os.Stat(filepath.Join(dir, LocalKeyFile)); runtime.GOOS != "windows" && fi.Mode().Perm() != 0o600 {
 		t.Errorf("local key mode %v", fi.Mode().Perm())
 	}
 	if resp, err := http.Get("http://" + listen + "/api/v1/now"); err == nil {

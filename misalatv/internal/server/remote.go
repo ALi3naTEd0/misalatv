@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
+	"crypto/tls"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
@@ -93,15 +94,18 @@ type remote struct {
 	// machine must send (X-MiSalaTV-Local) to count as the owner: other
 	// apps on the TV reach 127.0.0.1 too
 	localKey string
-	st       *store.Store
-	mu       sync.Mutex
-	on       bool
-	fixed    bool
-	port     string
-	pending  map[string]*PairRequest
-	devices  []RemoteDevice
-	saved    time.Time        // when Seen times were last saved
-	rebind   func(bool) error // opens or closes the listener to the network
+	// certFP is the dashboard certificate's SHA-256 (tlsdash.go): the
+	// apps learn it with their token and accept no other
+	certFP  string
+	st      *store.Store
+	mu      sync.Mutex
+	on      bool
+	fixed   bool
+	port    string
+	pending map[string]*PairRequest
+	devices []RemoteDevice
+	saved   time.Time        // when Seen times were last saved
+	rebind  func(bool) error // opens or closes the listener to the network
 	// linkBrowser adds a browser that asked from another computer and
 	// returns its token (Server.LinkOtherBrowser)
 	linkBrowser func(ctx context.Context, name, again string) (string, string, error)
@@ -177,6 +181,9 @@ func (rm *remote) owner(r *http.Request) bool {
 	if !local(r) {
 		return false
 	}
+	if foreign, _ := r.Context().Value(otherUserKey{}).(bool); foreign {
+		return false // another account on this computer: not the owner
+	}
 	return rm.localKey == "" || subtle.ConstantTimeCompare([]byte(r.Header.Get("X-MiSalaTV-Local")), []byte(rm.localKey)) == 1
 }
 
@@ -217,7 +224,7 @@ func (rm *remote) saveLocked() {
 func (rm *remote) gate(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p := r.URL.Path
-		if !strings.HasPrefix(p, "/api/") || p == "/api/v1/pair" || p == browserEventsPath || p == browserPairPath || strings.HasPrefix(p, browserPairPath+"/") || p == tvReportPath || p == tvPairPath || strings.HasPrefix(p, tvPairPath+"/") || strings.HasPrefix(p, "/api/v1/pair/") || rm.allowed(r) || (rm.tvReads != nil && rm.tvReads(r)) {
+		if !strings.HasPrefix(p, "/api/") || p == "/api/v1/pair" || p == browserEventsPath || p == browserPairPath || strings.HasPrefix(p, browserPairPath+"/") || p == tvReportPath || p == tvCertPath || p == tvPairPath || strings.HasPrefix(p, tvPairPath+"/") || strings.HasPrefix(p, "/api/v1/pair/") || rm.allowed(r) || (rm.tvReads != nil && rm.tvReads(r)) {
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -331,9 +338,10 @@ var typedCodeRe = regexp.MustCompile(`^[0-9]{6}$`)
 
 // pairProof is what shows the device that the MiSalaTV it links to got the
 // code it showed you: only that code makes it.
-func pairProof(secret, id, token string) string {
+// It covers the certificate too, so nobody can swap theirs in on the way.
+func pairProof(secret, id, token, cert string) string {
 	m := hmac.New(sha256.New, []byte(secret))
-	m.Write([]byte("misalatv-pair:" + id + ":" + token))
+	m.Write([]byte("misalatv-pair:" + id + ":" + token + ":" + cert))
 	return hex.EncodeToString(m.Sum(nil))
 }
 
@@ -423,8 +431,11 @@ func (rm *remote) pairStatus(w http.ResponseWriter, r *http.Request) {
 		out := map[string]string{"state": p.state}
 		if p.state == "allowed" {
 			out["token"], out["device"] = p.token, p.dev
+			if rm.certFP != "" {
+				out["cert"] = rm.certFP // what the app accepts from now on (HTTPS)
+			}
 			if p.Typed {
-				out["proof"] = pairProof(p.secret, p.ID, p.token)
+				out["proof"] = pairProof(p.secret, p.ID, p.token, rm.certFP)
 			}
 			if rm.browserRelay != nil {
 				if u := rm.browserRelay(r.Context()); u != "" {
@@ -731,6 +742,7 @@ type dashListener struct {
 	ln   net.Listener
 	wide bool // on every network address now
 	wg   *sync.WaitGroup
+	tls  *tls.Config // HTTPS beside HTTP (tlsdash.go)
 	log  func(msg string, args ...any)
 }
 
@@ -743,6 +755,14 @@ func (d *dashListener) serve(ln net.Listener) {
 			d.log("dashboard stopped", "err", err)
 		}
 	}()
+}
+
+func (d *dashListener) listen(addr string) (net.Listener, error) {
+	ln, err := net.Listen("tcp", addr)
+	if err != nil || d.tls == nil {
+		return ln, err
+	}
+	return bothListener{ln, d.tls}, nil
 }
 
 // open moves the dashboard to all addresses (on) or back to the settings'
@@ -763,10 +783,10 @@ func (d *dashListener) open(on bool) error {
 		old = d.ln.Addr().String()
 		d.ln.Close()
 	}
-	ln, err := net.Listen("tcp", want)
+	ln, err := d.listen(want)
 	if err != nil {
 		if old != "" {
-			if back, err2 := net.Listen("tcp", old); err2 == nil {
+			if back, err2 := d.listen(old); err2 == nil {
 				d.serve(back)
 			}
 		}
@@ -776,4 +796,17 @@ func (d *dashListener) open(on bool) error {
 	d.wide = on
 	d.log("dashboard", "url", "http://"+ln.Addr().String()+"/", "network", on)
 	return nil
+}
+
+// otherUserKey marks, in a connection's context, that another user of this
+// computer opened it (peer_linux.go): 127.0.0.1 is shared by every account.
+type otherUserKey struct{}
+
+// markOtherUser is the server's ConnContext: it looks up once per
+// connection who opened a loopback one.
+func markOtherUser(ctx context.Context, c net.Conn) context.Context {
+	if a, ok := c.RemoteAddr().(*net.TCPAddr); ok && a.IP.IsLoopback() && otherUser(c.LocalAddr(), c.RemoteAddr()) {
+		return context.WithValue(ctx, otherUserKey{}, true)
+	}
+	return ctx
 }

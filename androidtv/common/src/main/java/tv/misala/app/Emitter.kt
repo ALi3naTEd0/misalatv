@@ -45,6 +45,10 @@ class Emitter(
 
     val linked get() = prefs.getString("token", null) != null
 
+    init {
+        Secure.init(context)
+    }
+
     fun start() {
         worker.execute {
             if (queueFile.exists()) queueFile.readLines().filter { it.isNotBlank() }.forEach { queue.addLast(it) }
@@ -62,6 +66,7 @@ class Emitter(
     /** Forgets the link: the next link asks for a code again. */
     fun unlink() {
         prefs.edit().remove("token").apply()
+        Secure.forget()
         status = "Not linked"
     }
 
@@ -90,8 +95,10 @@ class Emitter(
     }
 
     private fun flush() {
-        val server = prefs.getString("server", null) ?: return
+        val plain = prefs.getString("server", null) ?: return
         val token = prefs.getString("token", null) ?: return
+        Secure.ensure() // linked before HTTPS: its certificate, once
+        val server = Secure.base(plain)
         while (queue.isNotEmpty()) {
             val n = minOf(queue.size, BATCH)
             val batch = JSONArray()
@@ -118,6 +125,7 @@ class Emitter(
                 }
                 401 -> { // unlinked there: link again
                     prefs.edit().remove("token").apply()
+                    Secure.forget()
                     status = "MiSalaTV on ${hostOf(server)} forgot this $self: linking again"
                     onUnlinked()
                     save()
@@ -150,6 +158,7 @@ class Emitter(
                 return
             }
             prefs.edit().putString("server", server).apply()
+            Secure.forget() // a new link brings its own certificate
             // This device's own code, never sent: you type it in MiSalaTV,
             // and its answer proves it got it. A look-alike on the network
             // cannot, so this device links only to the MiSalaTV you allowed
@@ -174,7 +183,10 @@ class Emitter(
                 when (st.optString("state")) {
                     "allowed" -> {
                         val token = st.getString("token")
-                        if (!proves(st.optString("proof"), secret, id, token)) {
+                        val cert = st.optString("cert")
+                        // the proof covers the certificate too: only the
+                        // MiSalaTV you typed the code in could send it
+                        if (!Secure.hmacOK(secret, "misalatv-pair:$id:$token:$cert", st.optString("proof"))) {
                             // not the code shown here: a mistyped code, an
                             // older MiSalaTV, or not your MiSalaTV at all
                             status = if (st.optString("proof").isEmpty()) "MiSalaTV on ${hostOf(server)} is too old to link this $self: update it"
@@ -184,6 +196,7 @@ class Emitter(
                             return
                         }
                         prefs.edit().putString("token", token).apply()
+                        if (cert.length == 64) prefs.edit().putString("cert", cert).apply()
                         status = "Linked to MiSalaTV on ${hostOf(server)} as ${st.optString("device")}"
                         onLinked()
                         return
@@ -201,15 +214,6 @@ class Emitter(
             pairing = false
             asking = null
         }
-    }
-
-    /** The MiSalaTV that allowed this device got the code shown here. */
-    private fun proves(proof: String, secret: String, id: String, token: String): Boolean {
-        if (proof.isEmpty()) return false
-        val mac = javax.crypto.Mac.getInstance("HmacSHA256")
-        mac.init(javax.crypto.spec.SecretKeySpec(secret.toByteArray(), "HmacSHA256"))
-        val want = mac.doFinal("misalatv-pair:$id:$token".toByteArray()).joinToString("") { "%02x".format(it) }
-        return java.security.MessageDigest.isEqual(want.toByteArray(), proof.lowercase().toByteArray())
     }
 
     /** The home network's hosts with MiSalaTV's port open. */
@@ -251,7 +255,7 @@ class Emitter(
     }
 
     private fun get(url: String): String {
-        val c = URL(url).openConnection() as HttpURLConnection
+        val c = Secure.open(url)
         c.connectTimeout = 3000
         c.readTimeout = 5000
         return try {
@@ -262,7 +266,7 @@ class Emitter(
     }
 
     private fun post(url: String, body: JSONObject, token: String?): Pair<Int, String> {
-        val c = URL(url).openConnection() as HttpURLConnection
+        val c = Secure.open(url)
         c.connectTimeout = 3000
         c.readTimeout = 60_000 // a long queue is taken in order
         c.requestMethod = "POST"
@@ -279,7 +283,7 @@ class Emitter(
         }
     }
 
-    private fun hostOf(server: String) = server.removePrefix("http://").substringBefore(':')
+    private fun hostOf(server: String) = server.substringAfter("://").substringBefore(':')
 
     companion object {
         /** The pairing request this device is making and the code it shows:
