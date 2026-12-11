@@ -63,6 +63,31 @@ type Saved struct {
 	// SignedOutAt is when Amazon signed this session out: a restart does
 	// not ask again with it (only connecting again does).
 	SignedOutAt time.Time `json:"signed_out_at,omitempty"`
+	// RenewSite is the Amazon site Prime sent a renewal to (amazon.com.mx,
+	// say): your account's own. A sign-in that went through another one
+	// (amazon.com) has no cookies there, and Amazon signed it out at the
+	// first renewal (2026-12-10); the phone's sign-in then asks for it too.
+	RenewSite string `json:"renew_site,omitempty"`
+}
+
+// HomeSite is the Amazon site of a country's Prime Video accounts, which
+// renews their sessions: "MX" is "amazon.com.mx". "" when not known.
+func HomeSite(country string) string {
+	return map[string]string{
+		"MX": "amazon.com.mx", "US": "amazon.com", "CA": "amazon.ca", "BR": "amazon.com.br", "GB": "amazon.co.uk",
+		"ES": "amazon.es", "DE": "amazon.de", "AT": "amazon.de", "FR": "amazon.fr", "IT": "amazon.it",
+		"JP": "amazon.co.jp", "IN": "amazon.in", "AU": "amazon.com.au",
+	}[strings.ToUpper(country)]
+}
+
+// SetRenewSite records the Amazon site a renewal went to (Saved.RenewSite).
+func SetRenewSite(path, site string) {
+	s, err := LoadSaved(path)
+	if err != nil || s.RenewSite == site {
+		return
+	}
+	s.RenewSite = site
+	s.Save(path)
 }
 
 // SetSignedOut records that Amazon signed the saved session out.
@@ -726,6 +751,16 @@ func (c *Client) fetch(ctx context.Context, path string, follow bool) ([]byte, e
 	}
 	sentNames := c.cookieNames(jar)
 	resp, err := hc.Do(req)
+	// a hop through Amazon's own site is a renewal there: remember which
+	// site, for the next sign-in to cover it (Saved.RenewSite)
+	for _, h := range hops {
+		if site := AmazonSite(strings.SplitN(h, "/", 2)[0]); site != "" && c.SessionPath != "" {
+			SetRenewSite(c.SessionPath, site)
+			if !c.sites[site] && c.Log != nil {
+				c.Log("Prime Video renews through a site the session has no cookies of", "site", site)
+			}
+		}
+	}
 	// Whatever Amazon answered, the tokens it renewed (or deleted) are saved
 	// right away, before the body is read: going on after a restart with
 	// ones it replaced signs the session out.

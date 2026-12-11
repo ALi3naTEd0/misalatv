@@ -333,6 +333,10 @@ func TestTokenRenewedThroughAmazonsSite(t *testing.T) {
 			if !errors.Is(err, ErrSignedOut) {
 				t.Errorf("without Amazon's site: %v, want signed out", err)
 			}
+			// the next sign-in covers the site that renews it
+			if got, _ := LoadSaved(path); got.RenewSite != "amazon.com.mx" {
+				t.Errorf("renew site %q, want amazon.com.mx", got.RenewSite)
+			}
 			continue
 		}
 		if err != nil {
@@ -341,6 +345,14 @@ func TestTokenRenewedThroughAmazonsSite(t *testing.T) {
 		got, _ := LoadSaved(path)
 		if got.Cookies["at-main-av"] != "fresh" || got.Sites["amazon.com.mx"]["at-acbmx"] != "a2" {
 			t.Errorf("saved %v / %v, want the renewed tokens", got.Cookies["at-main-av"], got.Sites)
+		}
+	}
+}
+
+func TestHomeSite(t *testing.T) {
+	for c, want := range map[string]string{"MX": "amazon.com.mx", "us": "amazon.com", "AT": "amazon.de", "ZZ": ""} {
+		if got := HomeSite(c); got != want {
+			t.Errorf("%s: %q, want %q", c, got, want)
 		}
 	}
 }

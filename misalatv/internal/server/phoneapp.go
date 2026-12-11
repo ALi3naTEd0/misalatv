@@ -284,7 +284,8 @@ func (s *Server) phoneAppRoutes(mux *http.ServeMux) {
 		// Amazon is not asked here: the identify loop reads the history at
 		// its own pace (it refuses quick repeats)
 		// picked: you chose the profile in Prime's own menu on the phone
-		saved := prime.Saved{Cookies: cookies, Sites: sites, SavedAt: time.Now(), ConnectedAt: time.Now(), Confirmed: picked}
+		saved := prime.Saved{Cookies: cookies, Sites: sites, SavedAt: time.Now(), ConnectedAt: time.Now(), Confirmed: picked,
+			RenewSite: s.primeSite()}
 		if !prime.SignedIn(cookies) {
 			http.Error(w, "not signed in to Prime Video yet", http.StatusBadRequest)
 			return
@@ -311,6 +312,9 @@ func (s *Server) phoneAppRoutes(mux *http.ServeMux) {
 			Profiles  []string `json:"profiles,omitempty"`
 			Confirmed bool     `json:"confirmed,omitempty"`
 			Error     string   `json:"error,omitempty"`
+			// Site: the Amazon site that renews the session, which the
+			// phone's sign-in also covers (prime.Saved.RenewSite)
+			Site string `json:"site,omitempty"`
 		}
 		nf := s.NetflixStatus(r.Context())
 		out := map[string]state{"netflix": {Connected: nf.Profile != "", Profile: nf.Profile, Error: nf.Error}}
@@ -323,7 +327,7 @@ func (s *Server) phoneAppRoutes(mux *http.ServeMux) {
 			who = ps.Profile
 		}
 		out["prime"] = state{Connected: ps.Saved && ps.Error == "", Profile: who, Profiles: ps.Profiles,
-			Confirmed: ps.Confirmed || len(ps.Profiles) == 1, Error: ps.Error}
+			Confirmed: ps.Confirmed || len(ps.Profiles) == 1, Error: ps.Error, Site: s.primeSite()}
 		writeJSONResp(w, out)
 	}))
 	// the dashboard, inside the app: a cookie that lets it in, as a phone
@@ -370,6 +374,17 @@ func (s *Server) phoneAppRoutes(mux *http.ServeMux) {
 		}
 		writeJSONResp(w, map[string]any{"asks": asks})
 	}))
+}
+
+// primeSite is the Amazon site that renews your Prime Video session: the
+// one a renewal went to, else your country's.
+func (s *Server) primeSite() string {
+	if sv, err := prime.LoadSaved(prime.SessionPath(s.DataDir)); err == nil && sv.RenewSite != "" {
+		return sv.RenewSite
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return prime.HomeSite(s.Config.Country())
 }
 
 // readCookies reads {"cookies": {name: value}, "picked": bool, "sites": …} from a

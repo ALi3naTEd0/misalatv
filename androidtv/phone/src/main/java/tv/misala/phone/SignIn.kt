@@ -33,6 +33,14 @@ class SignIn : Activity() {
     private var tryAgainAt = 0L
     /** Amazon's own sites the sign-in went through (www.amazon.com.mx, say). */
     private val amazonHosts = mutableSetOf<String>()
+    /**
+     * The Amazon site that renews the Prime session (amazon.com.mx, say),
+     * as MiSalaTV says: the sign-in must cover it too. Going through another
+     * one (amazon.com) left no cookies there, and Amazon signed the session
+     * out at its first renewal.
+     */
+    @Volatile private var renewSite = ""
+    private var renewOpened = false
     private var verifyOnLoad = false // Done in pick mode: check the history page's profile // after MiSalaTV could not open a profile yet
     private val poll = object : Runnable {
         override fun run() {
@@ -93,8 +101,43 @@ class SignIn : Activity() {
             addView(done)
             addView(web, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         })
+        if (service == "prime") io.execute {
+            renewSite = try {
+                Home(this).obj("/api/v1/app/services").optJSONObject("prime")?.optString("site").orEmpty()
+            } catch (e: Exception) {
+                ""
+            }
+        }
         web.loadUrl(if (service == "prime") "$site/settings/watch-history" else "$site/login")
         main.postDelayed(poll, 2_000)
+    }
+
+    /**
+     * Whether the sign-in covers the Amazon site that renews the session.
+     * If not, it opens that site once: signed in to Amazon already, it just
+     * passes; else you sign in there too (the same account). Done hands it
+     * over anyway.
+     */
+    private fun renewCovered(url: String, asked: Boolean): Boolean {
+        val s = renewSite
+        if (s.isEmpty()) return true
+        val host = "www.$s"
+        val there = cookieMap(CookieManager.getInstance().getCookie("https://$host"))
+        if (there.keys.any { it.startsWith("at-") } && !(android.net.Uri.parse(url).host == host && url.contains("/signin"))) {
+            amazonHosts.add(host)
+            return true
+        }
+        if (renewOpened) {
+            if (asked) {
+                amazonHosts.add(host)
+                return true
+            }
+            return false
+        }
+        renewOpened = true
+        note.text = "Prime renews your session through $s: if it asks, sign in there too (same Amazon account)."
+        web.loadUrl("https://$host/gp/css/homepage.html")
+        return false
     }
 
     /**
@@ -118,6 +161,7 @@ class SignIn : Activity() {
         // before you are in), nor more than once every 30 s
         if (!asked && pick != null) return // picking a profile: wait for Done
         if (!asked && (url.contains("/login") || url.contains("/signin") || System.currentTimeMillis() < tryAgainAt)) return
+        if (service == "prime" && !renewCovered(url, asked)) return
         sending = true
         if (asked) note.text = "Handing the session to MiSalaTV…"
         io.execute {
