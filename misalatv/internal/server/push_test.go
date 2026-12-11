@@ -49,7 +49,12 @@ func TestPushNotices(t *testing.T) {
 	rm.mu.Lock()
 	rm.pending["a1"] = &PairRequest{ID: "a1", Code: "1234", Name: "Laptop", state: "waiting", At: now}
 	rm.mu.Unlock()
-	s.pushOnce(ctx, p, rm, upNext, true, now) // first: learns
+	s.pushOnce(ctx, p, rm, upNext, false, now) // first: learns the asks
+	if len(p.sent) != 0 {
+		t.Fatalf("first time sent %v", p.sent)
+	}
+	up = `[{"tmdb":9,"title":"Old","season":1,"episode":2,"last_at":"2026-01-01T00:00:00Z"}]`
+	s.pushOnce(ctx, p, rm, upNext, true, now) // Up next's first read: learns it too
 	if len(p.sent) != 0 {
 		t.Fatalf("first time sent %v", p.sent)
 	}

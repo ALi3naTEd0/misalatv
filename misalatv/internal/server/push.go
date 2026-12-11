@@ -39,6 +39,8 @@ type Pusher interface {
 type pushSeen struct {
 	Asks  map[string]bool `json:"asks"`
 	Shows map[string]bool `json:"shows"`
+	// ShowsRead: Up next was read once; until then what is there is only learned
+	ShowsRead bool `json:"shows_read,omitempty"`
 }
 
 // pushTokens are the phones' tokens, by device.
@@ -145,11 +147,11 @@ func (s *Server) pushOnce(ctx context.Context, p Pusher, rm *remote, upNext http
 			LastAt                time.Time `json:"last_at"`
 		}
 		if rec.Code == http.StatusOK && json.Unmarshal(rec.Body.Bytes(), &up) == nil {
-			next.Shows = map[string]bool{}
+			next.Shows, next.ShowsRead = map[string]bool{}, true
 			for _, u := range up {
 				key := strconv.Itoa(u.TMDB) + ":" + strconv.Itoa(u.Season) + ":" + strconv.Itoa(u.Episode)
 				next.Shows[key] = true
-				if seen.Shows[key] || now.Sub(u.LastAt) < pushJustWatched {
+				if !seen.ShowsRead || seen.Shows[key] || now.Sub(u.LastAt) < pushJustWatched {
 					continue
 				}
 				ep := "S" + strconv.Itoa(u.Season) + " E" + strconv.Itoa(u.Episode)
