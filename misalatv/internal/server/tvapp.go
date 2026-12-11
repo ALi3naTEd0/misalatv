@@ -128,7 +128,7 @@ func (s *Server) LinkTVApp(ctx context.Context, model, ip string) (string, strin
 }
 
 // tvReadable is what a linked TV app may read for its own screen: what
-// plays, Up next, For you, your list and where a title is. No settings,
+// plays, Up next, For you, your list, where a title is and its images. No settings,
 // history or approvals.
 func tvReadable(r *http.Request) bool {
 	if r.Method != http.MethodGet {
@@ -138,7 +138,7 @@ func tvReadable(r *http.Request) bool {
 	case "/api/v1/now", "/api/v1/upnext", "/api/v1/foryou", "/api/v1/watchlist":
 		return true
 	default:
-		return strings.HasPrefix(p, "/api/v1/where/")
+		return strings.HasPrefix(p, "/api/v1/where/") || strings.HasPrefix(p, "/api/v1/art/")
 	}
 }
 

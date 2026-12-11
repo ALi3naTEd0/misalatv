@@ -26,6 +26,11 @@ var DefaultKey string
 // PosterBase is where TMDB serves posters at the size the dashboard uses.
 const PosterBase = "https://image.tmdb.org/t/p/w342"
 
+// BackdropBase is the size of the wide images (a title's backdrop, an
+// episode's still) the TV app shows: 780 px wide, enough behind a TV screen
+// dimmed and blurred by the eye, a tenth of the original's bytes.
+const BackdropBase = "https://image.tmdb.org/t/p/w780"
+
 // ErrNotFound means TMDB has no such title, season or episode.
 var ErrNotFound = errors.New("identify: not found on TMDB")
 
@@ -164,6 +169,7 @@ type Title struct {
 	AltNames []string
 	Year     int
 	Poster   string
+	Backdrop string // a wide image of it (BackdropBase), "" if TMDB has none
 	Overview string
 	IMDb     string // filled by Movie/Show, not by searches
 	TVDB     int
@@ -184,6 +190,7 @@ type Episode struct {
 	AltNames []string // its names in other languages (see Title.AltNames)
 	Runtime  int      // minutes, 0 if TMDB has none yet
 	AirDate  string
+	Still    string // a frame of it (BackdropBase), "" if TMDB has none
 }
 
 type listing struct {
@@ -196,6 +203,7 @@ type listing struct {
 	ReleaseDate   string `json:"release_date"`
 	FirstAirDate  string `json:"first_air_date"`
 	PosterPath    string `json:"poster_path"`
+	BackdropPath  string `json:"backdrop_path"`
 	Overview      string `json:"overview"`
 	Runtime       int    `json:"runtime"`
 	EpisodeRun    []int  `json:"episode_run_time"`
@@ -225,6 +233,9 @@ func (l listing) title(k Kind) Title {
 	}
 	if l.PosterPath != "" {
 		t.Poster = PosterBase + l.PosterPath
+	}
+	if l.BackdropPath != "" {
+		t.Backdrop = BackdropBase + l.BackdropPath
 	}
 	if len(t.Overview) > 240 {
 		t.Overview = t.Overview[:240]
@@ -417,6 +428,7 @@ func (c *TMDB) Season(ctx context.Context, show, season int) ([]Episode, error) 
 			Name    string `json:"name"`
 			Runtime int    `json:"runtime"`
 			AirDate string `json:"air_date"`
+			Still   string `json:"still_path"`
 		}
 	}
 	path := fmt.Sprintf("/tv/%d/season/%d", show, season)
@@ -426,6 +438,9 @@ func (c *TMDB) Season(ctx context.Context, show, season int) ([]Episode, error) 
 	out := make([]Episode, len(r.Episodes))
 	for i, e := range r.Episodes {
 		out[i] = Episode{Number: e.Number, Name: e.Name, Runtime: e.Runtime, AirDate: e.AirDate}
+		if e.Still != "" {
+			out[i].Still = BackdropBase + e.Still
+		}
 	}
 	for _, lang := range c.extraLanguages(ctx, "") {
 		var more struct {

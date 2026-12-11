@@ -4,6 +4,10 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <!-- the "Play next" sync keeps its 30-minute schedule after a restart -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- to put Up next in the TV home's "Play next" row (only rows of this app) -->
+    <uses-permission android:name="com.android.providers.tv.permission.WRITE_EPG_DATA" />
     <!-- Granted only over ADB (MiSalaTV on the computer does it once): to
          read the picture's size, HDR, codec and audio as ADB does. Without
          it the app works the same, with no quality shown. -->
@@ -36,6 +40,19 @@
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Up next in the TV's own "Play next" row (WatchNext.kt): a card
+             opens its episode through this, by the card's key only -->
+        <activity
+            android:name=".WatchNext$Open"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.NoDisplay" />
+        <service
+            android:name=".WatchNext$Job"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <!-- Notification access is what lets an app read other apps' media
              sessions (MediaSessionManager.getActiveSessions). It reads no

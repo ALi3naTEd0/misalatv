@@ -133,6 +133,7 @@ func (a *API) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/shows/{tmdb}/seasons/{n}", a.season)
 	mux.HandleFunc("GET /api/v1/insights", a.insights)
 	mux.HandleFunc("GET /api/v1/upnext", a.upNext)
+	mux.HandleFunc("GET /api/v1/art/{kind}/{tmdb}", a.art)
 	mux.HandleFunc("POST /api/v1/upnext/{tmdb}/hide", a.hideUpNext)
 	mux.HandleFunc("GET /api/v1/foryou", a.forYou)
 	mux.HandleFunc("GET /api/v1/news", a.news)
