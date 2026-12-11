@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -65,6 +66,18 @@ type Local struct {
 	in            chan Snapshot
 	last          atomic.Int64 // when the latest report arrived (Unix ns)
 	needsDump     atomic.Bool  // the app said it lacks the DUMP permission
+	kmu           sync.Mutex
+	kpic          kernelPic // picture the kernel log last named (ADB reads it; the app cannot)
+}
+
+// kernelPic is the video the Amlogic driver is decoding: size and range,
+// with the time each was logged (Unix seconds).
+type kernelPic struct {
+	hdr           string
+	hdrAt         float64
+	width, height int
+	resAt         float64
+	codec         string
 }
 
 // NeedsDump says the app on the box reported lately without the DUMP
@@ -120,6 +133,23 @@ func (l *Local) noteDump(s Snapshot) {
 	}
 }
 
+// noteKernel keeps the picture ADB read from the kernel log. An empty
+// read (the buffer wrapped) does not wipe a picture already in hand.
+func (l *Local) noteKernel(p kernelPic) {
+	if p.hdr == "" && p.width == 0 {
+		return
+	}
+	l.kmu.Lock()
+	l.kpic = p
+	l.kmu.Unlock()
+}
+
+func (l *Local) kernel() kernelPic {
+	l.kmu.Lock()
+	defer l.kmu.Unlock()
+	return l.kpic
+}
+
 // Recent says the app reported within staleAfter: it has the TV.
 func (l *Local) Recent() bool {
 	t := l.last.Load()
@@ -164,6 +194,8 @@ func (l *Local) Run(ctx context.Context, emit func(model.Observation)) error {
 				r.decorate(&o)
 				surface(&o, sh) // the layer on screen: size and range
 			}
+			// The kernel log names the plane SurfaceFlinger cannot see.
+			applyKernel(&o, l.kernel())
 			emit(o)
 			stale.Reset(staleAfter)
 		}
@@ -234,6 +266,29 @@ func rangeOf(space string) string {
 		return "HLG"
 	}
 	return ""
+}
+
+// applyKernel fills a playing or paused observation from the kernel log.
+// The last line is the video now decoding. SurfaceFlinger does not see a
+// protected plane, so its layer is the overlay (often 1080p, sRGB) while
+// the decoder is in 4K HDR. A new video logs its own line within a few
+// seconds; until then the previous line can stand.
+func applyKernel(o *model.Observation, p kernelPic) {
+	if (o.State != model.StatePlaying && o.State != model.StatePaused) || (p.hdr == "" && p.width == 0) {
+		return
+	}
+	if o.Video == nil {
+		o.Video = &model.Video{}
+	}
+	if p.width > 0 {
+		o.Video.Width, o.Video.Height = p.width, p.height
+		if p.codec != "" && o.Video.Codec == "" {
+			o.Video.Codec = p.codec
+		}
+	}
+	if p.hdr != "" {
+		o.Video.HDR = p.hdr
+	}
 }
 
 // surface gives a playing observation the size and range of its app's

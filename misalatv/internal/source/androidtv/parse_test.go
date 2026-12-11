@@ -116,6 +116,24 @@ func TestParseHDR(t *testing.T) {
 	}
 }
 
+// Netflix on the Mi Box (Android 14, 2026-12-11): the protected plane is
+// invisible to SurfaceFlinger, and the kernel log is the picture.
+func TestParseKernelAndroid14(t *testing.T) {
+	out := `         1796974696.631     0     0 D [2 T22984 ..] [amlcom]: hevc video changed to 3840 x 2160 60 fps clk->800MHZ
+         1796974698.126     0     0 I [0 T241   ..] [amlv4l]: [279]: Parse from ucode, visible(3840 x 2160), coded(3840 x 2176), scan:P, bitdepth(10), DW/TW(3, 0)
+         1796974613.357     0     0 I [0 T1473  dh] [hdmitx: ] hdmitx_set_drm_pkt: tf=1, cf=1, colormetry=0
+         1796974698.326     0     0 I [0 T14    dh] [hdmitx: ] hdmitx_set_drm_pkt: tf=16, cf=9, colormetry=0`
+	p, ok := parseKernel(out)
+	if !ok || p.width != 3840 || p.height != 2160 || p.hdr != "HDR10" {
+		t.Fatalf("kernel %+v ok=%v, want 3840x2160 HDR10", p, ok)
+	}
+	o := model.Observation{State: model.StatePlaying, Video: &model.Video{Width: 1920, Height: 1080}}
+	applyKernel(&o, p)
+	if o.Video.Width != 3840 || o.Video.HDR != "HDR10" {
+		t.Errorf("applied %+v, want the kernel picture over the overlay", o.Video)
+	}
+}
+
 // Android 14 drops the DV line; the HDMI packet's transfer function says it.
 func TestParseHDRAndroid14(t *testing.T) {
 	out := `                 1796794285.225     0     0 I [0 T61    dh] [hdmitx: ] hdmitx_set_drm_pkt: tf=16, cf=9, colormetry=0

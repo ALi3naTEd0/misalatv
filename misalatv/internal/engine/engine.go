@@ -368,6 +368,18 @@ func (t *Tracker) observe(ctx context.Context, o model.Observation) (*model.Sess
 		case o.Video.Width > 0:
 			t.hdr, t.sdr = "", true // a picture read without a range is SDR
 		}
+		if o.Video.HDR != "" || o.Video.Width > 0 {
+			// The open card follows the stream. A range counted longest
+			// would hide HDR behind minutes read as SDR before the kernel
+			// log was available. Closing settles to the longest.
+			shown := o.Video.HDR
+			if strings.EqualFold(shown, store.SDR) {
+				shown = ""
+			}
+			if err := t.st.SetHDR(ctx, sess.ID, shown); err != nil {
+				return nil, err
+			}
+		}
 		if o.Video.Audio != "" && playing {
 			if err := t.st.SetAudio(ctx, sess.ID, *o.Video); err != nil {
 				return nil, err

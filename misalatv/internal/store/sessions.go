@@ -185,11 +185,18 @@ func (s *Store) SetAudio(ctx context.Context, id int64, v model.Video) error {
 		WHERE id = ?`, v.Audio, v.AudioChannels, v.AudioChannels, v.Audio, v.AudioKbps, v.AudioKbps, v.Audio, id)
 }
 
-// AddHDRTime adds played time to one dynamic range and sets video_hdr to the
-// range that has played longest, so an SDR trailer before an HDR film does
-// not decide what the film was.
-// SDR is the key AddHDRTime counts time read as standard range under, so
-// a video mostly in SDR is not named by a stretch in HDR.
+// SetHDR records the dynamic range playing now, so the open card follows
+// the stream. "" is SDR (not shown). The time per range stays in
+// video_hdr_ms; closing the session keeps the range that played longest.
+func (s *Store) SetHDR(ctx context.Context, id int64, hdr string) error {
+	return s.exec(ctx, `UPDATE sessions SET video_hdr = ? WHERE id = ? AND state = 'open'`, hdr, id)
+}
+
+// AddHDRTime adds played time to one dynamic range. It does not name the
+// session: the open card shows the range now playing (SetHDR), and closing
+// keeps the longest, so an SDR trailer does not decide what the film was.
+// SDR is the key time read as standard range is counted under, so a video
+// mostly in SDR is not named by a stretch in HDR.
 const SDR = "SDR"
 
 func (s *Store) AddHDRTime(ctx context.Context, id int64, hdr string, d time.Duration) error {
@@ -205,20 +212,30 @@ func (s *Store) AddHDRTime(ctx context.Context, id int64, hdr string, d time.Dur
 	m := map[string]int64{}
 	_ = json.Unmarshal([]byte(raw), &m)
 	m[hdr] += d.Milliseconds()
-	top := ""
+	b, _ := json.Marshal(m)
+	if _, err := tx.ExecContext(ctx, "UPDATE sessions SET video_hdr_ms = ? WHERE id = ?", string(b), id); err != nil {
+		return fmt.Errorf("store: %w", err)
+	}
+	return tx.Commit()
+}
+
+// longestHDR is the range that played longest. known is false when no
+// time was counted, so a close does not wipe a label set while open.
+// SDR is the norm and is not shown, so a session mostly in SDR is "".
+func longestHDR(raw string) (top string, known bool) {
+	m := map[string]int64{}
+	if json.Unmarshal([]byte(raw), &m) != nil || len(m) == 0 {
+		return "", false
+	}
 	for k, v := range m {
 		if top == "" || v > m[top] || (v == m[top] && k < top) {
 			top = k
 		}
 	}
 	if top == SDR {
-		top = "" // played mostly in SDR: no range shown
+		return "", true
 	}
-	b, _ := json.Marshal(m)
-	if _, err := tx.ExecContext(ctx, "UPDATE sessions SET video_hdr = ?, video_hdr_ms = ? WHERE id = ?", top, string(b), id); err != nil {
-		return fmt.Errorf("store: %w", err)
-	}
-	return tx.Commit()
+	return top, true
 }
 
 // CloseOutcome says what closing a session did.
@@ -243,9 +260,11 @@ func (s *Store) CloseSession(ctx context.Context, id int64, minPlayed, appMin ti
 	defer tx.Rollback()
 	var playedMS, seen int64
 	var items int
+	var hdrMS string
 	err = tx.QueryRowContext(ctx, `SELECT played_ms, last_seen_at,
-		(SELECT COUNT(*) FROM items WHERE session_id = sessions.id AND replaced_at IS NULL)
-		FROM sessions WHERE id = ? AND state = 'open'`, id).Scan(&playedMS, &seen, &items)
+		(SELECT COUNT(*) FROM items WHERE session_id = sessions.id AND replaced_at IS NULL),
+		video_hdr_ms
+		FROM sessions WHERE id = ? AND state = 'open'`, id).Scan(&playedMS, &seen, &items, &hdrMS)
 	if errors.Is(err, sql.ErrNoRows) {
 		return NotOpen, nil
 	}
@@ -265,9 +284,16 @@ func (s *Store) CloseSession(ctx context.Context, id int64, minPlayed, appMin ti
 			out, hidden = HidShort, string(model.Short)
 		}
 	}
+	label, known := longestHDR(hdrMS)
+	settle := 0
+	if known {
+		settle = 1
+	}
 	if _, err := tx.ExecContext(ctx, `UPDATE sessions SET state = 'closed', ended_at = last_seen_at,
-		live_position_ms = NULL, hidden = CASE WHEN ? <> '' THEN ? ELSE hidden END WHERE id = ?`,
-		hidden, hidden, id); err != nil {
+		live_position_ms = NULL,
+		video_hdr = CASE WHEN ? <> 0 THEN ? ELSE video_hdr END,
+		hidden = CASE WHEN ? <> '' THEN ? ELSE hidden END WHERE id = ?`,
+		settle, label, hidden, hidden, id); err != nil {
 		return NotOpen, fmt.Errorf("store: %w", err)
 	}
 	return out, tx.Commit()

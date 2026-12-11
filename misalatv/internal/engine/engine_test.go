@@ -417,6 +417,24 @@ func TestPositionVideoAndHDR(t *testing.T) {
 	}
 }
 
+// The open card follows the stream: HDR now shows even when more time was
+// counted as SDR (the kernel log was not read yet). Closing keeps the longest.
+func TestOpenCardShowsTheRangeNowPlaying(t *testing.T) {
+	r := newRig(t, true)
+	r.play(0, 120, netflix, media("Film"), video(3840, "SDR"))
+	r.play(125, 180, netflix, media("Film"), video(3840, "HDR10"))
+	s := r.wantSessions(1)[0]
+	if s.Video == nil || s.Video.HDR != "HDR10" {
+		t.Errorf("video %+v, want the range now (HDR10)", s.Video)
+	}
+	if _, err := r.st.CloseSession(r.ctx, s.ID, 0, 0); err != nil {
+		t.Fatal(err)
+	}
+	if s, err := r.st.Session(r.ctx, s.ID); err != nil || s.Video == nil || s.Video.HDR != "" {
+		t.Errorf("closed %+v (%v), want the longest (SDR, not shown)", s.Video, err)
+	}
+}
+
 // An unsure position (its clock not checked after a restart) is shown but
 // never raises the furthest point, which is what counts as watched.
 func TestUnsurePositionNotCounted(t *testing.T) {
