@@ -48,6 +48,13 @@
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_now" />
         </receiver>
 
+        <!-- The same notices away from home, sent by MiSalaTV through misala.tv -->
+        <service android:name=".Push" android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+
         <!-- Every 15 minutes: devices waiting to come in, new episodes -->
         <service
             android:name=".Alerts"

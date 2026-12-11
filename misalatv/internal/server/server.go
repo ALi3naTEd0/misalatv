@@ -83,6 +83,7 @@ type Server struct {
 	local      *androidtv.Local            // this TV, when MiSalaTV runs on it (kind "local")
 	tvFeeds    map[string]*androidtv.Local // what each TV's MiSalaTV app reports, by device name (guarded by mu)
 	tvRel      *androidtv.AppRelease       // the TV app installed over ADB
+	pusher     Pusher                      // sends notices to the phone app (push.go)
 	tvMu       sync.Mutex                  // the TV apps' tokens
 	tvOpen     tvOrders                    // titles phones sent to each TV
 	remote     *remote                     // remote access: devices waiting to come in
@@ -1451,6 +1452,7 @@ func (s *Server) serveHTTP(ctx context.Context, wg *sync.WaitGroup, addr string)
 	s.browserRoutes(mux)
 	s.tvAppRoutes(mux)
 	s.phoneAppRoutes(mux)
+	s.pushRoutes(mux)
 	cloudRoutes(mux, cl)
 	s.jellyfinRoutes(mux)
 	s.kodiRoutes(mux)
@@ -1458,6 +1460,7 @@ func (s *Server) serveHTTP(ctx context.Context, wg *sync.WaitGroup, addr string)
 	mux.Handle("/api/", a.Handler())
 	mux.Handle("/", web.Handler())
 	cloudRelay(ctx, wg, cl, mux)
+	s.pushLoop(ctx, wg, cl, rm, a.Handler())
 	hs := &http.Server{Handler: guard(rm.gate(mux), s.Config.AllowedHosts), ReadHeaderTimeout: 10 * time.Second}
 	s.Log.Info("dashboard", "url", "http://"+ln.Addr().String()+"/")
 	dl := &dashListener{hs: hs, base: addr, wg: wg, log: func(msg string, args ...any) { s.Log.Info(msg, args...) }}

@@ -1,0 +1,196 @@
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/ALi3naTEd0/misalatv/internal/cloud"
+	"github.com/ALi3naTEd0/misalatv/internal/store"
+)
+
+// Notices on the phone app away from home: each linked phone gives its
+// Firebase token here, and while MiSalaTV is linked to misala.tv it sends
+// what the app's own 15-minute check (only at home) notifies of: a device
+// waiting to come in, right away, and a show back in Up next with a new
+// episode. The same IDs as the app's check, which then skips them.
+const (
+	appPushPath    = "/api/v1/app/push"
+	pushTokenKey   = "push:token:" // + device name
+	pushSeenKey    = "push:seen"   // what was already notified
+	pushAskEvery   = 15 * time.Second
+	pushShowsEvery = 10 * time.Minute
+	// pushJustWatched: a show is new in Up next if its last episode was
+	// watched longer ago than this (else you are just watching it)
+	pushJustWatched = 20 * time.Hour
+)
+
+// Pusher is what sends notices (cloud.Link).
+type Pusher interface {
+	Push(ctx context.Context, tokens []string, notices []cloud.Notice) ([]string, error)
+	State(ctx context.Context) cloud.State
+}
+
+type pushSeen struct {
+	Asks  map[string]bool `json:"asks"`
+	Shows map[string]bool `json:"shows"`
+}
+
+// pushTokens are the phones' tokens, by device.
+func (s *Server) pushTokens(ctx context.Context) map[string]string {
+	m, err := s.Store.SettingsWithPrefix(ctx, store.LocalUserID, pushTokenKey)
+	if err != nil {
+		return nil
+	}
+	return m
+}
+
+func (s *Server) pushRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("POST "+appPushPath, func(w http.ResponseWriter, r *http.Request) {
+		dev := s.phoneDevice(r)
+		if dev == "" {
+			http.Error(w, "this phone is not linked: link it again from the app", http.StatusUnauthorized)
+			return
+		}
+		var b struct {
+			Token string `json:"token"`
+		}
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&b); err != nil || len(b.Token) < 20 || len(b.Token) > 400 {
+			http.Error(w, "bad request", http.StatusBadRequest)
+			return
+		}
+		if err := s.Store.SetSetting(r.Context(), store.LocalUserID, pushTokenKey+dev, b.Token); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		st := "off"
+		s.mu.Lock()
+		p := s.pusher
+		s.mu.Unlock()
+		if p != nil && p.State(r.Context()).State == "linked" {
+			st = "on"
+		}
+		// on: MiSalaTV sends the notices; the app's own check leaves them
+		writeJSONResp(w, map[string]any{"push": st})
+	})
+}
+
+// pushLoop sends the notices while MiSalaTV runs. upNext reads Up next
+// (the API's own answer).
+func (s *Server) pushLoop(ctx context.Context, wg *sync.WaitGroup, p Pusher, rm *remote, upNext http.Handler) {
+	s.mu.Lock()
+	s.pusher = p
+	s.mu.Unlock()
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		var showsAt time.Time
+		t := time.NewTicker(pushAskEvery)
+		defer t.Stop()
+		for {
+			now := time.Now()
+			shows := now.Sub(showsAt) >= pushShowsEvery
+			if shows {
+				showsAt = now
+			}
+			s.pushOnce(ctx, p, rm, upNext, shows, now)
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+			}
+		}
+	}()
+}
+
+func (s *Server) pushOnce(ctx context.Context, p Pusher, rm *remote, upNext http.Handler, shows bool, now time.Time) {
+	tokens := s.pushTokens(ctx)
+	if len(tokens) == 0 || p.State(ctx).State != "linked" {
+		return
+	}
+	raw, _ := s.Store.Setting(ctx, store.LocalUserID, pushSeenKey, "")
+	seeded := raw != ""
+	var seen pushSeen
+	_ = json.Unmarshal([]byte(raw), &seen)
+	if seen.Asks == nil {
+		seen.Asks = map[string]bool{}
+	}
+	if seen.Shows == nil {
+		seen.Shows = map[string]bool{}
+	}
+	var out []cloud.Notice
+	nowAsks := map[string]bool{}
+	for _, a := range rm.waiting() {
+		nowAsks[a.ID] = true
+		if !seen.Asks[a.ID] {
+			out = append(out, cloud.Notice{Kind: "ask", ID: a.ID, Title: a.Name + " wants to come in",
+				Text: "Code " + a.Code + ". Allow it in MiSalaTV, if it is yours."})
+		}
+	}
+	next := seen
+	next.Asks = nowAsks
+	if shows {
+		rec := httptest.NewRecorder()
+		upNext.ServeHTTP(rec, httptest.NewRequestWithContext(ctx, "GET", "/api/v1/upnext", nil))
+		var up []struct {
+			TMDB, Season, Episode int
+			Title                 string
+			EpisodeTitle          string `json:"episode_title"`
+			Service               struct{ Name string }
+			LastAt                time.Time `json:"last_at"`
+		}
+		if rec.Code == http.StatusOK && json.Unmarshal(rec.Body.Bytes(), &up) == nil {
+			next.Shows = map[string]bool{}
+			for _, u := range up {
+				key := strconv.Itoa(u.TMDB) + ":" + strconv.Itoa(u.Season) + ":" + strconv.Itoa(u.Episode)
+				next.Shows[key] = true
+				if seen.Shows[key] || now.Sub(u.LastAt) < pushJustWatched {
+					continue
+				}
+				ep := "S" + strconv.Itoa(u.Season) + " E" + strconv.Itoa(u.Episode)
+				if u.EpisodeTitle != "" {
+					ep += " · " + u.EpisodeTitle
+				}
+				if u.Service.Name != "" {
+					ep += ", on " + u.Service.Name
+				}
+				out = append(out, cloud.Notice{Kind: "episode", ID: key, Title: "New: " + u.Title, Text: ep})
+			}
+		}
+	}
+	if !seeded {
+		out = nil // the first time only learns what is there
+	}
+	if len(out) > 10 {
+		out = out[:10]
+	}
+	if len(out) > 0 {
+		list := make([]string, 0, len(tokens))
+		byToken := map[string]string{}
+		for dev, tok := range tokens {
+			list = append(list, tok)
+			byToken[tok] = dev
+		}
+		gone, err := p.Push(ctx, list, out)
+		if err != nil {
+			s.Log.Warn("phone notices: next time", "err", err)
+			return // not marked seen: tried again
+		}
+		for _, tok := range gone {
+			_ = s.Store.DeleteSetting(ctx, store.LocalUserID, pushTokenKey+byToken[tok])
+		}
+		names := make([]string, len(out))
+		for i, n := range out {
+			names[i] = n.Title
+		}
+		s.Log.Info("phone notices sent", "notices", strings.Join(names, "; "), "phones", len(list)-len(gone))
+	}
+	if b, _ := json.Marshal(next); string(b) != raw {
+		_ = s.Store.SetSetting(ctx, store.LocalUserID, pushSeenKey, string(b))
+	}
+}

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "36772132834",
+    "project_id": "misalatv-7fe86",
+    "storage_bucket": "misalatv-7fe86.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:36772132834:android:eb7ba83da03e440923abbb",
+        "android_client_info": {
+          "package_name": "tv.misala.phone"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD4pbYAHrEfIlrtYfTVbK7TBU3AcaIJvG0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -7,10 +7,11 @@ import { page } from './page'
 import { Relay } from './relay'
 import { allow, client, tooMany, type Limit } from './limits'
 import { tvdbRuntime, type TVDBEnv } from './tvdb'
+import type { PushEnv } from './push'
 
 export { Relay }
 
-export interface Env extends TVDBEnv {
+export interface Env extends TVDBEnv, PushEnv {
   RELAY: DurableObjectNamespace<Relay>
   ASSETS: Fetcher // the landing page, site/
   RESEND_API_KEY?: string // secret

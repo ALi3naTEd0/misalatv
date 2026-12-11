@@ -104,7 +104,32 @@ class Alerts : JobService() {
                     "$ep, on ${u.optJSONObject("service")?.optString("name").orEmpty()}")
             }
 
-            prefs.edit().putStringSet("asks", nowAsks).putStringSet("upnext", nowShows).putBoolean("seeded", true).apply()
+            // what came meanwhile by push (Push) counts as seen
+            synchronized(lock) {
+                val p = prefs.getStringSet("pushed", emptySet())!!
+                prefs.edit().putStringSet("asks", nowAsks + p).putStringSet("upnext", nowShows + p)
+                    .putBoolean("seeded", true).apply()
+            }
+        }
+
+        private val lock = Any()
+
+        /**
+         * A notice that came by push: shown unless the check already showed
+         * it, and kept so the check does not show it again.
+         */
+        fun pushed(context: Context, kind: String, id: String, title: String, text: String) {
+            val prefs = context.getSharedPreferences("alerts", Context.MODE_PRIVATE)
+            val set = if (kind == "ask") "asks" else "upnext"
+            synchronized(lock) {
+                val seen = prefs.getStringSet(set, emptySet())!!
+                if (id in seen) return
+                val pushed = (prefs.getStringSet("pushed", emptySet())!! + id).toList().takeLast(50).toSet()
+                prefs.edit().putStringSet(set, seen + id).putStringSet("pushed", pushed).apply()
+            }
+            channels(context)
+            val nm = context.getSystemService(NotificationManager::class.java)
+            notify(context, nm, if (kind == "ask") CHANNEL_ASKS else CHANNEL_EPISODES, id.hashCode(), title, text)
         }
 
         private fun notify(context: Context, nm: NotificationManager, channel: String, id: Int, title: String, text: String) {

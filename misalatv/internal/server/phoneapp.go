@@ -179,7 +179,7 @@ func (s *Server) phoneDevice(r *http.Request) string {
 // phoneUses is what a linked phone app may do beyond what a TV reads.
 func phoneUses(r *http.Request) bool {
 	switch r.Method + " " + r.URL.Path {
-	case "GET " + appTVsPath, "POST " + appOpenPath, "POST " + appNetflixPath, "POST " + appPrimePath, "GET " + appAlertsPath, "GET " + appStatusPath, "POST " + appConfirmPath, "POST " + appDashPath:
+	case "GET " + appTVsPath, "POST " + appOpenPath, "POST " + appNetflixPath, "POST " + appPrimePath, "GET " + appAlertsPath, "GET " + appStatusPath, "POST " + appConfirmPath, "POST " + appDashPath, "POST " + appPushPath:
 		return true
 	}
 	return false

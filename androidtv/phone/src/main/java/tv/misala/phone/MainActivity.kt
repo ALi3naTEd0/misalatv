@@ -117,6 +117,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         NowWidget.update(this)
+        Push.register(this)
         if (!home.linked) {
             shown = null
             web.loadUrl("about:blank")

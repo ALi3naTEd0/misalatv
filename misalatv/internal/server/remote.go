@@ -398,6 +398,20 @@ func (rm *remote) snapshot(r *http.Request) RemoteState {
 	return s
 }
 
+// waiting are the devices asking to come in now.
+func (rm *remote) waiting() []PairRequest {
+	rm.mu.Lock()
+	defer rm.mu.Unlock()
+	rm.expireLocked()
+	var out []PairRequest
+	for _, p := range rm.pending {
+		if p.state == "waiting" {
+			out = append(out, *p)
+		}
+	}
+	return out
+}
+
 // Waiting is how many devices are asking to come in (the dashboard shows it
 // anywhere, so you can let them in).
 func (rm *remote) Waiting() int {

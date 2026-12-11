@@ -7,6 +7,7 @@ import { b64url, fromB64url, random, sha256 } from './b64'
 import { currentUser } from './auth'
 import { makePass } from './pass'
 import type { Env } from './index'
+import { action as pushAction, parse as parsePush, send as sendPush } from './push'
 
 const CODE_MINUTES = 10
 const SIGNED_SKEW_MS = 5 * 60_000
@@ -21,6 +22,7 @@ export const connectorRoutes: Record<string, Handler> = {
   'POST /link/poll': poll,
   'POST /connector/hello': hello,
   'POST /connector/unlink': unlinkSelf,
+  'POST /connector/push': push,
 }
 
 /** Called by the page, signed in. */
@@ -181,6 +183,26 @@ async function hello(req: Request, env: Env) {
     .bind(now(), s.version?.slice(0, 40) ?? null, name || null, s.c.id).run()
   // the key its relay passes are checked with (src/pass.ts)
   return Response.json({ linked: true, account: s.c.email, pass_key: env.PASS_PUBLIC ?? '' })
+}
+
+/**
+ * The connector sending notices to its phones away from home (src/push.ts).
+ * The signature covers the payload: {payload: JSON string of {tokens, notices}}.
+ */
+async function push(req: Request, env: Env) {
+  const b = await body<{ id?: string; ts?: number; sig?: string; payload?: string }>(req)
+  if (typeof b?.payload !== 'string' || b.payload.length > 16_384) return bad('bad request')
+  const s = await check(env, await pushAction(b.payload), b)
+  if (!s) return bad('bad signature', 401)
+  if ('gone' in s) return Response.json({ linked: false })
+  const p = parsePush(b.payload)
+  if (!p) return bad('bad request')
+  if (env.LIMIT_PUSH && !(await env.LIMIT_PUSH.limit({ key: s.c.id })).success) return bad('too many notices: wait a minute', 429)
+  try {
+    return Response.json(await sendPush(env, p.tokens, p.notices))
+  } catch (e) {
+    return bad((e as Error).message, 503)
+  }
 }
 
 /** The connector unlinking itself from its Settings. */

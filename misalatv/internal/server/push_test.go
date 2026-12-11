@@ -1,0 +1,84 @@
+package server
+
+import (
+	"context"
+	"net/http"
+	"testing"
+	"time"
+
+	"github.com/ALi3naTEd0/misalatv/internal/cloud"
+	"github.com/ALi3naTEd0/misalatv/internal/store"
+)
+
+type fakePusher struct {
+	linked bool
+	sent   [][]cloud.Notice
+	gone   []string
+}
+
+func (f *fakePusher) Push(_ context.Context, tokens []string, n []cloud.Notice) ([]string, error) {
+	f.sent = append(f.sent, n)
+	return f.gone, nil
+}
+func (f *fakePusher) State(context.Context) cloud.State {
+	if f.linked {
+		return cloud.State{State: "linked"}
+	}
+	return cloud.State{State: "off"}
+}
+
+// The phone's notices: nothing the first time (it only learns), then each
+// new ask and each show back in Up next once, but not a show you are
+// watching right now; a token Firebase says is gone is forgotten.
+func TestPushNotices(t *testing.T) {
+	s, _ := setupServer(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	rm := newRemote(ctx, s.Store, "127.0.0.1:7791")
+	now := time.Now()
+	up := `[]`
+	upNext := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write([]byte(up)) })
+	p := &fakePusher{}
+	_ = s.Store.SetSetting(ctx, store.LocalUserID, pushTokenKey+"Galaxy", "tok-aaaaaaaaaaaaaaaaaaaaaaaa")
+
+	s.pushOnce(ctx, p, rm, upNext, true, now)
+	if len(p.sent) != 0 {
+		t.Fatal("sent while not linked")
+	}
+	p.linked = true
+	rm.mu.Lock()
+	rm.pending["a1"] = &PairRequest{ID: "a1", Code: "1234", Name: "Laptop", state: "waiting", At: now}
+	rm.mu.Unlock()
+	s.pushOnce(ctx, p, rm, upNext, true, now) // first: learns
+	if len(p.sent) != 0 {
+		t.Fatalf("first time sent %v", p.sent)
+	}
+	rm.mu.Lock()
+	rm.pending["a2"] = &PairRequest{ID: "a2", Code: "5678", Name: "Tablet", state: "waiting", At: now}
+	rm.mu.Unlock()
+	old := now.Add(-48 * time.Hour).Format(time.RFC3339)
+	up = `[{"tmdb":1,"title":"Show","season":2,"episode":3,"episode_title":"Ep","service":{"name":"Netflix"},"last_at":"` + old + `"},
+	       {"tmdb":2,"title":"Watching","season":1,"episode":5,"last_at":"` + now.Format(time.RFC3339) + `"}]`
+	s.pushOnce(ctx, p, rm, upNext, true, now)
+	if len(p.sent) != 1 || len(p.sent[0]) != 2 {
+		t.Fatalf("sent %v", p.sent)
+	}
+	if n := p.sent[0][0]; n.Kind != "ask" || n.ID != "a2" || n.Title != "Tablet wants to come in" {
+		t.Errorf("ask %+v", n)
+	}
+	if n := p.sent[0][1]; n.Kind != "episode" || n.ID != "1:2:3" || n.Text != "S2 E3 · Ep, on Netflix" {
+		t.Errorf("episode %+v", n)
+	}
+	p.gone = []string{"tok-aaaaaaaaaaaaaaaaaaaaaaaa"}
+	s.pushOnce(ctx, p, rm, upNext, true, now) // nothing new
+	if len(p.sent) != 1 {
+		t.Fatalf("sent again %v", p.sent[1:])
+	}
+	rm.mu.Lock()
+	rm.pending["a3"] = &PairRequest{ID: "a3", Code: "9999", Name: "Phone", state: "waiting", At: now}
+	rm.mu.Unlock()
+	s.pushOnce(ctx, p, rm, upNext, false, now)
+	if len(p.sent) != 2 || len(s.pushTokens(ctx)) != 0 {
+		t.Fatalf("sent %d, tokens %v", len(p.sent), s.pushTokens(ctx))
+	}
+}
