@@ -215,7 +215,13 @@ func (p *Samsung) get(ctx context.Context, u string, hdr map[string]string) (int
 	for k, v := range hdr {
 		req.Header.Set(k, v)
 	}
-	resp, err := p.http.Do(req)
+	hc := p.http
+	if req.URL.Hostname() == "api.smartthings.com" {
+		// the SmartThings cloud has a real certificate: its token goes only
+		// over a checked connection (the TV's own ports are self-signed)
+		hc = &http.Client{Timeout: p.http.Timeout}
+	}
+	resp, err := hc.Do(req)
 	if err != nil {
 		return 0, nil, err
 	}

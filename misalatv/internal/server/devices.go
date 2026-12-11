@@ -275,14 +275,22 @@ func (s *Server) RemoveBrowser(ctx context.Context, id int64) error {
 	return nil
 }
 
-// keyFile is where a new device's pairing key goes: one adb key for every
-// Android TV (a box trusts the key once).
+// keyFile is where a new device's pairing key goes: a key of its own for
+// each Android TV added. A key a box already trusts is never used on an
+// address someone typed in: a host there could pass what MiSalaTV signs
+// on to that box. A new box asks "Allow debugging?" once, as always.
 func (s *Server) keyFile(kind, host string) string {
 	dir := s.DataDir
 	if dir == "" {
 		dir = "."
 	}
-	return filepath.Join(dir, "adbkey")
+	safe := strings.Map(func(r rune) rune {
+		if r == '.' || r == '-' || (r >= '0' && r <= '9') || (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') {
+			return r
+		}
+		return '_'
+	}, host)
+	return filepath.Join(dir, "adbkey-"+safe)
 }
 
 func (s *Server) running() bool {

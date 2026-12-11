@@ -5,6 +5,7 @@
 // its own Ed25519 key, which never leaves the computer.
 import { b64url, fromB64url, random, sha256 } from './b64'
 import { currentUser } from './auth'
+import { allow, tooMany } from './limits'
 import { makePass } from './pass'
 import type { Env } from './index'
 import { action as pushAction, parse as parsePush, send as sendPush } from './push'
@@ -238,6 +239,9 @@ async function unlinkSelf(req: Request, env: Env) {
 async function claim(req: Request, env: Env) {
   const u = await currentUser(req, env)
   if (!u) return bad('Sign in first', 401)
+  // guesses at a code count per account too, not only per address (an
+  // IPv6 client has many): a few a minute, enough for typos
+  if (!(await allow(env, 'LIMIT_LINK', `claim:user:${u.id}`))) return tooMany()
   if (!u.email_verified) return bad('Confirm your email first: sign in with the link sent to it', 403)
   const b = await body<{ code?: string }>(req)
   const c = (b?.code ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '')

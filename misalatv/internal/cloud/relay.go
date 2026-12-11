@@ -6,6 +6,7 @@ import (
 	"crypto/ed25519"
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -100,6 +101,20 @@ func (l *Link) relayOnce(ctx context.Context, h http.Handler) error {
 
 	rctx, stop := context.WithCancel(ctx)
 	defer stop()
+	// unlinking closes this connection at once (forget)
+	l.mu.Lock()
+	l.cutRelay = stop
+	l.mu.Unlock()
+	defer func() {
+		l.mu.Lock()
+		l.cutRelay = nil
+		l.mu.Unlock()
+	}()
+	// an unlink that came while this was opening: forget deletes the link
+	// before it looks for cutRelay, so one of the two always sees the other
+	if l.Settings.Get(rctx, keyConnector) == "" {
+		return errors.New("unlinked")
+	}
 	var wmu sync.Mutex
 	write := func(b []byte) error {
 		wmu.Lock()
@@ -277,8 +292,10 @@ func serveRelayed(ctx context.Context, h http.Handler, in relayed, passKey ed255
 	}
 	pass := in.Headers["x-misalatv-pass"]
 	delete(in.Headers, "x-misalatv-pass")
-	if passKey != nil && in.Headers["x-misalatv-relay"] != "browser" && !(in.Method == http.MethodGet && publicFiles[in.Path]) &&
-		!validPass(pass, passKey, connector, in.Method, in.Path, body) {
+	// Not linked (or no key to check passes with): nothing but the open
+	// ways goes through, never the dashboard unchecked.
+	if in.Headers["x-misalatv-relay"] != "browser" && !(in.Method == http.MethodGet && publicFiles[in.Path]) &&
+		(passKey == nil || connector == "" || !validPass(pass, passKey, connector, in.Method, in.Path, body)) {
 		out.Status = http.StatusUnauthorized
 		out.Headers["content-type"] = "text/plain; charset=utf-8"
 		out.Body = b64.EncodeToString([]byte("misala.tv did not vouch for this request: open it again from your account"))

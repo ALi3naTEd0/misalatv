@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"github.com/ALi3naTEd0/misalatv/internal/config"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -36,11 +38,28 @@ func TestStartReportStop(t *testing.T) {
 	if c := config.Default().Country(); c != "MX" {
 		t.Fatalf("country %q from the TV's zone", c)
 	}
+	// another app on the TV reaches 127.0.0.1 too: without the app's key it
+	// is not the owner
+	key, err := os.ReadFile(filepath.Join(dir, LocalKeyFile))
+	if err != nil || len(key) < 32 {
+		t.Fatalf("no local key: %v", err)
+	}
+	if fi, _ := os.Stat(filepath.Join(dir, LocalKeyFile)); fi.Mode().Perm() != 0o600 {
+		t.Errorf("local key mode %v", fi.Mode().Perm())
+	}
+	if resp, err := http.Get("http://" + listen + "/api/v1/now"); err == nil {
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusUnauthorized {
+			t.Fatalf("another app on the TV got %d", resp.StatusCode)
+		}
+	}
 	snap := `{"awake":true,"uptime_ms":70000,"sessions":[{"package":"com.tubitv","state":3,"position":5000,"speed":1,"updated":60000,"actions":895,"title":"Madre","subtitle":"Tubi"}]}`
 	deadline := time.Now().Add(15 * time.Second)
 	for {
 		Report(snap) // the source starts a moment after Start
-		resp, err := http.Get("http://" + listen + "/api/v1/now")
+		req, _ := http.NewRequest("GET", "http://"+listen+"/api/v1/now", nil)
+		req.Header.Set("X-MiSalaTV-Local", string(key))
+		resp, err := http.DefaultClient.Do(req)
 		if err == nil {
 			var now struct {
 				Sessions []struct {

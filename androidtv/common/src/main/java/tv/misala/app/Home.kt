@@ -28,6 +28,7 @@ class Home(private val context: Context) {
         c.connectTimeout = 3000
         c.readTimeout = 30_000 // Up next takes seconds after a restart
         token?.takeIf { linked }?.let { c.setRequestProperty("Authorization", "Bearer $it") }
+        own(c)
         return try {
             if (c.responseCode != 200) throw RuntimeException("$path: ${c.responseCode}")
             c.inputStream.bufferedReader().readText()
@@ -45,6 +46,7 @@ class Home(private val context: Context) {
         c.doOutput = true
         c.setRequestProperty("Content-Type", "application/json")
         token?.takeIf { linked }?.let { c.setRequestProperty("Authorization", "Bearer $it") }
+        own(c)
         return try {
             c.outputStream.use { it.write(body.toString().toByteArray()) }
             val code = c.responseCode
@@ -56,6 +58,15 @@ class Home(private val context: Context) {
         }
     }
 
+    /** A call to the MiSalaTV inside this app carries its key: other apps
+     * on the TV reach 127.0.0.1 too, and are not its owner. */
+    private fun own(c: HttpURLConnection) {
+        if (!c.url.toString().startsWith(LOCAL)) return
+        val k = runCatching { java.io.File(context.filesDir, "misalatv/local.key").readText() }.getOrNull() ?: return
+        localKey = k
+        c.setRequestProperty("X-MiSalaTV-Local", k)
+    }
+
     fun obj(path: String) = JSONObject(get(path))
     fun arr(path: String) = JSONArray(get(path))
 
@@ -65,6 +76,7 @@ class Home(private val context: Context) {
         c.requestMethod = "POST"
         c.doOutput = true
         c.setRequestProperty("Content-Type", "application/json")
+        own(c)
         try {
             val body = JSONObject().put("allow", allow)
             code?.let { body.put("code", it) }
@@ -78,6 +90,10 @@ class Home(private val context: Context) {
     companion object {
         const val LOCAL = "http://127.0.0.1:7791"
 
+        /** The key of the MiSalaTV inside this app, once read (posters). */
+        @Volatile
+        private var localKey: String? = null
+
         private val posters = object : LruCache<String, Bitmap>(24 * 1024 * 1024) {
             override fun sizeOf(key: String, value: Bitmap) = value.byteCount
         }
@@ -88,6 +104,7 @@ class Home(private val context: Context) {
                 val c = URL(url).openConnection() as HttpURLConnection
                 c.connectTimeout = 3000
                 c.readTimeout = 8000
+                if (url.startsWith(LOCAL)) localKey?.let { c.setRequestProperty("X-MiSalaTV-Local", it) }
                 val b = c.inputStream.use { BitmapFactory.decodeStream(it) }
                 c.disconnect()
                 b?.also { posters.put(url, it) }

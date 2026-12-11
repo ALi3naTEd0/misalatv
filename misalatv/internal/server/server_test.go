@@ -167,7 +167,7 @@ func TestAddDeviceWhileRunning(t *testing.T) {
 	}
 	saved, err := config.Load(cfgPath)
 	if err != nil || len(saved.Devices) != 1 || saved.Devices[0].Name != "Living room" ||
-		saved.Devices[0].KeyFile != filepath.Join(dir, "adbkey") {
+		saved.Devices[0].KeyFile != filepath.Join(dir, "adbkey-192.168.1.50") { // a key of its own
 		t.Errorf("saved %+v %v", saved, err)
 	}
 }

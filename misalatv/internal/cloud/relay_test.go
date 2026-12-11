@@ -19,6 +19,7 @@ func TestRelayAnswersThroughTheSocket(t *testing.T) {
 	got := make(chan relayed, 1)
 	signedOK := make(chan bool, 1)
 	var link *Link
+	passPub, passPriv, _ := ed25519.GenerateKey(nil)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
 		priv, _ := link.key()
@@ -30,7 +31,8 @@ func TestRelayAnswersThroughTheSocket(t *testing.T) {
 		}
 		defer c.CloseNow()
 		ctx := r.Context()
-		req, _ := json.Marshal(relayed{ID: "r1", Method: "GET", Path: "/api/v1/status?x=1", Headers: map[string]string{"accept": "application/json"}, Body: ""})
+		req, _ := json.Marshal(relayed{ID: "r1", Method: "GET", Path: "/api/v1/status?x=1", Body: "", Headers: map[string]string{"accept": "application/json",
+			"x-misalatv-pass": signPass(passPriv, "c1", "GET", "/api/v1/status?x=1", time.Now().Add(time.Minute))}})
 		c.Write(ctx, websocket.MessageText, req)
 		_, msg, err := c.Read(ctx)
 		if err != nil {
@@ -41,7 +43,7 @@ func TestRelayAnswersThroughTheSocket(t *testing.T) {
 		got <- a
 	}))
 	defer srv.Close()
-	set := &memSettings{m: map[string]string{keyConnector: "c1"}}
+	set := &memSettings{m: map[string]string{keyConnector: "c1", keyPass: b64.EncodeToString(passPub)}}
 	link = &Link{URL: srv.URL, DataDir: t.TempDir(), Settings: set}
 	h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/api/v1/status" || r.URL.Query().Get("x") != "1" || r.Header.Get("Accept") != "application/json" || r.Header.Get("Cookie") != "" {
@@ -102,9 +104,75 @@ func TestRelayBrowserOnlyItsCalls(t *testing.T) {
 		}
 	}
 	// the dashboard's own way (your account) is not limited
+	pub, priv, _ := ed25519.GenerateKey(nil)
 	got = nil
-	if out := serveRelayed(ctx, h, relayed{ID: "2", Method: "GET", Path: "/api/v1/status"}, nil, "c1"); out.Status != 200 || len(got) != 1 || !strings.Contains(got[0], " relay ") {
+	in := relayed{ID: "2", Method: "GET", Path: "/api/v1/status", Headers: map[string]string{"x-misalatv-pass": signPass(priv, "c1", "GET", "/api/v1/status", time.Now().Add(time.Minute))}}
+	if out := serveRelayed(ctx, h, in, pub, "c1"); out.Status != 200 || len(got) != 1 || !strings.Contains(got[0], " relay ") {
 		t.Fatalf("dashboard: %d %v", out.Status, got)
+	}
+}
+
+// Not linked any more (the pass key and the link are gone): the dashboard
+// is closed to the relay; the extension's own calls and the public files
+// still answer.
+func TestRelayClosedWhenNotLinked(t *testing.T) {
+	served := 0
+	h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { served++ })
+	ctx := context.Background()
+	pub, priv, _ := ed25519.GenerateKey(nil)
+	for _, c := range []struct {
+		name      string
+		in        relayed
+		key       ed25519.PublicKey
+		connector string
+		ok        bool
+	}{
+		{"no key", relayed{ID: "1", Method: "GET", Path: "/api/v1/status", Headers: map[string]string{}}, nil, "c1", false},
+		{"unlinked", relayed{ID: "1", Method: "GET", Path: "/api/v1/status", Headers: map[string]string{"x-misalatv-pass": signPass(priv, "", "GET", "/api/v1/status", time.Now().Add(time.Minute))}}, pub, "", false},
+		{"public file", relayed{ID: "1", Method: "GET", Path: "/manifest.json", Headers: map[string]string{}}, nil, "", true},
+		{"extension", relayed{ID: "1", Method: "POST", Path: "/api/v1/browser/events", Headers: map[string]string{"x-misalatv-relay": "browser"}}, nil, "", true},
+	} {
+		served = 0
+		out := serveRelayed(ctx, h, c.in, c.key, c.connector)
+		if c.ok != (served == 1) {
+			t.Fatalf("%s: status %d, served %d", c.name, out.Status, served)
+		}
+	}
+}
+
+// Unlinking closes the relay connection that is open at that moment.
+func TestUnlinkCutsTheRelay(t *testing.T) {
+	closed := make(chan struct{})
+	opened := make(chan struct{}, 4)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		c, err := websocket.Accept(w, r, nil)
+		if err != nil {
+			return
+		}
+		defer c.CloseNow()
+		opened <- struct{}{}
+		if _, _, err := c.Read(r.Context()); err != nil {
+			close(closed)
+		}
+	}))
+	defer srv.Close()
+	set := &memSettings{m: map[string]string{keyConnector: "c1"}}
+	link := &Link{URL: srv.URL, DataDir: t.TempDir(), Settings: set}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	go link.Relay(ctx, http.NotFoundHandler())
+	select {
+	case <-opened:
+	case <-ctx.Done():
+		t.Fatal("relay never opened")
+	}
+	if err := link.forget(ctx); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-closed:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the relay stayed open after unlinking")
 	}
 }
 

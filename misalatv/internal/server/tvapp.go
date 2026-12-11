@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"path/filepath"
 	"strings"
@@ -184,6 +185,9 @@ func (s *Server) tvAppRoutes(mux *http.ServeMux) {
 		if n := len(req.Snapshots); n > 1 {
 			s.Log.Info("TV app handed over what it kept", "device", name, "snapshots", n,
 				"since", time.UnixMilli(req.Snapshots[0].At).Format(time.DateTime))
+		}
+		if ip, _, err := net.SplitHostPort(r.RemoteAddr); err == nil {
+			feed.NoteFrom(ip)
 		}
 		if err := feed.Feed(r.Context(), req.Snapshots); err != nil {
 			http.Error(w, "not taken", http.StatusServiceUnavailable)

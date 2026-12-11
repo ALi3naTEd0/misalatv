@@ -99,3 +99,16 @@ func TestPrimePhonePlayerIsTheMediaID(t *testing.T) {
 		t.Errorf("media ids %q %q (state %v), want two different ones", a.MediaID, b.MediaID, a.State)
 	}
 }
+
+// A package name the box would never report ("a." from a bad report) is
+// dropped, not a crash.
+func TestSnapshotOddPackage(t *testing.T) {
+	for _, pkg := range []string{"a.", ".", "a b", "x"} {
+		snap := Snapshot{Awake: true, UptimeMS: 70_000, Sessions: []Session{{Package: pkg, State: 3, Position: 1000, Speed: 1, Updated: 60_000, Actions: 895, Title: "T"}}}
+		var o model.Observation
+		applySnapshot(snap, &o) // must not panic
+		if o.App.ID != "" && o.App.Name == "" {
+			t.Errorf("%q: an app with no name", pkg)
+		}
+	}
+}

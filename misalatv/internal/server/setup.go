@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/ALi3naTEd0/misalatv/internal/auth"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -161,13 +162,20 @@ func (s *Server) ApplySetup(ctx context.Context, ch api.SetupChange) (api.SetupS
 				return api.SetupState{}, api.ErrSetup{Msg: "No Plex server answers at " + u + ". Is Plex Media Server running?"}
 			}
 			token := strings.TrimSpace(p.Token)
+			// a token kept here (or read from this computer's Plex) goes
+			// only to the Plex it is for: a new address needs its token
+			// typed in, so nobody can send it to a server of their own
+			same := cfg.Plex != nil && strings.TrimRight(cfg.Plex.URL, "/") == u
+			if token == "" && !same && !(p.Detect && loopbackURL(u)) {
+				return api.SetupState{}, api.ErrSetup{Msg: "Paste the Plex token for " + u + " (Plex Web → any item → Get Info → View XML: the X-Plex-Token at the end of the address)."}
+			}
 			if token == "" && p.Detect {
 				token = plexLocalToken()
 				if token == "" {
 					return api.SetupState{}, api.ErrSetup{Msg: "Found the server, but MiSalaTV cannot read its token on this computer. Paste it instead (Plex Web → any item → Get Info → View XML: the X-Plex-Token at the end of the address)."}
 				}
 			}
-			if token == "" {
+			if token == "" && same {
 				token = cfg.Secret("MISALATV_PLEX_TOKEN", "PLEX_TOKEN")
 			}
 			if err := plexCheckToken(ctx, u, token); err != nil {
@@ -475,4 +483,15 @@ func simklFound(cfg *config.Config) (token, env string, ok bool) {
 func fileExists(p string) bool {
 	_, err := os.Stat(p)
 	return err == nil
+}
+
+// loopbackURL says u is a server on this computer (where the local Plex
+// token belongs).
+func loopbackURL(u string) bool {
+	pu, err := url.Parse(u)
+	if err != nil {
+		return false
+	}
+	ip := net.ParseIP(pu.Hostname())
+	return pu.Hostname() == "localhost" || (ip != nil && ip.IsLoopback())
 }

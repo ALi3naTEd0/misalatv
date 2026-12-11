@@ -5,6 +5,8 @@ package mobile
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"log/slog"
@@ -75,6 +77,15 @@ func Start(dataDir, zone, version string) error {
 	}
 	sv := server.New(cfg, s, log)
 	sv.DataDir, sv.Version, sv.ConfigPath, sv.Listen = dataDir, version, cfgPath, listen
+	// Other apps on the TV reach 127.0.0.1 too: the owner is whoever can
+	// read this key, kept in the app's own storage (Home sends it).
+	key, err := localKey(dataDir)
+	if err != nil {
+		stop()
+		s.Close()
+		return err
+	}
+	sv.LocalKey = key
 	srv, st, cancel, done = sv, s, stop, make(chan struct{})
 	go func(d chan struct{}) {
 		defer close(d)
@@ -123,4 +134,25 @@ func Stop() {
 	}
 	st.Close()
 	srv, st = nil, nil
+}
+
+// LocalKeyFile is the key the TV app sends to its own engine
+// (X-MiSalaTV-Local), in the engine's data folder (the app's storage).
+const LocalKeyFile = "local.key"
+
+// localKey reads the key in dataDir, making it on first start.
+func localKey(dataDir string) (string, error) {
+	p := filepath.Join(dataDir, LocalKeyFile)
+	if b, err := os.ReadFile(p); err == nil && len(b) >= 32 {
+		return string(b), nil
+	}
+	b := make([]byte, 32)
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
+	k := hex.EncodeToString(b)
+	if err := os.WriteFile(p, []byte(k), 0o600); err != nil {
+		return "", err
+	}
+	return k, nil
 }

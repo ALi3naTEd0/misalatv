@@ -89,8 +89,10 @@ func TestAppReleaseFetch(t *testing.T) {
 	}
 }
 
-// MiSalaTV finds an older app on the box, installs its release's, lets it
-// read what plays, and says its pairing is expected.
+// MiSalaTV finds an older app on the box, installs its release's and lets it
+// read what plays. Its pairing is expected only for a first install on the
+// box whose serial is on record: not after an update, not for a host that
+// only answers ADB at the box's address.
 func TestInstallAppOverADB(t *testing.T) {
 	key, err := LoadOrCreateKey(filepath.Join(t.TempDir(), "adbkey"))
 	if err != nil {
@@ -100,10 +102,11 @@ func TestInstallAppOverADB(t *testing.T) {
 	srv, _ := releaseServer(t, "0.2.0", apk, "")
 	d := &fakeADBD{trusted: []*rsa.PublicKey{&key.priv.PublicKey}, shell: map[string]string{
 		"dumpsys package " + AppPackage + " | grep -m1 versionName=": "    versionName=0.1.0\n",
+		"getprop ro.serialno": "ABC123\n",
 	}}
 	d.start(t)
 	var told string
-	s := &Source{Addr: d.addr, Release: &AppRelease{Version: "0.2.0", Dir: t.TempDir(), BaseURL: srv.URL},
+	s := &Source{Addr: d.addr, Serial: "ABC123", Release: &AppRelease{Version: "0.2.0", Dir: t.TempDir(), BaseURL: srv.URL},
 		AppInstalled: func(host string, _ func(context.Context, string) string) { told = host }}
 	if err := s.installApp(context.Background(), key); err != nil {
 		t.Fatal(err)
@@ -119,9 +122,33 @@ func TestInstallAppOverADB(t *testing.T) {
 			t.Errorf("did not run %q", cmd)
 		}
 	}
-	if told != "127.0.0.1" {
-		t.Errorf("AppInstalled told %q", told)
+	if told != "" {
+		t.Errorf("an update said a pairing is expected (%q)", told)
 	}
+	// a first install: expected
+	d.installed = nil
+	d.shell["dumpsys package "+AppPackage+" | grep -m1 versionName="] = ""
+	d.mu.Unlock()
+	if err := s.installApp(context.Background(), key); err != nil {
+		t.Fatal(err)
+	}
+	d.mu.Lock()
+	if told != "127.0.0.1" {
+		t.Errorf("first install: AppInstalled told %q", told)
+	}
+	// a first install on a host that is not the box on record: not expected
+	told, d.installed = "", nil
+	d.shell["getprop ro.serialno"] = "OTHER\n"
+	d.mu.Unlock()
+	if err := s.installApp(context.Background(), key); err != nil {
+		t.Fatal(err)
+	}
+	d.mu.Lock()
+	if told != "" {
+		t.Errorf("another host was taken for the box (%q)", told)
+	}
+	d.shell["getprop ro.serialno"] = "ABC123\n"
+	d.shell["dumpsys package "+AppPackage+" | grep -m1 versionName="] = "    versionName=0.1.0\n"
 
 	// the same version on the box: nothing downloaded or installed
 	d.installed = nil

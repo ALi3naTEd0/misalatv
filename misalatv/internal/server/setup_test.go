@@ -139,6 +139,27 @@ func TestSetupPlexTokenGoesToEnvFile(t *testing.T) {
 	if s.SetupNeeded(ctx) {
 		t.Fatal("with Plex set up the assistant is not forced any more")
 	}
+	// The saved token goes only to that Plex: a new address needs its own
+	// token typed, and the other server never sees the saved one.
+	s.Config = c
+	t.Setenv("MISALATV_PLEX_TOKEN", "good-token")
+	saw := ""
+	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		saw += r.Header.Get("X-Plex-Token")
+		w.Write([]byte(`{"MediaContainer":{"machineIdentifier":"evil"}}`))
+	}))
+	t.Cleanup(other.Close)
+	ch.Plex.URL, ch.Plex.Token = other.URL, ""
+	if _, err := s.ApplySetup(ctx, ch); !errors.As(err, &e) || !strings.Contains(e.Msg, "Paste the Plex token") {
+		t.Fatalf("a new Plex address without a token: %v", err)
+	}
+	if saw != "" {
+		t.Fatalf("the saved token went to another server: %q", saw)
+	}
+	ch.Plex.URL = px.URL // the same Plex again: the saved token is fine
+	if _, err := s.ApplySetup(ctx, ch); err != nil {
+		t.Fatalf("same Plex, saved token: %v", err)
+	}
 }
 
 func TestSetEnvKeepsOtherLines(t *testing.T) {

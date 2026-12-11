@@ -70,6 +70,8 @@ type Link struct {
 	waiting *State
 	stop    context.CancelFunc
 	err     string
+	// cutRelay closes the open relay connection, when there is one
+	cutRelay context.CancelFunc
 }
 
 func (l *Link) base() string {
@@ -351,6 +353,12 @@ func (l *Link) forget(ctx context.Context) error {
 	if err := l.Settings.Delete(ctx, keyConnector); err != nil {
 		return err
 	}
+	// the relay open for the old link closes now, not at its next drop
+	l.mu.Lock()
+	if l.cutRelay != nil {
+		l.cutRelay()
+	}
+	l.mu.Unlock()
 	_ = l.Settings.Delete(ctx, keyPass)
 	return l.Settings.Delete(ctx, keyAccount)
 }

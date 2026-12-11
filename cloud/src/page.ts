@@ -59,6 +59,7 @@ export const page = `<!doctype html>
     <p style="font-size:13px;color:#6c6f78">Open shows your MiSalaTV from anywhere, mobile data too, while the computer running it is on.</p>
     <button class="ghost" id="add">Add a passkey on this device</button>
     <button class="ghost" id="logout">Sign out</button>
+    <button class="ghost" id="logoutall">Sign out everywhere</button>
   </section>
   <p id="msg"></p>
   <p class="err" id="err"></p>
@@ -168,6 +169,7 @@ $('signin').onclick = () => run(signin)
 $('create').onclick = () => run(mailLink)
 $('add').onclick = () => run(async () => { await create(); fromLink = false })
 $('logout').onclick = () => run(() => post('/auth/logout'))
+$('logoutall').onclick = () => run(() => post('/auth/logout', { everywhere: true }))
 if (!token) show()
 </script>
 </body></html>`

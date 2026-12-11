@@ -428,6 +428,9 @@ class MainActivity : Activity() {
 
     private fun showAsks(pending: JSONArray?) {
         asks.removeAllViews()
+        // an OK pressed just as a request appears was meant for something else
+        val shownAt = android.os.SystemClock.uptimeMillis()
+        val meant = { android.os.SystemClock.uptimeMillis() - shownAt > 1500 }
         for (i in 0 until (pending?.length() ?: 0)) {
             val p = pending!!.getJSONObject(i)
             asks.addView(LinearLayout(this).apply {
@@ -452,6 +455,7 @@ class MainActivity : Activity() {
                     minEms = 4
                 }.also { addView(it) } else null
                 addView(button("Allow") {
+                    if (!meant()) return@button
                     val code = field?.text?.toString()?.trim()
                     if (field != null && code?.length != 6) field.error = "6 digits" else answer(p.getString("id"), true, code)
                 })

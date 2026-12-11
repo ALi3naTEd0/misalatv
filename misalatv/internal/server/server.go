@@ -42,9 +42,12 @@ import (
 
 // Server is a running MiSalaTV.
 type Server struct {
-	Config *config.Config
-	Store  *store.Store
-	Log    *slog.Logger
+	// LocalKey, when set, is what callers on this machine must send to be
+	// the owner (the TV app's engine: other apps on the TV share 127.0.0.1)
+	LocalKey string
+	Config   *config.Config
+	Store    *store.Store
+	Log      *slog.Logger
 	// Ident identifies titles; nil without a TMDB key (sessions are still
 	// recorded, and identified later).
 	Ident *identify.Identifier
@@ -1334,6 +1337,7 @@ func (s *Server) serveHTTP(ctx context.Context, wg *sync.WaitGroup, addr string)
 		return err
 	}
 	rm := newRemote(ctx, s.Store, addr)
+	rm.localKey = s.LocalKey
 	rm.linkBrowser = s.LinkOtherBrowser
 	rm.linkTV = s.LinkTVApp
 	rm.linkPhone = s.LinkPhoneApp

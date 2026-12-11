@@ -183,8 +183,12 @@ func (s *Source) installApp(ctx context.Context, key *Key) error {
 	if err != nil || !strings.Contains(said, "Success") {
 		return errors.Join(err, fmt.Errorf("the box said %q", said))
 	}
-	if s.AppInstalled != nil {
-		host, _, _ := net.SplitHostPort(s.addr())
+	// Its pairing is expected only for a first install on the box MiSalaTV
+	// already knows (its serial on record): an update finds the app
+	// linked already, and a host that merely answers ADB at that address
+	// is not taken for the box.
+	if s.AppInstalled != nil && installed == "" && s.Serial != "" && serialOf(c) == s.Serial {
+		host, _, _ := net.SplitHostPort(c.c.RemoteAddr().String())
 		// its pairing is expected: no code to type, MiSalaTV reads it
 		s.AppInstalled(host, func(ctx context.Context, id string) string { return s.appPairCode(ctx, key, id) })
 	}

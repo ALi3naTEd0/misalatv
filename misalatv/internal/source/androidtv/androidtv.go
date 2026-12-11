@@ -333,7 +333,15 @@ func (s *Source) look(ctx context.Context, key *Key) (*adbConn, string) {
 	if _, p, err := net.SplitHostPort(s.addr()); err == nil {
 		port = p
 	}
-	for _, h := range s.Find(ctx) {
+	// Dialing a host signs what it sends with the key the box trusts, so
+	// one that relays it to the box would get in as MiSalaTV. With the
+	// box's app reporting, only the address it reports from is tried;
+	// the network is searched only for a box without the app.
+	hosts := s.Find(ctx)
+	if from := s.App.From(); from != "" {
+		hosts = []string{from}
+	}
+	for _, h := range hosts {
 		addr := h
 		if _, _, err := net.SplitHostPort(h); err != nil {
 			addr = net.JoinHostPort(h, port)
@@ -664,8 +672,14 @@ func applySnapshot(snap Snapshot, o *model.Observation) *posSample {
 		if play == "" {
 			return nil // an unknown app with no media session is not a player
 		}
-		i := strings.LastIndex(pkg, ".")
-		name = strings.ToUpper(pkg[i+1:i+2]) + pkg[i+2:]
+		if !validPkg.MatchString(pkg) {
+			return nil // not a package name the box would report
+		}
+		last := pkg[strings.LastIndex(pkg, ".")+1:]
+		if last == "" {
+			last = pkg // "a." ends in a dot: no last part to name it by
+		}
+		name = strings.ToUpper(last[:1]) + last[1:]
 	}
 	o.App = model.App{ID: pkg, Name: name}
 	switch play {

@@ -86,3 +86,22 @@ func TestRunFollowsTheBoxToItsNewAddress(t *testing.T) {
 		t.Fatal("the box was never found at its new address")
 	}
 }
+
+// With the box's app reporting, the box is looked for only where the app
+// reports from: the network is not searched (each host dialed would get a
+// signature it could pass on to the box).
+func TestLookOnlyWhereTheAppReports(t *testing.T) {
+	key, _, _, ours := boxes(t)
+	l := NewLocal(1)
+	l.NoteFrom("127.0.0.1")
+	s := &Source{Addr: gone(t), Serial: "ABC123", App: l,
+		Find: func(context.Context) []string { return []string{ours.addr} }}
+	if c, addr := s.look(context.Background(), key); c != nil {
+		c.Close()
+		t.Fatalf("searched the network and took %q", addr)
+	}
+	l.NoteFrom("relay") // not an address: kept as it was
+	if l.From() != "127.0.0.1" {
+		t.Fatalf("from %q", l.From())
+	}
+}

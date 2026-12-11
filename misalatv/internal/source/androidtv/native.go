@@ -3,6 +3,7 @@ package androidtv
 import (
 	"context"
 	"errors"
+	"net"
 	"regexp"
 	"strconv"
 	"strings"
@@ -68,6 +69,8 @@ type Local struct {
 	needsDump     atomic.Bool  // the app said it lacks the DUMP permission
 	kmu           sync.Mutex
 	kpic          kernelPic // picture the kernel log last named (ADB reads it; the app cannot)
+	from          string    // the address the app last reported from (a box on the network)
+	fromAt        time.Time
 }
 
 // kernelPic is the video the Amlogic driver is decoding: size and range,
@@ -148,6 +151,30 @@ func (l *Local) kernel() kernelPic {
 	l.kmu.Lock()
 	defer l.kmu.Unlock()
 	return l.kpic
+}
+
+// NoteFrom keeps the address the box's app reported from (its token was
+// checked): where the box is, when its address changes.
+func (l *Local) NoteFrom(ip string) {
+	if net.ParseIP(ip) == nil {
+		return // through the relay: no address
+	}
+	l.kmu.Lock()
+	l.from, l.fromAt = ip, time.Now()
+	l.kmu.Unlock()
+}
+
+// From is the address the box's app reported from in the last day, or "".
+func (l *Local) From() string {
+	if l == nil {
+		return ""
+	}
+	l.kmu.Lock()
+	defer l.kmu.Unlock()
+	if time.Since(l.fromAt) > 24*time.Hour {
+		return ""
+	}
+	return l.from
 }
 
 // Recent says the app reported within staleAfter: it has the TV.

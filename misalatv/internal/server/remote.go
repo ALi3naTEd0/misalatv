@@ -5,6 +5,7 @@ import (
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
+	"crypto/subtle"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
@@ -88,15 +89,19 @@ type RemoteState struct {
 }
 
 type remote struct {
-	st      *store.Store
-	mu      sync.Mutex
-	on      bool
-	fixed   bool
-	port    string
-	pending map[string]*PairRequest
-	devices []RemoteDevice
-	saved   time.Time        // when Seen times were last saved
-	rebind  func(bool) error // opens or closes the listener to the network
+	// localKey, when set (inside the TV app), is what a caller on this
+	// machine must send (X-MiSalaTV-Local) to count as the owner: other
+	// apps on the TV reach 127.0.0.1 too
+	localKey string
+	st       *store.Store
+	mu       sync.Mutex
+	on       bool
+	fixed    bool
+	port     string
+	pending  map[string]*PairRequest
+	devices  []RemoteDevice
+	saved    time.Time        // when Seen times were last saved
+	rebind   func(bool) error // opens or closes the listener to the network
 	// linkBrowser adds a browser that asked from another computer and
 	// returns its token (Server.LinkOtherBrowser)
 	linkBrowser func(ctx context.Context, name, again string) (string, string, error)
@@ -166,10 +171,19 @@ func randomID(n int) string {
 	return base64.RawURLEncoding.EncodeToString(b)
 }
 
+// owner says the request comes from this machine's owner: from loopback,
+// and with the local key when there is one.
+func (rm *remote) owner(r *http.Request) bool {
+	if !local(r) {
+		return false
+	}
+	return rm.localKey == "" || subtle.ConstantTimeCompare([]byte(r.Header.Get("X-MiSalaTV-Local")), []byte(rm.localKey)) == 1
+}
+
 // allowed says the request may use the dashboard: from this computer, or
 // from a device allowed in.
 func (rm *remote) allowed(r *http.Request) bool {
-	if local(r) {
+	if rm.owner(r) {
 		return true
 	}
 	c, err := r.Cookie(remoteCookie)
@@ -434,7 +448,7 @@ func (rm *remote) snapshot(r *http.Request) RemoteState {
 	rm.mu.Lock()
 	defer rm.mu.Unlock()
 	rm.expireLocked()
-	s := RemoteState{On: rm.on || rm.fixed, Fixed: rm.fixed, Here: local(r), Pending: []PairRequest{}, Devices: []RemoteDevice{}}
+	s := RemoteState{On: rm.on || rm.fixed, Fixed: rm.fixed, Here: rm.owner(r), Pending: []PairRequest{}, Devices: []RemoteDevice{}}
 	for _, p := range rm.pending {
 		if p.state == "waiting" {
 			s.Pending = append(s.Pending, *p)

@@ -127,6 +127,10 @@ async function register(req: Request, env: Env, url: URL) {
   if (!b?.flow || !b.credential?.response) return bad('bad request')
   const ch = await takeChallenge(env, b.flow, 'register')
   if (!ch) return bad('This took too long: try again')
+  // a passkey goes only to the account still signed in here: a challenge
+  // asked for before that account changed hands is no good
+  const signed = await currentUser(req, env)
+  if (!signed || signed.id !== ch.user_id) return bad('Sign in again first', 401)
   let pk
   try {
     pk = await verifyRegistration(b.credential, { challenge: ch.challenge, ...rp(url) })
@@ -181,7 +185,11 @@ async function me(req: Request, env: Env) {
   return Response.json({ email: u.email, email_verified: !!u.email_verified, passkeys: results })
 }
 
+/** Signs out here, or everywhere ({everywhere: true}): every session of the account ends. */
 async function logout(req: Request, env: Env) {
+  const b = await body<{ everywhere?: boolean }>(req)
+  const u = b?.everywhere ? await currentUser(req, env) : undefined
+  if (u) await env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(u.id).run()
   const m = (req.headers.get('Cookie') ?? '').match(new RegExp(`(?:^|;\\s*)${COOKIE}=([A-Za-z0-9_-]+)`))
   if (m) await env.DB.prepare('DELETE FROM sessions WHERE hash = ?').bind(b64url(await sha256(m[1]))).run()
   const res = Response.json({ ok: true })
@@ -196,7 +204,13 @@ async function removePasskey(req: Request, env: Env) {
   const b = await body<{ id?: string }>(req)
   const n = await env.DB.prepare('SELECT count(*) AS n FROM passkeys WHERE user_id = ?').bind(u.id).first<{ n: number }>()
   if ((n?.n ?? 0) <= 1) return bad('This is your only passkey: add another one first')
-  await env.DB.prepare('DELETE FROM passkeys WHERE id = ? AND user_id = ?').bind(b?.id ?? '', u.id).run()
+  const gone = await env.DB.prepare('DELETE FROM passkeys WHERE id = ? AND user_id = ?').bind(b?.id ?? '', u.id).run()
+  if (gone.meta.changes) {
+    // a removed passkey (a lost phone) takes the account's other sessions
+    // with it, whichever passkey or link opened them; this one stays
+    const m = (req.headers.get('Cookie') ?? '').match(new RegExp(`(?:^|;\\s*)${COOKIE}=([A-Za-z0-9_-]+)`))
+    await env.DB.prepare('DELETE FROM sessions WHERE user_id = ? AND hash <> ?').bind(u.id, m ? b64url(await sha256(m[1])) : '').run()
+  }
   return Response.json({ ok: true })
 }
 
@@ -241,7 +255,7 @@ async function openLink(req: Request, env: Env) {
   // and homes go before the owner gets in.
   const old = await env.DB.prepare('SELECT id FROM users WHERE email = ? AND email_verified = 0').bind(row.email).first<{ id: string }>()
   if (old) {
-    await env.DB.batch(['passkeys', 'sessions', 'connectors'].map(t => env.DB.prepare(`DELETE FROM ${t} WHERE user_id = ?`).bind(old.id)))
+    await env.DB.batch(['passkeys', 'sessions', 'connectors', 'challenges'].map(t => env.DB.prepare(`DELETE FROM ${t} WHERE user_id = ?`).bind(old.id)))
   }
   const user = await env.DB.prepare(`INSERT INTO users(id, email, created_at, email_verified) VALUES (?,?,?,1)
     ON CONFLICT(email) DO UPDATE SET email_verified = 1 RETURNING id`).bind(crypto.randomUUID(), row.email, now()).first<{ id: string }>()
