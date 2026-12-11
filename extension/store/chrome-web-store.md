@@ -26,7 +26,7 @@ Install it, open its dashboard, then the extension's button → Link to MiSalaTV
 - **Category:** Entertainment (or Productivity → Tools if Entertainment is missing)
 - **Language:** English
 - **Store icon (128×128):** `extension/store/icon-128.png`
-- **Screenshot (1280×800):** `extension/store/screenshot.png`
+- **Screenshots (1280×800), in this order:** `extension/store/screenshot.png`, `screenshot-history.png`, `screenshot-quality.png`, `screenshot-link.png`, `screenshot-private.png` (each from its .html with `shot.css`; the titles are the Blender open movies)
 - **Small promo tile (440×280):** `extension/store/promo.png`
 - **Homepage URL:** https://github.com/ALi3naTEd0/misalatv
 - **Support URL:** https://github.com/ALi3naTEd0/misalatv/issues
