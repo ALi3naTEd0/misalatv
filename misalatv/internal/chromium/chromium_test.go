@@ -14,7 +14,7 @@ func TestWriteThenReadCookies(t *testing.T) {
 	if err != nil || testing.Short() {
 		t.Skip("no browser")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute) // three browser starts; a CI machine's first is slow
 	defer cancel()
 	dir := t.TempDir()
 	if err := WriteCookies(ctx, bin, dir, "example.test", map[string]string{"a": "1", "old": "x"}); err != nil {

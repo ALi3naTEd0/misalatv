@@ -377,7 +377,9 @@ func WriteCookies(ctx context.Context, bin, profileDir, domain string, cookies m
 
 // debuggerURL waits for the browser to write its debugging port.
 func debuggerURL(ctx context.Context, portFile string) (string, error) {
-	deadline := time.Now().Add(30 * time.Second)
+	// a first start on a slow or busy computer (a new profile, an antivirus
+	// scanning the browser) can take well over 30 seconds
+	deadline := time.Now().Add(90 * time.Second)
 	for time.Now().Before(deadline) {
 		if b, err := os.ReadFile(portFile); err == nil {
 			lines := strings.Split(strings.TrimSpace(string(b)), "\n")
