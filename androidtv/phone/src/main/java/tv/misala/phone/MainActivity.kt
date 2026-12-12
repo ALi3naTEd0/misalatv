@@ -60,6 +60,8 @@ class MainActivity : Activity() {
             settings.domStorageEnabled = true
             // the dashboard leaves out its own icon and name: the bar above has them
             settings.userAgentString = settings.userAgentString + " MiSalaTV-App"
+            // the web view has no Web Share: the dashboard's Share opens the phone's share sheet here
+            addJavascriptInterface(ShareBridge(), "MiSalaTVApp")
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest): Boolean {
                     val base = shown ?: return false
@@ -150,6 +152,46 @@ class MainActivity : Activity() {
     }
 
     private fun connect() = startActivity(Intent(this, Connect::class.java))
+
+    /**
+     * Share, from the dashboard: text to the share sheet, and the "now
+     * watching" picture straight to Instagram (Story, Reel, Chats or Feed),
+     * else to the share sheet. Only the linked MiSalaTV's page may call it.
+     */
+    inner class ShareBridge {
+        @android.webkit.JavascriptInterface
+        fun share(text: String) {
+            main.post {
+                if (!ours()) return@post
+                startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text.take(2000)), null))
+            }
+        }
+
+        @android.webkit.JavascriptInterface
+        fun shareImage(png: String, text: String, toInstagram: Boolean) {
+            val bytes = try { android.util.Base64.decode(png, android.util.Base64.DEFAULT) } catch (e: Exception) { return }
+            if (bytes.size > 8 shl 20) return
+            main.post {
+                if (!ours()) return@post
+                val name = "now-watching.png"
+                java.io.File(Shared.dir(this@MainActivity), name).writeBytes(bytes)
+                val send = Intent(Intent.ACTION_SEND).setType("image/png")
+                    .putExtra(Intent.EXTRA_STREAM, Shared.uri(this@MainActivity, name))
+                    .putExtra(Intent.EXTRA_TEXT, text.take(2000))
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                val ig = Intent(send).setPackage("com.instagram.android")
+                val to = if (toInstagram && ig.resolveActivity(packageManager) != null) ig
+                    else Intent.createChooser(send, null).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                try { startActivity(to) } catch (e: Exception) { /* nothing takes it */ }
+            }
+        }
+
+        private fun ours(): Boolean {
+            val base = shown ?: return false
+            val at = web.url ?: return false
+            return Uri.parse(at).host == Uri.parse(base).host
+        }
+    }
 
     /** Loads the dashboard, with its cookie (asked for if it has none that works). */
     private fun open() {

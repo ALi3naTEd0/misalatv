@@ -12,10 +12,14 @@
   const text = $derived(post ?? (session ? shareText(session, item) : ''))
   const url = $derived(post !== undefined ? link : shareURL(item))
   const list = $derived(targets(text, url))
-  const native = typeof navigator !== 'undefined' && 'share' in navigator
+  // inside MiSalaTV's phone app: its web view has no Web Share, the app opens the share sheet
+  type AppBridge = { share(text: string): void; shareImage(png: string, text: string, toInstagram: boolean): void }
+  const app = typeof window !== 'undefined' ? (window as unknown as { MiSalaTVApp?: AppBridge }).MiSalaTVApp : undefined
+  const native = !!app || (typeof navigator !== 'undefined' && 'share' in navigator)
 
   async function more() {
-    try { await navigator.share(url ? { text, url } : { text }) } catch { /* closed */ }
+    if (app) app.share(url ? `${text} ${url}` : text)
+    else try { await navigator.share(url ? { text, url } : { text }) } catch { /* closed */ }
     dialog.close()
   }
   // Instagram has no web compose page: it takes a picture. A story-sized
@@ -28,6 +32,13 @@
     const blob = await storyCard({ title: item ? item.title : titleOf(session), line: item ? episodeLine(item) : (session.hint?.subtitle ?? ''),
       where: `on ${session.app.name}`, poster: item?.poster })
     if (!blob) { igNote = 'Could not make the picture'; return }
+    if (app) {
+      const b64 = await new Promise<string>((ok) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] ?? ''); r.readAsDataURL(blob) })
+      app.shareImage(b64, url ? `${text} ${url}` : text, true)
+      igNote = ''
+      dialog.close()
+      return
+    }
     const file = new File([blob], 'misalatv-now-watching.png', { type: 'image/png' })
     if (native && navigator.canShare?.({ files: [file] })) {
       try { await navigator.share({ files: [file], text }); igNote = ''; dialog.close() } catch { igNote = '' }
