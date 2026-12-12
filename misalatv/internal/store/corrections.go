@@ -130,8 +130,17 @@ func identifyTx(ctx context.Context, tx *sql.Tx, sessionID int64, items []model.
 	return nil
 }
 
+// recheckFor is how far back RemoveDone looks for other sessions of the
+// title: as far as the sender does.
+const recheckFor = 60 * 24 * time.Hour
+
 // RemoveDone records that a sink took a replaced item's play out of your
 // history; when no service still has it, the replaced item is deleted.
+//
+// Your other sessions of that title are checked there again: one counted as
+// sent may have rested on the play just removed. Nine seconds of an episode
+// were "already in your history" because of the wrong one, and the real
+// viewing an hour later then waited as a second one (2026-12-11).
 func (s *Store) RemoveDone(ctx context.Context, itemID int64, sink string, now time.Time) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -140,6 +149,17 @@ func (s *Store) RemoveDone(ctx context.Context, itemID int64, sink string, now t
 	defer tx.Rollback()
 	if _, err := tx.ExecContext(ctx, `UPDATE deliveries SET status = 'removed', error = '', updated_at = ?
 		WHERE item_id = ? AND sink = ? AND status = 'remove'`, ms(now), itemID, sink); err != nil {
+		return fmt.Errorf("store: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE deliveries SET status = 'pending', error = '', attempts = 0, updated_at = ?
+		WHERE sink = ? AND status IN ('added', 'skipped') AND item_id IN (
+			SELECT i.id FROM items i JOIN sessions s ON s.id = i.session_id
+			JOIN items gone ON gone.id = ? JOIN sessions gs ON gs.id = gone.session_id
+			WHERE i.id <> gone.id AND i.replaced_at IS NULL AND s.user_id = gs.user_id AND s.hidden <> 'ignored'
+			AND s.started_at > ? AND i.kind = gone.kind
+			AND COALESCE(i.season, -1) = COALESCE(gone.season, -1) AND COALESCE(i.episode, -1) = COALESCE(gone.episode, -1)
+			AND (i.tmdb = gone.tmdb OR (i.imdb <> '' AND i.imdb = gone.imdb)))`,
+		ms(now), sink, itemID, ms(now.Add(-recheckFor))); err != nil {
 		return fmt.Errorf("store: %w", err)
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM items WHERE id = ? AND replaced_at IS NOT NULL

@@ -162,6 +162,49 @@ func TestCorrectionIsTakenOut(t *testing.T) {
 	}
 }
 
+// Crime in Progress S1E4 (2026-12-11): an episode taken for the next one was
+// sent; a few seconds of the real one then showed as "already there". With
+// the wrong one hidden and taken out, the real viewing goes out.
+func TestRealViewingGoesOutAfterAWrongOneIsHidden(t *testing.T) {
+	r := newRig(t)
+	ep := func(startMin, sec int) (int64, int64) {
+		played := time.Duration(sec) * time.Second
+		s, _ := r.st.StartSession(r.ctx, r.box, model.App{ID: "plex"}, "", t0.Add(time.Duration(startMin)*time.Minute))
+		r.st.Touch(r.ctx, s.ID, s.StartedAt.Add(played), played, true)
+		r.st.SetPosition(r.ctx, s.ID, played)
+		r.st.CloseSession(r.ctx, s.ID, 0, 0)
+		r.st.Identify(r.ctx, s.ID, []model.Item{{Identity: model.Identity{Kind: model.KindEpisode, Title: "s", TMDB: 9, Season: 1, Episode: 4}, RuntimeMinutes: 41}}, []string{"trakt"}, t0)
+		its, _ := r.st.Items(r.ctx, s.ID)
+		return s.ID, its[0].ID
+	}
+	m := &memSink{has: map[int]bool{}}
+	d := &Deliverer{Store: r.st, Sinks: []sink.Sink{m}}
+	wrongSession, wrong := ep(0, 43*60)
+	d.Run(r.ctx)
+	m.has[9] = true
+	_, start := ep(62, 9)
+	d.Run(r.ctx)
+	if r.status(wrong) != model.Added || r.status(start) != model.Added {
+		t.Fatalf("wrong=%s start=%s, want both added", r.status(wrong), r.status(start))
+	}
+	if err := r.st.SetHidden(r.ctx, wrongSession, model.Ignored, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	d.Run(r.ctx)
+	m.has[9] = false // the only play there was the wrong one's
+	if r.status(start) != model.Pending {
+		t.Errorf("the few seconds still count as sent: %s", r.status(start))
+	}
+	_, real := ep(70, 42*60)
+	d.Run(r.ctx)
+	if r.status(real) != model.Added || len(m.pushed) != 2 || m.pushed[1] != real {
+		t.Errorf("real viewing %s, pushed %v", r.status(real), m.pushed)
+	}
+	if r.status(start) != model.Skipped {
+		t.Errorf("the few seconds: %s, want part of the real viewing", r.status(start))
+	}
+}
+
 func TestWatchedTimesSpread(t *testing.T) {
 	end := t0.Add(2 * time.Hour)
 	w := store.Watch{Session: &model.Session{StartedAt: t0, EndedAt: &end},
@@ -276,7 +319,7 @@ func TestPickedUpAWeekLater(t *testing.T) {
 
 func TestUnsendableAlreadyThereShowsSent(t *testing.T) {
 	r := newRig(t)
-	there := r.tvSession(1, 0, 45, false)   // runtime unknown, but the live scrobble marked it
+	there := r.tvSession(1, 0, 45, false)    // runtime unknown, but the live scrobble marked it
 	notThere := r.tvSession(2, 0, 45, false) // runtime unknown, not there: waits for you
 	m := &memSink{has: map[int]bool{1: true}}
 	d := &Deliverer{Store: r.st, Sinks: []sink.Sink{m}}
