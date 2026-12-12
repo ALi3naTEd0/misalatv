@@ -2,8 +2,10 @@ package replay
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -128,5 +130,42 @@ func TestMergeKeepsTheFirstCopy(t *testing.T) {
 	got := Merge([]Case{a}, []Case{b, hbo(0, "Y", "", "")})
 	if len(got) != 2 || got[0].Title != "Y" || got[1].Was != "movie:1" {
 		t.Fatalf("%+v", got)
+	}
+}
+
+// A session split from another on autoplay can still show the title of the
+// episode before: the split named it, so its title is not a case. One whose
+// title moved on is.
+func TestSplitKeepsOldTitle(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "misalatv.db")
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`
+		CREATE TABLE sessions (id INTEGER PRIMARY KEY, app_id TEXT, started_at INTEGER, hint_title TEXT, hint_extra TEXT,
+			hint_season INTEGER, hint_episode INTEGER, hidden TEXT, auto_next_from INTEGER);
+		CREATE TABLE items (id INTEGER PRIMARY KEY, session_id INTEGER, kind TEXT, tmdb INTEGER, season INTEGER, episode INTEGER,
+			guessed INTEGER, replaced_at INTEGER);
+		INSERT INTO sessions VALUES
+			(1, 'a', 1000000, 'One', 'Show • S1 E1', NULL, NULL, '', NULL),
+			(2, 'a', 2000000, 'One', 'Show • S1 E1', NULL, NULL, '', 1),
+			(3, 'a', 3000000, 'Three', 'Show • S1 E3', NULL, NULL, '', 2),
+			(4, 'a', 4000000, 'One', 'Show • S1 E1', NULL, NULL, '', NULL);
+		INSERT INTO items VALUES (1, 1, 'episode', 5, 1, 1, 0, NULL), (2, 2, 'episode', 5, 1, 2, 0, NULL),
+			(3, 3, 'episode', 5, 1, 3, 0, NULL), (4, 4, 'episode', 5, 1, 1, 0, NULL)`); err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+	cases, err := FromMisalatv(context.Background(), path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var was []string
+	for _, c := range cases {
+		was = append(was, c.Was)
+	}
+	if want := []string{"tv:5:1:1", "tv:5:1:3", "tv:5:1:1"}; !slices.Equal(was, want) {
+		t.Fatalf("cases %v, want %v", was, want)
 	}
 }

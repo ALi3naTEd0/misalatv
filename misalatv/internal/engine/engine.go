@@ -330,7 +330,14 @@ func (t *Tracker) observe(ctx context.Context, o model.Observation) (*model.Sess
 				prev = *sess.Position
 			}
 		}
-		if ok {
+		if ok && sess.Played < leftover && prev-*o.Position > time.Minute {
+			// The new title came with the place of the one before (Plezy,
+			// 2026-12-11): this one starts here, and got no further.
+			if err := t.st.ResetPosition(ctx, sess.ID, *o.Position); err != nil {
+				return nil, err
+			}
+			t.startPos[sess.ID] = *o.Position
+		} else if ok && !t.sameEpisode(ctx, sess, o.Hint) {
 			if next := t.autoplay(ctx, sess, prev, *o.Position, now); next != nil {
 				sess = next
 			}
@@ -427,6 +434,20 @@ func (t *Tracker) observe(ctx context.Context, o model.Observation) (*model.Sess
 // unknownRuntimeMin is how much of an episode with no known length must be
 // played straight through for a jump back to the start to be the next one.
 const unknownRuntimeMin = 15 * time.Minute
+
+// leftover is how little a session has played when the position it started
+// with can still be the one of the title before.
+const leftover = 15 * time.Second
+
+// sameEpisode: the app's title names the episode this session already is,
+// so a jump back to the start is not the next one.
+func (t *Tracker) sameEpisode(ctx context.Context, sess *model.Session, h model.Hint) bool {
+	if h.Title == "" {
+		return false
+	}
+	items, err := t.st.Items(ctx, sess.ID)
+	return err == nil && len(items) > 0 && strings.EqualFold(items[len(items)-1].EpisodeTitle, h.Title)
+}
 
 // autoplay splits the session onto the next episode when the app moved on
 // by itself, which only a real position shows (Android TV): the identified

@@ -63,13 +63,18 @@ func key(app string, started time.Time, title, sub string) string {
 
 // FromMisalatv reads the cases in a MiSalaTV database: sessions whose device
 // published a title. A guessed item (an episode not confirmed) is no truth.
+// Nor is the title of a session split from another on autoplay while it
+// still says the episode before ("… • S1 E1" at the first second of E2):
+// the split named it, not its title.
 func FromMisalatv(ctx context.Context, path string) ([]Case, error) {
 	return read(ctx, path, "misalatv", `SELECT s.app_id, s.started_at, s.hint_title, s.hint_extra,
 		COALESCE(s.hint_season, 0), COALESCE(s.hint_episode, 0), s.hidden = 'ignored',
 		COALESCE((SELECT i.kind || ':' || COALESCE(i.tmdb, 0) || ':' || COALESCE(i.season, 0) || ':' || COALESCE(i.episode, 0)
 			FROM items i WHERE i.session_id = s.id AND i.replaced_at IS NULL AND i.guessed = 0
 			ORDER BY COALESCE(i.season, 0), COALESCE(i.episode, 0), i.id LIMIT 1), '')
-		FROM sessions s WHERE s.hint_title <> ''`, time.UnixMilli)
+		FROM sessions s WHERE s.hint_title <> '' AND NOT (s.hint_extra <> '' AND EXISTS (
+			SELECT 1 FROM sessions p WHERE p.id = s.auto_next_from
+			AND p.hint_title = s.hint_title AND p.hint_extra = s.hint_extra))`, time.UnixMilli)
 }
 
 // FromTVPresence reads the retired Python version's history (more months of

@@ -163,6 +163,13 @@ func (s *Store) SetPosition(ctx context.Context, id int64, pos time.Duration) er
 		WHERE id = ? AND state = 'open'`, p, p, id)
 }
 
+// ResetPosition puts the furthest point back at p: what was kept belonged to
+// the title before.
+func (s *Store) ResetPosition(ctx context.Context, id int64, p time.Duration) error {
+	return s.exec(ctx, `UPDATE sessions SET position_ms = ?, live_position_ms = ? WHERE id = ? AND state = 'open'`,
+		p.Milliseconds(), p.Milliseconds(), id)
+}
+
 // SetLivePosition records the last sample only, for a position that may
 // be off: the furthest point (what counts as watched) stays.
 func (s *Store) SetLivePosition(ctx context.Context, id int64, pos time.Duration) error {

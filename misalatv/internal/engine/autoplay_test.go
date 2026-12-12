@@ -220,3 +220,43 @@ func TestAutoplayAfterPickingUpAgain(t *testing.T) {
 		t.Error("no split after picking the episode up again")
 	}
 }
+
+// Plezy, 2026-12-11: the next episode's title came first, still with the
+// place of the one before, then its own from zero. That is the start of this
+// episode, not the one after it, and it got no further than its own start.
+func TestAutoplayIgnoresLeftoverPosition(t *testing.T) {
+	r := autoplayRig(t)
+	s := r.at(0, model.StatePlaying, netflix, media("The Curse"), pos(1750*time.Second))
+	r.identify(s.ID, episode(3, 30, false))
+	s = r.playPos(1, 120, 0)
+	ss := r.wantSessions(1)
+	if ss[0].AutoNextFrom != nil {
+		t.Fatal("split onto the episode after")
+	}
+	if s.Position == nil || *s.Position > 3*time.Minute {
+		t.Errorf("furthest point %v, want this episode's own", s.Position)
+	}
+}
+
+// The app's title still names this episode: back at the start is watching it
+// again, not the next one.
+func TestAutoplayBelievesTheTitle(t *testing.T) {
+	r := autoplayRig(t)
+	it := episode(1, 30, false)
+	it.EpisodeTitle = "Land of Enchantment"
+	named := func(o *model.Observation) {
+		o.Hint = model.Hint{Title: "Land of Enchantment", Subtitle: "The Curse • S1 E1"}
+	}
+	var s *model.Session
+	for sec := 0; sec <= 1800; sec += 5 {
+		at := sec
+		if sec > 1700 {
+			at = sec - 1700
+		}
+		s = r.at(sec, model.StatePlaying, netflix, media("Land of Enchantment"), named, pos(time.Duration(at)*time.Second))
+		if sec == 0 {
+			r.identify(s.ID, it)
+		}
+	}
+	r.wantSessions(1)
+}
