@@ -41,6 +41,8 @@ top: `0.1.0-beta.3-dev.110.gaaf5761` is beta 3 plus 110 changes
 
 ### Browser extension
 - Says its own version, for About.
+- Chrome: the menu no longer asks again for the streaming sites you allowed
+  when installing it, and the "!" on the button is gone.
 
 ## Browser extension 0.1.18 (2026-12-09)
 

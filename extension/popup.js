@@ -96,12 +96,18 @@ $('pair').onclick = async () => {
 
 // Firefox lets the user decide each site an extension reads, and does not
 // grant a site added in an update: the sites still missing get one button.
-const SITES = chrome.runtime.getManifest().content_scripts[0].matches.map(m => m.replace(/^(https:\/\/[^/]+)\/.*$/, '$1/*')).filter((m, i, a) => a.indexOf(m) === i)
+// Chrome allows them all when you install, but only to read the page:
+// contains() says no there, and getAll() lists them as the manifest does.
+const SITES = chrome.runtime.getManifest().content_scripts[0].matches
 
 async function missing() {
-  const out = []
-  for (const o of SITES) if (!(await chrome.permissions.contains({ origins: [o] }))) out.push(o)
-  return out
+  const { origins = [] } = await chrome.permissions.getAll()
+  const out = new Set()
+  for (const m of SITES) {
+    const o = new URL(m).origin + '/*'
+    if (!origins.includes(m) && !(await chrome.permissions.contains({ origins: [o] }))) out.add(o)
+  }
+  return [...out]
 }
 
 async function showPerm() {
