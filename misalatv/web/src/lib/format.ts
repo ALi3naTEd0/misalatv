@@ -1,7 +1,14 @@
 import type { Item, Session } from './api'
 
-const hm = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' })
-const day = new Intl.DateTimeFormat(undefined, { weekday: 'long' })
+// MiSalaTV speaks English, so its days and months do too, whatever the
+// device's language ("viernes night"); 12 or 24 hours stays the device's.
+const hour12 = new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).resolvedOptions().hour12
+const english = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-US', o.hour ? { ...o, hour12 } : o)
+/** A date or time in English: dateText(d, { month: 'short', day: 'numeric' }) */
+export const dateText = (d: Date, o: Intl.DateTimeFormatOptions) => english(o).format(d)
+
+const hm = english({ hour: 'numeric', minute: '2-digit' })
+const day = english({ weekday: 'long' })
 
 export const time = (iso: string | number) => hm.format(new Date(iso))
 
@@ -53,7 +60,7 @@ export function money(amount: number, currency: string) {
 
 export const hrs = (h: number) => `${h < 10 ? h.toFixed(1) : Math.round(h)} h`
 
-const dayFmt = new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
+const dayFmt = english({ weekday: 'short', month: 'short', day: 'numeric' })
 /** "Today · Thu, Nov 27", "Yesterday · …", "Tue, Nov 25" */
 export function dayLabel(ms: number, nowMs: number) {
   const d = new Date(ms), n = new Date(nowMs)
@@ -63,7 +70,7 @@ export function dayLabel(ms: number, nowMs: number) {
   return days === 0 ? `Today · ${label}` : days === 1 ? `Yesterday · ${label}` : label
 }
 
-export const shortDate = (iso: string) => new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }).format(new Date(iso))
+export const shortDate = (iso: string) => dateText(new Date(iso), { month: 'short', day: 'numeric' })
 
 /** A delivery status in a few words. */
 export function deliveryWord(status: string) {

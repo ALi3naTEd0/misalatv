@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dateText } from './format'
   import type { News } from './api'
   import Logo from './Logo.svelte'
   let { items }: { items: News[] } = $props()
@@ -10,7 +11,7 @@
     if (days === 1) return 'tomorrow'
     if (days === -1) return 'yesterday'
     if (days < 0 && days > -7) return `${-days} days ago`
-    return at.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+    return dateText(at, { month: 'short', day: 'numeric' })
   }
 </script>
 

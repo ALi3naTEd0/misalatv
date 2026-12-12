@@ -385,7 +385,7 @@ class MainActivity : Stage() {
             0L -> "Watched today"
             1L -> "Watched yesterday"
             in 2..13 -> "Watched $d days ago"
-            else -> "Watched on " + DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(at))
+            else -> "Watched on " + DateFormat.getDateInstance(DateFormat.MEDIUM, java.util.Locale.US).format(Date(at))
         }
     }
 

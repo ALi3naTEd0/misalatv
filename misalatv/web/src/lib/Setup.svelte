@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dateText } from './format'
   import { onMount } from 'svelte'
   import { api, type FoundDevice, type NetflixStatus, type PrimeStatus, type CloudState, type RemoteState, type SetupChange, type SetupState } from './api'
   import Logo from './Logo.svelte'
@@ -70,7 +71,7 @@
     try { remote = await api.forgetRemote(id); toast(`${name} can no longer open MiSalaTV`) } catch (e) { toast((e as Error).message) }
   }
   onMount(() => { loadRemote(); loadCloud(); const t = setInterval(() => { loadRemote(); if (cloud?.state === 'waiting') loadCloud() }, 3000); return () => clearInterval(t) })
-  const when = (iso?: string) => (iso ? new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '')
+  const when = (iso?: string) => (iso ? dateText(new Date(iso), { day: 'numeric', month: 'short', year: 'numeric' }) : '')
   async function signedIn(name: string, ok: boolean) {
     signingIn = undefined
     if (!ok) return

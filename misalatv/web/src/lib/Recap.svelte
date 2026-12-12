@@ -1,7 +1,7 @@
 <script lang="ts">
   import { api, type Recap } from './api'
   import { serviceColor } from './colors'
-  import { hrs } from './format'
+  import { dateText, hrs } from './format'
   import Logo from './Logo.svelte'
   import Share from './Share.svelte'
   import { recapText } from './share'
@@ -18,9 +18,9 @@
   })
 
   const top = $derived(data ? Math.max(...data.services.map(s => s.hours), 0.1) : 1)
-  const longDate = (d: string) => new Date(d + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })
-  const monthName = (m: number) => new Date(2000, m - 1, 1).toLocaleDateString(undefined, { month: 'long' })
-  const hourName = (h: number) => new Date(2000, 0, 1, h).toLocaleTimeString(undefined, { hour: 'numeric' })
+  const longDate = (d: string) => dateText(new Date(d + 'T12:00:00'), { weekday: 'long', month: 'long', day: 'numeric' })
+  const monthName = (m: number) => dateText(new Date(2000, m - 1, 1), { month: 'long' })
+  const hourName = (h: number) => dateText(new Date(2000, 0, 1, h), { hour: 'numeric' })
   const partial = $derived(!!data?.from && new Date(data.from) > new Date(year, 0, 8))
   const post = $derived(data ? recapText(year, data.hours, data.movies.n, data.episodes.n, data.top_shows[0]?.title ?? data.top_movies[0]?.title) : '')
 </script>
@@ -31,7 +31,7 @@
       <h1>Your {year}</h1>
       <div class="sub">
         Everything you watched on TV this year, in a few numbers.
-        {#if partial && data?.from}Counted since {new Date(data.from).toLocaleDateString(undefined, { month: 'long', day: 'numeric' })}, when MiSalaTV started recording.{/if}
+        {#if partial && data?.from}Counted since {dateText(new Date(data.from), { month: 'long', day: 'numeric' })}, when MiSalaTV started recording.{/if}
       </div>
     </div>
     <div class="tools">
