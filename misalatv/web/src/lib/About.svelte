@@ -1,7 +1,11 @@
 <script lang="ts">
   import Logo from './Logo.svelte'
   import { app } from './store.svelte'
-  import { sinkName } from './format'
+  import { sinkName, versionText } from './format'
+
+  // MiSalaTV's apps and extensions linked to this copy, with their versions
+  const APP: Record<string, string> = { browser: 'Browser extension', phoneapp: 'Phone app', androidtv: 'TV app', tvapp: 'TV app' }
+  const linked = $derived((app.status?.devices ?? []).filter(d => APP[d.kind] && (d.kind === 'browser' || d.state?.app_linked)))
 </script>
 
 <div class="page">
@@ -12,10 +16,21 @@
   <section class="card">
     <h2>This copy</h2>
     <dl>
-      <dt>Version</dt><dd>{app.status?.version ?? '…'}</dd>
       <dt>Devices</dt><dd>{app.status?.devices.map(d => d.name).join(', ') || '—'}</dd>
       <dt>Sends to</dt><dd>{app.status?.sinks.map(sinkName).join(', ') || 'nowhere: it only records'}{app.status?.read_only ? ' (checking only)' : ''}</dd>
     </dl>
+  </section>
+
+  <section class="card">
+    <h2>Versions</h2>
+    <dl class="versions">
+      <dt>MiSalaTV</dt><dd title={app.status?.version}>{app.status ? versionText(app.status.version) : '…'}</dd>
+      {#each linked as d (d.id)}
+        <dt>{APP[d.kind]} <small>{d.name}</small></dt><dd title={d.state?.app_version}>{versionText(d.state?.app_version)}</dd>
+      {/each}
+    </dl>
+    <p class="note">MiSalaTV and its TV and phone apps share one version. The browser extension has its own.
+      <a href="https://github.com/ALi3naTEd0/misalatv/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer">What changed</a></p>
   </section>
 
   <section class="card tmdb">
@@ -50,10 +65,14 @@
   .card { padding: 22px 24px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); }
   h2 { margin: 0 0 10px; font-size: 18px; }
   dl { display: grid; grid-template-columns: 120px 1fr; gap: 8px 16px; margin: 0; font-size: 14px; }
+  .versions { grid-template-columns: minmax(0, 1fr) auto; }
+  .versions dt { color: var(--text-2); }
+  .versions small { color: var(--muted); font-size: 13px; margin-left: 6px; }
+  .note { margin: 14px 0 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
   dt { color: var(--muted); }
   dd { margin: 0; }
   .tmdb { display: flex; align-items: center; gap: 20px; }
   .tmdb p { margin: 0; color: var(--text-2); font-size: 14px; }
   ul { margin: 0; padding-left: 18px; color: var(--text-2); font-size: 14px; line-height: 1.6; }
-  @media (max-width: 640px) { .page { padding: 24px 16px 40px; } dl { grid-template-columns: 1fr; } }
+  @media (max-width: 640px) { .page { padding: 24px 16px 40px; } dl:not(.versions) { grid-template-columns: 1fr; } }
 </style>

@@ -93,6 +93,9 @@ type DeviceState struct {
 	Model string `json:"model,omitempty"`
 	// AppLinked: MiSalaTV's app on it is linked (it can be unlinked)
 	AppLinked bool `json:"app_linked,omitempty"`
+	// AppVersion is the version of MiSalaTV's app or extension on it, once
+	// it said it
+	AppVersion string `json:"app_version,omitempty"`
 }
 
 // FoundDevice is a TV or box seen on the network.

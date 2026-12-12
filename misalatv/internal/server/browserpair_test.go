@@ -93,7 +93,7 @@ func TestBrowserFromAnotherComputer(t *testing.T) {
 	if dev != "Chrome 2" { // "Chrome" is this computer's own
 		t.Fatalf("device %q", dev)
 	}
-	ev := `{"state":"playing","site":"youtube","media_id":"v1","title":"A video","position":30,"duration":900,"browser":"Google Chrome 143"}`
+	ev := `{"state":"playing","site":"youtube","media_id":"v1","title":"A video","position":30,"duration":900,"browser":"Google Chrome 143","version":"0.1.19"}`
 	if w := do("POST", browserEventsPath, laptop, tok, ev); w.Code != http.StatusOK {
 		t.Fatalf("report from the laptop: %d %s", w.Code, w.Body)
 	}
@@ -101,6 +101,9 @@ func TestBrowserFromAnotherComputer(t *testing.T) {
 		if tr.name == dev {
 			if m := s.modelOf(tr.host); m != "Google Chrome 143" {
 				t.Fatalf("model %q", m)
+			}
+			if v := s.DeviceStates()[tr.id].AppVersion; v != "0.1.19" {
+				t.Fatalf("extension version %q", v)
 			}
 		}
 	}

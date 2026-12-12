@@ -21,9 +21,16 @@ import org.json.JSONObject
  */
 object Secure {
     private var prefs: SharedPreferences? = null
+    private var version: String? = null // this app's, for MiSalaTV's About
 
     fun init(context: Context) {
-        if (prefs == null) prefs = context.applicationContext.getSharedPreferences("emitter", Context.MODE_PRIVATE)
+        if (prefs != null) return
+        version = try {
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName
+        } catch (e: Exception) {
+            null
+        }
+        prefs = context.applicationContext.getSharedPreferences("emitter", Context.MODE_PRIVATE)
     }
 
     /** The certificate's SHA-256 (hex) this device accepts, if it has one. */
@@ -36,7 +43,9 @@ object Secure {
     fun open(url: String): HttpURLConnection {
         val c = URL(url).openConnection() as HttpURLConnection
         val pin = cert
-        if (c is HttpsURLConnection && pin != null && url.startsWith(base(prefs?.getString("server", null) ?: return c))) {
+        if (!url.startsWith(base(prefs?.getString("server", null) ?: return c) + "/")) return c
+        version?.let { c.setRequestProperty("X-MiSalaTV-App", it) }
+        if (c is HttpsURLConnection && pin != null) {
             val tm = object : X509TrustManager {
                 override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) = throw java.security.cert.CertificateException("not a client")
                 override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) {

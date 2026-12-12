@@ -27,6 +27,8 @@ func TestAppReleaseWants(t *testing.T) {
 		{"0.1.0-beta.3", "0.1.0-beta.4", false},       // newer on the box: never down
 		{"0.1.0-beta.4", "0.0.0-dev.quality4", false}, // a hand build on the box: left alone
 		{"0.0.0-dev.abc1234", "", false},              // this MiSalaTV is a hand build: no release
+		{"0.1.0-beta.3-dev.110.gabc1234", "", false},  // built after a release (packaging/version.sh)
+		{"0.1.0-beta.4", "0.1.0-beta.3-dev.110.gabc1234", false},
 		{"0.0.0-dryrun.abc1234", "", false},
 		{"", "", false},
 	} {

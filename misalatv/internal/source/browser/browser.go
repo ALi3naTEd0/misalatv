@@ -44,6 +44,8 @@ type Event struct {
 	// Browser is the browser and its version, as the extension says it
 	// ("Google Chrome 143", "Zen 1.25.1b"): shown under the device's name
 	Browser string `json:"browser"`
+	// Version is the extension's own ("0.1.19"), shown in About
+	Version string `json:"version"`
 }
 
 // Sites are the streaming sites the extension reads, by the key it sends,

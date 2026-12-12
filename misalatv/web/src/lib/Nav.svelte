@@ -4,7 +4,7 @@
   // apps followed on their own (Kodi): what they play shows on the device it plays on
   const APPS = ['kodi']
   import { app, go, guesses, toIdentify, type Route } from './store.svelte'
-  import { sinkName } from './format'
+  import { sinkName, versionText } from './format'
   import Logo from './Logo.svelte'
   import Fold from './Fold.svelte'
   import { folded } from './fold.svelte'
@@ -126,7 +126,7 @@
         </a>
       {/if}
       </div>
-      <a class="ver" href="#/about" class:on={app.route === 'about'}>About MiSalaTV · {app.status.version}</a>
+      <a class="ver" href="#/about" class:on={app.route === 'about'}>About MiSalaTV · {versionText(app.status.version)}</a>
     </div>
   {/if}
 </nav>

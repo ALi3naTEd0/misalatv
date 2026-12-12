@@ -1,0 +1,75 @@
+# Changelog
+
+| Part | Latest release | Where it comes from |
+| --- | --- | --- |
+| MiSalaTV (Windows, macOS, Linux, Docker) | 0.1.0-beta.3 | a `v…` tag |
+| Android TV app | none yet, first in the next release | the same `v…` tag |
+| Phone app | none yet, first in the next release | the same `v…` tag |
+| Browser extension | 0.1.18 | [`extension/manifest.json`](extension/manifest.json), released as `extension-v…` |
+
+MiSalaTV and its TV and phone apps are released together and share one
+version. The browser extension has its own, because the browsers' stores
+publish it at their own pace. **About MiSalaTV**, at the foot of the menu,
+shows the version of each one you have linked.
+
+A build made from the code shows the release it comes from and what it has on
+top: `0.1.0-beta.3-dev.110.gaaf5761` is beta 3 plus 110 changes
+([`packaging/version.sh`](packaging/version.sh)).
+
+## Next release
+
+### Apps
+- **Android TV app**: new. What plays, Up next, For you, your list and Where to
+  watch on the TV, each opening its app. It records what plays by itself, or
+  sends it to the MiSalaTV on your computer and keeps it while that is off.
+- **Phone app**: new. The dashboard, what plays on the phone, Netflix and Prime
+  Video sign-in, Play on TV, notices, a home screen widget, and sharing to
+  Instagram.
+
+### MiSalaTV
+- Jellyfin, Emby and Kodi.
+- Settings → Backup: download your history and restore it from a file.
+- Installs and updates its TV app on an Android TV box by itself.
+- Where to watch, the dashboard, Settings and the apps share one look; dates
+  are always in English, with 12 or 24 hours as your device has them.
+- About shows the version of every part.
+- A Docker image, for a computer without a screen.
+- The next episode's title arriving early no longer records one episode too
+  many.
+- Security: the findings of a full audit are fixed; the apps talk to MiSalaTV
+  over HTTPS.
+
+### Browser extension
+- Says its own version, for About.
+
+## Browser extension 0.1.18 (2026-12-09)
+
+- Keeps reporting away from home, through misala.tv.
+- 0.1.15 to 0.1.17: each browser is named by its family and says which one it
+  is.
+- 0.1.14: link a browser on another computer with a code.
+- 0.1.12: the popup writes its status as text, not HTML.
+- 0.1.11: Firefox asks for consent before anything is sent.
+
+## 0.1.0-beta.3 (2026-12-09)
+
+- The browser extension: what you watch on streaming sites joins the same
+  history.
+- Linux packages (`.deb`, `.rpm`, Arch).
+- The Plex app on the box is read like any other; a linked Plex server is
+  optional.
+- Episode names and lengths from TheTVDB and Trakt when TMDB has none.
+- "I finished it", for a viewing MiSalaTV saw only part of.
+- Android 14 boxes, and ad breaks no longer count as watched.
+
+## 0.1.0-beta.2 (2026-12-05)
+
+- misala.tv: open your MiSalaTV from anywhere, with a passkey or an email link.
+- The dashboard on your home network, each device allowed once, and installable
+  on a phone's home screen.
+- Test mode per device.
+- Couchlog is now MiSalaTV.
+
+## 0.1.0-beta.1 (2026-12-04)
+
+- First release.

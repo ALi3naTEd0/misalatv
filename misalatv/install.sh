@@ -12,8 +12,8 @@ go vet ./...
 go test ./...
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
-# the version the dashboard shows: the release tag, plus commits since it
-ver=$(git describe --tags --always 2>/dev/null | sed 's/^v//')
+# the version the dashboard shows: the release's, plus commits since it
+ver=$(../packaging/version.sh)
 go build -ldflags "-X main.version=${ver:-dev}" -o "$out/misalatv" ./cmd/misalatv
 # MiSalaTV was Couchlog: its service stops before MiSalaTV's first start moves
 # its folder (~/.config/couchlog -> ~/.config/misalatv), once.

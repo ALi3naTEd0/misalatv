@@ -101,7 +101,8 @@ A `v*` tag builds `misalatv-androidtv_<version>.apk` and
 .github/workflows/release.yml), the TV app with MiSalaTV's TMDB key
 inside, both signed with MiSalaTV's key (the ANDROID_KEYSTORE* secrets), so
 each version installs over the last. A manual run of the workflow builds
-the same APKs, kept 3 days, published nowhere. A local build of the TV app
+the same APKs, kept 3 days, published nowhere. A local release build
+takes its version from `-PmisalatvVersion=$(packaging/version.sh)`, and the TV app
 has no TMDB key: set MISALATV_TMDB_KEY or link the TV to a PC.
 
 ## Build

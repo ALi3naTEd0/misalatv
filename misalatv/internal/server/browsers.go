@@ -236,6 +236,7 @@ func (s *Server) browserRoutes(mux *http.ServeMux) {
 			return
 		}
 		s.setBrowserModel(id, ev.Browser)
+		s.setVersion(id, ev.Version)
 		if !s.browserHub.Send(o) {
 			s.Log.Warn("browser report dropped", "device", name)
 		}

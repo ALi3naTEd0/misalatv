@@ -54,7 +54,7 @@ async function push(force) {
   const homeAgain = !away || Date.now() - away > 5 * 60000
   const order = relay && relay !== server ? (homeAgain ? [server, relay] : [relay, server]) : [server]
   try {
-    const body = JSON.stringify({ ...ev, browser: (await browserInfo()).label })
+    const body = JSON.stringify({ ...ev, browser: (await browserInfo()).label, version: chrome.runtime.getManifest().version })
     for (const base of order) {
       try {
         const r = await fetch(base + '/api/v1/browser/events', {

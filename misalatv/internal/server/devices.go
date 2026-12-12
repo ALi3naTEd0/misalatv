@@ -336,6 +336,9 @@ func (s *Server) DeviceStates() map[int64]api.DeviceState {
 		}
 		st.Model = s.modelOf(d.host)
 		st.AppLinked = s.tvAppLinked(d.name)
+		if st.AppLinked || d.kind == "browser" {
+			st.AppVersion = s.versionOf(d.id)
+		}
 		out[d.id] = st
 	}
 	return out

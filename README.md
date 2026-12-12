@@ -241,6 +241,7 @@ NEW and LOST fail until you look and accept them (`-accept`). TMDB's answers are
 
 ## Docs
 
+- [Changelog](CHANGELOG.md): the version of each part, and what changed
 - [docs/architecture.md](docs/architecture.md): how the program at home and misala.tv fit together, with diagrams
 - [docs/go-design.md](docs/go-design.md): the program's design, identification rules, store and API
 - [docs/gotchas.md](docs/gotchas.md): what ADB, Plex, Trakt and Simkl really do

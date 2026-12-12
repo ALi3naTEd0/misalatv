@@ -62,6 +62,7 @@ type Server struct {
 
 	mu        sync.Mutex
 	models    map[string]string // a TV's model by its host, as the network says it
+	versions  map[int64]string  // the app's version on a device, as it says it
 	plex      *plex.Client      // set by Run when Plex is configured
 	plexNow   plexNow
 	plexAcct  plexAccount

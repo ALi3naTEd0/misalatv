@@ -19,6 +19,14 @@ export function moment(ms: number) {
   return `${day.format(d)} ${part} · ${hm.format(d)}`
 }
 
+/** A version in a few words: a release's own, or what a hand build has on top. */
+export function versionText(v?: string) {
+  if (!v) return 'not known yet'
+  const m = /^(.*)-dev\.(\d+)\.g[0-9a-f]+$/.exec(v)
+  if (m) return `${m[1]} + ${m[2]} change${m[2] === '1' ? '' : 's'}`
+  return /^(0\.0\.0|dev)/.test(v) ? 'test build' : v
+}
+
 /** 4320 -> "1:12:00", 860 -> "14:20" */
 export function clockTime(secs: number) {
   const s = Math.max(0, Math.round(secs)), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60)

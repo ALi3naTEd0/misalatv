@@ -156,8 +156,12 @@ func (s *Server) tvDevice(r *http.Request) string {
 		return ""
 	}
 	s.tvMu.Lock()
-	defer s.tvMu.Unlock()
-	return s.tvApps(r.Context())[hashToken(tok)]
+	name := s.tvApps(r.Context())[hashToken(tok)]
+	s.tvMu.Unlock()
+	if name != "" {
+		s.noteAppVersion(name, r.Header.Get(appVersionHeader))
+	}
+	return name
 }
 
 // tvReads lets in a linked TV or phone app for what it may do; each of

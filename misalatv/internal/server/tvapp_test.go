@@ -17,6 +17,7 @@ import (
 // dashboard.
 func TestTVAppLinksAndHandsOver(t *testing.T) {
 	s, _ := setupServer(t)
+	s.DataDir = t.TempDir()
 	ctx, cancel := context.WithCancel(context.Background())
 	var wg sync.WaitGroup
 	t.Cleanup(func() { cancel(); wg.Wait() })
@@ -31,12 +32,14 @@ func TestTVAppLinksAndHandsOver(t *testing.T) {
 	rm.routes(mux)
 	s.tvAppRoutes(mux)
 	h := guard(rm.gate(mux), nil)
+	appSays := "0.1.0-beta.4"
 	do := func(method, path, from, token, body string) *httptest.ResponseRecorder {
 		r := httptest.NewRequest(method, "http://192.168.1.234:7791"+path, strings.NewReader(body))
 		r.RemoteAddr = from + ":5000"
 		if token != "" {
 			r.Header.Set("Authorization", "Bearer "+token)
 		}
+		r.Header.Set(appVersionHeader, appSays)
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, r)
 		return w
@@ -82,6 +85,29 @@ func TestTVAppLinksAndHandsOver(t *testing.T) {
 	body := `{"snapshots":[` + strings.Join(snaps, ",") + `]}`
 	if got := read(do("POST", tvReportPath, tv, tok, body)); got["taken"] != float64(3) || got["device"] != "MIBOX4" {
 		t.Fatalf("report %v", got)
+	}
+	// About shows its version, kept for when it is off; only a linked app's,
+	// and nothing that is no version
+	ver := func() string {
+		for id, st := range s.DeviceStates() {
+			if st.AppLinked {
+				s.mu.Lock()
+				s.versions = nil // as after a restart
+				s.mu.Unlock()
+				return s.versionOf(id)
+			}
+		}
+		return ""
+	}
+	if v := ver(); v != appSays {
+		t.Fatalf("version %q", v)
+	}
+	appSays = "<b>9</b>"
+	do("GET", "/api/v1/now", tv, tok, "")
+	appSays = "9.9.9"
+	do("GET", "/api/v1/now", tv, "wrong", "")
+	if v := ver(); v != "0.1.0-beta.4" {
+		t.Fatalf("version %q after a bad one", v)
 	}
 	if w := do("POST", tvReportPath, tv, "wrong", body); w.Code != http.StatusUnauthorized {
 		t.Fatalf("a wrong token reported: %d", w.Code)

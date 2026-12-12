@@ -87,7 +87,7 @@ export interface Status {
   ui?: string
 }
 
-export interface DeviceState { state: 'playing' | 'paused' | 'idle' | 'off' | 'waiting'; since?: string; app?: string; model?: string; app_linked?: boolean }
+export interface DeviceState { state: 'playing' | 'paused' | 'idle' | 'off' | 'waiting'; since?: string; app?: string; model?: string; app_linked?: boolean; app_version?: string }
 /** test: in test mode, what it plays is kept apart from your history and sends. */
 export interface DeviceInfo { id: number; kind: string; name: string; state?: DeviceState; test?: boolean }
 export interface FoundDevice { kind: 'androidtv'; name: string; host: string; model?: string; adb: boolean; added_as?: string }
