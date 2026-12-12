@@ -99,6 +99,8 @@ The full picture, with linking and the relay step by step: [docs/architecture.md
 | **macOS** | [`macos.pkg`](https://github.com/ALi3naTEd0/misalatv/releases) | Apple silicon and Intel, macOS 12+, starts at login |
 | **Linux** | [`.deb`](https://github.com/ALi3naTEd0/misalatv/releases) · [`.rpm`](https://github.com/ALi3naTEd0/misalatv/releases) · [Arch / AUR](https://github.com/ALi3naTEd0/misalatv/releases) · [`.tar.gz`](https://github.com/ALi3naTEd0/misalatv/releases) | x86-64 and ARM (Raspberry Pi), starts at sign-in |
 | **Docker** | [`ghcr.io/ali3nated0/misalatv`](https://github.com/ALi3naTEd0/misalatv/pkgs/container/misalatv) | x86-64 and ARM, for a NAS or home server |
+| **Android phone** | [`misalatv-phone_….apk`](https://github.com/ALi3naTEd0/misalatv/releases) | Android 8+; links to your MiSalaTV with a code |
+| **Android TV** | [`misalatv-androidtv_….apk`](https://github.com/ALi3naTEd0/misalatv/releases) | your MiSalaTV installs it on the TV itself; by hand only without a computer |
 
 </div>
 
@@ -156,7 +158,7 @@ volumes:
   misalatv:
 ```
 
-Connecting Netflix and Prime Video opens a browser window on the same computer, which a container doesn't have, so in Docker those two can't be connected yet: the TV still records what plays in them, and the rest of MiSalaTV works the same.
+Connecting Netflix and Prime Video from the dashboard opens a browser window on the same computer, which a container doesn't have: connect them from the phone app instead, signing in on the service's own page.
 
 Netflix and Prime Video sign in through a window of Chrome, Edge, Brave or Chromium, so one of them must be installed for those two.
 

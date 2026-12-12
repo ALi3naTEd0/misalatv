@@ -2,10 +2,10 @@
 
 | Part | Latest release | Where it comes from |
 | --- | --- | --- |
-| MiSalaTV (Windows, macOS, Linux, Docker) | 0.1.0-beta.3 | a `v…` tag |
-| Android TV app | none yet, first in the next release | the same `v…` tag |
-| Phone app | none yet, first in the next release | the same `v…` tag |
-| Browser extension | 0.1.18 | [`extension/manifest.json`](extension/manifest.json), released as `extension-v…` |
+| MiSalaTV (Windows, macOS, Linux, Docker) | 0.1.0-beta.4 | a `v…` tag |
+| Android TV app | 0.1.0-beta.4 | the same `v…` tag |
+| Phone app | 0.1.0-beta.4 | the same `v…` tag |
+| Browser extension | 0.1.19 | [`extension/manifest.json`](extension/manifest.json), released as `extension-v…` |
 
 MiSalaTV and its TV and phone apps are released together and share one
 version. The browser extension has its own, because the browsers' stores
@@ -13,10 +13,10 @@ publish it at their own pace. **About MiSalaTV**, at the foot of the menu,
 shows the version of each one you have linked.
 
 A build made from the code shows the release it comes from and what it has on
-top: `0.1.0-beta.3-dev.110.gaaf5761` is beta 3 plus 110 changes
+top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
 ([`packaging/version.sh`](packaging/version.sh)).
 
-## Next release
+## 0.1.0-beta.4 (2026-12-11)
 
 ### Apps
 - **Android TV app**: new. What plays, Up next, For you, your list and Where to
@@ -39,7 +39,8 @@ top: `0.1.0-beta.3-dev.110.gaaf5761` is beta 3 plus 110 changes
 - Security: the findings of a full audit are fixed; the apps talk to MiSalaTV
   over HTTPS.
 
-### Browser extension
+## Browser extension 0.1.19 (2026-12-11)
+
 - Says its own version, for About.
 - Chrome: the menu no longer asks again for the streaming sites you allowed
   when installing it, and the "!" on the button is gone.
