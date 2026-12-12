@@ -75,6 +75,7 @@ jobs:
     name: macOS installer (.pkg)
     needs: build
     runs-on: macos-latest
+    timeout-minutes: 15 # its app shows an alert nobody here can close when MiSalaTV does not start
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8

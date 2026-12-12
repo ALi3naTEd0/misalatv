@@ -8,15 +8,15 @@ uid=$(id -u)
 # writes it): another account's MiSalaTV on the same port is not yours
 pin="$HOME/Library/Application Support/misalatv/dashboard-pub.pem"
 up() { [ -f "$pin" ] && curl -fsk --pinnedpubkey "$pin" -o /dev/null https://127.0.0.1:7791/api/v1/status; }
-if ! up; then
+# Asked to start on every turn: one that was still closing (just stopped, or
+# being updated) is there for launchctl at first and gone a moment later.
+i=0
+while ! up && [ $i -lt 30 ]; do
   launchctl print "gui/$uid/$label" >/dev/null 2>&1 ||
     launchctl bootstrap "gui/$uid" "$HOME/Library/LaunchAgents/$label.plist" 2>/dev/null
   launchctl kickstart "gui/$uid/$label" >/dev/null 2>&1
-  i=0
-  while [ $i -lt 30 ] && ! up; do
-    sleep 0.5; i=$((i + 1))
-  done
-fi
+  sleep 1; i=$((i + 1))
+done
 if up; then
   open "$url"
 else

@@ -16,6 +16,10 @@ A build made from the code shows the release it comes from and what it has on
 top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
 ([`packaging/version.sh`](packaging/version.sh)).
 
+## Next release
+
+- macOS: opening MiSalaTV right after it was stopped or updated starts it again.
+
 ## 0.1.0-beta.4 (2026-12-11)
 
 ### Apps
