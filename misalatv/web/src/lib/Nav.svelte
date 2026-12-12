@@ -141,7 +141,7 @@
   .brand { display: flex; align-items: center; gap: 10px; padding: 0 10px 24px; text-decoration: none; color: var(--text); }
   .brand span { font-family: var(--display); font-weight: 700; font-size: 20px; letter-spacing: -0.02em; }
   .find { display: flex; align-items: center; gap: 10px; min-height: 42px; margin: 0 0 14px; padding: 0 14px; border-radius: 999px;
-    color: var(--muted); text-decoration: none; font-size: 14px; background: #15171c; border: 1px solid #2a2d35;
+    color: var(--muted); text-decoration: none; font-size: 14px; background: #15171c; border: 1px solid var(--track);
     transition: border-color 0.15s, color 0.15s, box-shadow 0.15s; }
   .find svg { color: var(--accent); flex: none; }
   .find:hover, .find.active { color: var(--text); border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
@@ -150,7 +150,7 @@
     color: #b4b9c2; text-decoration: none; font-weight: 500; font-size: 15px; background: none; border: 0; text-align: left; }
   .item:hover { color: var(--text); background: #15171c; }
   .item.active { background: var(--nav-active); color: var(--text); font-weight: 600; }
-  .count { min-width: 22px; height: 22px; padding: 0 7px; border-radius: 11px; background: var(--accent); color: #0e0f12;
+  .count { min-width: 22px; height: 22px; padding: 0 7px; border-radius: 11px; background: var(--accent); color: var(--surface-2);
     font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
   .side { display: flex; flex-direction: column; flex: 1; }
   .label { margin-top: 24px; padding: 0 12px 4px; font-size: 12px; font-weight: 600; letter-spacing: 0.08em;

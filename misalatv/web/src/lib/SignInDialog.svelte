@@ -83,7 +83,7 @@
 </dialog>
 
 <style>
-  dialog { padding: 0; border: 1px solid var(--line, #2a2d35); border-radius: 18px; background: #16131b; color: var(--text);
+  dialog { padding: 0; border: 1px solid var(--line, var(--track)); border-radius: 18px; background: #16131b; color: var(--text);
     width: min(440px, calc(100vw - 32px)); box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6); }
   dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
   .box { padding: 22px; display: flex; flex-direction: column; gap: 14px; }

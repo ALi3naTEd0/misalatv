@@ -81,10 +81,10 @@ class MainActivity : Activity() {
         backdrop = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP; alpha = 0f }
         // dark to the left and the bottom, where the text is; the picture shows on the right
         val scrimSide = View(this).apply {
-            background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(BG, BG, 0xCC101114.toInt(), 0x33101114))
+            background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(BG, (BG and 0xFFFFFF) or 0xF2000000.toInt(), (BG and 0xFFFFFF) or 0x99000000.toInt(), (BG and 0xFFFFFF) or 0x1A000000))
         }
         val scrimBottom = View(this).apply {
-            background = GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, intArrayOf(BG, 0xEE101114.toInt(), 0x00101114))
+            background = GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, intArrayOf(BG, (BG and 0xFFFFFF) or 0xCC000000.toInt(), BG and 0xFFFFFF))
         }
         // the header stays put, as on the TV's home: the rows scroll under it
         val top = LinearLayout(this).apply {
@@ -92,10 +92,13 @@ class MainActivity : Activity() {
             setPadding(dp(35), dp(20), dp(35), 0)
         }
         top.addView(topBar().apply { setPadding(dp(INSET), 0, dp(INSET), 0) })
-        top.addView(warning.apply { setPadding(dp(INSET), dp(6), dp(INSET), 0) })
+        top.addView(warning.apply {
+            setPadding(dp(12), dp(7), dp(14), dp(7))
+            background = GradientDrawable().apply { setColor((AMBER and 0xFFFFFF) or 0x24000000); setStroke(dp(1), (AMBER and 0xFFFFFF) or 0x55000000); cornerRadius = dp(10).toFloat() }
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12); marginStart = dp(INSET); marginEnd = dp(INSET) })
         top.addView(asks.apply { setPadding(dp(INSET), 0, dp(INSET), 0) })
         hero.setPadding(dp(INSET), 0, dp(INSET), 0)
-        top.addView(hero, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(170)).apply { topMargin = dp(12) })
+        top.addView(hero, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(176)).apply { topMargin = dp(14) })
         top.addView(also.apply { setPadding(dp(INSET), dp(4), dp(INSET), 0) })
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -110,9 +113,9 @@ class MainActivity : Activity() {
         col.addView(scroller(listRow))
         setContentView(FrameLayout(this).apply {
             setBackgroundColor(BG)
-            addView(backdrop, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(300)))
-            addView(scrimSide, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(300)))
-            addView(scrimBottom, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(300)))
+            addView(backdrop, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(370)))
+            addView(scrimSide, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(370)))
+            addView(scrimBottom, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(370)))
             addView(LinearLayout(this@MainActivity).apply {
                 orientation = LinearLayout.VERTICAL
                 addView(top)
@@ -151,7 +154,7 @@ class MainActivity : Activity() {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
         addView(ImageView(this@MainActivity).apply { setImageResource(applicationInfo.icon) }, LinearLayout.LayoutParams(dp(22), dp(22)).apply { marginEnd = dp(10) })
-        addView(text(17f, Color.WHITE, bold = true).apply { text = "MiSalaTV" })
+        addView(text(18f, Color.WHITE, bold = true).apply { text = "MiSalaTV"; letterSpacing = -0.01f })
         // the dashboard's Where to watch: any title, every service, every country
         addView(LinearLayout(this@MainActivity).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -175,15 +178,21 @@ class MainActivity : Activity() {
             setOnClickListener { startActivity(android.content.Intent(this@MainActivity, WhereActivity::class.java)) }
         }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(20) })
         addView(View(this@MainActivity), LinearLayout.LayoutParams(0, 1, 1f))
-        addView(dot, LinearLayout.LayoutParams(dp(7), dp(7)).apply { marginEnd = dp(8) })
-        addView(status.apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        addView(LinearLayout(this@MainActivity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(10), dp(5), dp(12), dp(5))
+            background = GradientDrawable().apply { setColor(0x14FFFFFF); cornerRadius = dp(14).toFloat() }
+            addView(dot, LinearLayout.LayoutParams(dp(7), dp(7)).apply { marginEnd = dp(8) })
+            addView(status.apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
+        })
     }
 
     private fun load() {
         val allowed = Settings.Secure.getString(contentResolver, "enabled_notification_listeners")
             ?.contains(packageName) == true
         io.execute {
-            val st = if (home.linked) Emitter.status else "This TV keeps its own history · http://${myAddress()}:7791"
+            val st = if (home.linked) Emitter.status else "This TV keeps its own history  ·  ${myAddress()}:7791"
             val n = runCatching { home.obj("/api/v1/now") }.getOrNull()
             val pending = if (home.linked) null else runCatching { home.obj("/api/v1/remote").optJSONArray("pending") }.getOrNull()
             main.post {
@@ -191,7 +200,7 @@ class MainActivity : Activity() {
                 val ok = !home.linked || st.startsWith("Sending") || st.startsWith("Linked")
                 dot.background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(if (ok) GREEN else AMBER) }
                 warning.visibility = if (allowed) View.GONE else View.VISIBLE
-                warning.text = "Allow notification access for MiSalaTV: Settings → Apps → Special app access → Notification access. It reads only what plays (app, title, position), not your notifications."
+                warning.text = "Turn on notification access to record what plays:  Settings → Apps → Special app access → Notification access"
                 nowJson = n
                 showHero(n, upNext)
                 if (pending.toString() != shownAsks) {
@@ -383,14 +392,20 @@ class MainActivity : Activity() {
         hero.gravity = Gravity.CENTER_VERTICAL
         if (poster.isNotEmpty()) {
             val img = rounded(ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP })
-            hero.addView(img, LinearLayout.LayoutParams(dp(104), dp(156)).apply { marginEnd = dp(22) })
+            hero.addView(img, LinearLayout.LayoutParams(dp(100), dp(150)).apply { marginEnd = dp(24) })
             image(poster, img)
+            img.elevation = dp(6).toFloat()
         }
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        if (label.isNotEmpty()) col.addView(text(11f, ACCENT, bold = true).apply { text = label; letterSpacing = 0.12f })
-        col.addView(text(26f, Color.WHITE, bold = true).apply { text = title; maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
-        if (sub.isNotEmpty()) col.addView(text(15f, Color.WHITE).apply { text = sub; maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
-        if (where.isNotEmpty()) col.addView(text(13f, DIM).apply { text = where; maxLines = 2; ellipsize = TextUtils.TruncateAt.END; setPadding(0, dp(3), 0, 0) })
+        if (label.isNotEmpty()) col.addView(text(11f, ACCENT, bold = true).apply {
+            text = label
+            letterSpacing = 0.14f
+            setPadding(dp(8), dp(2), dp(8), dp(2))
+            background = GradientDrawable().apply { setColor((ACCENT and 0xFFFFFF) or 0x26000000); cornerRadius = dp(6).toFloat() }
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(6) })
+        col.addView(text(30f, Color.WHITE, bold = true).apply { text = title; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; letterSpacing = -0.01f; setShadowLayer(12f, 0f, 2f, 0x99000000.toInt()) })
+        if (sub.isNotEmpty()) col.addView(text(15f, 0xFFE6E8EC.toInt()).apply { text = sub; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setPadding(0, dp(2), 0, 0) })
+        if (where.isNotEmpty()) col.addView(text(13f, DIM).apply { text = where; maxLines = 2; ellipsize = TextUtils.TruncateAt.END; setPadding(0, dp(6), 0, 0); setLineSpacing(0f, 1.15f) })
         if (progress >= 0) {
             col.addView(ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
                 max = 1000
@@ -414,14 +429,16 @@ class MainActivity : Activity() {
                 textSize = 13f
                 setTextColor(BG)
                 background = StateListDrawable().apply {
-                    addState(intArrayOf(android.R.attr.state_focused), GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = dp(8).toFloat() })
-                    addState(intArrayOf(), GradientDrawable().apply { setColor(ACCENT); cornerRadius = dp(8).toFloat() })
+                    addState(intArrayOf(android.R.attr.state_focused), GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = dp(18).toFloat() })
+                    addState(intArrayOf(), GradientDrawable().apply { setColor(ACCENT); cornerRadius = dp(18).toFloat() })
                 }
-                setPadding(dp(18), 0, dp(18), 0)
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                stateListAnimator = null
+                setPadding(dp(20), 0, dp(20), 0)
                 setOnClickListener { play(upNextItem, svc, link) }
-            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(34)).apply { topMargin = dp(12) })
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(36)).apply { topMargin = dp(14) })
         }
-        hero.addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        hero.addView(col, LinearLayout.LayoutParams(dp(520), ViewGroup.LayoutParams.WRAP_CONTENT))
     }
 
     // ---- devices asking to come in ----
@@ -437,7 +454,7 @@ class MainActivity : Activity() {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(16), dp(12), dp(16), dp(12))
-                background = GradientDrawable().apply { setColor(CARD); cornerRadius = dp(10).toFloat() }
+                background = GradientDrawable().apply { setColor(CARD); setStroke(dp(1), (ACCENT and 0xFFFFFF) or 0x66000000); cornerRadius = dp(12).toFloat() }
                 val typed = p.optBoolean("typed")
                 addView(text(14f, Color.WHITE).apply {
                     text = if (typed) "${p.optString("name")} (${p.optString("ip")}) wants to link: type the code it shows"
@@ -527,7 +544,7 @@ class MainActivity : Activity() {
             val label = when (row) { nextRow -> "UP NEXT"; forYouRow -> "FOR YOU"; else -> "MY LIST" }
             card.setOnClickListener { _ -> play(it, svc, link) }
             card.setOnFocusChangeListener { v, f ->
-                v.animate().scaleX(if (f) 1.04f else 1f).scaleY(if (f) 1.04f else 1f).setDuration(140).start()
+                v.animate().scaleX(if (f) 1.06f else 1f).scaleY(if (f) 1.06f else 1f).translationZ(if (f) dp(8).toFloat() else 0f).setDuration(160).start()
                 if (f) {
                     focused = it
                     showFocused(label, it, kind, upNext)
@@ -577,10 +594,10 @@ class MainActivity : Activity() {
         background = focusBackground()
         layoutParams = LinearLayout.LayoutParams(w + dp(10), ViewGroup.LayoutParams.WRAP_CONTENT).apply { rightMargin = dp(12) }
         addView(img, LinearLayout.LayoutParams(w, h))
-        addView(text(12f, Color.WHITE, bold = true).apply { text = title; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setPadding(dp(2), dp(6), dp(2), 0) })
-        if (line.isNotEmpty()) addView(text(11f, DIM).apply { text = line; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setPadding(dp(2), 0, dp(2), 0) })
+        addView(text(12.5f, Color.WHITE, bold = true).apply { text = title; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setPadding(dp(3), dp(8), dp(3), 0) })
+        if (line.isNotEmpty()) addView(text(11f, DIM).apply { text = line; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setPadding(dp(3), dp(1), dp(3), 0) })
         // "Watch on": opens the title itself; "Open": the app, to find it there
-        if (action.isNotEmpty()) addView(text(11f, ACCENT).apply { text = action; maxLines = 1; setPadding(dp(2), dp(2), dp(2), 0) })
+        if (action.isNotEmpty()) addView(text(11f, ACCENT).apply { text = action; maxLines = 1; setPadding(dp(3), dp(3), dp(3), 0) })
     }
 
     // ---- images ----
@@ -618,7 +635,7 @@ class MainActivity : Activity() {
                 if (shownBackdrop != url) return@post
                 backdrop.animate().alpha(0f).setDuration(150).withEndAction {
                     backdrop.setImageBitmap(b)
-                    backdrop.animate().alpha(0.55f).setDuration(350).start()
+                    backdrop.animate().alpha(0.8f).setDuration(350).start()
                 }.start()
             }
         }
@@ -627,7 +644,7 @@ class MainActivity : Activity() {
     // ---- small pieces ----
 
     private fun rounded(v: ImageView) = v.apply {
-        background = GradientDrawable().apply { setColor(CARD); cornerRadius = dp(8).toFloat() }
+        background = GradientDrawable().apply { setColor(CARD); cornerRadius = dp(10).toFloat() }
         clipToOutline = true
     }
 
@@ -639,27 +656,41 @@ class MainActivity : Activity() {
         setId(1, android.R.id.progress)
     }
 
-    private fun chip(t: String) = text(10f, Color.WHITE).apply {
+    private fun chip(t: String) = text(10f, Color.WHITE, bold = true).apply {
         text = t
-        setPadding(dp(8), dp(2), dp(8), dp(2))
-        background = GradientDrawable().apply { setColor(0x26FFFFFF); cornerRadius = dp(10).toFloat() }
+        letterSpacing = 0.04f
+        setPadding(dp(8), dp(3), dp(8), dp(3))
+        background = GradientDrawable().apply { setColor(0x1FFFFFFF); setStroke(dp(1), 0x33FFFFFF); cornerRadius = dp(6).toFloat() }
         layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(8) }
     }
 
     private fun focusBackground() = StateListDrawable().apply {
-        addState(intArrayOf(android.R.attr.state_focused), GradientDrawable().apply { setColor(CARD); setStroke(dp(3), Color.WHITE); cornerRadius = dp(12).toFloat() })
-        addState(intArrayOf(), GradientDrawable().apply { setColor(Color.TRANSPARENT); cornerRadius = dp(12).toFloat() })
+        addState(intArrayOf(android.R.attr.state_focused), GradientDrawable().apply { setColor(CARD); setStroke(dp(2), Color.WHITE); cornerRadius = dp(14).toFloat() })
+        addState(intArrayOf(), GradientDrawable().apply { setColor(Color.TRANSPARENT); cornerRadius = dp(14).toFloat() })
     }
 
     private fun button(label: String, onClick: () -> Unit) = Button(this).apply {
         text = label
         isAllCaps = false
+        textSize = 13f
+        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        stateListAnimator = null
+        minHeight = dp(34); minimumHeight = dp(34)
+        setPadding(dp(18), 0, dp(18), 0)
+        val txt = android.content.res.ColorStateList(arrayOf(intArrayOf(android.R.attr.state_focused), intArrayOf()), intArrayOf(BG, Color.WHITE))
+        setTextColor(txt)
+        background = StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_focused), GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = dp(17).toFloat() })
+            addState(intArrayOf(), GradientDrawable().apply { setColor(0x26FFFFFF); cornerRadius = dp(17).toFloat() })
+        }
+        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(34)).apply { marginStart = dp(10) }
         setOnClickListener { onClick() }
     }
 
-    private fun header(t: String) = text(15f, Color.WHITE, bold = true).apply {
+    private fun header(t: String) = text(16f, Color.WHITE, bold = true).apply {
         text = t
-        setPadding(dp(INSET), dp(14), 0, 0)
+        letterSpacing = 0.01f
+        setPadding(dp(INSET), dp(16), 0, dp(2))
     }
 
     private fun row() = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(dp(8), dp(10), dp(8), dp(10)); clipChildren = false; clipToPadding = false }
@@ -674,7 +705,7 @@ class MainActivity : Activity() {
     private fun text(size: Float, color: Int, bold: Boolean = false) = TextView(this).apply {
         textSize = size
         setTextColor(color)
-        if (bold) typeface = Typeface.DEFAULT_BOLD
+        typeface = if (bold) Typeface.create("sans-serif", Typeface.BOLD) else Typeface.create("sans-serif", Typeface.NORMAL)
     }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
@@ -685,12 +716,13 @@ class MainActivity : Activity() {
         .firstOrNull { it is Inet4Address }?.hostAddress ?: "this TV"
 
     companion object {
-        val BG = Color.parseColor("#101114")
-        val CARD = Color.parseColor("#1c1e24")
-        val DIM = Color.parseColor("#a3a8b3")
-        val ACCENT = Color.parseColor("#7cc4ff")
-        val GREEN = Color.parseColor("#5ad69a")
-        val AMBER = Color.parseColor("#f2b35b")
+        // the dashboard's palette (web/src/app.css)
+        val BG = Color.parseColor("#0b0c0f")
+        val CARD = Color.parseColor("#1c1f26")
+        val DIM = Color.parseColor("#9aa0aa")
+        val ACCENT = Color.parseColor("#2dd4bf")
+        val GREEN = Color.parseColor("#4ade80")
+        val AMBER = Color.parseColor("#fbbf24")
         /** Where a card's picture starts in its row (row 8 + card 5): every other part lines up with it. */
         const val INSET = 13
     }

@@ -35,7 +35,7 @@
   .head span { font-size: 13px; color: var(--muted); }
   .grid[hidden] { display: none; }
   .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
-  .poster { position: relative; aspect-ratio: 2 / 3; border-radius: 14px; overflow: hidden; background: #2a2d35;
+  .poster { position: relative; aspect-ratio: 2 / 3; border-radius: 14px; overflow: hidden; background: var(--track);
     box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.05); display: flex; align-items: flex-end; padding: 12px; }
   .poster img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   .pt { font-family: var(--display); font-weight: 700; font-size: 18px; position: relative; }

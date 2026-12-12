@@ -181,6 +181,30 @@
   let tmdbKey = $state('')
   let plexUrl = $state('')
   let plexToken = $state('')
+  // the side index: each section, by group; the one on screen is marked
+  const INDEX: [string, [string, string][]][] = [
+    ['General', [['s-lang', 'Language and country']]],
+    ['Devices', [['s-devices', 'Your devices']]],
+    ['Sources', [['s-plex', 'Plex'], ['s-jellyfin', 'Jellyfin'], ['s-emby', 'Emby'], ['s-kodi', 'Kodi'], ['s-netflix', 'Netflix'], ['s-prime', 'Prime Video']]],
+    ['Sharing', [['s-sends', 'Where it sends']]],
+    ['Access', [['cloud', 'misala.tv'], ['remote', 'Remote access']]],
+    ['Data', [['s-pay', 'What you pay'], ['s-import', 'Import history']]],
+  ]
+  let here = $state('s-lang')
+  function jump(e: Event, id: string) {
+    e.preventDefault() // the route stays #/setup
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    here = id
+  }
+  onMount(() => {
+    const ids = INDEX.flatMap(([, items]) => items.map(([id]) => id))
+    const seen = new IntersectionObserver((entries) => {
+      for (const en of entries) if (en.isIntersecting) here = en.target.id
+    }, { rootMargin: '-15% 0px -70% 0px' })
+    const watch = () => ids.forEach(id => { const el = document.getElementById(id); if (el) seen.observe(el) })
+    const t = setTimeout(watch, 300) // the sections appear once the settings load
+    return () => { clearTimeout(t); seen.disconnect() }
+  })
   let plexAsk = $state(false) // detection could not read the token: ask for it
 
   function browserLang() {
@@ -228,22 +252,33 @@
   })
 </script>
 
-<div class="page">
+<div class="page" class:first={setup?.needed}>
   <header>
     {#if setup?.needed}
       <h1>Welcome to MiSalaTV</h1>
       <p>A few steps, each optional and each saved as you go. MiSalaTV starts recording as soon as one TV is connected.</p>
     {:else}
-      <h1>Set up MiSalaTV</h1>
+      <h1>Settings</h1>
       <p>Change anything here at any time. MiSalaTV restarts by itself to use it.</p>
     {/if}
   </header>
 
+  {#if setup && !setup.needed}
+  <nav class="index" aria-label="Settings sections">
+    {#each INDEX as [group, items] (group)}
+      <p>{group}</p>
+      {#each items as [id, label] (id)}<a href="#/setup" onclick={(e) => jump(e, id)} class:here={here === id}>{label}</a>{/each}
+    {/each}
+  </nav>
+  {/if}
+  <div class="content">
+
   {#if setup}
-  <section class="step">
-    <div class="num"></div>
+  <h3 class="group">General</h3>
+  <section class="step" id="s-lang">
+    <div class="num" aria-hidden="true"></div>
     <div class="body">
-      <h2>Language and country {#if langSaved}<span class="check">✓</span>{/if}</h2>
+      <h2>Language and country {#if langSaved}<span class="pill on">Saved</span>{/if}</h2>
       <p class="tip">Titles, episode names and posters come in this language. The country decides which catalog each app has, so MiSalaTV can recognize a title from the app it plays on.</p>
       <form class="manual" onsubmit={(e) => { e.preventDefault(); saveLang() }}>
         <select bind:value={lang} aria-label="Language">
@@ -264,7 +299,7 @@
        in a copy built without one, until a key is given. -->
   {#if !setup.tmdb.built_in && !setup.tmdb.set}
   <section class="step">
-    <div class="num"></div>
+    <div class="num" aria-hidden="true"></div>
     <div class="body">
       <h2>TMDB key</h2>
         <p class="tip">MiSalaTV looks titles up on <a href="https://www.themoviedb.org" target="_blank" rel="noreferrer">TMDB</a>. Without a key it still records, but cannot recognize anything. A key is free:
@@ -278,10 +313,11 @@
   {/if}
   {/if}
 
-  <section class="step">
-    <div class="num"></div>
+  <h3 class="group">Devices</h3>
+  <section class="step" id="s-devices">
+    <div class="num" aria-hidden="true"></div>
     <div class="body">
-      <h2>Your devices</h2>
+      <h2>Your devices {#if tvs.length}<span class="pill">{tvs.length} {tvs.length === 1 ? 'device' : 'devices'}</span>{/if}</h2>
       <p class="tip">MiSalaTV listens to Android TV / Google TV boxes and TVs on your network (Sony, TCL, Hisense, Philips and others run Google TV). Nothing to install on them.</p>
 
       {#if tvs.length}
@@ -373,16 +409,18 @@
   </section>
 
   {#if setup}
-  <section class="step">
-    <div class="num"></div>
+  <h3 class="group">Sources</h3>
+  <section class="step" id="s-plex">
+    <div class="num" aria-hidden="true"></div>
     <div class="body">
-      <h2><Logo slug="plex" size={26} /> Plex {#if setup.plex.on || setup.plex.account}<span class="check">✓</span>{/if}</h2>
+      <h2><Logo slug="plex" size={26} /> Plex {#if setup.plex.on || setup.plex.account}<span class="pill on">Connected</span>{/if}</h2>
       {#if setup.plex.on}
         <p class="ok">✓ Your Plex server is linked: exact titles, and what you watch on any device.</p>
         <p class="tip">Plex on your TV box is matched exactly too, on your server and on any server shared with you.</p>
-        <p class="tip">No webhook and no Plex Pass: MiSalaTV asks Plex itself, with your Plex token. Every few seconds it reads what is playing
+        <details class="more"><summary>How it works</summary>
+          <p class="tip">No webhook and no Plex Pass: MiSalaTV asks Plex itself, with your Plex token. Every few seconds it reads what is playing
           (the <b>Now playing</b> card and your Discord status), and every 5 minutes it brings in what Plex recorded as watched, from Plex's own
-          database on this computer. Those go to Trakt and Simkl as they are, because Plex already marked them as watched.</p>
+          database on this computer. Those go to Trakt and Simkl as they are, because Plex already marked them as watched.</p></details>
         <div class="row"><button class="ghost" disabled={saving === 'plex'} onclick={() => save('plex', { plex: { off: true } }, 'Plex disconnected')}>Disconnect</button></div>
       {:else if setup.plex.account}
         <p class="ok">✓ Your Plex account is connected: what you play in Plex on your TV box gets its exact title, from the server it plays from (yours or one shared with you, even far away).</p>
@@ -393,11 +431,12 @@
           <button class="ghost" disabled={saving === 'plex'} onclick={() => save('plex', { plex: { off: true } }, 'Plex disconnected')}>Disconnect</button>
         </div>
       {:else}
-        <p class="tip">Plex on your TV box is already read like any other app, with nothing to set up. But the box only says a name: when two titles share it
-          ("Hope", 2013 and 2026), MiSalaTV guesses the newest and waits for you to confirm.</p>
         <p class="tip"><b>Connect Plex</b> to get the exact title every time, from the server you play from, yours or one shared with you, here or far away.
-          If you have your own server on this computer it is linked too: you also get what you watch on devices MiSalaTV cannot read (your phone, the web, other TVs).
-          You sign in with a code on plex.tv/link, like a Plex app on a TV: no password, no token to look for, no webhook or Plex Pass.</p>
+          You sign in with a code on plex.tv/link, like a Plex app on a TV: no password, no token to look for.</p>
+        <details class="more"><summary>Why connect it</summary>
+          <p class="tip">Plex on your TV box is already read like any other app, with nothing to set up. But the box only says a name: when two titles share it
+          ("Hope", 2013 and 2026), MiSalaTV guesses the newest and waits for you to confirm. If you have your own server on this computer it is linked too:
+          you also get what you watch on devices MiSalaTV cannot read (your phone, the web, other TVs). No webhook or Plex Pass.</p></details>
         <div class="row">
           <button class="primary" onclick={() => (signingIn = { key: 'plex', name: 'Plex' })}>Connect Plex</button>
           {#if !plexAsk}<button class="ghost" onclick={() => (plexAsk = true)}>Use a token instead</button>{/if}
@@ -414,34 +453,34 @@
     </div>
   </section>
 
-  <section class="step" id="jellyfin">
-    <div class="num"></div>
+  <section class="step" id="s-jellyfin">
+    <div class="num" aria-hidden="true"></div>
     <div class="body">
       <h2><Logo slug="jellyfin" size={26} fallback="Jellyfin" /> Jellyfin</h2>
       <JellyfinSetup />
     </div>
   </section>
 
-  <section class="step" id="emby">
-    <div class="num"></div>
+  <section class="step" id="s-emby">
+    <div class="num" aria-hidden="true"></div>
     <div class="body">
       <h2><Logo slug="emby" size={26} fallback="Emby" /> Emby</h2>
       <EmbySetup />
     </div>
   </section>
 
-  <section class="step" id="kodi">
-    <div class="num"></div>
+  <section class="step" id="s-kodi">
+    <div class="num" aria-hidden="true"></div>
     <div class="body">
       <h2><Logo slug="kodi" size={26} fallback="Kodi" /> Kodi</h2>
       <KodiSetup />
     </div>
   </section>
 
-  <section class="step">
-    <div class="num"></div>
+  <section class="step" id="s-netflix">
+    <div class="num" aria-hidden="true"></div>
     <div class="body">
-      <h2><Logo slug="netflix" size={26} /> Netflix {#if netflix?.profile}<span class="check">✓</span>{/if}</h2>
+      <h2><Logo slug="netflix" size={26} /> Netflix {#if netflix?.profile}<span class="pill on">Connected</span>{:else if !setup.netflix}<span class="pill">Off</span>{/if}</h2>
       <p class="tip">Netflix on a TV does not say what is playing. MiSalaTV reads your account's viewing activity instead, with a window it opens to sign in. Your password never reaches MiSalaTV.</p>
       {#if !setup.netflix}
         <div class="row"><button class="primary" disabled={saving === 'netflix'} onclick={async () => { if (await save('netflix', { netflix: true })) loadNetflix() }}>{saving === 'netflix' ? 'Turning on…' : 'Use Netflix'}</button></div>
@@ -461,10 +500,10 @@
     </div>
   </section>
 
-  <section class="step">
-    <div class="num"></div>
+  <section class="step" id="s-prime">
+    <div class="num" aria-hidden="true"></div>
     <div class="body">
-      <h2><Logo slug="prime" size={26} /> Prime Video {#if prime?.works}<span class="check">✓</span>{/if}</h2>
+      <h2><Logo slug="prime" size={26} /> Prime Video {#if prime?.works}<span class="pill on">Connected</span>{:else if prime?.error}<span class="pill warn">Needs you</span>{/if}</h2>
       <p class="tip">Prime Video on a TV does not say what is playing either. MiSalaTV reads your account's watch history instead, with a window it opens to sign in. Your password never reaches MiSalaTV.</p>
       {#if prime}
         {#if prime.connecting}
@@ -501,8 +540,9 @@
     </div>
   </section>
 
-  <section class="step">
-    <div class="num"></div>
+  <h3 class="group">Sharing</h3>
+  <section class="step" id="s-sends">
+    <div class="num" aria-hidden="true"></div>
     <div class="body">
       <h2>Where it sends</h2>
       <p class="tip">Identified titles go to Trakt and Simkl by ID, once you watched most of them. MiSalaTV keeps your own history either way.</p>
@@ -544,8 +584,10 @@
           <span>Status</span>
         </label>
       </div>
-      <p class="tip"><b>Live</b> shows what you watch on your profile while it plays ("watching now"), from the box and Plex once the title is identified.
-        Off, each title goes when you finish it. Either way it reaches your history once, only when you watched enough of it:</p>
+      <details class="more"><summary>What Live means</summary>
+        <p class="tip"><b>Live</b> shows what you watch on your profile while it plays ("watching now"), from the box and Plex once the title is identified.
+        Off, each title goes when you finish it. Either way it reaches your history once, only when you watched enough of it.</p></details>
+      <p class="label">Counts as watched at</p>
       <div class="pct" role="radiogroup" aria-label="Counts as watched at">
         {#each [80, 85, 90] as p (p)}
           <button role="radio" aria-checked={setup.watched_percent === p} class:on={setup.watched_percent === p} disabled={saving === 'pct'}
@@ -555,10 +597,11 @@
     </div>
   </section>
 
+  <h3 class="group">Access</h3>
   <section class="step" id="cloud">
-    <div class="num"></div>
+    <div class="num" aria-hidden="true"></div>
     <div class="body">
-      <h2>misala.tv {#if cloud?.state === 'linked'}<span class="check">✓</span>{/if}</h2>
+      <h2>misala.tv {#if cloud?.state === 'linked'}<span class="pill on">Linked</span>{:else if cloud?.state === 'waiting'}<span class="pill warn">Waiting for the code</span>{/if}</h2>
       <p class="tip">Link this MiSalaTV to your account on misala.tv, to open it from there. What you watch stays on this computer: the account only knows this MiSalaTV is yours.</p>
       {#if cloud}
         <form class="row" onsubmit={renameServer}>
@@ -586,9 +629,9 @@
   </section>
 
   <section class="step" id="remote">
-    <div class="num"></div>
+    <div class="num" aria-hidden="true"></div>
     <div class="body">
-      <h2>Remote access {#if remote?.on}<span class="check">✓</span>{/if}</h2>
+      <h2>Remote access {#if remote?.on}<span class="pill on">On</span>{:else if remote}<span class="pill">Off</span>{/if}</h2>
       <p class="tip">Open MiSalaTV from your phone, tablet or another computer on the same Wi-Fi, with nothing to install. Each new device is allowed once from here: it shows a code, and you allow it.</p>
       {#if remote}
         <div class="sink">
@@ -634,8 +677,9 @@
     </div>
   </section>
 
-  <section class="step">
-    <div class="num"></div>
+  <h3 class="group">Data</h3>
+  <section class="step" id="s-pay">
+    <div class="num" aria-hidden="true"></div>
     <div class="body">
       <h2>What you pay</h2>
       <p class="tip">Add each subscription's price to see what every hour you watch really costs. Services show up by themselves as MiSalaTV sees them.</p>
@@ -643,7 +687,7 @@
     </div>
   </section>
 
-  <ImportPanel />
+  <div id="s-import"><ImportPanel /></div>
 
   {#if signingIn}
     <SignInDialog service={signingIn.key} name={signingIn.name} onclose={(ok) => signedIn(signingIn?.name ?? '', ok)} />
@@ -657,20 +701,49 @@
   {/if}
   {/if}
 </div>
+</div>
 
 <style>
-  .page { counter-reset: step; padding: 32px 40px 56px; max-width: 900px; width: 100%; margin: 0 auto; box-sizing: border-box; display: flex; flex-direction: column; gap: 18px; }
+  .page { counter-reset: step; padding: 32px 40px 72px; max-width: 1120px; width: 100%; margin: 0 auto; box-sizing: border-box;
+    display: grid; grid-template-columns: 190px minmax(0, 1fr); column-gap: 40px; align-items: start; }
+  .page.first { max-width: 900px; grid-template-columns: minmax(0, 1fr); }
+  header { grid-column: 1 / -1; margin-bottom: 26px; }
+  .content { grid-column: 2; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+  .page.first .content { grid-column: 1; }
+  .finish { margin-top: 18px; }
   h1 { margin: 0; font-size: 34px; }
   header p { margin: 6px 0 0; color: var(--muted); font-size: 14px; }
-  .step { display: flex; gap: 18px; padding: 22px 24px; border-radius: 18px; background: #16181d; border: 1px solid #23262e; }
-  .num { flex: 0 0 34px; height: 34px; border-radius: 17px; background: var(--accent-soft); color: var(--accent);
+  /* the side index */
+  .index { position: sticky; top: 24px; display: flex; flex-direction: column; gap: 2px; padding-top: 4px; }
+  .index p { margin: 14px 0 4px 10px; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+  .index p:first-child { margin-top: 0; }
+  .index a { padding: 7px 10px; border-radius: 9px; font-size: 13.5px; color: var(--text-2); text-decoration: none; transition: background 0.15s, color 0.15s; }
+  .index a:hover { background: var(--surface-3); color: var(--text); }
+  .index a.here { background: var(--nav-active); color: var(--text); font-weight: 600; box-shadow: inset 2px 0 0 var(--accent); }
+  .group { margin: 22px 0 0; font-family: var(--font); font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+  .group:first-child { margin-top: 0; }
+  .step { display: flex; gap: 18px; padding: 22px 24px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--line);
+    box-shadow: var(--shadow); scroll-margin-top: 24px; }
+  #s-import { scroll-margin-top: 24px; }
+  /* numbered steps only on the first run */
+  .num { display: none; }
+  .page.first .num { flex: 0 0 34px; height: 34px; border-radius: 17px; background: var(--accent-soft); color: var(--accent);
     font-family: var(--display); font-weight: 700; display: flex; align-items: center; justify-content: center; }
-  .num::before { counter-increment: step; content: counter(step); }
-  .check { color: var(--ok); font-size: 18px; }
+  .page.first .num::before { counter-increment: step; content: counter(step); }
+  .page.first .group { display: none; }
+  h2 .pill { margin-left: auto; }
+  .more { margin: -2px 0 0; }
+  .more summary { cursor: pointer; width: fit-content; font-size: 13px; font-weight: 600; color: var(--muted); list-style: none; }
+  .more summary::-webkit-details-marker { display: none; }
+  .more summary::after { content: ' ›'; display: inline-block; transition: transform 0.15s; }
+  .more[open] summary::after { transform: rotate(90deg); }
+  .more summary:hover { color: var(--text-2); }
+  .more p { margin-top: 8px; }
+  .label { margin: 2px 0 -4px; font-size: 13px; font-weight: 600; color: var(--text-2); }
   .small { font-size: 13px; }
   .tip a { color: var(--text); }
   .short { width: 70px; flex: 0 0 70px !important; text-transform: uppercase; }
-  .sink { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; background: #0e0f12; border: 1px solid #23262e; }
+  .sink { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line); }
   .finish { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 24px; border-radius: 18px; background: var(--accent-soft); }
   .finish p { margin: 0; font-size: 14px; color: var(--text-2); }
   .body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
@@ -683,22 +756,24 @@
   .ask { display: flex; flex-direction: column; gap: 12px; padding: 14px 16px; border-radius: 12px; background: #0d1b19; border: 1px solid #17403a; }
   .ask p { margin: 0; font-size: 14px; color: #cdeae5; line-height: 1.5; }
   .row { display: flex; flex-wrap: wrap; gap: 10px; }
-  .primary { min-height: 42px; padding: 0 18px; border-radius: 11px; border: 0; background: var(--accent); color: #0e0f12; font-weight: 700; font-size: 14px; }
+  .primary { min-height: 42px; padding: 0 18px; border-radius: 11px; border: 0; background: var(--accent); color: var(--surface-2); font-weight: 700; font-size: 14px; }
   .primary:disabled { opacity: 0.55; cursor: default; }
-  .ghost { min-height: 42px; padding: 0 16px; border-radius: 11px; border: 1px solid #2e323b; background: none; color: var(--text-2); font-weight: 600; font-size: 14px; }
+  .ghost { min-height: 42px; padding: 0 16px; border-radius: 11px; border: 1px solid var(--line-2); background: none; color: var(--text-2); font-weight: 600; font-size: 14px; }
   ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-  .devs li, .found li { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; background: #0e0f12; border: 1px solid #23262e; }
+  .devs li, .found li { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line); }
+  .devs li .ds { margin-left: auto; text-align: right; }
+  .devs li > button { flex: none; }
   .dot { width: 10px; height: 10px; border-radius: 5px; background: #4b505a; flex: 0 0 auto; }
   .dot.playing, .dot.paused { background: var(--ok); } .dot.idle { background: #6ea8fe; } .dot.waiting { background: var(--accent); }
   .live { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }
   .live input { appearance: none; flex: none; width: 38px; height: 22px; min-width: 0; min-height: 0; padding: 0; border: 0;
-    border-radius: 11px; background: #2a2d35; position: relative; cursor: pointer; transition: background 0.15s; margin: 0; }
+    border-radius: 11px; background: var(--track); position: relative; cursor: pointer; transition: background 0.15s; margin: 0; }
   .live input::after { content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 8px; background: #cdd;
     transition: transform 0.15s; }
   .live input:checked { background: var(--ok); }
   .live input:checked::after { transform: translateX(16px); background: #fff; }
   .pct { display: flex; flex-wrap: wrap; gap: 6px; }
-  .pct button { min-height: 36px; padding: 0 12px; border-radius: 10px; border: 1px solid #2a2d35; background: transparent; color: var(--text);
+  .pct button { min-height: 36px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--track); background: transparent; color: var(--text);
     font-size: 13px; font-weight: 600; }
   .pct button.on { background: var(--text); color: #0b0c0f; border-color: var(--text); }
   .dn { flex: 1; min-width: 160px; display: flex; flex-direction: column; }
@@ -709,7 +784,7 @@
   .fl { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 220px; }
   .fa { display: flex; gap: 8px; }
   .added { font-size: 13px; color: var(--sent-fg); }
-  input, select { min-height: 42px; padding: 0 12px; border-radius: 10px; background: #0e0f12; border: 1px solid #2e323b; color: var(--text); font: inherit; font-size: 14px; min-width: 0; }
+  input, select { min-height: 42px; padding: 0 12px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--line-2); color: var(--text); font: inherit; font-size: 14px; min-width: 0; }
   .fa input { width: 180px; }
   .vpn { margin-top: 12px; }
   .vpn small { font-weight: 400; color: var(--muted); }
@@ -718,6 +793,7 @@
   code { font-size: 13px; color: var(--text); }
   .url { font-size: 18px; font-weight: 700; } .url a { color: var(--text); }
   .pcode { color: var(--accent); letter-spacing: 0.12em; }
-  @media (max-width: 640px) { .page { padding: 24px 16px 40px; } .step { padding: 18px 16px; gap: 12px; } }
-  .pcode-in { width: 7.5em; min-height: 36px; padding: 0 10px; border-radius: 10px; border: 1px solid #2e323b; background: transparent; color: var(--text); font-size: 18px; font-weight: 700; letter-spacing: 0.15em; font-variant-numeric: tabular-nums; }
+  @media (max-width: 1100px) { .page { grid-template-columns: minmax(0, 1fr); } .index { display: none; } .content { grid-column: 1; } }
+  @media (max-width: 640px) { .page { padding: 24px 16px 40px; } .step { padding: 18px 16px; gap: 12px; } .devs li .ds { margin-left: 22px; text-align: left; flex-basis: 100%; } }
+  .pcode-in { width: 7.5em; min-height: 36px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--line-2); background: transparent; color: var(--text); font-size: 18px; font-weight: 700; letter-spacing: 0.15em; font-variant-numeric: tabular-nums; }
 </style>

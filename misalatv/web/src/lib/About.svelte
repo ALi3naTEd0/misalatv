@@ -47,7 +47,7 @@
   .page { padding: 32px 40px 56px; max-width: 820px; width: 100%; margin: 0 auto; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px; }
   h1 { margin: 0; font-size: 34px; }
   .lead { margin: 0; color: var(--text-2); font-size: 15px; line-height: 1.5; }
-  .card { padding: 22px 24px; border-radius: 18px; background: #16181d; border: 1px solid #23262e; }
+  .card { padding: 22px 24px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); }
   h2 { margin: 0 0 10px; font-size: 18px; }
   dl { display: grid; grid-template-columns: 120px 1fr; gap: 8px 16px; margin: 0; font-size: 14px; }
   dt { color: var(--muted); }

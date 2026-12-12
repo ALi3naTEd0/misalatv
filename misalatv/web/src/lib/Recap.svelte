@@ -139,7 +139,7 @@
   .facts b { font-size: 18px; }
   .facts em { font-style: normal; color: var(--text-2); font-size: 13px; }
   .posters { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; }
-  .poster { position: relative; aspect-ratio: 2 / 3; border-radius: 12px; overflow: hidden; background: #2a2d35; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4); }
+  .poster { position: relative; aspect-ratio: 2 / 3; border-radius: 12px; overflow: hidden; background: var(--track); box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4); }
   .poster img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .rank { position: absolute; left: 8px; bottom: 6px; font-family: var(--display); font-weight: 700; font-size: 34px; color: #fff; text-shadow: 0 2px 10px rgba(0, 0, 0, 0.8); }
   .t { margin-top: 8px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

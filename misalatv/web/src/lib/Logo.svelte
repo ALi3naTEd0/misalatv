@@ -31,5 +31,5 @@
   .tile { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto;
     box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06); }
   .word { font-weight: 800; letter-spacing: -0.02em; font-family: var(--font); }
-  .plain { background: #2a2d35; color: var(--text-2); font-weight: 700; }
+  .plain { background: var(--track); color: var(--text-2); font-weight: 700; }
 </style>

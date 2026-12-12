@@ -5,7 +5,6 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
-import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -92,17 +91,18 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(24), dp(32), dp(24), dp(24))
             setBackgroundColor(BG)
+            gravity = Gravity.CENTER
             visibility = View.GONE
         }
         val bar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(16), dp(4), dp(8), dp(4))
+            setPadding(dp(16), dp(8), dp(12), dp(8))
             setBackgroundColor(BG)
             addView(ImageView(this@MainActivity).apply { setImageResource(R.mipmap.ic_launcher) },
                 LinearLayout.LayoutParams(dp(32), dp(32)).apply { marginEnd = dp(10) })
-            addView(text(18f, Color.WHITE, bold = true).apply { text = "MiSalaTV" }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-            addView(button("Connect", ghost = true) { connect() }.apply {
+            addView(text(19f, Color.WHITE, bold = true).apply { text = "MiSalaTV"; letterSpacing = -0.01f }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            addView(button("Connect", ghost = true, small = true) { connect() }.apply {
                 (layoutParams as LinearLayout.LayoutParams).topMargin = 0 // level with the name
             })
         }
@@ -115,6 +115,7 @@ class MainActivity : Activity() {
             setBackgroundColor(BG)
             fitsSystemWindows = true // Android 15 draws apps under the bars
             addView(bar)
+            addView(View(this@MainActivity).apply { setBackgroundColor(Ui.LINE) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1))
             addView(body, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
         })
 
@@ -221,7 +222,9 @@ class MainActivity : Activity() {
     private fun say(msg: String, retry: Boolean = false, connectFirst: Boolean = false) {
         panel.removeAllViews()
         panel.visibility = View.VISIBLE
-        panel.addView(text(16f, GREY).apply { text = msg })
+        // a centred card, the dashboard's empty state
+        panel.addView(ImageView(this).apply { setImageResource(R.mipmap.ic_launcher) }, LinearLayout.LayoutParams(dp(64), dp(64)).apply { bottomMargin = dp(18) })
+        panel.addView(text(16f, Ui.TEXT_2).apply { text = msg; gravity = Gravity.CENTER })
         if (connectFirst) {
             panel.addView(button("Link to MiSalaTV") { connect() })
             return
@@ -232,7 +235,8 @@ class MainActivity : Activity() {
         if (site != null) {
             panel.addView(text(14f, GREY).apply {
                 text = "Away from home, misala.tv opens it (signed in, choose Open)."
-                setPadding(0, dp(20), 0, 0)
+                gravity = Gravity.CENTER
+                setPadding(0, dp(28), 0, 0)
             })
             panel.addView(button("Open misala.tv", ghost = true) {
                 startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(site)))
@@ -240,21 +244,13 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun text(size: Float, color: Int, bold: Boolean = false) = TextView(this).apply {
-        textSize = size
-        setTextColor(color)
-        if (bold) typeface = Typeface.DEFAULT_BOLD
-    }
+    private fun text(size: Float, color: Int, bold: Boolean = false): TextView = Ui.text(this, size, color, bold)
 
-    private fun button(label: String, ghost: Boolean = false, onClick: () -> Unit) = Button(this).apply {
+    private fun button(label: String, ghost: Boolean = false, small: Boolean = false, onClick: () -> Unit) = Ui.style(Button(this), ghost, small).apply {
         text = label
-        isAllCaps = false
-        textSize = 15f
-        setTextColor(if (ghost) ACCENT else BG)
-        setBackgroundColor(if (ghost) Color.TRANSPARENT else ACCENT)
         setOnClickListener { onClick() }
         layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-            topMargin = dp(8)
+            topMargin = dp(14)
         }
     }
 
@@ -262,8 +258,7 @@ class MainActivity : Activity() {
 
     companion object {
         private const val COOKIE = "misalatv_device"
-        private val BG = Color.parseColor("#0B0C0F")
-        private val GREY = Color.parseColor("#9AA0A6")
-        private val ACCENT = Color.parseColor("#2DD4BF")
+        private val BG = Ui.BG
+        private val GREY = Ui.GREY
     }
 }

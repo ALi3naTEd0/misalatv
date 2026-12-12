@@ -55,7 +55,7 @@
     border: 1px solid var(--panel-line); overflow: hidden; }
   .row { display: flex; align-items: center; gap: 16px; padding: 14px 18px; border-bottom: 1px solid var(--row-line); }
   .row:last-child { border-bottom: 0; }
-  .thumb { flex: 0 0 44px; height: 66px; border-radius: 8px; overflow: hidden; background: #2a2d35;
+  .thumb { flex: 0 0 44px; height: 66px; border-radius: 8px; overflow: hidden; background: var(--track);
     box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.05); }
   .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .text { flex: 1; min-width: 0; }
@@ -67,7 +67,7 @@
   .badge { font-size: 12px; font-weight: 600; padding: 5px 10px; border-radius: 999px; white-space: nowrap; }
   .live { background: rgba(255, 90, 97, 0.16); color: #ff9aa0; }
   .sent { background: var(--sent-bg); color: var(--sent-fg); }
-  .wait { background: #23262e; color: var(--text-2); }
+  .wait { background: var(--line); color: var(--text-2); }
   .look { background: var(--accent-soft); color: var(--accent); }
   .muted { background: #1e2128; color: var(--muted); }
   .empty { color: var(--muted); }

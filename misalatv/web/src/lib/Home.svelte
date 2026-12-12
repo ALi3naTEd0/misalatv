@@ -161,7 +161,7 @@
   .why { font-size: 13px; color: #b9ae93; }
   .btns { display: flex; gap: 8px; margin-top: 2px; }
   .btns button { min-height: 36px; padding: 0 12px; border-radius: 9px; font-size: 13px; }
-  .yes { border: 0; background: var(--accent); color: #0e0f12; font-weight: 700; }
+  .yes { border: 0; background: var(--accent); color: var(--surface-2); font-weight: 700; }
   .no { border: 1px solid #17403a; background: transparent; color: #cdeae5; font-weight: 600; }
   .card { padding: 20px; border-radius: 18px; background: var(--panel); border: 1px solid var(--panel-line); display: flex; flex-direction: column; gap: 14px; }
   .ch { display: flex; align-items: baseline; justify-content: space-between; }
@@ -171,7 +171,7 @@
   .sb { flex: 1; display: flex; flex-direction: column; gap: 5px; }
   .sl { display: flex; justify-content: space-between; font-size: 13px; color: var(--text-2); }
   .m { color: var(--muted); }
-  .track { height: 5px; border-radius: 3px; background: #23262e; }
+  .track { height: 5px; border-radius: 3px; background: var(--line); }
   .track div { height: 100%; border-radius: 3px; }
   @media (max-width: 640px) { .content { padding: 24px 16px 40px; } }
 </style>

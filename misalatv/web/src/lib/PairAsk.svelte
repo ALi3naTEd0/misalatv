@@ -61,8 +61,8 @@
   .code { font-family: var(--display); font-size: 22px; font-weight: 700; letter-spacing: 0.15em; color: var(--accent); font-variant-numeric: tabular-nums; }
   .acts { display: flex; gap: 8px; }
   button:disabled { opacity: 0.45; cursor: default; }
-  .typed { width: 7.5em; min-height: 36px; padding: 0 10px; border-radius: 10px; border: 1px solid #2e323b; background: var(--bg, #0e0f12); color: var(--text); font-family: var(--display); font-size: 20px; font-weight: 700; letter-spacing: 0.15em; font-variant-numeric: tabular-nums; }
-  .primary { min-height: 36px; padding: 0 16px; border-radius: 10px; border: 0; background: var(--accent); color: #0e0f12; font-weight: 700; font-size: 14px; }
-  .ghost { min-height: 36px; padding: 0 14px; border-radius: 10px; border: 1px solid #2e323b; background: none; color: var(--text-2); font-weight: 600; font-size: 14px; }
+  .typed { width: 7.5em; min-height: 36px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--bg, var(--surface-2)); color: var(--text); font-family: var(--display); font-size: 20px; font-weight: 700; letter-spacing: 0.15em; font-variant-numeric: tabular-nums; }
+  .primary { min-height: 36px; padding: 0 16px; border-radius: 10px; border: 0; background: var(--accent); color: var(--surface-2); font-weight: 700; font-size: 14px; }
+  .ghost { min-height: 36px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line-2); background: none; color: var(--text-2); font-weight: 600; font-size: 14px; }
   @media (max-width: 640px) { .ask { padding: 12px 16px; } }
 </style>

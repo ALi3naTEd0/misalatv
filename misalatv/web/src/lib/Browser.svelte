@@ -90,10 +90,10 @@
   .page { padding: 32px 40px 56px; max-width: 820px; width: 100%; margin: 0 auto; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px; }
   h1 { margin: 0; font-size: 28px; }
   .lead { margin: 0; color: var(--text-2); font-size: 15px; line-height: 1.5; }
-  .card { padding: 22px 24px; border-radius: 18px; background: #16181d; border: 1px solid #23262e; display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
+  .card { padding: 22px 24px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
   h2 { margin: 0; font-size: 18px; }
   p { margin: 0; color: var(--text-2); line-height: 1.5; }
-  .primary { min-height: 44px; padding: 0 20px; border-radius: 11px; border: 0; background: var(--accent); color: #0e0f12; font-weight: 700; font-size: 15px; cursor: pointer; }
+  .primary { min-height: 44px; padding: 0 20px; border-radius: 11px; border: 0; background: var(--accent); color: var(--surface-2); font-weight: 700; font-size: 15px; cursor: pointer; }
   .primary:disabled { opacity: .6; cursor: default; }
   .err { color: #ff8a80; }
   .url { font-family: var(--display); font-size: 18px; font-weight: 700; color: var(--accent); user-select: all; }

@@ -54,9 +54,9 @@
   h1 { margin: 0; font-size: 28px; }
   h2 { margin: 0 0 6px; font-size: 18px; }
   .lead { margin: 0; color: var(--text-2); font-size: 15px; line-height: 1.5; }
-  .card { padding: 20px 24px; border-radius: 18px; background: #16181d; border: 1px solid #23262e; }
+  .card { padding: 20px 24px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); }
   .empty { color: var(--text-2); }
-  .row { display: flex; flex-direction: column; padding: 8px 0; border-top: 1px solid #23262e; }
+  .row { display: flex; flex-direction: column; padding: 8px 0; border-top: 1px solid var(--line); }
   .row:first-of-type { border-top: 0; }
   .t { font-weight: 600; }
   .m { color: var(--text-2); font-size: 13px; margin: 0; }

@@ -59,6 +59,7 @@ class SignIn : Activity() {
         note = TextView(this).apply {
             setPadding(32, 24, 32, 24)
             textSize = 14f
+            setTextColor(Ui.TEXT_2)
             text = if (pick != null) "Sign in to $name, open its profile menu (top right), pick $pick, then tap Done. Your password stays with $name."
             else "Sign in to $name and pick your profile. Your password stays with $name."
         }
@@ -78,9 +79,8 @@ class SignIn : Activity() {
             }
         }
         // if it does not notice by itself (the page changed in a way it did not see)
-        val done = android.widget.Button(this).apply {
+        val done = Ui.style(android.widget.Button(this), small = true).apply {
             text = if (pick != null) "Done: I picked $pick" else "I'm signed in: connect"
-            isAllCaps = false
             setOnClickListener {
                 when {
                     pick == null -> check(web.url.orEmpty(), true)
@@ -97,8 +97,9 @@ class SignIn : Activity() {
         setContentView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             fitsSystemWindows = true
+            setBackgroundColor(Ui.BG)
             addView(note)
-            addView(done)
+            addView(done, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = 32; bottomMargin = 24 })
             addView(web, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         })
         if (service == "prime") io.execute {

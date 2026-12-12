@@ -147,24 +147,24 @@
   header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; }
   h1 { margin: 0; font-size: 34px; }
   .sub { margin-top: 6px; font-size: 14px; color: var(--muted); }
-  .seg { display: flex; gap: 6px; padding: 4px; border-radius: 12px; background: #16181d; border: 1px solid #23262e; }
+  .seg { display: flex; gap: 6px; padding: 4px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); }
   .seg button { min-height: 40px; padding: 0 14px; border-radius: 9px; border: 0; background: none; color: var(--text-2); font-size: 14px; font-weight: 600; }
-  .seg button.on { background: var(--text); color: #0e0f12; }
+  .seg button.on { background: var(--text); color: var(--surface-2); }
   .err { color: #ff9aa0; }
   .totals { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
-  .k { padding: 20px; border-radius: 16px; background: #16181d; border: 1px solid #23262e; display: flex; flex-direction: column; gap: 6px; }
+  .k { padding: 20px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; }
   .kl { font-size: 13px; color: var(--muted); }
   .kv { font-family: var(--display); font-size: 34px; font-weight: 700; letter-spacing: -0.02em; }
   .ks { font-size: 13px; color: var(--text-2); }
   .row { display: flex; flex-wrap: wrap; gap: 24px; }
-  .card { flex: 1 1 300px; min-width: 0; padding: 24px; border-radius: 18px; background: #16181d; border: 1px solid #23262e; display: flex; flex-direction: column; gap: 16px; }
+  .card { flex: 1 1 300px; min-width: 0; padding: 24px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); display: flex; flex-direction: column; gap: 16px; }
   .card.wide { flex: 999 1 460px; }
   h2 { margin: 0; font-size: 20px; }
   .ch { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
   .ch span { font-size: 13px; color: var(--muted); }
   .svc { display: grid; grid-template-columns: 150px minmax(0, 1fr) 70px 130px; align-items: center; gap: 14px; }
   .sn { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 15px; min-width: 0; }
-  .track { height: 10px; border-radius: 5px; background: #23262e; }
+  .track { height: 10px; border-radius: 5px; background: var(--line); }
   .track div { height: 100%; border-radius: 5px; }
   .sh { font-size: 14px; color: var(--text-2); text-align: right; }
   .sc { font-size: 14px; color: var(--muted); text-align: right; }
@@ -173,7 +173,7 @@
   .callout { padding: 16px; border-radius: 12px; background: #0d1b19; border: 1px solid #17403a; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
   .callout div { flex: 1 1 240px; font-size: 14px; color: #cdeae5; }
   .callout b { color: var(--accent); }
-  .callout button { min-height: 40px; padding: 0 14px; border-radius: 10px; border: 0; background: var(--accent); color: #0e0f12; font-size: 13px; font-weight: 700; }
+  .callout button { min-height: 40px; padding: 0 14px; border-radius: 10px; border: 0; background: var(--accent); color: var(--surface-2); font-size: 13px; font-weight: 700; }
   .weeks { display: flex; align-items: flex-end; gap: 12px; height: 190px; padding-top: 10px; }
   .wk { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 8px; height: 100%; justify-content: flex-end; min-width: 0; }
   .wh { font-size: 12px; font-weight: 600; color: var(--text-2); white-space: nowrap; }
@@ -187,7 +187,7 @@
   .mvt { color: var(--accent); } .ept { color: var(--sent-fg); }
   .show { display: flex; align-items: center; gap: 14px; }
   .rank { width: 22px; font-family: var(--display); font-weight: 700; color: var(--muted); }
-  .sp { flex: 0 0 36px; height: 54px; border-radius: 6px; overflow: hidden; background: #2a2d35; }
+  .sp { flex: 0 0 36px; height: 54px; border-radius: 6px; overflow: hidden; background: var(--track); }
   .sp img { width: 100%; height: 100%; object-fit: cover; }
   .st { flex: 1; min-width: 0; }
   .stt { font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

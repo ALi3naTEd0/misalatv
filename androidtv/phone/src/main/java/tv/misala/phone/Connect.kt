@@ -60,27 +60,32 @@ class Connect : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(24), dp(20), dp(32))
         }
-        col.addView(text(28f, Color.WHITE, bold = true).apply { text = "Connect" })
-        status = text(14f, GREY).also { col.addView(it) }
-        linkBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }.also { col.addView(it) }
+        col.addView(text(30f, Color.WHITE, bold = true).apply { text = "Connect"; letterSpacing = -0.01f })
+        col.addView(text(14f, GREY).apply { text = "Link this phone, and what it reads."; setPadding(0, dp(2), 0, 0) })
 
-        col.addView(heading("What plays on this phone"))
-        listenBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }.also { col.addView(it) }
+        col.addView(Ui.overline(this, "This phone"))
+        val link = section("MiSalaTV").also { col.addView(it) }
+        status = text(14f, Ui.TEXT_2).also { link.addView(it) }
+        linkBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }.also { link.addView(it) }
 
-        col.addView(heading("Netflix and Prime Video"))
-        col.addView(text(14f, GREY).apply {
+        val listen = section("What plays on this phone").also { col.addView(it) }
+        listenBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }.also { listen.addView(it) }
+
+        col.addView(Ui.overline(this, "Accounts"))
+        val accounts = section("Netflix and Prime Video").also { col.addView(it) }
+        accounts.addView(text(14f, GREY).apply {
             text = "Netflix and Prime do not say what plays on a TV: MiSalaTV reads your account's viewing activity instead. Sign in here once."
         })
-        netflixBtn = button("Connect Netflix") { signIn("netflix") }.also { col.addView(it) }
-        primeBtn = button("Connect Prime Video") { signIn("prime") }.also { col.addView(it) }
-        primeAsk = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }.also { col.addView(it) }
+        netflixBtn = button("Connect Netflix") { signIn("netflix") }.also { accounts.addView(it) }
+        primeBtn = button("Connect Prime Video") { signIn("prime") }.also { accounts.addView(it) }
+        primeAsk = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }.also { accounts.addView(it) }
 
-        col.addView(heading("On the TV"))
-        tvLine = text(14f, GREY).also { col.addView(it) }
-        col.addView(text(18f, Color.WHITE, bold = true).apply { text = "Up next"; setPadding(0, dp(12), 0, dp(4)) })
-        upNext = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }.also { col.addView(it) }
-        col.addView(text(18f, Color.WHITE, bold = true).apply { text = "For you"; setPadding(0, dp(16), 0, dp(4)) })
-        forYou = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }.also { col.addView(it) }
+        col.addView(Ui.overline(this, "On the TV"))
+        tvLine = text(14f, GREY).apply { setPadding(dp(4), dp(6), dp(4), 0) }.also { col.addView(it) }
+        val next = section("Up next").also { col.addView(it) }
+        upNext = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }.also { next.addView(it) }
+        val mine = section("For you").also { col.addView(it) }
+        forYou = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }.also { mine.addView(it) }
 
         setContentView(ScrollView(this).apply {
             setBackgroundColor(BG)
@@ -141,7 +146,7 @@ class Connect : Activity() {
         else Settings.Secure.getString(contentResolver, "enabled_notification_listeners").orEmpty()
             .split(':').any { ComponentName.unflattenFromString(it) == me } // Android 8.0 has no call for it
         if (on) {
-            listenBox.addView(text(14f, ACCENT).apply {
+            listenBox.addView(text(14f, Ui.TEXT_2).apply {
                 text = "✓ On: what plays in Netflix, YouTube, Prime, HBO Max, Disney+, Plex and other video apps goes to your history. Music and calls are left out."
             })
         } else {
@@ -256,8 +261,7 @@ class Connect : Activity() {
             else -> "Connect $name"
         }
         // connected: a quiet button, still there to connect again
-        b.setTextColor(if (on) ACCENT else BG)
-        b.setBackgroundColor(if (on) Color.TRANSPARENT else ACCENT)
+        Ui.recolor(b, ghost = on)
     }
 
     private fun showTV() {
@@ -306,14 +310,14 @@ class Connect : Activity() {
         val line = if (it.has("season")) {
             "S${it.optInt("season")} E${it.optInt("episode")}" + it.optString("episode_title").let { t -> if (t.isNotEmpty()) " · $t" else "" }
         } else it.optString("because").let { b -> if (b.isEmpty()) "" else "Because you watched $b" }
-        val poster = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
+        val poster = Ui.rounded(ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP }, 8) as ImageView
         it.optString("poster").takeIf { p -> p.isNotEmpty() }?.let { url ->
             io.execute { Home.poster(url)?.let { b -> main.post { poster.setImageBitmap(b) } } }
         }
         val info = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(12), 0, 0, 0)
-            addView(text(16f, Color.WHITE, bold = true).apply { text = title })
+            setPadding(dp(14), dp(2), 0, 0)
+            addView(text(15f, Color.WHITE, bold = true).apply { text = title })
             if (line.isNotEmpty()) addView(text(13f, GREY).apply { text = line })
             svc?.optString("name")?.takeIf { n -> n.isNotEmpty() }?.let { n -> addView(text(13f, GREY).apply { text = n }) }
             if (tvs.isNotEmpty()) addView(button(if (link != null) "Play on TV" else "Open on TV", small = true) {
@@ -322,8 +326,8 @@ class Connect : Activity() {
         }
         return LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            setPadding(0, dp(8), 0, dp(8))
-            addView(poster, LinearLayout.LayoutParams(dp(68), dp(100)))
+            setPadding(0, dp(10), 0, dp(10))
+            addView(poster, LinearLayout.LayoutParams(dp(64), dp(96)))
             addView(info, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         }
     }
@@ -344,27 +348,18 @@ class Connect : Activity() {
         }
     }
 
-    private fun heading(s: String) = text(20f, Color.WHITE, bold = true).apply {
-        text = s
-        setPadding(0, dp(28), 0, dp(6))
+    /** A card with its title, as the dashboard's settings sections. */
+    private fun section(title: String) = Ui.card(this).apply {
+        addView(text(17f, Color.WHITE, bold = true).apply { text = title; setPadding(0, 0, 0, dp(6)) })
     }
 
-    private fun text(size: Float, color: Int, bold: Boolean = false) = TextView(this).apply {
-        textSize = size
-        setTextColor(color)
-        if (bold) typeface = Typeface.DEFAULT_BOLD
-    }
+    private fun text(size: Float, color: Int, bold: Boolean = false): TextView = Ui.text(this, size, color, bold)
 
-    private fun button(label: String, ghost: Boolean = false, small: Boolean = false, onClick: () -> Unit) = Button(this).apply {
+    private fun button(label: String, ghost: Boolean = false, small: Boolean = false, onClick: () -> Unit) = Ui.style(Button(this), ghost, small).apply {
         text = label
-        isAllCaps = false
-        textSize = if (small) 13f else 15f
-        setTextColor(if (ghost) ACCENT else BG)
-        setBackgroundColor(if (ghost) Color.TRANSPARENT else ACCENT)
-        gravity = Gravity.CENTER
         setOnClickListener { onClick() }
         layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-            topMargin = dp(8)
+            topMargin = dp(10)
         }
     }
 
@@ -373,8 +368,7 @@ class Connect : Activity() {
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
     companion object {
-        private val BG = Color.parseColor("#0E0F12")
-        private val GREY = Color.parseColor("#9AA0A6")
-        private val ACCENT = Color.parseColor("#2DD4BF")
+        private val BG = Ui.BG
+        private val GREY = Ui.GREY
     }
 }

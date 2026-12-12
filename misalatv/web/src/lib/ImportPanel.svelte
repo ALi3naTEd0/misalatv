@@ -111,7 +111,7 @@
 </section>
 
 <style>
-  .step { display: flex; gap: 18px; padding: 22px 24px; border-radius: 18px; background: #16181d; border: 1px solid #23262e; }
+  .step { display: flex; gap: 18px; padding: 22px 24px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); }
   .num { flex: 0 0 34px; height: 34px; border-radius: 17px; background: var(--accent-soft); color: var(--accent);
     font-family: var(--display); font-weight: 700; display: flex; align-items: center; justify-content: center; }
   .num::before { counter-increment: step; content: counter(step); }
@@ -121,20 +121,20 @@
   .tip { margin: 0; color: var(--text-2); font-size: 14px; line-height: 1.5; }
   .how { margin: 0; padding-left: 18px; color: var(--text-2); font-size: 13px; line-height: 1.7; }
   .row { display: flex; gap: 10px; }
-  .primary { min-height: 42px; padding: 0 18px; border-radius: 11px; border: 0; background: var(--accent); color: #0e0f12; font-weight: 700; font-size: 14px; }
+  .primary { min-height: 42px; padding: 0 18px; border-radius: 11px; border: 0; background: var(--accent); color: var(--surface-2); font-weight: 700; font-size: 14px; }
   .primary:disabled { opacity: 0.55; }
-  .ghost { min-height: 38px; padding: 0 14px; border-radius: 11px; border: 1px solid #2e323b; background: none; color: var(--text-2); font-weight: 600; font-size: 13px; }
-  .prog { height: 8px; border-radius: 4px; background: #23262e; overflow: hidden; }
+  .ghost { min-height: 38px; padding: 0 14px; border-radius: 11px; border: 1px solid var(--line-2); background: none; color: var(--text-2); font-weight: 600; font-size: 13px; }
+  .prog { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
   .prog div { height: 100%; background: var(--accent); transition: width 0.4s; }
   .small { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.5; }
   .ok { margin: 0; color: var(--ok); font-size: 14px; }
   .warn { margin: 0; color: var(--accent); font-size: 14px; }
   .link { background: none; border: 0; padding: 0; color: var(--text); text-decoration: underline; font: inherit; cursor: pointer; min-height: 0; }
-  .sink { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; background: #0e0f12; border: 1px solid #23262e; }
+  .sink { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line); }
   .dn { flex: 1; min-width: 160px; display: flex; flex-direction: column; }
   .dn span { font-size: 12px; color: var(--muted); }
   .live { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }
-  .live input { appearance: none; flex: none; width: 38px; height: 22px; padding: 0; border: 0; border-radius: 11px; background: #2a2d35; position: relative; cursor: pointer; margin: 0; }
+  .live input { appearance: none; flex: none; width: 38px; height: 22px; padding: 0; border: 0; border-radius: 11px; background: var(--track); position: relative; cursor: pointer; margin: 0; }
   .live input::after { content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 8px; background: #cdd; transition: transform 0.15s; }
   .live input:checked { background: var(--ok); }
   .live input:checked::after { transform: translateX(16px); background: #fff; }

@@ -195,27 +195,27 @@
   .sub { margin-top: 6px; font-size: 14px; color: var(--muted); }
   .hr { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; flex: 0 1 460px; justify-content: flex-end; }
   .exp { position: relative; }
-  .exp > button { min-height: 44px; padding: 0 16px; border-radius: 12px; border: 1px solid #2e323b; background: transparent;
+  .exp > button { min-height: 44px; padding: 0 16px; border-radius: 12px; border: 1px solid var(--line-2); background: transparent;
     color: var(--text-2); font-weight: 600; font-size: 14px; }
   .exp .menu { left: 0; right: auto; min-width: 280px; }
   .exp .menu a { flex-direction: column; align-items: flex-start; justify-content: center; min-height: 52px; gap: 2px; }
   .exp .menu span { font-size: 12px; color: var(--muted); }
   .search { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 14px; border-radius: 12px; background: var(--panel);
-    border: 1px solid #2e323b; color: var(--muted); flex: 0 1 320px; }
+    border: 1px solid var(--line-2); color: var(--muted); flex: 0 1 320px; }
   .search input { flex: 1; min-width: 0; background: none; border: 0; outline: none; color: var(--text); font: inherit; font-size: 14px; }
   .tabs { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-  .tabs button { min-height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid #2e323b; background: transparent;
+  .tabs button { min-height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--line-2); background: transparent;
     color: var(--text-2); font-size: 14px; font-weight: 600; }
   .tabs button span { opacity: 0.65; }
   .testnote { margin: 12px 0 0; color: var(--muted); font-size: 13px; line-height: 1.5; max-width: 720px; }
-  .tabs button.on { background: var(--text); color: #0e0f12; border-color: var(--text); }
+  .tabs button.on { background: var(--text); color: var(--surface-2); border-color: var(--text); }
   .grow { flex: 1; }
   .devs { font-size: 13px; color: var(--muted); }
   section { display: flex; flex-direction: column; gap: 10px; }
   h2 { margin: 10px 0 0; font-family: var(--font); font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
   article { position: relative; isolation: isolate; overflow: visible; display: flex; flex-wrap: wrap; align-items: center; gap: 22px;
     padding: 16px 22px 16px 16px; border-radius: 20px; background: linear-gradient(100deg, #17191f 0%, #14161b 60%);
-    border: 1px solid #23262e; transition: border-color 0.15s, transform 0.15s, box-shadow 0.15s; }
+    border: 1px solid var(--line); transition: border-color 0.15s, transform 0.15s, box-shadow 0.15s; }
   article::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
     background: var(--bgp) left center / 55% auto no-repeat; filter: blur(38px) saturate(1.3); opacity: 0.16; }
   article:hover { border-color: #33373f; transform: translateY(-1px); box-shadow: 0 18px 40px -24px rgba(0, 0, 0, 0.8); }
@@ -241,10 +241,10 @@
   .del span.ok { background: #16243a; color: var(--sent-fg); }
   .del span.bad { background: #0f302b; color: var(--accent); }
   .more { position: relative; }
-  .more > button { width: 44px; height: 44px; border-radius: 10px; border: 1px solid #2e323b; background: none; color: var(--text-2);
+  .more > button { width: 44px; height: 44px; border-radius: 10px; border: 1px solid var(--line-2); background: none; color: var(--text-2);
     display: flex; align-items: center; justify-content: center; }
   .menu { position: absolute; right: 0; top: 50px; z-index: 10; min-width: 200px; padding: 6px; border-radius: 12px; background: #1b1d23;
-    border: 1px solid #2e323b; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5); display: flex; flex-direction: column; }
+    border: 1px solid var(--line-2); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5); display: flex; flex-direction: column; }
   .menu button, .menu a { min-height: 40px; padding: 0 12px; border-radius: 8px; border: 0; background: none; color: var(--text);
     text-align: left; font-size: 14px; text-decoration: none; display: flex; align-items: center; }
   .menu button:hover, .menu a:hover { background: #262932; }

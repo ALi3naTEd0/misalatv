@@ -176,6 +176,12 @@
         <span>Services show up here by themselves when MiSalaTV sees them on your TV.</span>
       </div>
     </section>
+  {:else}
+    <!-- loading: the page's shape, so it does not jump -->
+    <div class="skeleton" aria-busy="true" aria-label="Loading your services">
+      <div class="sk-cards">{#each [1, 2, 3] as i (i)}<div class="sk"></div>{/each}</div>
+      {#each [1, 2, 3, 4, 5] as i (i)}<div class="sk row"></div>{/each}
+    </div>
   {/if}
 </div>
 
@@ -185,27 +191,27 @@
   h1 { margin: 0; font-size: 34px; }
   .sub { margin-top: 6px; font-size: 14px; color: var(--muted); }
   .cur { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--text-2); }
-  select, input { min-height: 44px; padding: 0 12px; border-radius: 10px; background: #0e0f12; border: 1px solid #2e323b;
+  select, input { min-height: 44px; padding: 0 12px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--line-2);
     color: var(--text); font: inherit; font-size: 14px; width: 100%; min-width: 0; }
-  .cur select { width: auto; background: #16181d; }
+  .cur select { width: auto; background: var(--surface); }
   .sum { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-  .k { padding: 20px; border-radius: 16px; background: #16181d; border: 1px solid #23262e; }
+  .k { padding: 20px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); }
   .k.warn { background: #0d1b19; border-color: #17403a; }
   .kl { font-size: 13px; color: var(--muted); }
   .kv { margin-top: 6px; font-family: var(--display); font-size: 30px; font-weight: 700; }
   .kv.gold { color: var(--accent); }
   .ks { margin-top: 4px; font-size: 13px; color: var(--text-2); }
-  .table { container-type: inline-size; border-radius: 18px; background: #16181d; border: 1px solid #23262e; overflow: hidden; }
+  .table { container-type: inline-size; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); overflow: hidden; }
   .th, .tr { display: grid; grid-template-columns: minmax(0, 1.5fr) 130px 100px 110px 80px minmax(0, 0.8fr); gap: 14px; align-items: center; padding: 14px 20px; }
-  .th { font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid #23262e; }
+  .th { font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--line); }
   .tr { border-bottom: 1px solid #1f2229; }
   .svc { display: flex; align-items: center; gap: 12px; min-width: 0; }
   .si { min-width: 0; flex: 1; }
   .sn { font-weight: 600; font-size: 15px; }
   .prof { display: flex; align-items: center; gap: 6px; margin-top: 6px; color: var(--muted); max-width: 240px; }
   .prof input { min-height: 30px; height: 30px; padding: 0 8px; border-radius: 8px; font-size: 13px; background: transparent;
-    border: 1px dashed #2e323b; }
-  .prof input:focus { border-style: solid; border-color: var(--accent); background: #0e0f12; }
+    border: 1px dashed var(--line-2); }
+  .prof input:focus { border-style: solid; border-color: var(--accent); background: var(--surface-2); }
   .prof .auto { font-size: 11px; color: var(--sent-fg); white-space: nowrap; }
   .sd { font-size: 12px; color: var(--muted); }
   .free { grid-column: span 1; font-size: 14px; color: var(--muted); white-space: nowrap; }
@@ -230,4 +236,11 @@
     .svc { grid-column: 1 / -1; }
     .h::before { content: 'Watched '; color: var(--muted); font-size: 12px; }
   }
+  .skeleton { display: flex; flex-direction: column; gap: 10px; }
+  .sk-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 8px; }
+  .sk { height: 96px; border-radius: var(--radius); background: linear-gradient(90deg, var(--surface) 0%, var(--surface-3) 50%, var(--surface) 100%);
+    background-size: 200% 100%; animation: shimmer 1.4s ease-in-out infinite; }
+  .sk.row { height: 64px; border-radius: 12px; }
+  @keyframes shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+  @media (max-width: 640px) { .sk-cards { grid-template-columns: 1fr; } }
 </style>
