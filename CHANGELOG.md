@@ -21,7 +21,8 @@ top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
 - macOS: opening MiSalaTV right after it was stopped or updated starts it again.
 - A viewing is no longer held back as already watched because of a wrong one you
   hid or corrected: once that one is taken out of Trakt or Simkl, the others of
-  the same title are checked again.
+  the same title are checked again. The wrong one goes out first, so the real
+  one is never taken with it.
 
 ## 0.1.0-beta.4 (2026-12-11)
 

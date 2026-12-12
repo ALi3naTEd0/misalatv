@@ -149,9 +149,10 @@ func TestCorrectionIsTakenOut(t *testing.T) {
 	r.st.DB().QueryRow("SELECT session_id FROM items WHERE id = ?", wrong).Scan(&sid)
 	r.st.Identify(r.ctx, sid, []model.Item{{Identity: model.Identity{Kind: model.KindMovie, Title: "right", TMDB: 9}, RuntimeMinutes: 100}}, []string{"trakt"}, time.Now())
 	d.Run(r.ctx)
-	if len(m.removed) != 1 || m.removed[0] != wrong {
-		t.Errorf("removed %v", m.removed)
+	if len(m.removed) != 1 || m.removed[0] != wrong || len(m.pushed) != 1 {
+		t.Errorf("removed %v pushed %v, want the wrong one out before anything is sent", m.removed, m.pushed)
 	}
+	d.Run(r.ctx)
 	if len(m.pushed) != 2 {
 		t.Errorf("pushed %v, want the wrong one then the right one", m.pushed)
 	}

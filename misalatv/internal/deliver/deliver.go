@@ -270,6 +270,22 @@ func (d *Deliverer) Run(ctx context.Context) (Report, error) {
 }
 
 func (d *Deliverer) runSink(ctx context.Context, sk sink.Sink, watches []store.Watch, rep Report) error {
+	if d.ReadOnly {
+		return d.sendDue(ctx, sk, watches, rep)
+	}
+	// What has to go goes first, and the sends wait for the next run: a
+	// removal takes the nearest play of the title, which would be the real
+	// viewing if that had just been sent (S1E4, 2026-12-12). One that fails
+	// does not hold the rest.
+	done, err := d.takeOut(ctx, sk, rep)
+	if done {
+		return err
+	}
+	return errors.Join(err, d.sendDue(ctx, sk, watches, rep))
+}
+
+// sendDue checks and sends what is due to one destination.
+func (d *Deliverer) sendDue(ctx context.Context, sk sink.Sink, watches []store.Watch, rep Report) error {
 	name, now := sk.Name(), d.now()
 	var due, peek []sink.Entry
 	watchOf := map[int64]store.Watch{}
@@ -374,12 +390,16 @@ func (d *Deliverer) runSink(ctx context.Context, sk sink.Sink, watches []store.W
 			}
 		}
 	}
-	if d.ReadOnly {
-		return nil
-	}
+	return nil
+}
+
+// takeOut removes from sk what corrections replaced and what you hid, and
+// says whether it took anything out.
+func (d *Deliverer) takeOut(ctx context.Context, sk sink.Sink, rep Report) (bool, error) {
+	name := sk.Name()
 	replaced, err := d.Store.Replaced(ctx, name)
 	if err != nil || len(replaced) == 0 {
-		return err
+		return false, err
 	}
 	var gone []sink.Entry
 	for _, w := range replaced {
@@ -388,17 +408,21 @@ func (d *Deliverer) runSink(ctx context.Context, sk sink.Sink, watches []store.W
 	}
 	res, err := sk.Remove(ctx, gone)
 	if err != nil {
-		return err
+		return false, err
 	}
+	done := false
 	for _, r := range res {
 		if r.Status == model.Removed {
-			d.Store.RemoveDone(ctx, r.ItemID, name, d.now())
+			if err := d.Store.RemoveDone(ctx, r.ItemID, name, d.now()); err != nil {
+				return done, err
+			}
+			done = true
 		} else {
 			d.Store.SetDeliveryNote(ctx, r.ItemID, name, r.Error, d.now())
 		}
 		rep.add(name, r.Status)
 	}
-	return nil
+	return done, nil
 }
 
 // Sinks builds the configured destinations; one without credentials is
