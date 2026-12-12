@@ -179,9 +179,15 @@ class MainActivity : Activity() {
                     .putExtra(Intent.EXTRA_STREAM, Shared.uri(this@MainActivity, name))
                     .putExtra(Intent.EXTRA_TEXT, text.take(2000))
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                val ig = Intent(send).setPackage("com.instagram.android")
-                val to = if (toInstagram && ig.resolveActivity(packageManager) != null) ig
-                    else Intent.createChooser(send, null).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                // Instagram takes a picture in four places (Feed, Story, Reel,
+                // Messages): its menu shows those, every other app left out
+                val takers = packageManager.queryIntentActivities(send, 0)
+                val hasIg = takers.any { it.activityInfo.packageName == "com.instagram.android" }
+                val chooser = Intent.createChooser(send, if (toInstagram && hasIg) "Instagram" else null).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                if (toInstagram && hasIg) chooser.putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, takers
+                    .filter { it.activityInfo.packageName != "com.instagram.android" }
+                    .map { android.content.ComponentName(it.activityInfo.packageName, it.activityInfo.name) }.toTypedArray())
+                val to = chooser
                 try { startActivity(to) } catch (e: Exception) { /* nothing takes it */ }
             }
         }

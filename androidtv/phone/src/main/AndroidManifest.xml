@@ -7,9 +7,14 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
-    <!-- Share → Instagram opens Instagram itself when it is installed -->
+    <!-- Share → Instagram: a menu of Instagram's own choices (Feed, Story, Reel, Messages) -->
     <queries>
         <package android:name="com.instagram.android" />
+        <!-- the apps that take a picture, to leave all but Instagram's out of its menu -->
+        <intent>
+            <action android:name="android.intent.action.SEND" />
+            <data android:mimeType="image/png" />
+        </intent>
     </queries>
 
     <application
