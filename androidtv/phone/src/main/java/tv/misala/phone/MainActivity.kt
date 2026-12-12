@@ -62,6 +62,25 @@ class MainActivity : Activity() {
             settings.userAgentString = settings.userAgentString + " MiSalaTV-App"
             // the web view has no Web Share: the dashboard's Share opens the phone's share sheet here
             addJavascriptInterface(ShareBridge(), "MiSalaTVApp")
+            // Backup and CSV exports: saved where you choose, through the
+            // pinned connection (the system's downloader would not trust
+            // MiSalaTV's own certificate)
+            setDownloadListener { url, _, disposition, mime, _ -> save(url, disposition, mime) }
+            // Restore and Import: the file picker
+            webChromeClient = object : android.webkit.WebChromeClient() {
+                override fun onShowFileChooser(view: WebView, cb: android.webkit.ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
+                    picking?.onReceiveValue(null)
+                    picking = cb
+                    val pick = Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+                    return try {
+                        startActivityForResult(pick, PICK)
+                        true
+                    } catch (e: Exception) {
+                        picking = null
+                        false
+                    }
+                }
+            }
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest): Boolean {
                     val base = shown ?: return false
@@ -199,6 +218,66 @@ class MainActivity : Activity() {
         }
     }
 
+    private var picking: android.webkit.ValueCallback<Array<Uri>>? = null
+    private var saving: String? = null // the download waiting for a place
+
+    /** A download from the dashboard: asks where, then saveTo fetches it. */
+    private fun save(url: String, disposition: String?, mime: String?) {
+        val base = shown ?: return
+        if (Uri.parse(url).host != Uri.parse(base).host) return
+        saving = url
+        val name = android.webkit.URLUtil.guessFileName(url, disposition, mime)
+        val where = Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+            .setType(mime?.takeIf { it.isNotBlank() } ?: "application/octet-stream")
+            .putExtra(Intent.EXTRA_TITLE, name)
+        try {
+            startActivityForResult(where, SAVE)
+        } catch (e: Exception) {
+            saving = null
+        }
+    }
+
+    private fun saveTo(url: String, to: Uri) {
+        io.execute {
+            val ok = try {
+                val c = Secure.open(url)
+                c.connectTimeout = 5000
+                c.readTimeout = 60_000
+                CookieManager.getInstance().getCookie(url)?.let { c.setRequestProperty("Cookie", it) }
+                try {
+                    if (c.responseCode != 200) throw IOException("MiSalaTV said ${c.responseCode}")
+                    val out = contentResolver.openOutputStream(to) ?: throw IOException("cannot write there")
+                    out.use { o -> c.inputStream.use { it.copyTo(o) } }
+                } finally {
+                    c.disconnect()
+                }
+                true
+            } catch (e: Exception) {
+                try { android.provider.DocumentsContract.deleteDocument(contentResolver, to) } catch (_: Exception) { }
+                false
+            }
+            main.post { android.widget.Toast.makeText(this, if (ok) "Saved" else "Could not save the file", android.widget.Toast.LENGTH_SHORT).show() }
+        }
+    }
+
+    @Deprecated("Activity results, without AndroidX")
+    override fun onActivityResult(req: Int, code: Int, data: Intent?) {
+        super.onActivityResult(req, code, data)
+        when (req) {
+            PICK -> {
+                val got = data?.data?.takeIf { code == RESULT_OK }
+                picking?.onReceiveValue(got?.let { arrayOf(it) })
+                picking = null
+            }
+            SAVE -> {
+                val url = saving
+                saving = null
+                val to = data?.data
+                if (code == RESULT_OK && url != null && to != null) saveTo(url, to)
+            }
+        }
+    }
+
     /** Loads the dashboard, with its cookie (asked for if it has none that works). */
     private fun open() {
         val base = home.base
@@ -306,6 +385,8 @@ class MainActivity : Activity() {
 
     companion object {
         private const val COOKIE = "misalatv_device"
+        private const val PICK = 7 // request codes: a file for the dashboard
+        private const val SAVE = 8 // where to save a download
         private val BG = Ui.BG
         private val GREY = Ui.GREY
     }
