@@ -26,7 +26,7 @@ import tv.misala.app.Emitter
 import tv.misala.app.Home
 
 /**
- * "Settings", the app's own screen (the dashboard is MainActivity): linking
+ * "This phone", the app's own screen (the dashboard is MainActivity): linking
  * to MiSalaTV, recording what plays here, connecting Netflix and Prime
  * Video, and Up next and For you with a button that plays each on the TV.
  */
@@ -60,10 +60,9 @@ class Connect : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(24), dp(20), dp(32))
         }
-        col.addView(text(30f, Color.WHITE, bold = true).apply { text = "Settings"; letterSpacing = -0.01f })
-        col.addView(text(14f, GREY).apply { text = "This phone: its link to MiSalaTV, what it records, and your accounts."; setPadding(0, dp(2), 0, 0) })
+        col.addView(text(30f, Color.WHITE, bold = true).apply { text = "This phone"; letterSpacing = -0.01f })
+        col.addView(text(14f, GREY).apply { text = "Its link to MiSalaTV, what it records, and your accounts."; setPadding(0, dp(2), 0, 0) })
 
-        col.addView(Ui.overline(this, "This phone"))
         val link = section("MiSalaTV").also { col.addView(it) }
         status = text(14f, Ui.TEXT_2).also { link.addView(it) }
         linkBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }.also { link.addView(it) }

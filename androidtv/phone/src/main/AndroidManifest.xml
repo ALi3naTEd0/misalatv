@@ -33,7 +33,7 @@
         </activity>
 
         <!-- Connect: linking, notification access, Netflix and Prime Video, Play on TV -->
-        <activity android:name=".Connect" android:exported="false" android:label="Settings" />
+        <activity android:name=".Connect" android:exported="false" android:label="This phone" />
 
         <!-- Signing in to Netflix or Prime Video, to hand the session to MiSalaTV -->
         <activity android:name=".SignIn" android:exported="false" />

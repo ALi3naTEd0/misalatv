@@ -123,7 +123,7 @@ class MainActivity : Activity() {
             addView(ImageView(this@MainActivity).apply { setImageResource(R.mipmap.ic_launcher) },
                 LinearLayout.LayoutParams(dp(32), dp(32)).apply { marginEnd = dp(10) })
             addView(text(19f, Color.WHITE, bold = true).apply { text = "MiSalaTV"; letterSpacing = -0.01f }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-            addView(button("Settings", ghost = true, small = true) { connect() }.apply {
+            addView(button("This phone", ghost = true, small = true) { connect() }.apply {
                 (layoutParams as LinearLayout.LayoutParams).topMargin = 0 // level with the name
             })
         }
