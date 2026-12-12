@@ -68,6 +68,8 @@ type API struct {
 	DiscordLive func() bool
 	// RemoteWaiting counts devices asking to come in (nil: no remote access).
 	RemoteWaiting func() int
+	// Backup downloads and restores the history; zero = not offered.
+	Backup BackupHooks
 	// Cloud says whether this MiSalaTV is linked to a misala.tv account.
 	Cloud func(ctx context.Context) *CloudLink
 
@@ -171,6 +173,8 @@ func (a *API) Handler() http.Handler {
 	mux.HandleFunc("DELETE /api/v1/import/{source}", a.removeImport)
 	mux.HandleFunc("GET /api/v1/export/letterboxd.csv", a.letterboxd)
 	mux.HandleFunc("GET /api/v1/export/history.csv", a.historyCSV)
+	mux.HandleFunc("GET /api/v1/backup", a.backup)
+	mux.HandleFunc("POST /api/v1/restore", a.restore)
 	return mux
 }
 

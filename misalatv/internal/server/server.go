@@ -1369,6 +1369,9 @@ func (s *Server) serveHTTP(ctx context.Context, wg *sync.WaitGroup, addr string)
 		ConnectPrime: s.ConnectPrime, PrimeStatus: s.PrimeStatus, ConfirmPrime: s.ConfirmPrimeProfile,
 		StartSignIn: s.StartSignIn, SignInStatus: s.SignInStatus, SignOut: s.SignOut}
 	a.Setup = api.SetupHooks{Needed: s.SetupNeeded, State: s.SetupState, Apply: s.ApplySetup}
+	if s.DataDir != "" {
+		a.Backup = api.BackupHooks{Dir: s.DataDir, Restore: s.RestoreBackup}
+	}
 	a.LiveExtra = s.PlexSessions
 	a.PlexLinked = func() bool {
 		s.mu.Lock()

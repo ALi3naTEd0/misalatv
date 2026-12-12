@@ -374,6 +374,10 @@ export const api = {
     if (!r.ok) throw new Error((await r.text()).trim() || `import: ${r.status}`)
     return r.json() as Promise<{ source: string; rows: number }>
   },
+  restoreBackup: async (file: File) => {
+    const r = await fetch(rel('/api/v1/restore'), { method: 'POST', body: file, headers: { 'Content-Type': 'application/octet-stream' } })
+    if (!r.ok) throw new Error((await r.text()).trim() || `restore: ${r.status}`)
+  },
   removeImport: (source: string) => call<void>('DELETE', `/api/v1/import/${source}`),
   setProfile: (key: string, value: string) => call<void>('PUT', `/api/v1/settings/profile:${encodeURIComponent(key)}`, { value }),
 }

@@ -3,6 +3,7 @@
   import { api, type FoundDevice, type NetflixStatus, type PrimeStatus, type CloudState, type RemoteState, type SetupChange, type SetupState } from './api'
   import Logo from './Logo.svelte'
   import ImportPanel from './ImportPanel.svelte'
+  import BackupPanel from './BackupPanel.svelte'
   import JellyfinSetup from './JellyfinSetup.svelte'
   import KodiSetup from './KodiSetup.svelte'
   import EmbySetup from './EmbySetup.svelte'
@@ -188,7 +189,7 @@
     ['Sources', [['s-plex', 'Plex'], ['s-jellyfin', 'Jellyfin'], ['s-emby', 'Emby'], ['s-kodi', 'Kodi'], ['s-netflix', 'Netflix'], ['s-prime', 'Prime Video']]],
     ['Sharing', [['s-sends', 'Where it sends']]],
     ['Access', [['cloud', 'misala.tv'], ['remote', 'Remote access']]],
-    ['Data', [['s-pay', 'What you pay'], ['s-import', 'Import history']]],
+    ['Data', [['s-pay', 'What you pay'], ['s-import', 'Import history'], ['s-backup', 'Backup']]],
   ]
   let here = $state('s-lang')
   function jump(e: Event, id: string) {
@@ -688,6 +689,7 @@
   </section>
 
   <div id="s-import"><ImportPanel /></div>
+  <div id="s-backup"><BackupPanel /></div>
 
   {#if signingIn}
     <SignInDialog service={signingIn.key} name={signingIn.name} onclose={(ok) => signedIn(signingIn?.name ?? '', ok)} />
@@ -724,7 +726,7 @@
   .group:first-child { margin-top: 0; }
   .step { display: flex; gap: 18px; padding: 22px 24px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--line);
     box-shadow: var(--shadow); scroll-margin-top: 24px; }
-  #s-import { scroll-margin-top: 24px; }
+  #s-import, #s-backup { scroll-margin-top: 24px; }
   /* numbered steps only on the first run */
   .num { display: none; }
   .page.first .num { flex: 0 0 34px; height: 34px; border-radius: 17px; background: var(--accent-soft); color: var(--accent);

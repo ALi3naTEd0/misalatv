@@ -112,9 +112,11 @@
 
 <style>
   .step { display: flex; gap: 18px; padding: 22px 24px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); }
-  .num { flex: 0 0 34px; height: 34px; border-radius: 17px; background: var(--accent-soft); color: var(--accent);
+  /* numbered only on the first run, like the rest of Settings */
+  .num { display: none; }
+  :global(.page.first) .num { flex: 0 0 34px; height: 34px; border-radius: 17px; background: var(--accent-soft); color: var(--accent);
     font-family: var(--display); font-weight: 700; display: flex; align-items: center; justify-content: center; }
-  .num::before { counter-increment: step; content: counter(step); }
+  :global(.page.first) .num::before { counter-increment: step; content: counter(step); }
   .body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
   h2 { margin: 4px 0 0; font-size: 20px; }
   h3 { margin: 10px 0 0; font-size: 16px; }

@@ -128,6 +128,7 @@ func serverCmd(ctx context.Context, args []string, stderr io.Writer) error {
 			log.Info("misalatv server", "version", version, "db", dbPath)
 		}
 		log.Info("settings", "file", *cfgPath, "found", found, "devices", len(cfg.Devices), "sinks", cfg.Sinks)
+		server.ApplyPendingRestore(ctx, st, filepath.Dir(dbPath), log)
 		runCtx, cancel := context.WithCancel(ctx)
 		var restarted atomic.Bool
 		srv := server.New(cfg, st, log)
