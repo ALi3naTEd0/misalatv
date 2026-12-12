@@ -257,8 +257,11 @@ jobs:
           misalatv version
           useradd -m tester
           su tester -c 'misalatv server >/tmp/misalatv.log 2>&1 & echo $! >/tmp/misalatv.pid'
-          ok=""; for i in $(seq 1 30); do if curl -fs http://127.0.0.1:7791/api/v1/status >/dev/null; then ok=1; break; fi; sleep 1; done
+          # asked as the user who runs it: another account on the computer
+          # (root here) is not its owner, and gets a 401
+          ok=""; for i in $(seq 1 30); do if su tester -c 'curl -fs http://127.0.0.1:7791/api/v1/status' >/dev/null; then ok=1; break; fi; sleep 1; done
           if [ -z "$ok" ]; then cat /tmp/misalatv.log; exit 1; fi
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:7791/api/v1/status)" = 401
           kill "$(cat /tmp/misalatv.pid)" || true
           ${{ matrix.remove }}
           test ! -e /usr/bin/misalatv
@@ -290,9 +293,12 @@ jobs:
           docker buildx create --use
           docker buildx build --platform linux/amd64 --load -t misalatv:test ctx
           docker run -d --name misalatv --network host -e TZ=America/Mexico_City misalatv:test
-          ok=""; for i in $(seq 1 30); do if curl -fs http://127.0.0.1:7791/api/v1/status >/dev/null; then ok=1; break; fi; sleep 1; done
+          # the page answers, and its data waits for a code: nobody outside
+          # the container is its owner
+          ok=""; for i in $(seq 1 30); do if curl -fs http://127.0.0.1:7791/ >/dev/null; then ok=1; break; fi; sleep 1; done
           docker logs misalatv
           [ -n "$ok" ]
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:7791/api/v1/status)" = 401
           docker exec misalatv misalatv allow
           docker rm -f misalatv
           docker buildx build --platform linux/amd64,linux/arm64 ctx
