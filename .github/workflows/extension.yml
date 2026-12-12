@@ -102,3 +102,7 @@ jobs:
           gh release create "extension-v$ver" "${files[@]}" \
             --repo "$GITHUB_REPOSITORY" --title "MiSalaTV browser extension $ver" \
             --notes-file notes.md --prerelease
+      - name: The changelog says the new version
+        if: steps.v.outputs.done != '1'
+        continue-on-error: true # the release is out already
+        run: packaging/changelog-push.sh extension "${{ steps.v.outputs.ver }}"

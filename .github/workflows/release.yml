@@ -376,6 +376,7 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
           path: dist
@@ -387,4 +388,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           pre=""; case "$GITHUB_REF_NAME" in *-*) pre="--prerelease";; esac
-          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "MiSalaTV ${GITHUB_REF_NAME#v}" --generate-notes $pre
+          # the notes are this version's part of CHANGELOG.md (or "Next release")
+          packaging/changelog.py notes "${GITHUB_REF_NAME#v}" > notes.md
+          auto=""; [ -s notes.md ] && [ -n "$(tr -d '[:space:]' < notes.md)" ] || auto="--generate-notes"
+          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "MiSalaTV ${GITHUB_REF_NAME#v}" --notes-file notes.md $auto $pre
+      - name: The changelog says the new version
+        continue-on-error: true # the release is out already
+        run: packaging/changelog-push.sh release "${GITHUB_REF_NAME#v}"
