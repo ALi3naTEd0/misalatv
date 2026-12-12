@@ -31,6 +31,7 @@
   <nav aria-label="Sections">
     <a href="#features">Features</a>
     <a href="#how">How it works</a>
+    <a href="#apps">Apps</a>
     <a href="#extension">Browser</a>
     <a href="#privacy">Privacy</a>
     <a href="#faq">FAQ</a>
@@ -296,7 +297,7 @@
   </div>
   <div class="card mini">
     <h3>On your phone</h3>
-    <p>The dashboard installs as an app on your phone: at home, and anywhere with a free misala.tv account.</p>
+    <p>An Android app with your dashboard, notices and a widget. On an iPhone, the dashboard in the browser. Away from home, with a free misala.tv account.</p>
   </div>
   <div class="card mini">
     <h3>Up next</h3>
@@ -405,7 +406,23 @@
   <ol class="steps after">
     <li><b>Run the installer.</b> MiSalaTV has no window: it works in the background, and opens its setup in your browser.</li>
     <li><b>Follow the setup.</b> Country, TVs (it finds them), Plex, Trakt, Simkl: every step optional. To come back later, open MiSalaTV from your apps.</li>
-    <li><b>Want it on your phone?</b> Settings → misala.tv → Connect, and <a href="https://misalatv-api.edfortuny-66a.workers.dev/account">sign in</a>.</li>
+    <li><b>Want it on your phone?</b> Get <a href="#apps">the app</a>. To open it away from home: Settings → misala.tv → Connect, and <a href="https://misalatv-api.edfortuny-66a.workers.dev/account">sign in</a>.</li>
+  </ol>
+</section>
+
+<!-- APPS -->
+<section id="apps" class="install reveal">
+  <h2>And its apps</h2>
+  <p class="lead center">Same history, same look. The apps link to the MiSalaTV running at home.</p>
+  <div class="oses apps">
+    <a class="card os" data-app="phone" href="https://github.com/ALi3naTEd0/misalatv/releases"><span class="osh"><svg class="osi" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#3ddc84" stroke-width="2" stroke-linecap="round"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg><b>Android phone</b></span><span class="muted small">Your dashboard, notices and a widget · Android 8+</span><span class="dl" hidden></span></a>
+    <a class="card os" data-app="tv" href="https://github.com/ALi3naTEd0/misalatv/releases"><span class="osh"><svg class="osi" viewBox="0 0 24 24" aria-hidden="true" fill="#f2f1ee"><use href="#lg-googletv"/></svg><b>Android TV</b></span><span class="muted small">Up next, For you and Where to watch, on the TV · Android 7+</span><span class="dl" hidden></span></a>
+    <a class="card os" href="https://github.com/ALi3naTEd0/misalatv#install"><span class="osh"><svg class="osi" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#4ea1ff" stroke-width="2" stroke-linejoin="round"><path d="M12 2.8 20 7v10l-8 4.2L4 17V7z"/><path d="M4 7l8 4.2L20 7M12 11.2v10"/></svg><b>Docker</b></span><span class="muted small">The server for a NAS or home server · x86-64 and ARM</span><span class="dl">How to run it</span></a>
+  </div>
+  <ol class="steps after">
+    <li><b>Phone:</b> open the .apk and allow your browser to install it. Turn on Remote access in MiSalaTV's Settings: on your home Wi-Fi the app finds it, and you allow the phone with a code.</li>
+    <li><b>TV:</b> nothing to download. Once MiSalaTV is linked to your Android TV, it installs the app there and keeps it up to date.</li>
+    <li><b>iPhone:</b> no app, but the dashboard opens in Safari, at home or through misala.tv, and adds to your home screen.</li>
   </ol>
 </section>
 
@@ -415,7 +432,7 @@
   <p class="lead center">The MiSalaTV extension adds what you watch on Netflix, Prime Video, YouTube, HBO Max, Disney+, Tubi, Pluto TV, ViX and more in the browser to the same history, with its quality. It only reads those sites: no history, cookies or other tabs.</p>
   <div class="oses exts">
     <a class="card os ext" data-ext="chrome" href="https://chromewebstore.google.com/detail/misalatv/npeodimajnbbafihhmaddnoeoofninfj"><span class="osh"><svg class="osi" viewBox="0 0 24 24" aria-hidden="true" fill="#4285f4"><use href="#lg-chrome"/></svg><b>Chrome</b></span><span class="muted small">Also Edge, Brave, Vivaldi and Opera</span><span class="minis"><svg class="mini" viewBox="0 0 24 24" aria-hidden="true" fill="#2a9df4"><use href="#lg-edge"/></svg><svg class="mini" viewBox="0 0 24 24" aria-hidden="true" fill="#fb542b"><use href="#lg-brave"/></svg><svg class="mini" viewBox="0 0 24 24" aria-hidden="true" fill="#ef3939"><use href="#lg-vivaldi"/></svg><svg class="mini" viewBox="0 0 24 24" aria-hidden="true" fill="#ff1b2d"><use href="#lg-opera"/></svg></span><span class="dl">Chrome Web Store</span></a>
-    <a class="card os ext" data-ext="firefox" href="https://github.com/ALi3naTEd0/misalatv/releases"><span class="osh"><svg class="osi" viewBox="0 0 24 24" aria-hidden="true" fill="#ff7139"><use href="#lg-firefox"/></svg><b>Firefox</b></span><span class="muted small">Also Zen, LibreWolf and Floorp · Firefox 128+</span><span class="minis"><svg class="mini" viewBox="0 0 24 24" aria-hidden="true" fill="#f2f1ee"><use href="#lg-zen"/></svg><svg class="mini" viewBox="0 0 24 24" aria-hidden="true" fill="#00acff"><use href="#lg-librewolf"/></svg></span><span class="dl" hidden></span></a>
+    <a class="card os ext" data-ext="firefox" href="https://github.com/ALi3naTEd0/misalatv/releases"><span class="osh"><svg class="osi" viewBox="0 0 24 24" aria-hidden="true" fill="#ff7139"><use href="#lg-firefox"/></svg><b>Firefox</b></span><span class="muted small">Also Zen, LibreWolf and Floorp · Firefox 140+</span><span class="minis"><svg class="mini" viewBox="0 0 24 24" aria-hidden="true" fill="#f2f1ee"><use href="#lg-zen"/></svg><svg class="mini" viewBox="0 0 24 24" aria-hidden="true" fill="#00acff"><use href="#lg-librewolf"/></svg></span><span class="dl" hidden></span></a>
   </div>
   <ol class="steps after">
     <li><b>Chrome:</b> “Add to Chrome” in the Chrome Web Store (Edge, Brave, Vivaldi and Opera install from there too). It updates itself.</li>

@@ -99,7 +99,7 @@ The full picture, with linking and the relay step by step: [docs/architecture.md
 | **macOS** | [`macos.pkg`](https://github.com/ALi3naTEd0/misalatv/releases) | Apple silicon and Intel, macOS 12+, starts at login |
 | **Linux** | [`.deb`](https://github.com/ALi3naTEd0/misalatv/releases) · [`.rpm`](https://github.com/ALi3naTEd0/misalatv/releases) · [Arch / AUR](https://github.com/ALi3naTEd0/misalatv/releases) · [`.tar.gz`](https://github.com/ALi3naTEd0/misalatv/releases) | x86-64 and ARM (Raspberry Pi), starts at sign-in |
 | **Docker** | [`ghcr.io/ali3nated0/misalatv`](https://github.com/ALi3naTEd0/misalatv/pkgs/container/misalatv) | x86-64 and ARM, for a NAS or home server |
-| **Android phone** | [`misalatv-phone_….apk`](https://github.com/ALi3naTEd0/misalatv/releases) | Android 8+; links to your MiSalaTV with a code |
+| **Android phone** | [`misalatv-phone_….apk`](https://github.com/ALi3naTEd0/misalatv/releases) | Android 8+; with Remote access on, it links to your MiSalaTV with a code |
 | **Android TV** | [`misalatv-androidtv_….apk`](https://github.com/ALi3naTEd0/misalatv/releases) | your MiSalaTV installs it on the TV itself; by hand only without a computer |
 
 </div>

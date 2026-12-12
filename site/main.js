@@ -42,6 +42,7 @@ function type(el) {
 // Get the server: straight links to the newest beta's files, and the
 // visitor's system first. Without GitHub, the cards keep the releases page.
 const files = { linux: /_linux_amd64\.tar\.gz$/, macos: /_macos\.pkg$/, windows: /_windows_setup\.exe$/ }
+const apps = { phone: /^misalatv-phone_.*\.apk$/, tv: /^misalatv-androidtv_.*\.apk$/ }
 const ua = navigator.userAgent
 const mine = /Windows/.test(ua) ? 'windows' : /Mac OS X/.test(ua) && !/iPhone|iPad/.test(ua) ? 'macos' : /Linux/.test(ua) && !/Android/.test(ua) ? 'linux' : ''
 const oses = document.querySelector('.oses')
@@ -73,9 +74,13 @@ fetch('https://api.github.com/repos/ALi3naTEd0/misalatv/releases?per_page=30')
     }
     const rel = list.find((r) => !r.tag_name.startsWith('extension-'))
     if (!rel) return
-    for (const [os, re] of Object.entries(files)) {
+    const cards = [
+      ...Object.entries(files).map(([os, re]) => [`.os[data-os="${os}"]`, re]),
+      ...Object.entries(apps).map(([app, re]) => [`.os[data-app="${app}"]`, re]),
+    ]
+    for (const [sel, re] of cards) {
       const a = rel.assets.find((x) => re.test(x.name))
-      const card = document.querySelector(`.os[data-os="${os}"]`)
+      const card = document.querySelector(sel)
       if (!a || !card) continue
       card.href = a.browser_download_url
       const dl = card.querySelector('.dl')

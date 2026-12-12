@@ -49,7 +49,7 @@ open in the browser. Where the computer does not answer (away from home,
 or it is off) the app says so, with **Try again** and, when this
 MiSalaTV is linked to misala.tv, **Open misala.tv** in the browser.
 
-**Connect** (top right) is the app's own screen. It links to MiSalaTV the
+**This phone** (top right) is the app's own screen. It links to MiSalaTV the
 same way as the TV app (at home, on its Wi-Fi, with a code you allow
 there; known by its install ID, so a new address keeps its device), and
 then:
@@ -90,8 +90,8 @@ then:
   waiting to come in (with its code), a show back in Up next with a new
   episode.
 
-The phone talks to MiSalaTV over the home network only for now (plain
-HTTP, as the TV app); away from home it keeps what plays for later, and
+The phone talks to MiSalaTV over the home network only for now (over
+HTTPS with MiSalaTV's own certificate, as the TV app); away from home it keeps what plays for later, and
 the dashboard is on misala.tv in the browser.
 
 ## Releases
