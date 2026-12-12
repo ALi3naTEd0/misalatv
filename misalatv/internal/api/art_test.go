@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http/httptest"
+	"reflect"
 	"testing"
 
 	"github.com/ALi3naTEd0/misalatv/internal/identify"
@@ -30,7 +31,7 @@ func TestArt(t *testing.T) {
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, httptest.NewRequest("GET", path, nil))
 		var got Art
-		if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil || got != want {
+		if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil || !reflect.DeepEqual(got, want) {
 			t.Errorf("%s: %d %s, want %+v", path, w.Code, w.Body, want)
 		}
 	}

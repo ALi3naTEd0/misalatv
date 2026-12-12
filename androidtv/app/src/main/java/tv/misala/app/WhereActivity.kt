@@ -1,65 +1,54 @@
 package tv.misala.app
 
-import android.app.Activity
 import android.graphics.Color
-import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.StateListDrawable
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
 import android.text.Editable
-import android.text.TextUtils
 import android.text.TextWatcher
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
-import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
-import android.widget.HorizontalScrollView
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
 import java.util.Locale
-import java.util.concurrent.Executors
-import org.json.JSONArray
 import org.json.JSONObject
 
 /**
  * Where to watch, as on the dashboard: search any film or show (with the
- * TV's keyboard or its voice search) and see every service that has it, in
- * every country at once: with a VPN, a service you have is yours anywhere.
- * Yours first; your country first in each.
+ * TV's keyboard or its voice search), then see every service that has it,
+ * in every country at once: with a VPN, a service you have is yours
+ * anywhere. Yours first; the one in focus says in which countries.
  */
-class WhereActivity : Activity() {
-    private val main = Handler(Looper.getMainLooper())
-    private val io = Executors.newFixedThreadPool(3)
-    private lateinit var home: Home
+class WhereActivity : Stage() {
     private lateinit var box: EditText
-    private val results by lazy { LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(dp(8), dp(10), dp(8), dp(10)); clipChildren = false; clipToPadding = false } }
-    private val note by lazy { text(13f, DIM) }
-    private val detail by lazy { LinearLayout(this).apply { orientation = LinearLayout.VERTICAL } }
+    private val note by lazy { line(13f, DIM, HINT) }
+    private val results by lazy { Row("") }
+    private val groups by lazy { listOf(Row("On your services"), Row("Streaming"), Row("Free"), Row("Rent or buy")) }
     private var seq = 0
-    private var picked = ""
+    private var picked: JSONObject? = null
+    private var direct = false // opened on a title: Back leaves
     private val searchLater = Runnable { search(box.text.toString()) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        home = Home(this)
         box = EditText(this).apply {
             hint = "A movie or show…"
             setHintTextColor(DIM)
             setTextColor(Color.WHITE)
-            textSize = 16f
+            textSize = 17f
             isSingleLine = true
             imeOptions = EditorInfo.IME_ACTION_SEARCH
-            setPadding(dp(16), 0, dp(16), 0)
+            setPadding(dp(46), 0, dp(20), 0)
             background = StateListDrawable().apply {
-                addState(intArrayOf(android.R.attr.state_focused), GradientDrawable().apply { setColor(CARD); setStroke(dp(2), Color.WHITE); cornerRadius = dp(10).toFloat() })
-                addState(intArrayOf(), GradientDrawable().apply { setColor(CARD); setStroke(dp(1), 0x33FFFFFF); cornerRadius = dp(10).toFloat() })
+                addState(intArrayOf(android.R.attr.state_focused), GradientDrawable().apply { setColor(CARD); setStroke(dp(2) + 1, Color.WHITE); cornerRadius = dp(24).toFloat() })
+                addState(intArrayOf(), GradientDrawable().apply { setColor(CARD); cornerRadius = dp(24).toFloat() })
             }
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
@@ -74,36 +63,41 @@ class WhereActivity : Activity() {
                     main.removeCallbacks(searchLater)
                     search(text.toString())
                     hideKeyboard()
-                    results.getChildAt(0)?.requestFocus()
+                    results.focus()
                     true
                 } else false
             }
         }
-        val col = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            clipChildren = false
-            setPadding(dp(35), dp(20), dp(35), dp(32))
-        }
-        col.addView(text(22f, Color.WHITE, bold = true).apply { text = "Where to watch"; setPadding(dp(INSET), 0, 0, 0) })
-        col.addView(text(12f, DIM).apply {
-            text = "Every country at once: if it streams elsewhere, a VPN gets you there. Data from TMDB and JustWatch."
-            setPadding(dp(INSET), dp(2), 0, dp(12))
-        })
-        col.addView(box, LinearLayout.LayoutParams(dp(520), dp(44)).apply { marginStart = dp(INSET) })
-        col.addView(note.apply { setPadding(dp(INSET), dp(8), 0, 0) })
-        col.addView(HorizontalScrollView(this).apply {
-            isHorizontalScrollBarEnabled = false
-            clipToPadding = false
-            clipChildren = false
-            addView(results)
-        })
-        col.addView(detail.apply { setPadding(dp(INSET), 0, dp(INSET), 0) })
-        setContentView(ScrollView(this).apply {
-            setBackgroundColor(BG)
-            isVerticalScrollBarEnabled = false
-            addView(col)
-        })
-        box.requestFocus()
+        results.head.visibility = View.GONE
+        results.view.setPadding(0, dp(10), 0, dp(12)) // room for the ring
+        above.addView(text(26f, Color.WHITE).apply { text = "Where to watch"; typeface = titles; letterSpacing = -0.02f })
+        above.addView(FrameLayout(this).apply {
+            addView(box, FrameLayout.LayoutParams(MATCH, MATCH))
+            addView(ImageView(context).apply { setImageResource(R.drawable.ic_search); setColorFilter(DIM) }, FrameLayout.LayoutParams(dp(18), dp(18), Gravity.CENTER_VERTICAL).apply { marginStart = dp(18) })
+        }, LinearLayout.LayoutParams(dp(480), dp(46)).apply { topMargin = dp(12) })
+        above.addView(note, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(10); bottomMargin = dp(4) })
+        above.setPadding(dp(EDGE), dp(24), dp(EDGE), 0)
+        val asked = intent.getStringExtra(TITLE)?.let { runCatching { JSONObject(it) }.getOrNull() }
+        if (asked != null) {
+            direct = true
+            open(asked)
+        } else searching()
+    }
+
+    /** The search page: the box and what it finds. */
+    private fun searching() {
+        picked = null
+        backdrop("")
+        hero.visibility = View.GONE
+        above.visibility = View.VISIBLE
+        show(results)
+        if (!results.focus()) box.requestFocus()
+    }
+
+    @Deprecated("The remote's Back, without AndroidX")
+    override fun onBackPressed() {
+        @Suppress("DEPRECATION")
+        if (picked != null && !direct) searching() else super.onBackPressed()
     }
 
     private fun hideKeyboard() {
@@ -112,11 +106,7 @@ class WhereActivity : Activity() {
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         // down from the box goes to the results, past the keyboard
-        if (event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN && box.hasFocus() && results.childCount > 0 && results.getChildAt(0).isFocusable) {
-            hideKeyboard()
-            results.getChildAt(0).requestFocus()
-            return true
-        }
+        if (event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN && box.hasFocus()) hideKeyboard()
         return super.dispatchKeyEvent(event)
     }
 
@@ -124,190 +114,147 @@ class WhereActivity : Activity() {
         val my = ++seq
         val text = q.trim()
         if (text.length < 2) {
-            results.removeAllViews()
-            note.text = ""
+            results.clear()
+            note.text = HINT
             return
         }
-        note.text = "Searching…"
-        io.execute {
+        bg {
             val r = runCatching { home.arr("/api/v1/search?q=" + java.net.URLEncoder.encode(text, "UTF-8")) }
             main.post {
                 if (my != seq) return@post
-                results.removeAllViews()
-                val list = r.getOrNull()
+                val found = r.getOrNull()
                 note.text = when {
-                    list == null -> "Could not search: ${r.exceptionOrNull()?.message}"
-                    list.length() == 0 -> "Nothing found."
-                    else -> ""
+                    found == null -> "Could not search: ${r.exceptionOrNull()?.message}"
+                    found.length() == 0 -> "Nothing found for “$text”"
+                    else -> HINT
                 }
-                for (i in 0 until minOf(list?.length() ?: 0, 12)) results.addView(resultCard(list!!.getJSONObject(i)))
+                results.clear()
+                results.index = 0
+                for (i in 0 until minOf(found?.length() ?: 0, 12)) {
+                    val t = found!!.getJSONObject(i)
+                    results.add(result(t)) {}
+                }
             }
         }
     }
 
     private fun kindOf(r: JSONObject) = if (r.optString("kind") == "tv" || r.optString("kind") == "show") "show" else "movie"
 
-    private fun resultCard(r: JSONObject): View {
-        val img = rounded(ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP })
-        r.optString("poster").takeIf { it.isNotEmpty() }?.let { image(it, img) }
-        return LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            isFocusable = true
-            isClickable = true
-            setPadding(dp(5), dp(5), dp(5), dp(6))
-            background = focusBackground()
-            layoutParams = LinearLayout.LayoutParams(dp(114), ViewGroup.LayoutParams.WRAP_CONTENT).apply { rightMargin = dp(12) }
-            addView(img, LinearLayout.LayoutParams(dp(104), dp(156)))
-            addView(text(12f, Color.WHITE, bold = true).apply { text = r.optString("title"); maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setPadding(dp(2), dp(6), dp(2), 0) })
-            addView(text(11f, DIM).apply {
-                text = listOf(if (r.optInt("year") > 0) r.optInt("year").toString() else "", if (kindOf(r) == "show") "Series" else "Movie").filter { it.isNotEmpty() }.joinToString(" · ")
-                setPadding(dp(2), 0, dp(2), 0)
-            })
-            setOnClickListener { pick(r) }
-            setOnFocusChangeListener { v, f -> v.animate().scaleX(if (f) 1.04f else 1f).scaleY(if (f) 1.04f else 1f).setDuration(140).start() }
+    private fun result(r: JSONObject): View {
+        val (img, name) = picture(r.optString("title"), r.optString("poster"))
+        val under = column().apply {
+            addView(line(12.5f, Color.WHITE, r.optString("title")).apply { typeface = MEDIUM })
+            addView(line(11.5f, DIM, listOf(if (r.optInt("year") > 0) r.optInt("year").toString() else "", if (kindOf(r) == "show") "Series" else "Film")
+                .filter { it.isNotEmpty() }.joinToString("  ·  ")).apply { setPadding(0, dp(3), 0, 0) })
         }
+        return card(108, 162, img, under, name).apply { setOnClickListener { hideKeyboard(); open(r) } }
     }
 
-    private fun pick(r: JSONObject) {
-        val key = kindOf(r) + "/" + r.optInt("tmdb")
-        picked = key
-        detail.removeAllViews()
-        detail.addView(LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setPadding(0, dp(14), 0, dp(6))
-            r.optString("poster").takeIf { it.isNotEmpty() }?.let {
-                val img = rounded(ImageView(this@WhereActivity).apply { scaleType = ImageView.ScaleType.CENTER_CROP })
-                addView(img, LinearLayout.LayoutParams(dp(80), dp(120)).apply { marginEnd = dp(18) })
-                image(it, img)
-            }
-            addView(LinearLayout(this@WhereActivity).apply {
-                orientation = LinearLayout.VERTICAL
-                addView(text(22f, Color.WHITE, bold = true).apply { text = r.optString("title") + if (r.optInt("year") > 0) " (${r.optInt("year")})" else "" })
-                val orig = r.optString("original_title")
-                if (orig.isNotEmpty() && orig != r.optString("title")) addView(text(12f, DIM).apply { text = orig })
-                if (r.optString("overview").isNotEmpty()) addView(text(13f, DIM).apply { text = r.optString("overview"); maxLines = 3; ellipsize = TextUtils.TruncateAt.END; setPadding(0, dp(6), 0, 0) })
-            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        })
-        val wait = text(13f, DIM).apply { text = "Looking it up…" }
-        detail.addView(wait)
-        io.execute {
-            val w = runCatching { home.obj("/api/v1/where/$key") }
+    // ---- one title ----
+
+    private fun open(r: JSONObject) {
+        picked = r
+        above.visibility = View.GONE
+        hero.visibility = View.VISIBLE
+        (hero.layoutParams as LinearLayout.LayoutParams).height = dp(292)
+        for (g in groups) { g.clear(); g.index = 0 }
+        show(*groups.toTypedArray())
+        said = ""
+        about(r)
+        val kind = kindOf(r)
+        withArt(kind, r.optInt("tmdb"), 0, 0) { a -> if (picked === r) { about(r); backdrop(a.optString("backdrop")) } }
+        bg {
+            val w = runCatching { home.obj("/api/v1/where/$kind/${r.optInt("tmdb")}") }
             main.post {
-                if (picked != key) return@post
-                detail.removeView(wait)
+                if (picked !== r) return@post
                 val v = w.getOrNull()
-                if (v == null) detail.addView(text(13f, DIM).apply { text = "Could not look it up: ${w.exceptionOrNull()?.message}" })
-                else showWhere(v)
-                // straight to the services: the first one takes the focus, and the page scrolls to it
-                (0 until detail.childCount).map { detail.getChildAt(it) }.firstOrNull { it.isFocusable }?.requestFocus()
+                if (v == null) say("Could not look it up: ${w.exceptionOrNull()?.message}") else services(v)
             }
         }
     }
 
-    private fun showWhere(w: JSONObject) {
+    private fun about(r: JSONObject) {
+        val a = artReady(kindOf(r), r.optInt("tmdb"), 0, 0)
+        val orig = r.optString("original_title")
+        val h = Header(
+            title = r.optString("title"),
+            eyebrow = "Where to watch",
+            logo = a?.optString("logo").orEmpty(),
+            lead = if (orig.isNotEmpty() && orig != r.optString("title")) orig else "",
+            facts = facts(a, r.optInt("year"), kindOf(r)),
+            overview = a?.optString("overview").orEmpty().ifEmpty { r.optString("overview") },
+        )
+        if (header("where/" + r.optInt("tmdb"), h)) say(said)
+    }
+
+    override fun redrawn(key: String) = say(said)
+
+    private var said = ""
+
+    /** The header's last line: the countries of the service in focus. */
+    private fun say(t: String) {
+        said = t
+        strip.removeAllViews()
+        strip.addView(text(13f, Color.WHITE).apply { text = t.ifEmpty { "Looking it up…" }; minLines = 2; maxLines = 2; setLineSpacing(0f, 1.15f) })
+    }
+
+    private fun services(w: JSONObject) {
         val region = w.optString("region")
         val vpn = w.optBoolean("vpn")
-        val rows = w.optJSONArray("rows") ?: JSONArray()
-        val all = (0 until rows.length()).map { rows.getJSONObject(it) }
-        if (all.isEmpty()) {
-            detail.addView(text(13f, DIM).apply { text = "No service lists it anywhere yet." })
-            return
+        val all = Service.of(w)
+        if (all.isEmpty()) return say("No service lists it anywhere yet.")
+        if (all.none { it.group != Service.BUY }) say("It streams nowhere: only to rent or buy.")
+        for ((i, g) in groups.withIndex()) {
+            for (s in all.filter { it.group == i }.take(20)) g.add(tile(s, region, vpn)) { say(countries(s, region)) }
         }
-        fun count(r: JSONObject, k: String) = r.optJSONArray(k)?.length() ?: 0
-        val watchable = all.filter { count(it, "stream") + count(it, "free") > 0 }.sortedBy { !it.optBoolean("yours") }
-        val buyOnly = all.filter { count(it, "stream") + count(it, "free") == 0 }
-        if (watchable.isNotEmpty()) {
-            detail.addView(section("To stream"))
-            for (r in watchable) detail.addView(serviceRow(r, region, vpn))
-        } else {
-            detail.addView(text(13f, DIM).apply { text = "It streams nowhere: only to rent or buy."; setPadding(0, dp(10), 0, 0) })
-        }
-        if (buyOnly.isNotEmpty()) {
-            detail.addView(section("Only to rent or buy"))
-            for (r in buyOnly) detail.addView(serviceRow(r, region, vpn))
-        }
+        rows.firstOrNull { it.count > 0 }?.focus()
     }
 
-    private fun section(t: String) = text(15f, Color.WHITE, bold = true).apply { text = t; setPadding(0, dp(16), 0, dp(4)) }
-
-    /** One service: its logo and name, whether it is yours, and the countries by how. */
-    private fun serviceRow(r: JSONObject, region: String, vpn: Boolean): View {
-        val yours = r.optBoolean("yours")
-        fun list(k: String) = r.optJSONArray(k)?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList()
-        val here = (list("stream") + list("free")).contains(region)
-        return LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            isFocusable = true // the remote scrolls through them
-            setPadding(dp(12), dp(10), dp(12), dp(10))
-            background = StateListDrawable().apply {
-                addState(intArrayOf(android.R.attr.state_focused), GradientDrawable().apply { setColor(CARD); setStroke(dp(2), Color.WHITE); cornerRadius = dp(10).toFloat() })
-                addState(intArrayOf(), GradientDrawable().apply { setColor(if (yours) 0x1AFFFFFF else Color.TRANSPARENT); cornerRadius = dp(10).toFloat() })
-            }
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) }
-            val img = rounded(ImageView(this@WhereActivity).apply { scaleType = ImageView.ScaleType.CENTER_CROP })
-            addView(img, LinearLayout.LayoutParams(dp(32), dp(32)).apply { marginEnd = dp(12) })
-            r.optString("logo").takeIf { it.isNotEmpty() }?.let { image(it, img) }
-            addView(LinearLayout(this@WhereActivity).apply {
-                orientation = LinearLayout.VERTICAL
-                addView(text(14f, Color.WHITE, bold = true).apply { text = r.optString("name") })
-                if (yours) addView(text(11f, if (here || vpn) GREEN else AMBER).apply {
-                    text = if (here) "You have it" else if (vpn) "You have it · with a VPN" else "Yours, but not in $region"
-                })
-            }, LinearLayout.LayoutParams(dp(190), ViewGroup.LayoutParams.WRAP_CONTENT))
-            addView(LinearLayout(this@WhereActivity).apply {
-                orientation = LinearLayout.VERTICAL
-                for ((k, label) in listOf("stream" to "Subscription", "free" to "Free", "buy" to "Rent or buy")) {
-                    val l = list(k)
-                    if (l.isNotEmpty()) addView(text(12f, DIM).apply { text = "$label (${l.size}):  " + countries(l, region); maxLines = 2; ellipsize = TextUtils.TruncateAt.END })
-                }
-            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+    /** A service: its logo and name, and whether it is for you here. */
+    private fun tile(s: Service, region: String, vpn: Boolean): View = LinearLayout(this).apply {
+        gravity = Gravity.CENTER_VERTICAL
+        isFocusable = true
+        isClickable = true
+        if (android.os.Build.VERSION.SDK_INT >= 26) defaultFocusHighlightEnabled = false
+        setPadding(dp(12), 0, dp(16), 0)
+        val label = line(14f, Color.WHITE, s.name).apply { typeface = MEDIUM }
+        val many = if (s.countries.size == 1) name(s.countries[0]) else "${s.countries.size} countries"
+        val (sub, color) = when {
+            s.here -> "In ${name(region)}" to GREEN
+            s.group == Service.YOURS && vpn -> "VPN  ·  $many" to ACCENT
+            s.group == Service.YOURS -> "Not in ${name(region)}  ·  $many" to AMBER
+            else -> many to DIM
+        }
+        val more: TextView = line(11.5f, color, sub).apply { setPadding(0, dp(4), 0, 0) }
+        addView(badge(s.logo, 42), LinearLayout.LayoutParams(dp(42), dp(42)).apply { marginEnd = dp(12) })
+        addView(column().apply { addView(label); addView(more) }, LinearLayout.LayoutParams(0, WRAP, 1f))
+        background = StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_focused), GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = dp(14).toFloat() })
+            addState(intArrayOf(), GradientDrawable().apply { setColor(CARD); cornerRadius = dp(14).toFloat() })
+        }
+        layoutParams = LinearLayout.LayoutParams(dp(214), dp(66)).apply { marginStart = dp(RING); marginEnd = dp(9); topMargin = dp(4); bottomMargin = dp(6) }
+        setOnFocusChangeListener { v, f ->
+            label.setTextColor(if (f) BG else Color.WHITE)
+            more.setTextColor(if (f) 0xFF4B5160.toInt() else color)
+            v.animate().scaleX(if (f) 1.04f else 1f).scaleY(if (f) 1.04f else 1f).setDuration(160).start()
+        }
+        setOnClickListener {
+            if (s.key.isEmpty() || !Home.open(this@WhereActivity, null, s.key)) Toast.makeText(context, "${s.name} is not on this TV", Toast.LENGTH_SHORT).show()
         }
     }
 
     /** Your country first, then the US, then the rest, by name; the first few. */
-    private fun countries(l: List<String>, region: String): String {
-        val sorted = l.sortedWith(compareBy({ it != region }, { it != "US" }, { name(it) }))
-        val shown = sorted.take(8).joinToString(", ") { if (it == region) "${name(it)} (here)" else name(it) }
-        return if (sorted.size > 8) "$shown +${sorted.size - 8}" else shown
+    private fun countries(s: Service, region: String): String {
+        val sorted = s.countries.sortedWith(compareBy({ it != region }, { it != "US" }, { name(it) }))
+        val shown = sorted.take(7).joinToString(", ") { name(it) }
+        return "${s.how} in $shown" + if (sorted.size > 7) " and ${sorted.size - 7} more" else ""
     }
 
     private fun name(c: String) = Locale("", c).getDisplayCountry(Locale.ENGLISH).ifEmpty { c }
 
-    // ---- small pieces, as on the main screen ----
-
-    private fun image(url: String, into: ImageView) {
-        into.tag = url
-        io.execute {
-            val b = Home.poster(url) ?: return@execute
-            main.post { if (into.tag == url) into.setImageBitmap(b) }
-        }
-    }
-
-    private fun rounded(v: ImageView) = v.apply {
-        background = GradientDrawable().apply { setColor(CARD); cornerRadius = dp(8).toFloat() }
-        clipToOutline = true
-    }
-
-    private fun focusBackground() = StateListDrawable().apply {
-        addState(intArrayOf(android.R.attr.state_focused), GradientDrawable().apply { setColor(CARD); setStroke(dp(3), Color.WHITE); cornerRadius = dp(12).toFloat() })
-        addState(intArrayOf(), GradientDrawable().apply { setColor(Color.TRANSPARENT); cornerRadius = dp(12).toFloat() })
-    }
-
-    private fun text(size: Float, color: Int, bold: Boolean = false) = TextView(this).apply {
-        textSize = size
-        setTextColor(color)
-        if (bold) typeface = Typeface.DEFAULT_BOLD
-        gravity = Gravity.START
-    }
-
-    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
-
     companion object {
-        val BG = MainActivity.BG
-        val CARD = MainActivity.CARD
-        val DIM = MainActivity.DIM
-        val GREEN = MainActivity.GREEN
-        val AMBER = MainActivity.AMBER
-        const val INSET = MainActivity.INSET
+        /** The title to open on, as JSON (kind, tmdb, title, year, overview). */
+        const val TITLE = "title"
+        private const val HINT = "Every service, in every country at once. Data from TMDB and JustWatch."
     }
 }

@@ -104,6 +104,9 @@ class Home(private val context: Context) {
             override fun sizeOf(key: String, value: Bitmap) = value.byteCount
         }
 
+        /** A picture already in memory, or null. */
+        fun ready(url: String): Bitmap? = posters.get(url)
+
         fun poster(url: String): Bitmap? {
             posters.get(url)?.let { return it }
             return try {

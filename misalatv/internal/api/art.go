@@ -7,11 +7,19 @@ import (
 	"github.com/ALi3naTEd0/misalatv/internal/identify"
 )
 
-// Art is a title's wide images, for the TV app's screen: the backdrop
-// behind what is focused, and an episode's still on its Up next card.
+// Art is how a title looks on the TV app's screen: the backdrop behind
+// what is focused, its logo and facts in the header, and an episode's still
+// on its Up next card.
 type Art struct {
-	Backdrop string `json:"backdrop,omitempty"`
-	Still    string `json:"still,omitempty"`
+	Backdrop string   `json:"backdrop,omitempty"`
+	Still    string   `json:"still,omitempty"`
+	Logo     string   `json:"logo,omitempty"`     // the title as drawn, a PNG with no background
+	Overview string   `json:"overview,omitempty"` // the episode's when one is asked for and it has one
+	Genres   []string `json:"genres,omitempty"`
+	Rating   float64  `json:"rating,omitempty"` // TMDB's, out of 10
+	Year     int      `json:"year,omitempty"`
+	Runtime  int      `json:"runtime_min,omitempty"` // the film's, or the episode's
+	Seasons  int      `json:"seasons,omitempty"`
 }
 
 // art answers GET /api/v1/art/{kind}/{tmdb}[?season=&episode=] from TMDB
@@ -28,8 +36,18 @@ func (a *API) art(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, out)
 		return
 	}
-	if t, err := a.Ident.Catalog.Get(r.Context(), k, id); err == nil {
-		out.Backdrop = t.Backdrop
+	looked := false
+	if c, ok := a.Ident.Catalog.(identify.LookCatalog); ok {
+		if l, err := c.Look(r.Context(), k, id); err == nil {
+			looked = true
+			out = Art{Backdrop: l.Backdrop, Logo: l.Logo, Overview: l.Overview, Genres: l.Genres,
+				Rating: l.Rating, Year: l.Year, Runtime: l.Runtime, Seasons: l.Seasons}
+		}
+	}
+	if !looked {
+		if t, err := a.Ident.Catalog.Get(r.Context(), k, id); err == nil {
+			out.Backdrop = t.Backdrop
+		}
 	}
 	s, _ := strconv.Atoi(r.URL.Query().Get("season"))
 	e, _ := strconv.Atoi(r.URL.Query().Get("episode"))
@@ -37,7 +55,10 @@ func (a *API) art(w http.ResponseWriter, r *http.Request) {
 		if eps, err := a.Ident.Catalog.Season(r.Context(), id, s); err == nil {
 			for _, x := range eps {
 				if x.Number == e {
-					out.Still = x.Still
+					out.Still, out.Runtime = x.Still, x.Runtime
+					if x.Overview != "" {
+						out.Overview = x.Overview
+					}
 				}
 			}
 		}

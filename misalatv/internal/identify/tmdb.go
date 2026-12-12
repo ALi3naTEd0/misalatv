@@ -191,6 +191,7 @@ type Episode struct {
 	Runtime  int      // minutes, 0 if TMDB has none yet
 	AirDate  string
 	Still    string // a frame of it (BackdropBase), "" if TMDB has none
+	Overview string // what happens in it, "" if TMDB has none
 }
 
 type listing struct {
@@ -237,14 +238,25 @@ func (l listing) title(k Kind) Title {
 	if l.BackdropPath != "" {
 		t.Backdrop = BackdropBase + l.BackdropPath
 	}
-	if len(t.Overview) > 240 {
-		t.Overview = t.Overview[:240]
-	}
+	t.Overview = shorten(t.Overview, 240)
 	for _, s := range l.Seasons {
 		t.Seasons = append(t.Seasons, Season{Number: s.Number, Episodes: s.Episodes})
 	}
 	sort.Slice(t.Seasons, func(i, j int) bool { return t.Seasons[i].Number < t.Seasons[j].Number })
 	return t
+}
+
+// shorten cuts a text to at most n characters, at a word.
+func shorten(s string, n int) string {
+	r := []rune(s)
+	if len(r) <= n {
+		return s
+	}
+	cut := string(r[:n])
+	if i := strings.LastIndexByte(cut, ' '); i > len(cut)/2 {
+		cut = cut[:i]
+	}
+	return strings.TrimRight(cut, " ,;:.") + "…"
 }
 
 // names are every name the title goes by: yours, the original, the others.
@@ -429,6 +441,7 @@ func (c *TMDB) Season(ctx context.Context, show, season int) ([]Episode, error) 
 			Runtime int    `json:"runtime"`
 			AirDate string `json:"air_date"`
 			Still   string `json:"still_path"`
+			About   string `json:"overview"`
 		}
 	}
 	path := fmt.Sprintf("/tv/%d/season/%d", show, season)
@@ -437,7 +450,7 @@ func (c *TMDB) Season(ctx context.Context, show, season int) ([]Episode, error) 
 	}
 	out := make([]Episode, len(r.Episodes))
 	for i, e := range r.Episodes {
-		out[i] = Episode{Number: e.Number, Name: e.Name, Runtime: e.Runtime, AirDate: e.AirDate}
+		out[i] = Episode{Number: e.Number, Name: e.Name, Runtime: e.Runtime, AirDate: e.AirDate, Overview: e.About}
 		if e.Still != "" {
 			out[i].Still = BackdropBase + e.Still
 		}
