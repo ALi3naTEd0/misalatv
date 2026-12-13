@@ -36,6 +36,9 @@ top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
 - Prime Video connected from the computer looks the title up at once, with what
   connecting just read, instead of asking Amazon again. The session also covers
   your Amazon site, and its cookies go out exactly as the browser had them.
+- When Amazon answers Prime Video's read with its sign-in page, MiSalaTV reads
+  once more with the session that answer renewed, instead of giving it up at
+  once and going back to an older copy.
 - While Amazon only asks to wait, Prime Video no longer shows as disconnected,
   so nobody signs in again for nothing.
 - Phone widget: while a title is being looked up it says so and since when it

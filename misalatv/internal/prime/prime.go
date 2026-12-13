@@ -646,6 +646,13 @@ var ErrNotConnected = errors.New("prime: Prime Video is not connected")
 // ErrSignedOut means Amazon no longer takes the saved session.
 var ErrSignedOut = errors.New("prime: the saved Prime Video session no longer works: connect again")
 
+// ErrRenewing means Amazon answered with its sign-in page once. That answer
+// renews the session's tokens, and the next read works with them: on
+// 2026-12-10 the same session met the sign-in page at 16:28 and read the
+// history at 16:30. Giving the session up there, and going back to the
+// browser's older copy of it, is what got the reads refused afterwards.
+var ErrRenewing = errors.New("prime: Amazon renewed the session; reading again in a moment")
+
 // ErrRefused means Amazon turned the request away (too many, or it took it
 // for a robot): wait a good while before asking again.
 var ErrRefused = errors.New("prime: Amazon refused the request for now")
@@ -928,9 +935,34 @@ func (c *Client) fetch(ctx context.Context, path string, follow bool) ([]byte, e
 		return nil, fmt.Errorf("prime: HTTP %d on %s", resp.StatusCode, strings.SplitN(path, "?", 2)[0])
 	}
 	if strings.Contains(resp.Request.URL.Path, "/ap/signin") {
+		if c.Log != nil {
+			c.Log("Prime Video: Amazon's sign-in page", "asks", signInAsks(resp.Request.URL, b))
+		}
 		return nil, ErrSignedOut
 	}
 	return b, nil
+}
+
+var (
+	reInput  = regexp.MustCompile(`(?i)<input\b[^>]*>`)
+	reName   = regexp.MustCompile(`(?i)\bname="([\w.-]{1,40})"`)
+	reDigits = regexp.MustCompile(`^\d{1,9}$`)
+)
+
+// signInAsks says what a sign-in page wants, to tell a full sign-in from a
+// pass-through: how old a sign-in it accepts, and its form's field names.
+// Never a value: the address and the form carry tokens.
+func signInAsks(u *url.URL, body []byte) string {
+	var out []string
+	if v := u.Query().Get("openid.pape.max_auth_age"); reDigits.MatchString(v) {
+		out = append(out, "max_auth_age="+v)
+	}
+	for _, in := range reInput.FindAll(body, 60) {
+		if m := reName.FindSubmatch(in); m != nil && !slices.Contains(out, string(m[1])) {
+			out = append(out, string(m[1]))
+		}
+	}
+	return strings.Join(out, " ")
 }
 
 // cookieNames is how many cookies the jar sends to the site, and the names

@@ -908,6 +908,7 @@ type primeState struct {
 	fieldsLogged int           // how many history field names were last logged
 	confirmed    bool          // the profile read is the TV's (you said so, or the only one)
 	kick         chan struct{} // wakes primeLoop (a connect, the Auto button)
+	signIns      int           // sign-in pages in a row: the first only renews the session
 	retried      bool          // took the session again from the browser after this sign-out
 }
 
@@ -978,7 +979,7 @@ func (s *Server) primeClient() *prime.Client {
 		s.pv.client = &prime.Client{Cookies: prime.SessionCookies(path), SessionPath: path, Log: s.Log.With("part", "prime").Info}
 		// The wait after a refusal outlives a restart (connecting again saves
 		// a session without one).
-		s.pv.connected, s.pv.err, s.pv.checked, s.pv.retried = saved.ConnectedAt, nil, time.Time{}, false
+		s.pv.connected, s.pv.err, s.pv.checked, s.pv.retried, s.pv.signIns = saved.ConnectedAt, nil, time.Time{}, false, 0
 		s.pv.waitUntil, s.pv.refusals = saved.WaitUntil, saved.Refusals
 		if saved.SignedOutAt.After(saved.ConnectedAt) {
 			s.pv.err = prime.ErrSignedOut // a restart does not ask with it again
@@ -1005,11 +1006,12 @@ func (s *Server) primeAllowed() bool {
 	return !errors.Is(s.pv.err, prime.ErrSignedOut) && time.Now().After(s.pv.waitUntil)
 }
 
-// primeRefused says whether Amazon asked to wait (the session still works).
+// primeRefused says whether Amazon asked to wait, or is renewing the session
+// (which still works in both).
 func (s *Server) primeRefused() bool {
 	s.pv.mu.Lock()
 	defer s.pv.mu.Unlock()
-	return errors.Is(s.pv.err, prime.ErrRefused)
+	return errors.Is(s.pv.err, prime.ErrRefused) || errors.Is(s.pv.err, prime.ErrRenewing)
 }
 
 // primeSignedOut says whether Amazon signed the session out and MiSalaTV
@@ -1070,6 +1072,11 @@ func (s *Server) primeNote(err error) {
 	s.pv.err = err
 	switch {
 	case errors.Is(err, prime.ErrSignedOut):
+		if s.pv.signIns++; s.pv.signIns == 1 {
+			s.pv.err = prime.ErrRenewing // read once more, with the tokens that answer renewed
+			s.Log.Info("Prime Video: Amazon showed its sign-in page; reading once more with the renewed session")
+			return
+		}
 		prime.SetSignedOut(prime.SessionPath(s.DataDir), time.Now())
 	case errors.Is(err, prime.ErrRefused):
 		s.pv.refusals++
@@ -1081,7 +1088,7 @@ func (s *Server) primeNote(err error) {
 		if s.pv.refusals > 0 {
 			prime.SetWait(prime.SessionPath(s.DataDir), time.Time{}, 0)
 		}
-		s.pv.refusals, s.pv.checked = 0, time.Now()
+		s.pv.refusals, s.pv.signIns, s.pv.checked = 0, 0, time.Now()
 	}
 }
 
