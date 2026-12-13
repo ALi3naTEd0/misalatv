@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The widget's colours: the dashboard's palette, as in Ui.kt -->
+<resources>
+    <color name="widget_bg">#15171C</color>
+    <color name="widget_line">#2E323B</color>
+    <color name="widget_text">#F2F1EE</color>
+    <color name="widget_text_2">#C9CDD4</color>
+    <color name="widget_grey">#9AA0AA</color>
+    <color name="widget_accent">#2DD4BF</color>
+</resources>

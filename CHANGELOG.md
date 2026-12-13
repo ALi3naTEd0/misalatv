@@ -23,6 +23,10 @@ top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
   hid or corrected: once that one is taken out of Trakt or Simkl, the others of
   the same title are checked again. The wrong one goes out first, so the real
   one is never taken with it.
+- Phone app: the widget has MiSalaTV's colours, a large poster and larger text,
+  and shows the resolution, HDR, codec and audio of what plays.
+- The Trakt link opens the title's own page also while Trakt asks to wait, and
+  requests no longer hang when the computer's connection changes.
 - The browser extension is in Firefox Add-ons, for Firefox, Zen, LibreWolf and
   Floorp (140 or newer), and updates itself from there. Its next version needs
   142 or newer.

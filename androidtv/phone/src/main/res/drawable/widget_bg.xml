@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- solid: over a busy wallpaper a see-through one is hard to read -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <solid android:color="#E6121417" />
+    <solid android:color="@color/widget_bg" />
     <corners android:radius="20dp" />
 </shape>

@@ -4,7 +4,7 @@
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/widget_description"
     android:initialLayout="@layout/widget_now"
-    android:previewLayout="@layout/widget_now"
+    android:previewLayout="@layout/widget_now_tall"
     android:minWidth="250dp"
     android:minHeight="100dp"
     android:targetCellWidth="4"

@@ -7,12 +7,20 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.BitmapShader
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Shader
+import android.os.Build
+import android.os.Bundle
+import android.util.SizeF
 import android.view.View
 import android.widget.RemoteViews
 import java.text.DateFormat
 import java.time.Instant
 import java.util.Date
 import java.util.concurrent.Executors
+import org.json.JSONArray
 import org.json.JSONObject
 import tv.misala.app.Home
 
@@ -21,7 +29,8 @@ import tv.misala.app.Home
  * phone), with its progress and the time it ends; when nothing plays, the
  * next episode in Up next. Read from MiSalaTV with the phone's link; away
  * from home it keeps the last reading and says when it was. Tapping it
- * opens the app.
+ * opens the app. Two layouts: widget_now for a low widget, widget_now_tall
+ * when there is room.
  */
 class NowWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
@@ -35,7 +44,16 @@ class NowWidget : AppWidgetProvider() {
         }
     }
 
+    /** Resized: Android 12 picks the layout by itself, older ones need a redraw. */
+    override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, options: Bundle) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) onUpdate(context, manager, intArrayOf(id))
+    }
+
     companion object {
+        private const val TALL_W = 250
+        private const val TALL_H = 160
+        private val CHIPS = intArrayOf(R.id.chip1, R.id.chip2, R.id.chip3, R.id.chip4)
+
         private val io = Executors.newSingleThreadExecutor()
 
         /** Asks for a refresh off the main thread (from the app, the check, the listener). */
@@ -62,8 +80,8 @@ class NowWidget : AppWidgetProvider() {
                     progress = null,
                 ) ?: View0("MiSalaTV", "Not at home", "It shows what plays once the phone reaches MiSalaTV", null, "", null)
             }
-            val poster = view.poster?.let { Home.poster(it) }?.let { scaled(it) }
-            for (id in ids) manager.updateAppWidget(id, draw(context, view, poster))
+            val poster = view.poster?.let { Home.poster(it) }?.let { rounded(it) }
+            for (id in ids) manager.updateAppWidget(id, sized(context, manager, id, view, poster))
         }
 
         private fun read(home: Home): View0 {
@@ -89,8 +107,7 @@ class NowWidget : AppWidgetProvider() {
                         else -> ""
                     } + (progress?.let { " · ${(it * 100).toInt()}%" } ?: "")
                     return View0(if (s.optBoolean("paused")) "Paused at home" else "Playing at home",
-                        title, listOf(ep, where).filter { it.isNotEmpty() }.joinToString(" · "),
-                        progress, ends.removePrefix(" · "), it0?.optString("poster")?.takeIf { it.isNotEmpty() })
+                        title, ep, progress, ends.removePrefix(" · "), it0?.optString("poster")?.takeIf { it.isNotEmpty() }, where, quality(s.optJSONObject("quality")))
                 }
             }
             val up = home.arr("/api/v1/upnext")
@@ -101,6 +118,13 @@ class NowWidget : AppWidgetProvider() {
                     if (on.isNotEmpty()) "On $on" else "", u.optString("poster").takeIf { it.isNotEmpty() })
             }
             return View0("MiSalaTV", "Nothing playing", "What plays at home shows here", null, "", null)
+        }
+
+        /** Picture and sound, short enough for one row: 4K, HDR10, HEVC, DD+ 5.1. */
+        private fun quality(q: JSONObject?): List<String> {
+            if (q == null) return emptyList()
+            val audio = q.optString("audio").replace("Dolby Digital", "DD").removePrefix("Dolby ")
+            return listOf(q.optString("resolution"), q.optString("hdr").replace("Dolby Vision", "DV"), q.optString("codec").replace("Dolby Vision", "DV"), audio).filter { it.isNotEmpty() }.distinct()
         }
 
         private fun episode(o: JSONObject): String {
@@ -115,20 +139,57 @@ class NowWidget : AppWidgetProvider() {
             ""
         }
 
-        // a widget's picture travels to the launcher whole: keep it small
-        private fun scaled(b: Bitmap): Bitmap {
-            val w = 168
-            if (b.width <= w) return b
-            return Bitmap.createScaledBitmap(b, w, b.height * w / b.width, true)
+        // A widget's picture travels to the launcher whole: 300 px is enough for
+        // the tall one. The corners go in the picture: a widget can't clip a
+        // view before Android 12.
+        private fun rounded(b: Bitmap): Bitmap {
+            val w = minOf(b.width, 300)
+            val small = if (b.width == w) b else Bitmap.createScaledBitmap(b, w, b.height * w / b.width, true)
+            val out = Bitmap.createBitmap(small.width, small.height, Bitmap.Config.ARGB_8888)
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = BitmapShader(small, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP) }
+            val r = w * 0.08f
+            Canvas(out).drawRoundRect(0f, 0f, small.width.toFloat(), small.height.toFloat(), r, r, paint)
+            return out
         }
 
-        private fun draw(context: Context, v: View0, poster: Bitmap?): RemoteViews {
-            val rv = RemoteViews(context.packageName, R.layout.widget_now)
+        /** The widget with the layout that fits its size. */
+        private fun sized(context: Context, manager: AppWidgetManager, id: Int, v: View0, poster: Bitmap?): RemoteViews {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                return RemoteViews(mapOf(
+                    SizeF(0f, 0f) to draw(context, v, poster, false),
+                    SizeF(TALL_W.toFloat(), TALL_H.toFloat()) to draw(context, v, poster, true),
+                ))
+            }
+            // upright, a widget is as narrow as its minimum and as tall as its maximum
+            val o = manager.getAppWidgetOptions(id)
+            val tall = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH) >= TALL_W &&
+                o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT) >= TALL_H
+            return draw(context, v, poster, tall)
+        }
+
+        private fun draw(context: Context, v: View0, poster: Bitmap?, tall: Boolean): RemoteViews {
+            val rv = RemoteViews(context.packageName, if (tall) R.layout.widget_now_tall else R.layout.widget_now)
             rv.setTextViewText(R.id.label, v.label)
             rv.setTextViewText(R.id.title, v.title)
-            rv.setTextViewText(R.id.detail, v.detail)
-            rv.setTextViewText(R.id.ends, v.ends)
-            rv.setViewVisibility(R.id.ends, if (v.ends.isEmpty()) View.GONE else View.VISIBLE)
+            // the tall one has a line for the episode and one for the device and app
+            val detail = if (tall) v.detail else listOf(v.detail, v.where).filter { it.isNotEmpty() }.joinToString(" · ")
+            rv.setTextViewText(R.id.detail, detail)
+            rv.setViewVisibility(R.id.detail, if (detail.isEmpty()) View.GONE else View.VISIBLE)
+            if (tall) {
+                rv.setTextViewText(R.id.where, v.where)
+                rv.setViewVisibility(R.id.where, if (v.where.isEmpty()) View.GONE else View.VISIBLE)
+                rv.setViewVisibility(R.id.chips, if (v.chips.isEmpty()) View.GONE else View.VISIBLE)
+                for ((i, chip) in CHIPS.withIndex()) {
+                    rv.setTextViewText(chip, v.chips.getOrNull(i).orEmpty())
+                    rv.setViewVisibility(chip, if (i < v.chips.size) View.VISIBLE else View.GONE)
+                }
+                // an episode and the chips leave room for one line of title
+                rv.setInt(R.id.title, "setMaxLines", if (detail.isNotEmpty() && v.chips.isNotEmpty()) 1 else 2)
+            }
+            // the low one has no row for the chips: they follow the end time
+            val ends = if (tall) v.ends else (listOf(v.ends) + v.chips).filter { it.isNotEmpty() }.joinToString(" · ")
+            rv.setTextViewText(R.id.ends, ends)
+            rv.setViewVisibility(R.id.ends, if (ends.isEmpty()) View.GONE else View.VISIBLE)
             if (v.progress != null) {
                 rv.setViewVisibility(R.id.progress, View.VISIBLE)
                 rv.setProgressBar(R.id.progress, 1000, (v.progress * 1000).toInt().coerceIn(0, 1000), false)
@@ -136,7 +197,8 @@ class NowWidget : AppWidgetProvider() {
                 rv.setViewVisibility(R.id.progress, View.GONE)
             }
             if (poster != null) rv.setImageViewBitmap(R.id.poster, poster)
-            else rv.setImageViewResource(R.id.poster, R.mipmap.ic_launcher)
+            rv.setViewVisibility(R.id.poster, if (poster != null) View.VISIBLE else View.GONE)
+            rv.setViewVisibility(R.id.icon, if (poster != null) View.GONE else View.VISIBLE)
             val open = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             rv.setOnClickPendingIntent(R.id.widget, open)
@@ -145,13 +207,15 @@ class NowWidget : AppWidgetProvider() {
     }
 
     /** What a widget shows. */
-    data class View0(val label: String, val title: String, val detail: String, val progress: Double?, val ends: String, val poster: String?) {
+    data class View0(val label: String, val title: String, val detail: String, val progress: Double?, val ends: String, val poster: String?,
+        val where: String = "", val chips: List<String> = emptyList()) {
         fun toJson(): JSONObject = JSONObject().put("label", label).put("title", title).put("detail", detail)
-            .put("ends", ends).put("poster", poster ?: "").also { o -> progress?.let { o.put("progress", it) } }
+            .put("ends", ends).put("poster", poster ?: "").put("where", where).put("chips", JSONArray(chips)).also { o -> progress?.let { o.put("progress", it) } }
 
         companion object {
             fun fromJson(o: JSONObject) = View0(o.optString("label"), o.optString("title"), o.optString("detail"),
-                o.optDouble("progress", Double.NaN).takeIf { !it.isNaN() }, o.optString("ends"), o.optString("poster").takeIf { it.isNotEmpty() })
+                o.optDouble("progress", Double.NaN).takeIf { !it.isNaN() }, o.optString("ends"), o.optString("poster").takeIf { it.isNotEmpty() }, o.optString("where"),
+                o.optJSONArray("chips")?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty())
         }
     }
 }
