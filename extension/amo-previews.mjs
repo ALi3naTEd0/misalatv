@@ -35,16 +35,29 @@ async function call(method, path, body) {
   return t ? JSON.parse(t) : {}
 }
 
-const old = (await call('GET', '')).previews ?? []
-for (const [i, [file, caption]] of shots.entries()) {
+const previews = async () => (await call('GET', '')).previews ?? []
+
+const old = await previews()
+const ids = []
+for (const [i, [file]] of shots.entries()) {
   const form = new FormData()
   form.set('image', new File([readFileSync(new URL(`store/${file}`, import.meta.url))], file, { type: 'image/png' }))
   form.set('position', String(i))
-  const p = await call('POST', 'previews/', form)
-  await call('PATCH', `previews/${p.id}/`, { caption: { 'en-US': caption } })
+  ids.push((await call('POST', 'previews/', form)).id)
   console.log(`${i + 1}. ${file}`)
 }
 for (const p of old) {
   await call('DELETE', `previews/${p.id}/`)
   console.log('removed the old one', p.id)
 }
+// Mozilla resizes each image after taking it, and that loses a caption put
+// before it is done: put them until they all stay.
+const want = new Map(ids.map((id, i) => [id, shots[i][1]]))
+for (let n = 0; ; n++) {
+  await new Promise((r) => setTimeout(r, 10_000))
+  const left = (await previews()).filter((p) => want.has(p.id) && p.caption?.['en-US'] !== want.get(p.id))
+  if (!left.length) break
+  if (n === 12) throw new Error(`the captions of ${left.length} screenshots did not stay`)
+  for (const p of left) await call('PATCH', `previews/${p.id}/`, { caption: { 'en-US': want.get(p.id) } })
+}
+console.log('captions: all there')
