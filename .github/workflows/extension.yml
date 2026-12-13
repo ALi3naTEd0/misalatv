@@ -78,7 +78,7 @@ jobs:
 
           **Chrome, Edge, Brave, Vivaldi, Opera:** download \`misalatv-chrome-$ver.zip\` and unzip it. Open \`chrome://extensions\`, turn on Developer mode, then Load unpacked → the unzipped folder.
 
-          **Firefox, Zen, LibreWolf, Floorp (140+):** install it from [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/misalatv/); it updates itself once Mozilla approves each version. To try this one before that: \`about:debugging\` → This Firefox → Load Temporary Add-on → \`misalatv-firefox-$ver.zip\`; it lasts until the browser closes.
+          **Firefox, Zen, LibreWolf, Floorp (142+):** install it from [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/misalatv/); it updates itself once Mozilla approves each version. To try this one before that: \`about:debugging\` → This Firefox → Load Temporary Add-on → \`misalatv-firefox-$ver.zip\`; it lasts until the browser closes.
 
           Then the extension's button → Link to MiSalaTV → Link.
           EOF

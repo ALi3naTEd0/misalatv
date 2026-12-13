@@ -24,7 +24,8 @@ top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
   the same title are checked again. The wrong one goes out first, so the real
   one is never taken with it.
 - The browser extension is in Firefox Add-ons, for Firefox, Zen, LibreWolf and
-  Floorp (140 or newer), and updates itself from there.
+  Floorp (140 or newer), and updates itself from there. Its next version needs
+  142 or newer.
 
 ## 0.1.0-beta.4 (2026-12-11)
 

@@ -2,7 +2,7 @@
 //   node build.mjs  →  dist/chrome/, dist/firefox/ and a zip of each.
 // Chrome takes manifest.json as it is. Firefox (and Zen, LibreWolf,
 // Floorp) runs the background as a script instead of a service worker and
-// needs an add-on id and declares what it sends (Firefox 140 asks your consent).
+// needs an add-on id and declares what it sends (Firefox asks your consent).
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 
@@ -24,8 +24,9 @@ const targets = {
         // Firefox asks your consent at install: what plays on streaming
         // sites (the site, the title, the position) goes to your MiSalaTV
         // on this computer, which keeps your history and may send it to
-        // Trakt or Simkl if you linked them. Firefox 140 shows that consent.
-        strict_min_version: '140.0',
+        // Trakt or Simkl if you linked them. Firefox shows that consent since
+        // 140, and since 142 on Android: Mozilla's validator warns below 142.
+        strict_min_version: '142.0',
         data_collection_permissions: { required: ['browsingActivity', 'websiteContent'] },
       },
     },
