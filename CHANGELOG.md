@@ -33,9 +33,9 @@ top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
   with the service, picture and sound quality and how far it is; and your year.
   Three shapes (Story, Post, Wide), seen before they go, to any app or saved,
   with several ways to say it.
-- Prime Video connected from the computer stays connected: the session also
-  covers the Amazon site that renews it every hour or so, and its cookies go
-  out exactly as the browser had them. Connect it once more after updating.
+- Prime Video connected from the computer looks the title up at once, with what
+  connecting just read, instead of asking Amazon again. The session also covers
+  your Amazon site, and its cookies go out exactly as the browser had them.
 - While Amazon only asks to wait, Prime Video no longer shows as disconnected,
   so nobody signs in again for nothing.
 - Phone widget: while a title is being looked up it says so and since when it
