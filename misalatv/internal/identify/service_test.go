@@ -142,3 +142,38 @@ func TestOnServiceUnlistedShow(t *testing.T) {
 		t.Fatalf("film on a word: %+v", got)
 	}
 }
+
+// Disney+ calls Terror at the Mall (2014) "Terror in the Mall", which is the
+// exact name of a 1998 film it does not have.
+func TestAutoServiceNearName(t *testing.T) {
+	film := Title{Kind: Movie, TMDB: 121829, Title: "Terror in the Mall", Year: 1998}
+	doc := Title{Kind: Movie, TMDB: 293126, Title: "Terror at the Mall", Year: 2014}
+	fc := &fakeCatalog{
+		titles:   map[string]Title{"movie:121829": film, "movie:293126": doc},
+		searches: map[string][]Title{"Terror in the Mall": {film}, "terror mall": {film, doc}},
+	}
+	pc := &providerCatalog{fakeCatalog: fc, where: map[string]map[string][]int{
+		"movie:121829": {"DE": {28}},
+		"movie:293126": {"ES": {337}},
+	}}
+	id := &Identifier{Catalog: pc, Region: "MX"}
+	ctx := context.Background()
+	want := func(tmdb int, how Method, why string) {
+		t.Helper()
+		it, got, err := id.Auto(ctx, store.LocalUserID, disney("Terror in the Mall"))
+		if err != nil || it == nil || it.TMDB != tmdb || got != how {
+			t.Errorf("%s: got %+v %q %v", why, it, got, err)
+		}
+	}
+	want(293126, ByService, "only the near name is on Disney+")
+
+	pc.where["movie:121829"] = map[string][]int{"US": {337}}
+	want(121829, ByMatch, "the exact one is on Disney+ too")
+
+	pc.where["movie:121829"] = nil
+	want(121829, ByMatch, "nothing known of the exact one")
+
+	pc.where["movie:121829"] = map[string][]int{"DE": {28}}
+	pc.where["movie:293126"] = map[string][]int{"ES": {8}}
+	want(121829, ByMatch, "the near one is not on Disney+ either")
+}

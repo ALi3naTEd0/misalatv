@@ -39,6 +39,9 @@ top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
 - Prime Video connected from the computer looks the title up at once, with what
   connecting just read, instead of asking Amazon again. The session also covers
   your Amazon site, and its cookies go out exactly as the browser had them.
+- A film an app names slightly wrong is found by what its service has: Disney+
+  calls Terror at the Mall (2014) "Terror in the Mall", a 1998 film it does
+  not carry.
 - When Amazon signs Prime Video out, Now playing has a Connect button: a window
   opens on the computer and often closes by itself, with no password.
 - Connect Prime Video opens the window to sign in when Amazon no longer takes

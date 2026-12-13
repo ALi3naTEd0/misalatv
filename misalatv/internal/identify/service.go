@@ -204,6 +204,71 @@ func (id *Identifier) onService(ctx context.Context, s *model.Session, title str
 	return &left[0], nil
 }
 
+// nearOnService is for a service that gets the name slightly wrong: Disney+
+// publishes the documentary Terror at the Mall (2014) as "Terror in the
+// Mall", exactly the name of a 1998 film it has in no country. When film,
+// the exact match, is known to stream only elsewhere, and one other film
+// with the same name but for small words (in, at, the) is on the app's
+// service in some country, that one is it. nil keeps the exact match: what
+// TMDB knows of services has gaps.
+func (id *Identifier) nearOnService(ctx context.Context, s *model.Session, film Title, title string) (*Title, error) {
+	pc, ok := id.Catalog.(ProviderCatalog)
+	ids := ProvidersOf(s.App.ID)
+	core := coreWords(title)
+	if !ok || len(ids) == 0 || !strings.Contains(core, " ") { // one word left says too little
+		return nil, nil
+	}
+	if prov, err := pc.Providers(ctx, Movie, film.TMDB); err != nil || len(prov) == 0 || onAny(prov, ids) {
+		return nil, nil
+	}
+	found, err := id.Catalog.Search(ctx, core)
+	if err != nil {
+		return nil, err
+	}
+	var near *Title
+	checked := 0
+	for i, t := range found {
+		if t.Kind != Movie || t.TMDB == film.TMDB || (coreWords(t.Title) != core && coreWords(t.OriginalTitle) != core) {
+			continue
+		}
+		if checked++; checked > 5 {
+			break
+		}
+		prov, err := pc.Providers(ctx, Movie, t.TMDB)
+		if err != nil || !onAny(prov, ids) {
+			continue
+		}
+		if near != nil {
+			return nil, nil // two of them: no telling
+		}
+		near = &found[i]
+	}
+	return near, nil
+}
+
+// smallWords join the words of a name and are easily changed for another.
+var smallWords = func() map[string]bool {
+	m := map[string]bool{}
+	for _, w := range strings.Fields(`a an the in at on of to and for from by with
+		el la los las un una unos unas de del en y e al con por para
+		le les l des du et au aux dans sur o os as do da dos das no na nos nas em um uma
+		der die das ein eine und im am von zu il lo gli i di della del nel`) {
+		m[w] = true
+	}
+	return m
+}()
+
+// coreWords is a name, normalized, without its small words.
+func coreWords(name string) string {
+	var out []string
+	for _, w := range strings.Fields(store.NormalizeTitle(foldText(name))) {
+		if !smallWords[w] {
+			out = append(out, w)
+		}
+	}
+	return strings.Join(out, " ")
+}
+
 // sharesAllWords: the candidate's name has every one of these words whole.
 func sharesAllWords(t Title, words []string) bool {
 	for _, w := range words {

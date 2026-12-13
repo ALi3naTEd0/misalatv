@@ -436,11 +436,21 @@ func (id *Identifier) auto(ctx context.Context, userID int64, s *model.Session) 
 	// "Episode 1" over a show's name is a new series' unnamed episode, never
 	// the film that happens to be called that.
 	if mv != nil && (sub == "" || (!isPlaceholder(title) && id.unknownShow(ctx, sub))) {
+		how := ByMatch
+		if year == 0 {
+			near, err := id.nearOnService(ctx, s, *mv, title)
+			if err != nil {
+				return nil, "", err
+			}
+			if near != nil {
+				mv, how = near, ByService
+			}
+		}
 		it, err := id.Item(ctx, Movie, mv.TMDB, 0, 0)
 		if err != nil {
 			return nil, "", err
 		}
-		return &it, ByMatch, nil
+		return &it, how, nil
 	}
 
 	// 4. "Episode name / show".
