@@ -1,85 +1,169 @@
 <script lang="ts">
-  import type { Item, Session } from './api'
-  import { shareText, shareURL, storyCard, targets } from './share'
-  import { episodeLine, titleOf } from './format'
+  import { api, type Item, type Recap, type Session } from './api'
+  import { nowCard, SIZES, yearCard, type Shape } from './cards'
+  import { nowTexts, onTV, SITE, targets, yearTexts } from './share'
+  import { dateText, episodeLine, hrs, titleOf } from './format'
+  import { slugFor } from './logos'
 
-  // what plays (session, item), or any post (text, link)
-  let { session, item, post, link = '', label = 'Share what you are watching' }:
-    { session?: Session; item?: Item; post?: string; link?: string; label?: string } = $props()
+  // what plays (session, item), or a year
+  let { session, item, recap, label = 'Share what you are watching' }:
+    { session?: Session; item?: Item; recap?: Recap; label?: string } = $props()
 
-  let dialog: HTMLDialogElement
-  let copied = $state(false)
-  const text = $derived(post ?? (session ? shareText(session, item) : ''))
-  const url = $derived(post !== undefined ? link : shareURL(item))
-  const list = $derived(targets(text, url))
   // inside MiSalaTV's phone app: its web view has no Web Share, the app opens the share sheet
   type AppBridge = { share(text: string): void; shareImage(png: string, text: string, toInstagram: boolean): void }
   const app = typeof window !== 'undefined' ? (window as unknown as { MiSalaTVApp?: AppBridge }).MiSalaTVApp : undefined
-  const native = !!app || (typeof navigator !== 'undefined' && 'share' in navigator)
+  const touch = !!app || (typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches)
+  const SHAPES: { id: Shape; name: string }[] = [{ id: 'story', name: 'Story' }, { id: 'post', name: 'Post' }, { id: 'wide', name: 'Wide' }]
 
-  async function more() {
-    if (app) app.share(url ? `${text} ${url}` : text)
-    else try { await navigator.share(url ? { text, url } : { text }) } catch { /* closed */ }
-    dialog.close()
+  let dialog: HTMLDialogElement
+  let shape = $state<Shape>(touch ? 'story' : 'wide')
+  let texts = $state<string[]>([])
+  let pick = $state(0)
+  let blob = $state<Blob>()
+  let src = $state('')
+  let failed = $state(false)
+  let note = $state('')
+  let turn = 0
+
+  const text = $derived(texts.length ? texts[pick % texts.length] : '')
+  const full = $derived(`${text} ${SITE}`)
+  const list = $derived(targets(text, SITE))
+  const file = $derived(blob && new File([blob], recap ? `my-${recap.year}-on-tv.png` : 'on-my-tv.png', { type: 'image/png' }))
+  // the phone's (or the computer's) share sheet takes the picture
+  const sheet = $derived(!!app || (!!file && typeof navigator !== 'undefined' && !!navigator.canShare?.({ files: [file] })))
+  const canCopy = typeof ClipboardItem !== 'undefined' && typeof navigator !== 'undefined' && !!navigator.clipboard?.write
+
+  // What plays goes on while this is open: the picture and the words are of
+  // the moment Share was pressed.
+  let shot: { session: Session; item?: Item } | undefined
+
+  function open() {
+    shot = session && { session: $state.snapshot(session) as Session, item: item && ($state.snapshot(item) as Item) }
+    pick = 0
+    note = ''
+    if (recap) texts = yearTexts(recap.year, recap.hours, recap.movies.n, recap.episodes.n, recap.top_shows[0]?.title ?? recap.top_movies[0]?.title)
+    else if (shot) texts = nowTexts(shot.session, shot.item)
+    dialog.showModal()
+    draw(shape)
   }
-  // Instagram has no web compose page: it takes a picture. A story-sized
-  // card of what plays goes to the phone's share sheet, where Instagram
-  // offers Story, Reel, Chats and Feed; elsewhere it is saved to post.
-  let igNote = $state('')
-  async function instagram() {
-    if (!session) return
-    igNote = 'Making the picture…'
-    const blob = await storyCard({ title: item ? item.title : titleOf(session), line: item ? episodeLine(item) : (session.hint?.subtitle ?? ''),
-      where: `on ${session.app.name}`, poster: item?.poster })
-    if (!blob) { igNote = 'Could not make the picture'; return }
-    if (app) {
-      const b64 = await new Promise<string>((ok) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] ?? ''); r.readAsDataURL(blob) })
-      app.shareImage(b64, url ? `${text} ${url}` : text, true)
-      igNote = ''
-      dialog.close()
-      return
+
+  async function draw(s: Shape) {
+    const mine = ++turn
+    shape = s
+    failed = false
+    blob = undefined
+    let b: Blob | null = null
+    try { b = recap ? await yearCard(await yearOf(recap), s) : shot ? await nowCard(await nowOf(shot.session, shot.item), s) : null } catch { /* said below */ }
+    if (mine !== turn) return
+    if (src) URL.revokeObjectURL(src)
+    src = b ? URL.createObjectURL(b) : ''
+    blob = b ?? undefined
+    failed = !b
+  }
+
+  async function nowOf(s: Session, it?: Item) {
+    const art = it?.ids.tmdb ? await api.art(it.kind === 'movie' ? 'movie' : 'show', it.ids.tmdb).catch(() => undefined) : undefined
+    const q = s.quality
+    const total = s.duration_secs ?? (it?.runtime_min ? it.runtime_min * 60 : undefined)
+    const left = s.progress !== undefined && total ? Math.round(((1 - Math.min(1, s.progress)) * total) / 60) : 0
+    return {
+      title: titleOf(s),
+      line: it ? (it.kind === 'movie' ? [it.year, art?.genres?.slice(0, 2).join(', ')].filter(Boolean).join(' · ') : episodeLine(it)) : (s.hint?.subtitle ?? ''),
+      service: s.app.name, slug: slugFor(s.app.id, s.app.name),
+      chips: [q?.resolution && `${q.resolution}${q.grade ? ` ${q.grade}` : ''}`, q?.hdr, q?.audio?.split(' · ')[0]].filter(Boolean) as string[],
+      frac: s.progress, left: left > 0 ? `${left} min left` : undefined,
+      paused: s.paused, tv: onTV(s), poster: it?.poster, backdrop: art?.backdrop, logo: art?.logo,
     }
-    const file = new File([blob], 'misalatv-now-watching.png', { type: 'image/png' })
-    if (native && navigator.canShare?.({ files: [file] })) {
-      try { await navigator.share({ files: [file], text }); igNote = ''; dialog.close() } catch { igNote = '' }
-      return
+  }
+
+  async function yearOf(r: Recap) {
+    const top = [...r.top_shows.map(t => ({ kind: 'show' as const, tmdb: t.tmdb, title: t.title, note: `${t.episodes} episode${t.episodes === 1 ? '' : 's'} · ${hrs(t.hours)}`, poster: t.poster })),
+      ...r.top_movies.map(t => ({ kind: 'movie' as const, tmdb: t.tmdb, title: t.title, note: [t.year, hrs(t.hours)].filter(Boolean).join(' · '), poster: t.poster }))].slice(0, 3)
+    const from = r.from ? new Date(r.from) : undefined
+    return {
+      year: r.year, hours: r.hours < 10 ? r.hours.toFixed(1) : Math.round(r.hours).toLocaleString('en-US'),
+      since: from && from > new Date(r.year, 0, 8) ? dateText(from, { month: 'long', day: 'numeric' }) : undefined,
+      stats: [{ n: String(r.movies.n), what: r.movies.n === 1 ? 'movie' : 'movies' }, { n: String(r.episodes.n), what: r.episodes.n === 1 ? 'episode' : 'episodes' },
+        r.streak > 1 ? { n: String(r.streak), what: 'days in a row' } : { n: String(r.days), what: r.days === 1 ? 'day' : 'days' }],
+      top: await Promise.all(top.map(async t => ({ ...t, backdrop: t.tmdb ? (await api.art(t.kind, t.tmdb).catch(() => undefined))?.backdrop : undefined }))),
+      services: r.services,
     }
+  }
+
+  const base64 = (b: Blob) => new Promise<string>((ok) => {
+    const r = new FileReader()
+    r.onload = () => ok(String(r.result).split(',')[1] ?? '')
+    r.readAsDataURL(b)
+  })
+
+  /** The picture with its words, to any app. */
+  async function send(instagram = false) {
+    if (!blob || !file) return
+    if (app) { app.shareImage(await base64(blob), full, instagram); dialog.close(); return }
+    try { await navigator.share({ files: [file], text: full }); dialog.close() } catch { /* closed */ }
+  }
+  function save() {
+    if (!file) return
     const a = document.createElement('a')
-    a.href = URL.createObjectURL(blob)
+    a.href = src
     a.download = file.name
     a.click()
-    setTimeout(() => URL.revokeObjectURL(a.href), 5000)
-    try { await navigator.clipboard.writeText(url ? `${text} ${url}` : text) } catch { /* no clipboard */ }
-    igNote = 'Picture saved (text copied): post it from Instagram as a story, reel or message.'
+    say('Saved')
   }
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(url ? `${text} ${url}` : text)
-      copied = true
-      setTimeout(() => (copied = false), 1600)
-    } catch { /* no clipboard (http) */ }
+  async function copyPicture() {
+    if (!blob) return
+    try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); say('Picture copied: paste it in any chat or post') } catch { save() }
   }
+  async function copyText() {
+    try { await navigator.clipboard.writeText(full); say('Text copied') } catch { say('This browser does not let MiSalaTV copy') }
+  }
+  let saying: ReturnType<typeof setTimeout>
+  function say(t: string) { note = t; clearTimeout(saying); saying = setTimeout(() => (note = ''), 3500) }
 </script>
 
-<button class="btn" aria-haspopup="dialog" onclick={() => dialog.showModal()}>
+<button class="btn" aria-haspopup="dialog" onclick={open}>
   <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M16 6l-4-4-4 4M12 2v13" /></svg>
   Share
 </button>
 
 <!-- a modal dialog sits above every section (the hero clips and stacks its own content) -->
 <dialog bind:this={dialog} aria-label={label} onclick={(e) => e.target === dialog && dialog.close()}>
-  <div class="menu">
-    <p class="preview">{text}{#if url}<br /><span>{url}</span>{/if}</p>
-    <div class="grid">
-      {#each list as t (t.name)}
-        <a href={t.href} target="_blank" rel="noopener noreferrer" onclick={() => dialog.close()}>{t.name}</a>
-      {/each}
-      {#if session}<button onclick={instagram}>Instagram</button>{/if}
-      <button onclick={copy}>{copied ? 'Copied ✓' : 'Copy'}</button>
-      {#if native}<button onclick={more}>More…</button>{/if}
+  <div class="sheet">
+    <div class="stage">
+      <div class="frame" style:aspect-ratio="{SIZES[shape][0]} / {SIZES[shape][1]}" class:busy={!blob && !failed}>
+        {#if src && blob}<img {src} alt="The picture to share: {text}" />
+        {:else if failed}<span class="msg">Could not make the picture</span>{/if}
+      </div>
     </div>
-    {#if igNote}<p class="note" role="status">{igNote}</p>{/if}
-    <button class="close" onclick={() => dialog.close()}>Close</button>
+    <div class="side">
+      <div class="head">
+        <h2>Share</h2>
+        <button class="x" aria-label="Close" onclick={() => dialog.close()}>✕</button>
+      </div>
+      <div class="seg" role="group" aria-label="Shape of the picture">
+        {#each SHAPES as s (s.id)}<button class:on={shape === s.id} aria-pressed={shape === s.id} onclick={() => draw(s.id)}>{s.name}</button>{/each}
+      </div>
+      <div class="words">
+        <p>{text}</p>
+        {#if texts.length > 1}<button onclick={() => pick++}>↻ Say it another way</button>{/if}
+      </div>
+      <div class="main">
+        {#if sheet}<button class="primary" disabled={!blob} onclick={() => send()}>Share picture</button>
+        {:else if canCopy}<button class="primary" disabled={!blob} onclick={copyPicture}>Copy picture</button>{/if}
+        {#if app}<button class="ghost" disabled={!blob} onclick={() => send(true)}>Instagram</button>
+        {:else}<button class="ghost" disabled={!blob} onclick={save}>Save picture</button>{/if}
+      </div>
+      <div class="only">
+        <span>Only the words</span>
+        <div>
+          {#each list as t (t.name)}
+            <a href={t.href} target="_blank" rel="noopener noreferrer" onclick={() => dialog.close()}>{t.name}</a>
+          {/each}
+          <button onclick={copyText}>Copy</button>
+        </div>
+      </div>
+      <p class="note" role="status">{note}</p>
+    </div>
   </div>
 </dialog>
 
@@ -88,20 +172,53 @@
     border: 1px solid rgba(255, 255, 255, 0.18); background: rgba(255, 255, 255, 0.06); color: var(--text);
     font-weight: 700; font-size: 14px; }
   .btn:hover { background: rgba(255, 255, 255, 0.12); }
-  dialog { padding: 0; border: 1px solid #3a2c44; border-radius: 16px; background: #1c1622; color: var(--text);
-    width: min(360px, calc(100vw - 32px)); box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55); }
-  dialog::backdrop { background: rgba(0, 0, 0, 0.55); }
-  .menu { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
-  .preview { margin: 0; font-size: 14px; line-height: 1.45; color: #e3d6ea; overflow-wrap: anywhere; }
-  .preview span { color: #a995b6; font-size: 12px; }
-  .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
-  .grid a, .grid button { display: flex; align-items: center; justify-content: center; min-height: 44px; border-radius: 10px;
-    background: rgba(255, 255, 255, 0.07); border: 0; color: var(--text); font-size: 14px; font-weight: 600;
-    text-decoration: none; }
-  .grid a:hover, .grid button:hover { background: rgba(255, 255, 255, 0.14); }
-  .note { margin: 0; font-size: 13px; color: #a995b6; }
-  .close { min-height: 40px; border: 0; border-radius: 10px; background: transparent; color: #a995b6; font-size: 13px; }
-  @media (max-width: 640px) {
-    dialog { margin: auto 16px 16px; width: auto; max-width: none; }
+  dialog { padding: 0; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); color: var(--text);
+    width: min(920px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: auto; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6); }
+  dialog::backdrop { background: rgba(0, 0, 0, 0.7); }
+  .sheet { display: grid; grid-template-columns: minmax(0, 1fr) 340px; }
+  .stage { display: grid; place-items: center; padding: 24px; background: var(--surface-2); min-height: 540px; }
+  .frame { position: relative; width: 100%; max-height: min(600px, calc(100dvh - 100px)); border-radius: 14px; overflow: hidden; background: #08090c;
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55); display: grid; place-items: center; }
+  .frame[style*='1080'] { width: auto; height: min(600px, calc(100dvh - 100px)); max-width: 100%; }
+  .frame img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .busy::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, 0.07) 50%, transparent 70%);
+    background-size: 220% 100%; animation: sweep 1.3s linear infinite; }
+  @keyframes sweep { from { background-position: 160% 0; } to { background-position: -60% 0; } }
+  .msg { color: var(--muted); font-size: 14px; }
+  .side { display: flex; flex-direction: column; gap: 16px; padding: 20px; min-width: 0; }
+  .head { display: flex; align-items: center; justify-content: space-between; }
+  h2 { margin: 0; font-size: 22px; }
+  .x { width: 40px; height: 40px; margin: -8px -8px -8px 0; border: 0; border-radius: 10px; background: none; color: var(--muted); font-size: 16px; }
+  .x:hover { background: var(--surface-3); color: var(--text); }
+  .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; border-radius: 12px; background: var(--surface-2); }
+  .seg button { min-height: 38px; border: 0; border-radius: 9px; background: none; color: var(--muted); font-size: 14px; font-weight: 600; }
+  .seg button.on { background: var(--surface-3); color: var(--text); }
+  .words { display: grid; gap: 8px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); }
+  .words p { margin: 0; font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
+  .words button { justify-self: start; min-height: 32px; padding: 0; border: 0; background: none; color: var(--accent); font-size: 13px; font-weight: 600; }
+  .main { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .main button { min-height: 46px; padding: 0 10px; }
+  .main button:only-child { grid-column: 1 / -1; }
+  .only { display: grid; gap: 8px; }
+  .only span { font-size: 13px; color: var(--muted); }
+  .only div { display: flex; flex-wrap: wrap; gap: 6px; }
+  .only a, .only button { display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line-2);
+    background: none; color: var(--text-2); font-size: 13px; font-weight: 600; text-decoration: none; }
+  .only a:hover, .only button:hover { background: var(--surface-3); color: var(--text); }
+  .note { margin: 0; min-height: 18px; font-size: 13px; color: var(--accent); }
+  @media (max-width: 760px) {
+    dialog { margin: auto auto 0; width: 100%; max-width: none; max-height: 94dvh; border-radius: 20px 20px 0 0; }
+    .sheet { grid-template-columns: minmax(0, 1fr); }
+    .stage { order: 1; min-height: 0; padding: 4px 20px 16px; background: none; }
+    .side { display: contents; }
+    .head { order: 0; padding: 16px 20px 12px; }
+    .seg { order: 2; margin: 0 20px 12px; }
+    .words { order: 3; margin: 0 20px 12px; }
+    .main { order: 4; margin: 0 20px 16px; }
+    .only { order: 5; margin: 0 20px; }
+    .note { order: 6; margin: 10px 20px 16px; }
+    .frame, .frame[style*='1080'] { max-height: 46dvh; }
+    .frame[style*='1080'] { height: 46dvh; }
   }
+  @media (prefers-reduced-motion: reduce) { .busy::after { animation: none; } }
 </style>

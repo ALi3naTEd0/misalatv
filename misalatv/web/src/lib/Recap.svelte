@@ -4,7 +4,6 @@
   import { dateText, hrs } from './format'
   import Logo from './Logo.svelte'
   import Share from './Share.svelte'
-  import { recapText } from './share'
 
   const thisYear = new Date().getFullYear()
   let year = $state(thisYear)
@@ -22,7 +21,6 @@
   const monthName = (m: number) => dateText(new Date(2000, m - 1, 1), { month: 'long' })
   const hourName = (h: number) => dateText(new Date(2000, 0, 1, h), { hour: 'numeric' })
   const partial = $derived(!!data?.from && new Date(data.from) > new Date(year, 0, 8))
-  const post = $derived(data ? recapText(year, data.hours, data.movies.n, data.episodes.n, data.top_shows[0]?.title ?? data.top_movies[0]?.title) : '')
 </script>
 
 <div class="page">
@@ -40,7 +38,7 @@
         <span class="y">{year}</span>
         <button onclick={() => year++} disabled={year >= thisYear} aria-label="Next year">›</button>
       </div>
-      {#if data?.hours}<Share {post} label="Share your year" />{/if}
+      {#if data?.hours}<Share recap={data} label="Share your year" />{/if}
     </div>
   </header>
 

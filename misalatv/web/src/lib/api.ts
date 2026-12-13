@@ -227,6 +227,9 @@ export interface Recap {
   peak_hour?: number
 }
 
+/** A title's artwork: the wide picture, its logo. */
+export interface Art { backdrop?: string; logo?: string; genres?: string[]; year?: number }
+
 export interface ForYou {
   kind: 'movie' | 'show'
   tmdb: number
@@ -308,6 +311,7 @@ export const api = {
   forYou: () => get<ForYou[]>('/api/v1/foryou'),
   news: () => get<News[]>('/api/v1/news'),
   recap: (year: number) => get<Recap>(`/api/v1/recap?year=${year}`),
+  art: (kind: 'movie' | 'show', tmdb: number) => call<Art>('GET', `/api/v1/art/${kind}/${tmdb}`),
   linkBrowser: (name: string) => call<{ token: string }>('POST', '/api/v1/browser/link', { name }),
   hideForYou: (kind: string, tmdb: number) => call<void>('POST', `/api/v1/foryou/${kind}/${tmdb}/hide`),
   watchlist: () => get<ListItem[]>('/api/v1/watchlist'),
