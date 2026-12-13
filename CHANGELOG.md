@@ -23,6 +23,9 @@ top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
   hid or corrected: once that one is taken out of Trakt or Simkl, the others of
   the same title are checked again. The wrong one goes out first, so the real
   one is never taken with it.
+- Phone widget: at home it follows what plays every few seconds while the
+  phone's screen is on (with notification access). Before, it could be 15
+  minutes behind.
 - Phone app: the widget has MiSalaTV's colours, a large poster and larger text,
   and shows the resolution, HDR, codec and audio of what plays.
 - Picture and sound labels are cleaner everywhere, each thing on its own: `4K`

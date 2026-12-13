@@ -27,7 +27,8 @@ import tv.misala.app.Home
 /**
  * The home screen widget: what plays at home now (any TV, browser or this
  * phone), with its progress and the time it ends; when nothing plays, the
- * next episode in Up next. Read from MiSalaTV with the phone's link; away
+ * next episode in Up next. With notification access on, it follows along
+ * while the screen is on (live). Read from MiSalaTV with the phone's link; away
  * from home it keeps the last reading and says when it was. Tapping it
  * opens the app. Two layouts: widget_now for a low widget, widget_now_tall
  * when there is room.
@@ -62,18 +63,49 @@ class NowWidget : AppWidgetProvider() {
             io.execute { refresh(app) }
         }
 
-        /** Reads MiSalaTV and redraws every widget. Call off the main thread. */
-        fun refresh(context: Context) {
+        /** Follows what plays (PhoneListener, while the screen is on): a
+         * refresh now, then says in how many ms to ask again. */
+        fun live(context: Context, next: (Long) -> Unit) {
+            val app = context.applicationContext
+            io.execute { next(try { refresh(app, true) } catch (e: Exception) { AWAY }) }
+        }
+
+        private const val PLAYING = 5_000L // as often as the dashboard
+        private const val QUIET = 15_000L
+        private const val AWAY = 60_000L // no widget, not linked or not at home
+
+        // only used on io, but for the 15-minute check
+        private var drawn: Pair<List<Int>, View0>? = null // what the widgets show
+        private var missed = 0 // reads in a row without an answer
+        private var next: Pair<Long, View0>? = null // Up next, when it was read
+
+        /**
+         * Reads MiSalaTV and redraws every widget; live leaves them alone
+         * when nothing changed. Returns when to ask again. Call off the main
+         * thread.
+         */
+        @Synchronized
+        fun refresh(context: Context, live: Boolean = false): Long {
             val manager = AppWidgetManager.getInstance(context)
             val ids = manager.getAppWidgetIds(ComponentName(context, NowWidget::class.java))
-            if (ids.isEmpty()) return
+            if (ids.isEmpty()) return AWAY
+            var wait = QUIET
             val home = Home(context)
             val prefs = context.getSharedPreferences("widget", Context.MODE_PRIVATE)
             val view = if (!home.linked) {
+                wait = AWAY
                 View0("MiSalaTV", "Link this phone", "Open the app to link it to MiSalaTV at home", null, "", null)
             } else try {
-                read(home).also { prefs.edit().putString("last", it.toJson().toString()).putLong("at", System.currentTimeMillis()).apply() }
+                read(home, live).also {
+                    missed = 0
+                    if (it.playing) wait = PLAYING
+                    // kept for when the phone is away, at most once a minute when the same
+                    if (it == drawn?.second && System.currentTimeMillis() - prefs.getLong("at", 0) in 0..60_000) return@also
+                    prefs.edit().putString("last", it.toJson().toString()).putLong("at", System.currentTimeMillis()).apply()
+                }
             } catch (e: Exception) {
+                if (live && ++missed < 3) return PLAYING // a slip of the Wi-Fi, most likely
+                wait = AWAY
                 // away from home, or MiSalaTV off: the last reading, dated
                 prefs.getString("last", null)?.let { View0.fromJson(JSONObject(it)) }?.copy(
                     ends = "As of " + DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(prefs.getLong("at", 0))),
@@ -81,10 +113,14 @@ class NowWidget : AppWidgetProvider() {
                 ) ?: View0("MiSalaTV", "Not at home", "It shows what plays once the phone reaches MiSalaTV", null, "", null)
             }
             val poster = view.poster?.let { Home.poster(it) }?.let { rounded(it) }
+            val now = ids.toList() to view
+            if (live && now == drawn) return wait
             for (id in ids) manager.updateAppWidget(id, sized(context, manager, id, view, poster))
+            drawn = if (view.poster == null || poster != null) now else null // the poster did not come: again next time
+            return wait
         }
 
-        private fun read(home: Home): View0 {
+        private fun read(home: Home, live: Boolean): View0 {
             val sessions = home.obj("/api/v1/now").optJSONArray("sessions")
             if (sessions != null) {
                 // the one playing; else a paused one
@@ -110,10 +146,17 @@ class NowWidget : AppWidgetProvider() {
                         known == null && s.has("started_at") -> "Since " + time(s.optString("started_at"))
                         else -> ""
                     } + (progress?.let { " · ${(it * 100).toInt()}%" } ?: "")
+                    next = null // Up next may move on after this
                     return View0(if (s.optBoolean("paused")) "Paused at home" else "Playing at home",
-                        title, ep, progress, ends.removePrefix(" · "), it0?.optString("poster")?.takeIf { it.isNotEmpty() }, where, quality(s.optJSONObject("quality")))
+                        title, ep, progress, ends.removePrefix(" · "), it0?.optString("poster")?.takeIf { it.isNotEmpty() }, where, quality(s.optJSONObject("quality")), playing = true)
                 }
             }
+            // Up next changes with the hours, not the seconds
+            next?.let { (at, v) -> if (live && System.currentTimeMillis() - at in 0..600_000) return v }
+            return upNext(home).also { next = System.currentTimeMillis() to it }
+        }
+
+        private fun upNext(home: Home): View0 {
             val up = home.arr("/api/v1/upnext")
             if (up.length() > 0) {
                 val u = up.getJSONObject(0)
@@ -209,7 +252,7 @@ class NowWidget : AppWidgetProvider() {
 
     /** What a widget shows. */
     data class View0(val label: String, val title: String, val detail: String, val progress: Double?, val ends: String, val poster: String?,
-        val where: String = "", val chips: List<String> = emptyList()) {
+        val where: String = "", val chips: List<String> = emptyList(), val playing: Boolean = false) {
         fun toJson(): JSONObject = JSONObject().put("label", label).put("title", title).put("detail", detail)
             .put("ends", ends).put("poster", poster ?: "").put("where", where).put("chips", JSONArray(chips)).also { o -> progress?.let { o.put("progress", it) } }
 

@@ -1,12 +1,17 @@
 package tv.misala.phone
 
+import android.content.BroadcastReceiver
 import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.service.notification.NotificationListenerService
 import tv.misala.app.Emitter
 import tv.misala.app.Snapshots
@@ -16,6 +21,9 @@ import tv.misala.app.Snapshots
  * video apps play. Music, podcasts and calls are left out (only VIDEO_APPS
  * are read), and nothing is sent while nothing plays: one snapshot when it
  * stops, then quiet. Notifications themselves are never read.
+ *
+ * Being always there, it also keeps the home screen widget up to date while
+ * the screen is on.
  */
 class PhoneListener : NotificationListenerService() {
     private val main = Handler(Looper.getMainLooper())
@@ -31,6 +39,31 @@ class PhoneListener : NotificationListenerService() {
         }
     }
 
+    private var turn = 0 // of the widget's refreshes: an answer from an older one is the last of its kind
+    private val again = Runnable { follow() }
+
+    private fun follow() {
+        if (!getSystemService(PowerManager::class.java).isInteractive) return
+        val mine = turn
+        NowWidget.live(this) { ms -> main.post { if (mine == turn) main.postDelayed(again, ms) } }
+    }
+
+    private val screen = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action == Intent.ACTION_SCREEN_ON) followWidget() else stopFollowing()
+        }
+    }
+
+    private fun followWidget() {
+        stopFollowing()
+        follow()
+    }
+
+    private fun stopFollowing() {
+        turn++
+        main.removeCallbacks(again)
+    }
+
     private val changed = MediaSessionManager.OnActiveSessionsChangedListener { list ->
         watch(list ?: emptyList())
         report()
@@ -41,6 +74,8 @@ class PhoneListener : NotificationListenerService() {
         getSystemService(MediaSessionManager::class.java).addOnActiveSessionsChangedListener(changed, me, main)
         watch(Snapshots.controllers(this, me))
         report()
+        registerReceiver(screen, IntentFilter(Intent.ACTION_SCREEN_ON).apply { addAction(Intent.ACTION_SCREEN_OFF) })
+        followWidget()
     }
 
     override fun onListenerDisconnected() {
@@ -49,6 +84,8 @@ class PhoneListener : NotificationListenerService() {
         getSystemService(MediaSessionManager::class.java).removeOnActiveSessionsChangedListener(changed)
         watch(emptyList())
         main.removeCallbacks(tick)
+        stopFollowing()
+        runCatching { unregisterReceiver(screen) }
     }
 
     private fun watch(list: List<MediaController>) {

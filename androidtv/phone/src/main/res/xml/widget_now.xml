@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Android refreshes it every 30 min at most; the app refreshes it more
-     often (the 15 min check, and when the phone plays or stops) -->
+     often: every few seconds while the screen is on (PhoneListener, with
+     notification access), else the 15 min check -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/widget_description"
     android:initialLayout="@layout/widget_now"
