@@ -2,6 +2,8 @@ package chromium
 
 import (
 	"context"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 	"time"
 )
@@ -36,5 +38,32 @@ func TestWriteThenReadCookies(t *testing.T) {
 	times, err := CookieTimes(dir, "example.test")
 	if err != nil || len(times) != 2 {
 		t.Errorf("times %v %v", times, err)
+	}
+}
+
+// Visit follows the page where it goes and leaves its cookies in the profile.
+func TestVisit(t *testing.T) {
+	bin, err := Find()
+	if err != nil || testing.Short() {
+		t.Skip("no browser")
+	}
+	mux := http.NewServeMux()
+	mux.HandleFunc("/start", func(w http.ResponseWriter, r *http.Request) { http.Redirect(w, r, "/end", http.StatusFound) })
+	mux.HandleFunc("/end", func(w http.ResponseWriter, r *http.Request) {
+		http.SetCookie(w, &http.Cookie{Name: "renewed", Value: "yes", Path: "/", MaxAge: 3600})
+		w.Write([]byte("<p>ok</p>"))
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+	dir := t.TempDir()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	defer cancel()
+	at, err := Visit(ctx, bin, dir, srv.URL+"/start", time.Second)
+	if err != nil || at != srv.URL+"/end" {
+		t.Fatalf("ends on %q, %v", at, err)
+	}
+	c, err := ReadCookies(ctx, bin, dir, "127.0.0.1")
+	if err != nil || c["renewed"] != "yes" {
+		t.Errorf("cookies %v, %v", c, err)
 	}
 }

@@ -908,7 +908,8 @@ type primeState struct {
 	fieldsLogged int           // how many history field names were last logged
 	confirmed    bool          // the profile read is the TV's (you said so, or the only one)
 	kick         chan struct{} // wakes primeLoop (a connect, the Auto button)
-	retried      bool          // took the session again from the browser after this sign-out
+	signedOut    time.Time     // when Amazon answered with its sign-in page
+	tries        int           // times the session was tried to get back since (primeRetries)
 }
 
 // forgetPlayback drops the progress Trakt (or another destination) keeps
@@ -978,10 +979,10 @@ func (s *Server) primeClient() *prime.Client {
 		s.pv.client = &prime.Client{Cookies: prime.SessionCookies(path), SessionPath: path, Log: s.Log.With("part", "prime").Info}
 		// The wait after a refusal outlives a restart (connecting again saves
 		// a session without one).
-		s.pv.connected, s.pv.err, s.pv.checked, s.pv.retried = saved.ConnectedAt, nil, time.Time{}, false
+		s.pv.connected, s.pv.err, s.pv.checked, s.pv.tries = saved.ConnectedAt, nil, time.Time{}, 0
 		s.pv.waitUntil, s.pv.refusals = saved.WaitUntil, saved.Refusals
 		if saved.SignedOutAt.After(saved.ConnectedAt) {
-			s.pv.err = prime.ErrSignedOut // a restart does not ask with it again
+			s.pv.err, s.pv.signedOut = prime.ErrSignedOut, saved.SignedOutAt // a restart does not ask with it again
 		} else if time.Now().Before(saved.WaitUntil) {
 			s.pv.err = prime.ErrRefused // still waiting: the dashboard says so
 		}
@@ -1005,29 +1006,37 @@ func (s *Server) primeAllowed() bool {
 	return !errors.Is(s.pv.err, prime.ErrSignedOut) && time.Now().After(s.pv.waitUntil)
 }
 
-// primeRefused says whether Amazon asked to wait (the session still works).
+// primeRefused says whether MiSalaTV is waiting for Amazon, or getting the
+// session back by itself: nothing for you to do.
 func (s *Server) primeRefused() bool {
 	s.pv.mu.Lock()
 	defer s.pv.mu.Unlock()
-	return errors.Is(s.pv.err, prime.ErrRefused)
+	return errors.Is(s.pv.err, prime.ErrRefused) || s.pv.recovering()
 }
 
-// primeSignedOut says whether Amazon signed the session out and MiSalaTV
-// has not tried taking it again from its browser yet.
+// primeRetries is how long after the sign-in page MiSalaTV tries to get the
+// session back by itself, each time once. Few and far apart: Amazon answers
+// a burst with refusals.
+var primeRetries = []time.Duration{5 * time.Minute, 30 * time.Minute, 2 * time.Hour}
+
+// recovering says whether the session is out and some try is left. Call it
+// with mu held.
+func (p *primeState) recovering() bool {
+	return errors.Is(p.err, prime.ErrSignedOut) && p.tries < len(primeRetries)
+}
+
+// primeSignedOut says whether it is time to try getting the session back.
 func (s *Server) primeSignedOut() bool {
 	s.pv.mu.Lock()
 	defer s.pv.mu.Unlock()
-	return errors.Is(s.pv.err, prime.ErrSignedOut) && !s.pv.retried
+	return s.pv.recovering() && time.Since(s.pv.signedOut) >= primeRetries[s.pv.tries]
 }
 
-// reconnectPrime takes the session again from MiSalaTV's browser profile,
-// with no window: what connecting again does when the profile is still
-// signed in, so you do not have to. Tried once per sign-out; when it fails,
-// the dashboard asks you to connect as before.
+// reconnectPrime gets the session back with MiSalaTV's browser profile and
+// no window: what connecting again does when Amazon does not ask for the
+// password, so you do not have to. After the last of primeRetries, the
+// dashboard asks you to connect.
 func (s *Server) reconnectPrime(ctx context.Context) {
-	s.pv.mu.Lock()
-	s.pv.retried = true
-	s.pv.mu.Unlock()
 	c := &s.primeConn
 	c.mu.Lock()
 	if c.running {
@@ -1036,14 +1045,18 @@ func (s *Server) reconnectPrime(ctx context.Context) {
 	}
 	c.running = true
 	c.mu.Unlock()
+	s.pv.mu.Lock()
+	s.pv.tries++
+	left := len(primeRetries) - s.pv.tries
+	s.pv.mu.Unlock()
 	defer func() { c.mu.Lock(); c.running = false; c.mu.Unlock() }()
 	rctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
 	if err := prime.Reconnect(rctx, filepath.Join(s.DataDir, "prime-browser"), prime.SessionPath(s.DataDir), s.Log.With("part", "prime").Info); err != nil {
-		s.Log.Info("Prime Video: taking the session again from the browser did not work; connect again", "err", err)
+		s.Log.Info("Prime Video: the session did not come back by itself", "tries_left", left, "err", err)
 		return
 	}
-	s.Log.Info("Prime Video: session taken again from the browser", "amazon_sites", prime.SavedSites(prime.SessionPath(s.DataDir)))
+	s.Log.Info("Prime Video: the session came back by itself", "amazon_sites", prime.SavedSites(prime.SessionPath(s.DataDir)))
 	s.primeKick()
 }
 
@@ -1070,7 +1083,8 @@ func (s *Server) primeNote(err error) {
 	s.pv.err = err
 	switch {
 	case errors.Is(err, prime.ErrSignedOut):
-		prime.SetSignedOut(prime.SessionPath(s.DataDir), time.Now())
+		s.pv.signedOut = time.Now()
+		prime.SetSignedOut(prime.SessionPath(s.DataDir), s.pv.signedOut)
 	case errors.Is(err, prime.ErrRefused):
 		s.pv.refusals++
 		wait := time.Duration(min(s.pv.refusals, 3)) * 10 * time.Minute
@@ -1108,7 +1122,10 @@ func (s *Server) primeLoop(ctx context.Context) {
 			idle = why
 		}
 		if c != nil && s.primeSignedOut() {
-			s.reconnectPrime(ctx) // once per sign-out, without a window
+			// only when some session waits for its title
+			if p, err := s.Store.Unidentified(ctx, prime.Apps, time.Now().AddDate(0, 0, -7)); err == nil && len(p) > 0 {
+				s.reconnectPrime(ctx)
+			}
 		}
 		if why == "" {
 			n, asked, err := s.IdentifyPrime(ctx, c)

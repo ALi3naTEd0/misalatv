@@ -520,6 +520,9 @@ func (s *Server) PrimeStatus(ctx context.Context) api.PrimeStatus {
 		st.Works = !s.pv.checked.IsZero()
 	case st.Error == "":
 		st.Error = friendlyPrime(s.pv.err)
+		if s.pv.recovering() {
+			st.Error = "Amazon interrupted the Prime Video session; MiSalaTV is getting it back by itself, which can take a few minutes"
+		}
 	}
 	return st
 }

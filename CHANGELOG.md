@@ -36,6 +36,8 @@ top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
 - Prime Video connected from the computer looks the title up at once, with what
   connecting just read, instead of asking Amazon again. The session also covers
   your Amazon site, and its cookies go out exactly as the browser had them.
+- When Amazon interrupts the Prime Video session, MiSalaTV gets it back by
+  itself when it can, with no window, before asking you to connect again.
 - Connect Prime Video opens the window to sign in when Amazon no longer takes
   the session. Before, a refusal from Amazon could pass for a connection.
 - While Amazon only asks to wait, Prime Video no longer shows as disconnected,
