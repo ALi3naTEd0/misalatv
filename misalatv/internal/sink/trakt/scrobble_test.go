@@ -79,3 +79,28 @@ func TestEpisodeRuntime(t *testing.T) {
 		t.Errorf("runtime %d %v", m, err)
 	}
 }
+
+// What a scrobble's answer names opens its page without asking again, also
+// while Trakt asks to wait.
+func TestPageAfterScrobble(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/scrobble/start" {
+			t.Errorf("asked %s", r.URL)
+			w.WriteHeader(429)
+			return
+		}
+		w.WriteHeader(201)
+		w.Write([]byte(`{"id":0,"action":"start","progress":1,"movie":{"title":"Jean-Michel Basquiat","ids":{"trakt":1,"slug":"jean-michel-basquiat-2026","tmdb":1158642}}}`))
+	}))
+	defer srv.Close()
+	tr := &Trakt{ClientID: "cid", BaseURL: srv.URL, Token: func(context.Context) (string, error) { return "tok", nil }}
+	tr.Interval = 1
+	it := model.Item{Identity: model.Identity{Kind: model.KindMovie, TMDB: 1158642}}
+	if _, err := tr.Scrobble(context.Background(), "start", it, 1); err != nil {
+		t.Fatal(err)
+	}
+	u, err := tr.Page(context.Background(), "movie", 1158642, 0, 0)
+	if err != nil || u != "https://trakt.tv/movies/jean-michel-basquiat-2026" {
+		t.Errorf("page %q %v", u, err)
+	}
+}

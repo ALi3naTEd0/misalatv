@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/ALi3naTEd0/misalatv/internal/model"
@@ -56,6 +57,20 @@ type ids struct {
 	IMDb  string `json:"imdb,omitempty"`
 	TMDB  int    `json:"tmdb,omitempty"`
 	TVDB  int    `json:"tvdb,omitempty"`
+	Slug  string `json:"slug,omitempty"` // its name in trakt.tv's addresses
+}
+
+// slugs are the names of titles in trakt.tv's addresses, by kind and TMDB
+// id, as Trakt's answers give them (a scrobble, your lists). A title's page
+// then opens without asking Trakt again, also while Trakt asks to wait.
+var slugs sync.Map // "movie:603" → "the-matrix-1999"
+
+func slugKey(kind string, tmdb int) string { return fmt.Sprintf("%s:%d", kind, tmdb) }
+
+func remember(kind string, x ids) {
+	if x.TMDB != 0 && x.Slug != "" {
+		slugs.Store(slugKey(kind, x.TMDB), x.Slug)
+	}
 }
 
 func idsOf(it model.Item) ids {
@@ -334,8 +349,13 @@ func (t *Trakt) Scrobble(ctx context.Context, action string, it model.Item, prog
 		body["show"] = map[string]any{"ids": idsOf(it)}
 		body["episode"] = map[string]any{"season": it.Season, "number": it.Episode}
 	}
+	type title struct {
+		IDs ids `json:"ids"`
+	}
 	var res struct {
 		Action string `json:"action"`
+		Movie  title  `json:"movie"`
+		Show   title  `json:"show"`
 	}
 	err = t.Do(ctx, "POST", t.base()+"/scrobble/"+action, h, body, &res, true)
 	var st *sink.Status
@@ -347,6 +367,8 @@ func (t *Trakt) Scrobble(ctx context.Context, action string, it model.Item, prog
 	if err != nil {
 		return false, err
 	}
+	remember("movie", res.Movie.IDs)
+	remember("show", res.Show.IDs)
 	return res.Action == "scrobble", nil
 }
 
@@ -380,8 +402,10 @@ func (t *Trakt) Seen(ctx context.Context) (map[string]bool, error) {
 			switch {
 			case x.Movie != nil && x.Movie.IDs.TMDB != 0:
 				out[fmt.Sprintf("movie:%d", x.Movie.IDs.TMDB)] = true
+				remember("movie", x.Movie.IDs)
 			case x.Show != nil && x.Show.IDs.TMDB != 0:
 				out[fmt.Sprintf("show:%d", x.Show.IDs.TMDB)] = true
+				remember("show", x.Show.IDs)
 			}
 		}
 	}
@@ -448,8 +472,10 @@ func (t *Trakt) Watchlist(ctx context.Context) ([]sink.Wanted, error) {
 		for _, x := range list {
 			switch {
 			case x.Movie != nil:
+				remember("movie", x.Movie.IDs)
 				out = append(out, sink.Wanted{Kind: "movie", TMDB: x.Movie.IDs.TMDB, IMDb: x.Movie.IDs.IMDb, Title: x.Movie.Title, Year: x.Movie.Year})
 			case x.Show != nil:
+				remember("show", x.Show.IDs)
 				out = append(out, sink.Wanted{Kind: "show", TMDB: x.Show.IDs.TMDB, IMDb: x.Show.IDs.IMDb, Title: x.Show.Title, Year: x.Show.Year})
 			}
 		}
@@ -487,8 +513,10 @@ func (t *Trakt) Ratings(ctx context.Context) ([]sink.Rated, error) {
 			}
 			switch {
 			case x.Movie != nil && x.Movie.IDs.TMDB != 0:
+				remember("movie", x.Movie.IDs)
 				out = append(out, sink.Rated{Kind: "movie", TMDB: x.Movie.IDs.TMDB, Rating: x.Rating, Title: x.Movie.Title, Year: x.Movie.Year})
 			case x.Show != nil && x.Show.IDs.TMDB != 0:
+				remember("show", x.Show.IDs)
 				out = append(out, sink.Rated{Kind: "show", TMDB: x.Show.IDs.TMDB, Rating: x.Rating, Title: x.Show.Title, Year: x.Show.Year})
 			}
 		}
@@ -557,10 +585,21 @@ func (t *Trakt) all(ctx context.Context, path string, h map[string]string, out a
 
 // Page is the address of a title's own page on trakt.tv (an episode's when
 // season and episode are given), found by its TMDB id; kind is "movie" or
-// "show". Trakt's site has no address by TMDB id other than a search.
+// "show". Trakt's site has no address by TMDB id other than a search. A
+// title Trakt already named in another answer is not asked for again.
 func (t *Trakt) Page(ctx context.Context, kind string, tmdb, season, episode int) (string, error) {
 	if kind != "movie" && kind != "show" {
 		return "", fmt.Errorf("trakt page: kind %q", kind)
+	}
+	page := func(slug string) string {
+		u := "https://trakt.tv/" + kind + "s/" + url.PathEscape(slug)
+		if kind == "show" && season > 0 && episode > 0 {
+			u += fmt.Sprintf("/seasons/%d/episodes/%d", season, episode)
+		}
+		return u
+	}
+	if slug, ok := slugs.Load(slugKey(kind, tmdb)); ok {
+		return page(slug.(string)), nil
 	}
 	h, err := t.headers(ctx, false)
 	if err != nil {
@@ -580,11 +619,8 @@ func (t *Trakt) Page(ctx context.Context, kind string, tmdb, season, episode int
 			continue
 		}
 		if slug := it.IDs.Slug; slug != "" {
-			u := "https://trakt.tv/" + kind + "s/" + url.PathEscape(slug)
-			if kind == "show" && season > 0 && episode > 0 {
-				u += fmt.Sprintf("/seasons/%d/episodes/%d", season, episode)
-			}
-			return u, nil
+			remember(kind, ids{TMDB: tmdb, Slug: slug})
+			return page(slug), nil
 		}
 	}
 	return "", errors.New("trakt page: not found")
