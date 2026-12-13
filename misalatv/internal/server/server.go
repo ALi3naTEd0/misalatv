@@ -1122,10 +1122,7 @@ func (s *Server) primeLoop(ctx context.Context) {
 			idle = why
 		}
 		if c != nil && s.primeSignedOut() {
-			// only when some session waits for its title
-			if p, err := s.Store.Unidentified(ctx, prime.Apps, time.Now().AddDate(0, 0, -7)); err == nil && len(p) > 0 {
-				s.reconnectPrime(ctx)
-			}
+			s.reconnectPrime(ctx) // also with no title to find: ready for the next play
 		}
 		if why == "" {
 			n, asked, err := s.IdentifyPrime(ctx, c)
