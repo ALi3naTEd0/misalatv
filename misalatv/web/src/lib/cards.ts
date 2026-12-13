@@ -285,7 +285,8 @@ function markRow(ctx: Ctx, c: NowCard, x: number, y: number, width: number, k: n
       } else {
         const b = { x: cx, y: cy + 3 * k, w: a.w, h: h - 6 * k }
         rr(ctx, b, 9 * k)
-        ctx.strokeStyle = INK; ctx.lineWidth = 2 * k; ctx.stroke()
+        ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fill()
+        ctx.strokeStyle = 'rgba(255,255,255,0.28)'; ctx.lineWidth = 2 * k; ctx.stroke()
         ctx.fillStyle = INK
         ctx.fillText(a.text, cx + 13 * k, cy + h / 2 + 1 * k)
       }

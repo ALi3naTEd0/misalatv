@@ -15,10 +15,10 @@
 {/if}
 
 <style>
-  /* all alike: white, with a thin white outline */
+  /* all alike, as the Share button: white text, a quiet grey outline */
   .badges { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-  span { display: inline-flex; align-items: center; height: 22px; padding: 0 7px; border-radius: 5px; border: 1px solid var(--text);
-    color: var(--text); font-size: 11px; font-weight: 600; line-height: 1; letter-spacing: 0.04em; white-space: nowrap; }
+  span { display: inline-flex; align-items: center; height: 22px; padding: 0 7px; border-radius: 5px; border: 1px solid rgba(255, 255, 255, 0.18);
+    background: rgba(255, 255, 255, 0.06); color: var(--text); font-size: 11px; font-weight: 600; line-height: 1; letter-spacing: 0.04em; white-space: nowrap; }
   em { margin-left: 2px; color: var(--muted); font-size: 12px; font-style: normal; }
   .small { gap: 4px; }
   .small span { height: 18px; padding: 0 5px; border-radius: 4px; font-size: 10px; }

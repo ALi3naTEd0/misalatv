@@ -518,14 +518,14 @@ abstract class Stage : Activity() {
         }
     }
 
-    /** A label of the picture or the sound: white on a thin white outline. */
+    /** A label of the picture or the sound: white, with a quiet grey outline. */
     protected fun chip(t: String) = line(10f, Color.WHITE, t).apply {
         typeface = MEDIUM
         letterSpacing = 0.04f
         setPadding(dp(6), dp(3), dp(6), dp(3))
         background = GradientDrawable().apply {
-            setColor(Color.TRANSPARENT)
-            setStroke(dp(1), Color.WHITE)
+            setColor(0x0FFFFFFF)
+            setStroke(dp(1), 0x40FFFFFF)
             cornerRadius = dp(4).toFloat()
         }
         layoutParams = LinearLayout.LayoutParams(WRAP, WRAP).apply { marginEnd = dp(5) }
