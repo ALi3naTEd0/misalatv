@@ -177,10 +177,12 @@ func (s *Store) SetLivePosition(ctx context.Context, id int64, pos time.Duration
 }
 
 // SetVideo records the decoded format, keeping the widest seen (the highest
-// resolution: a low-resolution start of an adaptive stream does not win).
+// resolution: a low-resolution start of an adaptive stream does not win). A
+// reading without the codec (the first after a restart) keeps the known one.
 func (s *Store) SetVideo(ctx context.Context, id int64, v model.Video) error {
-	return s.exec(ctx, `UPDATE sessions SET video_codec = ?, video_width = ?, video_height = ?
-		WHERE id = ? AND COALESCE(video_width, 0) <= ?`, v.Codec, v.Width, v.Height, id, v.Width)
+	return s.exec(ctx, `UPDATE sessions SET video_codec = CASE WHEN ? = '' AND video_width = ? THEN video_codec ELSE ? END,
+		video_width = ?, video_height = ?
+		WHERE id = ? AND COALESCE(video_width, 0) <= ?`, v.Codec, v.Width, v.Codec, v.Width, v.Height, id, v.Width)
 }
 
 // SetAudio records the audio format. Channels and bitrate stay when a later

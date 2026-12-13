@@ -5,7 +5,7 @@
 
 {#if q}
   <div class="chips" title={q.width ? `${q.width}×${q.height} as decoded by the device` : ''}>
-    {#if q.resolution}<span class="chip gold">{q.resolution}{q.uhd ? ' UHD' : ''}</span>{/if}
+    {#if q.resolution}<span class="chip gold">{q.resolution}{q.grade ? ` ${q.grade}` : ''}</span>{/if}
     {#if q.hdr}<span class="chip gold">{q.hdr}</span>{/if}
     {#if q.codec}<span class="chip">{q.codec}</span>{/if}
     {#if q.audio}<span class="chip audio" title="Audio">{q.audio}</span>{/if}

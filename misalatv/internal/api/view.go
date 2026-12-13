@@ -65,7 +65,8 @@ type Hint struct {
 // Quality is what the device actually decoded, in the words a person uses.
 type Quality struct {
 	Resolution string `json:"resolution,omitempty"` // 4K, 1080p, 720p, 576p
-	UHD        bool   `json:"uhd,omitempty"`        // 4K: shown as "4K UHD"
+	Grade      string `json:"grade,omitempty"`      // UHD (4K) or HD (1080p, 720p), shown after the resolution: "4K UHD", "1080p HD"
+	UHD        bool   `json:"uhd,omitempty"`        // 4K, for apps from before Grade
 	Codec      string `json:"codec,omitempty"`      // HEVC, AV1, H.264, VP9
 	HDR        string `json:"hdr,omitempty"`        // HDR10, HLG, Dolby Vision; "" for SDR (not shown)
 	Width      int    `json:"width,omitempty"`
@@ -211,11 +212,11 @@ func QualityOf(v *model.Video) *Quality {
 	switch w, h := v.Width, v.Height; {
 	case w == 0 && h == 0:
 	case w >= 3000 || h >= 2000:
-		q.Resolution, q.UHD = "4K", true
+		q.Resolution, q.Grade, q.UHD = "4K", "UHD", true
 	case w >= 1800 || h >= 1000:
-		q.Resolution = "1080p"
+		q.Resolution, q.Grade = "1080p", "HD"
 	case w >= 1200 || h >= 700:
-		q.Resolution = "720p"
+		q.Resolution, q.Grade = "720p", "HD"
 	default:
 		q.Resolution = fmt.Sprintf("%dp", h)
 	}
@@ -236,11 +237,7 @@ func QualityOf(v *model.Video) *Quality {
 	}
 	var parts []string
 	if q.Resolution != "" {
-		r := q.Resolution
-		if q.UHD {
-			r += " UHD"
-		}
-		parts = append(parts, r)
+		parts = append(parts, strings.TrimSpace(q.Resolution+" "+q.Grade))
 	}
 	for _, p := range []string{q.Codec, q.HDR} {
 		if p != "" {

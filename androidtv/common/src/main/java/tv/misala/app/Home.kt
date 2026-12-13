@@ -104,6 +104,14 @@ class Home(private val context: Context) {
             override fun sizeOf(key: String, value: Bitmap) = value.byteCount
         }
 
+        /** "4K UHD", "1080p HD": the picture's size in the quality MiSalaTV sends. */
+        fun resolution(q: JSONObject?): String {
+            val size = q?.optString("resolution").orEmpty()
+            // a MiSalaTV from before the grade says only whether it is 4K
+            val grade = q?.optString("grade").orEmpty().ifEmpty { if (q?.optBoolean("uhd") == true) "UHD" else "" }
+            return "$size $grade".trim()
+        }
+
         /** A picture already in memory, or null. */
         fun ready(url: String): Bitmap? = posters.get(url)
 

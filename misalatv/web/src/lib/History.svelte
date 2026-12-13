@@ -82,7 +82,7 @@
   function chips(s: Session) {
     const q = s.quality
     if (!q) return []
-    return [q.resolution && `${q.resolution}${q.uhd ? ' UHD' : ''}`, q.hdr, q.codec].filter(Boolean) as string[]
+    return [q.resolution && `${q.resolution}${q.grade ? ` ${q.grade}` : ''}`, q.hdr, q.codec].filter(Boolean) as string[]
   }
   function delivery(s: Session) {
     const sinks = app.status?.sinks ?? []

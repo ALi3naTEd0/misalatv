@@ -25,6 +25,7 @@ top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
   one is never taken with it.
 - Phone app: the widget has MiSalaTV's colours, a large poster and larger text,
   and shows the resolution, HDR, codec and audio of what plays.
+- 1080p and 720p are marked HD, as 4K is UHD: `1080p HD`.
 - The Trakt link opens the title's own page also while Trakt asks to wait, and
   requests no longer hang when the computer's connection changes.
 - The browser extension is in Firefox Add-ons, for Firefox, Zen, LibreWolf and

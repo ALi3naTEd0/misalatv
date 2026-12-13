@@ -26,7 +26,8 @@ func TestQualityInPlainWords(t *testing.T) {
 		{model.Video{Codec: "AV1", Width: 3840, Height: 1606, HDR: "HDR10"}, "4K UHD · AV1 · HDR10"},
 		{model.Video{Codec: "HEVC", Width: 3840, Height: 2160, HDR: "DV"}, "4K UHD · HEVC · Dolby Vision"},
 		{model.Video{Codec: "Dolby Vision", Width: 3840, Height: 2160}, "4K UHD · Dolby Vision"},
-		{model.Video{Codec: "H.264", Width: 1440, Height: 1080, HDR: "SDR"}, "1080p · H.264"},
+		{model.Video{Codec: "H.264", Width: 1440, Height: 1080, HDR: "SDR"}, "1080p HD · H.264"},
+		{model.Video{Codec: "AV1", Width: 1280, Height: 720}, "720p HD · AV1"},
 		{model.Video{Codec: "HEVC", Width: 1024, Height: 576}, "576p · HEVC"},
 		{model.Video{HDR: "SDR"}, ""},
 	}

@@ -404,7 +404,7 @@ class MainActivity : Stage() {
     }.getOrNull()
 
     private fun quality(q: JSONObject?): List<String> =
-        listOf("resolution", "hdr", "codec", "audio").map { q?.optString(it).orEmpty() }.filter { it.isNotEmpty() }
+        (listOf(Home.resolution(q)) + listOf("hdr", "codec", "audio").map { q?.optString(it).orEmpty() }).filter { it.isNotEmpty() }
 
     // ---- opening things ----
 

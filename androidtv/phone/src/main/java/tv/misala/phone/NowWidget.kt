@@ -120,11 +120,11 @@ class NowWidget : AppWidgetProvider() {
             return View0("MiSalaTV", "Nothing playing", "What plays at home shows here", null, "", null)
         }
 
-        /** Picture and sound, short enough for one row: 4K, HDR10, HEVC, DD+ 5.1. */
+        /** Picture and sound, short enough for one row: 4K UHD, HDR10, HEVC, DD+ 5.1. */
         private fun quality(q: JSONObject?): List<String> {
             if (q == null) return emptyList()
-            val audio = q.optString("audio").replace("Dolby Digital", "DD").removePrefix("Dolby ")
-            return listOf(q.optString("resolution"), q.optString("hdr").replace("Dolby Vision", "DV"), q.optString("codec").replace("Dolby Vision", "DV"), audio).filter { it.isNotEmpty() }.distinct()
+            val audio = q.optString("audio").substringBefore(" · ").replace("Dolby Digital", "DD").removePrefix("Dolby ")
+            return listOf(Home.resolution(q), q.optString("hdr").replace("Dolby Vision", "DV"), q.optString("codec").replace("Dolby Vision", "DV"), audio).filter { it.isNotEmpty() }.distinct()
         }
 
         private fun episode(o: JSONObject): String {

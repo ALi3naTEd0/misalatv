@@ -2,7 +2,8 @@
 
 export interface Quality {
   resolution?: string
-  uhd?: boolean
+  /** UHD (4K) or HD (1080p, 720p) */
+  grade?: string
   codec?: string
   hdr?: string
   width?: number
