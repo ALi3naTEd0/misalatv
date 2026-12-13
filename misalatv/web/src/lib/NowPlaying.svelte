@@ -37,11 +37,33 @@
   let primeOut = $state('')
   $effect(() => {
     if (!waiting || !prime) { primeOut = ''; return }
-    const check = () => api.prime().then(p => { primeOut = p.saved && !p.works ? (p.error ?? '') : '' }).catch(() => {})
+    let t: ReturnType<typeof setTimeout>
+    let gone = false
+    const check = () => api.prime().then(p => {
+      if (gone) return
+      primeConnecting = p.connecting
+      if (!p.connecting) primeOut = p.saved && !p.works ? (p.error ?? '') : ''
+    }).catch(() => {}).finally(() => {
+      // the status may ask Amazon (paced): not often, but while the window is open
+      if (!gone) t = setTimeout(check, primeConnecting ? 3000 : 120000)
+    })
+    primeCheck = () => { clearTimeout(t); check() }
     check()
-    const t = setInterval(check, 120000) // the status may ask Amazon (paced): not often
-    return () => clearInterval(t)
+    return () => { gone = true; clearTimeout(t) }
   })
+  let primeConnecting = $state(false)
+  let primeCheck = () => {}
+  async function connectPrime() {
+    primeConnecting = true
+    try {
+      await api.connectPrime()
+    } catch (e) {
+      primeConnecting = false
+      primeOut = `Amazon signed MiSalaTV out, and connecting did not start: ${e instanceof Error ? e.message : e}`
+      return
+    }
+    primeCheck()
+  }
   const waitKind = $derived(!waiting ? '' : netflix ? 'netflix' : prime ? (primeOut ? 'primeout' : 'prime') : session?.hint?.title ? (waitedSecs < 90 ? 'lookup' : 'unsure') : 'silent')
 </script>
 
@@ -88,7 +110,7 @@
             {#if waitKind === 'netflix' || waitKind === 'lookup'}<div class="ibar"><span></span></div>{/if}
             <p>
               {#if waitKind === 'netflix'}Netflix does not say on the TV what plays: MiSalaTV reads it from your Netflix activity, which Netflix fills in a few minutes after you start (usually 2–6 min).
-              {:else if waitKind === 'primeout' && /signed/i.test(primeOut)}Amazon signed MiSalaTV out of Prime Video, so it cannot read what plays. <a href="#/setup">Connect Prime Video again</a> in Settings: this, and anything else from this week, gets identified then. Amazon often signs sessions out when the TV's VPN changes country (US one moment, Canada the next): keep one country for Prime, and switch only with Prime closed.
+              {:else if waitKind === 'primeout' && /signed/i.test(primeOut)}{#if primeConnecting}Opening Prime Video in a window on the computer with MiSalaTV. It closes by itself; sign in there only if it asks.{:else}Amazon signed MiSalaTV out of Prime Video, so it cannot read what plays. Connect it again: a window opens on the computer with MiSalaTV, and often closes by itself without asking for your password. This, and anything else from this week, gets identified then.{/if}
               {:else if waitKind === 'primeout'}{primeOut}.
               {:else if waitKind === 'prime'}Prime Video does not say on the TV what plays: MiSalaTV reads it from your Prime Video watch history, which Prime fills in a few minutes after you start. It reads one profile's history: if this never shows, check in Settings that it is the profile used on the TV.
               {:else if waitKind === 'lookup'}Looking up “{session.hint?.title}”{session.hint?.subtitle ? ` · ${session.hint.subtitle}` : ''}.
@@ -123,7 +145,8 @@
 
         <div class="acts">
           {#if !session.live}
-            <button class="primary" onclick={() => session && identify(session)}>{it ? 'Not this? Change' : 'Identify'}</button>
+            {#if waitKind === 'primeout' && /signed/i.test(primeOut)}<button class="primary" disabled={primeConnecting} onclick={connectPrime}>{primeConnecting ? 'Connecting…' : 'Connect Prime Video'}</button>{/if}
+            <button class={waitKind === 'primeout' ? 'ghost' : 'primary'} onclick={() => session && identify(session)}>{it ? 'Not this? Change' : 'Identify'}</button>
             {#if !it && session.id}<button class="ghost" title="Look it up again now: Netflix activity, Prime Video history or TMDB" disabled={autoBusy[session.id]} onclick={() => session && autoIdentify(session)}>{autoBusy[session.id] ? 'Asking…' : 'Auto identify'}</button>{/if}
           {/if}
           <Share {session} item={it} />

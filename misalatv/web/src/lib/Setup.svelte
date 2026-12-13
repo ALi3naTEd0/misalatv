@@ -505,7 +505,7 @@
   <section class="step" id="s-prime">
     <div class="num" aria-hidden="true"></div>
     <div class="body">
-      <h2><Logo slug="prime" size={26} /> Prime Video {#if prime?.works}<span class="pill on">Connected</span>{:else if prime?.error}<span class="pill warn">{prime.error.includes('refusing') || prime.error.includes('by itself') ? 'Waiting for Amazon' : 'Needs you'}</span>{/if}</h2>
+      <h2><Logo slug="prime" size={26} /> Prime Video {#if prime?.works}<span class="pill on">Connected</span>{:else if prime?.error}<span class="pill warn">{prime.error.includes('refusing') ? 'Waiting for Amazon' : 'Needs you'}</span>{/if}</h2>
       <p class="tip">Prime Video on a TV does not say what is playing either. MiSalaTV reads your account's watch history instead, with a window it opens to sign in. Your password never reaches MiSalaTV.</p>
       {#if prime}
         {#if prime.connecting}

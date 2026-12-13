@@ -303,48 +303,6 @@ func devtools(ctx context.Context, bin, profileDir string, fn func(call func(met
 	return err
 }
 
-// Visit opens page in the profile with no window, as the window of Open
-// would, and returns the address it ends on, once that has stayed the same
-// for settle (or after 30 s). The cookies the page renews stay in the profile.
-func Visit(ctx context.Context, bin, profileDir, page string, settle time.Duration) (string, error) {
-	last := ""
-	err := devtools(ctx, bin, profileDir, func(call func(string, any, any) error) error {
-		var tab struct {
-			ID string `json:"targetId"`
-		}
-		if err := call("Target.createTarget", map[string]any{"url": page}, &tab); err != nil {
-			return err
-		}
-		since, end := time.Now(), time.Now().Add(30*time.Second)
-		for time.Now().Before(end) {
-			select {
-			case <-ctx.Done():
-				return ctx.Err()
-			case <-time.After(500 * time.Millisecond):
-			}
-			var r struct {
-				Targets []struct {
-					ID  string `json:"targetId"`
-					URL string `json:"url"`
-				} `json:"targetInfos"`
-			}
-			if err := call("Target.getTargets", nil, &r); err != nil {
-				return err
-			}
-			for _, t := range r.Targets {
-				if t.ID == tab.ID && t.URL != last {
-					last, since = t.URL, time.Now()
-				}
-			}
-			if strings.HasPrefix(last, "http") && time.Since(since) >= settle {
-				return nil
-			}
-		}
-		return nil
-	})
-	return last, err
-}
-
 type devCookie struct {
 	Name   string `json:"name"`
 	Value  string `json:"value"`

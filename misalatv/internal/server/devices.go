@@ -520,9 +520,6 @@ func (s *Server) PrimeStatus(ctx context.Context) api.PrimeStatus {
 		st.Works = !s.pv.checked.IsZero()
 	case st.Error == "":
 		st.Error = friendlyPrime(s.pv.err)
-		if s.pv.recovering() {
-			st.Error = "Amazon interrupted the Prime Video session; MiSalaTV is getting it back by itself, which can take a few minutes"
-		}
 	}
 	return st
 }
@@ -530,7 +527,7 @@ func (s *Server) PrimeStatus(ctx context.Context) api.PrimeStatus {
 func friendlyPrime(err error) string {
 	switch {
 	case errors.Is(err, prime.ErrSignedOut):
-		return "Amazon signed this session out: connect Prime Video again"
+		return "Amazon signed this session out: connect Prime Video again. A window opens on the computer with MiSalaTV, and often closes by itself without asking for your password"
 	case errors.Is(err, prime.ErrRefused):
 		return "Amazon is refusing requests for now; MiSalaTV waits 10–30 min before asking again (nothing is lost: what you watch meanwhile is matched then)"
 	}

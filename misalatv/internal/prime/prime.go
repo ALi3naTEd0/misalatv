@@ -249,30 +249,21 @@ func Connect(ctx context.Context, profileDir, sessionPath string, pick bool, sta
 
 var errNotSignedIn = errors.New("prime: not signed in")
 
-// Reconnect gets back a session Amazon answered with its sign-in page, with
-// no window and nothing for you to do: it opens the watch history in
-// MiSalaTV's browser profile, with the session as it was left, and takes it
-// again if the page opens. On 2026-12-13 Amazon sent MiSalaTV's reads to the
-// sign-in page at 03:39, and at 03:45 the window opened the history with that
-// session, without asking for the password, and reads worked again. When the
-// page does ask for it, only Connect (a window) helps.
+// Reconnect takes the session again from MiSalaTV's browser profile without
+// opening a window, as Connect does first: after Amazon signed out the
+// session MiSalaTV kept, the profile's own often still works. It fails when
+// the profile is signed out too; then only Connect (a window) helps.
 func Reconnect(ctx context.Context, profileDir, sessionPath string, log func(string, ...any)) error {
 	bin, err := chromium.Find()
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(profileDir, 0o700); err != nil {
+	if _, err := os.Stat(profileDir); err != nil {
 		return err
 	}
-	handBack(ctx, bin, profileDir, sessionPath)
-	at, err := chromium.Visit(ctx, bin, profileDir, historyPage, 5*time.Second)
-	if err != nil {
-		return err
-	}
-	if log != nil {
-		log("Prime Video opened in MiSalaTV's browser", "ends_on", strings.SplitN(at, "?", 2)[0])
-	}
-	if !signedInPage(at) {
+	// Only a sign-in made in that profile since: otherwise it holds the very
+	// session Amazon just ended, and each read with it only adds refusals.
+	if old, err := LoadSaved(sessionPath); err == nil && !signedInAfter(profileDir, old.ConnectedAt) {
 		return ErrSignedOut
 	}
 	return takeSession(ctx, bin, profileDir, sessionPath, false, false, log) // a refusal is no proof it works
@@ -285,6 +276,9 @@ func Reconnect(ctx context.Context, profileDir, sessionPath string, log func(str
 // window newer than MiSalaTV's session is left alone.
 func handBack(ctx context.Context, bin, profileDir, sessionPath string) {
 	saved, err := LoadSaved(sessionPath)
+	// Also one Amazon answered with its sign-in page: twice on 2026-12-13 the
+	// window opened the history with such a session, with no password, while
+	// the reads and a windowless browser got the sign-in page.
 	if err != nil {
 		return
 	}
@@ -527,6 +521,11 @@ func sawSignIn(profileDir string, start time.Time) bool {
 	if url, at, err := chromium.LastVisit(profileDir); err == nil && at.After(start) && signedInPage(url) {
 		return true
 	}
+	return signedInAfter(profileDir, start)
+}
+
+// signedInAfter says whether the profile's cookies show a sign-in after start.
+func signedInAfter(profileDir string, start time.Time) bool {
 	c, err := chromium.CookieTimes(profileDir, "primevideo.com")
 	if err != nil {
 		return false
