@@ -344,6 +344,36 @@ func ReadCookies(ctx context.Context, bin, profileDir, domain string) (map[strin
 	return out, nil
 }
 
+// ReadGroups is ReadCookies for several services in one go: group says
+// which one a cookie's domain (with no leading dot) belongs to, "" to leave
+// it out. The result is by group, then by name.
+func ReadGroups(ctx context.Context, bin, profileDir string, group func(domain string) string) (map[string]map[string]string, error) {
+	out := map[string]map[string]string{}
+	err := devtools(ctx, bin, profileDir, func(call func(string, any, any) error) error {
+		var r struct {
+			Cookies []devCookie `json:"cookies"`
+		}
+		if err := call("Storage.getCookies", nil, &r); err != nil {
+			return err
+		}
+		for _, c := range r.Cookies {
+			g := group(strings.TrimPrefix(c.Domain, "."))
+			if g == "" {
+				continue
+			}
+			if out[g] == nil {
+				out[g] = map[string]string{}
+			}
+			out[g][c.Name] = c.Value
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // WriteCookies makes the profile's cookies for domain exactly these: the
 // ones it had are deleted, these set on .domain (secure, a year).
 // It hands a session kept elsewhere back to the browser.

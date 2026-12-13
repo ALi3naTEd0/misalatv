@@ -130,6 +130,20 @@ func LoadSaved(path string) (*Saved, error) {
 	return &s, nil
 }
 
+// SavedSites are the names of the Amazon sites the saved session covers.
+func SavedSites(path string) []string {
+	s, err := LoadSaved(path)
+	if err != nil {
+		return nil
+	}
+	var out []string
+	for site := range s.Sites {
+		out = append(out, site)
+	}
+	sort.Strings(out)
+	return out
+}
+
 // Save writes the session atomically, readable only by you.
 func (s *Saved) Save(path string) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
@@ -177,7 +191,7 @@ const historyPage = "https://www.primevideo.com/settings/watch-history"
 // the window, and the profile it then reads counts as confirmed. Switching
 // profiles is left to you in the window: MiSalaTV switching them itself
 // went through Amazon's sign-in each time and got refused (HTTP 503).
-func Connect(ctx context.Context, profileDir, sessionPath string, pick bool, status func(string)) error {
+func Connect(ctx context.Context, profileDir, sessionPath string, pick bool, status func(string), log func(string, ...any)) error {
 	if status == nil {
 		status = func(string) {}
 	}
@@ -190,7 +204,7 @@ func Connect(ctx context.Context, profileDir, sessionPath string, pick bool, sta
 	}
 	handBack(ctx, bin, profileDir, sessionPath)
 	if !pick {
-		if err := takeSession(ctx, bin, profileDir, sessionPath, false); err == nil {
+		if err := takeSession(ctx, bin, profileDir, sessionPath, false, log); err == nil {
 			return nil
 		}
 	}
@@ -217,7 +231,7 @@ func Connect(ctx context.Context, profileDir, sessionPath string, pick bool, sta
 		chromium.Close(win, closed)
 	}
 	status("Reading the session…")
-	err = takeSession(ctx, bin, profileDir, sessionPath, pick)
+	err = takeSession(ctx, bin, profileDir, sessionPath, pick, log)
 	if errors.Is(err, errNotSignedIn) {
 		return errors.New("prime: the window closed before signing in to Prime Video; try again")
 	}
@@ -230,7 +244,7 @@ var errNotSignedIn = errors.New("prime: not signed in")
 // opening a window, as Connect does first: after Amazon signed out the
 // session MiSalaTV kept, the profile's own often still works. It fails when
 // the profile is signed out too; then only Connect (a window) helps.
-func Reconnect(ctx context.Context, profileDir, sessionPath string) error {
+func Reconnect(ctx context.Context, profileDir, sessionPath string, log func(string, ...any)) error {
 	bin, err := chromium.Find()
 	if err != nil {
 		return err
@@ -238,7 +252,7 @@ func Reconnect(ctx context.Context, profileDir, sessionPath string) error {
 	if _, err := os.Stat(profileDir); err != nil {
 		return err
 	}
-	return takeSession(ctx, bin, profileDir, sessionPath, false)
+	return takeSession(ctx, bin, profileDir, sessionPath, false, log)
 }
 
 // handBack gives the window's profile the session MiSalaTV kept, when it
@@ -265,27 +279,119 @@ func handBack(ctx context.Context, bin, profileDir, sessionPath string) {
 		return
 	}
 	chromium.WriteCookies(ctx, bin, profileDir, "primevideo.com", saved.Cookies)
+	for site, cs := range saved.Sites { // renewed along with Prime's
+		if amazonSite(site) && len(cs) > 0 {
+			chromium.WriteCookies(ctx, bin, profileDir, site, cs)
+		}
+	}
+}
+
+// cookieGroup sorts the window's cookies: Prime's own, and those of each
+// Amazon site the sign-in went through (Saved.Sites).
+func cookieGroup(domain string) string {
+	if domain == "primevideo.com" || strings.HasSuffix(domain, ".primevideo.com") {
+		return "primevideo.com"
+	}
+	return AmazonSite(domain)
 }
 
 // takeSession reads the profile's session and keeps it if the watch
 // history opens with it.
-func takeSession(ctx context.Context, bin, profileDir, sessionPath string, picked bool) error {
-	cookies, err := chromium.ReadCookies(ctx, bin, profileDir, "primevideo.com")
+func takeSession(ctx context.Context, bin, profileDir, sessionPath string, picked bool, log func(string, ...any)) error {
+	// Prime's cookies and those of the Amazon sites the sign-in went
+	// through: without these the first renewal, an hour later, lands on the
+	// sign-in page (every session taken from the window until 2026-12-13).
+	all, err := chromium.ReadGroups(ctx, bin, profileDir, cookieGroup)
 	if err != nil {
 		return err
 	}
+	cookies := all["primevideo.com"]
 	if !signedInCookies(cookies) {
 		return errNotSignedIn
 	}
-	c := &Client{Cookies: func() (map[string]string, error) { return cookies, nil }}
+	delete(all, "primevideo.com")
+	for site, cs := range all {
+		if !siteSignedIn(cs) {
+			delete(all, site) // passed through, not signed in there
+		}
+	}
+	c := &Client{Cookies: func() (map[string]string, error) { return cookies, nil }, Sites: all, Log: log}
 	// Signed in but Amazon refusing for now (HTTP 503): keep the session
 	// anyway; the loop asks again later. Opening the window again would
 	// not help.
-	if _, err := c.History(ctx); err != nil && !errors.Is(err, ErrRefused) {
+	_, err = c.History(ctx)
+	refused := errors.Is(err, ErrRefused)
+	if err != nil && !refused {
 		return err
 	}
 	old, _ := LoadSaved(sessionPath)
-	return newSaved(c.current(cookies), c, old, picked, time.Now()).Save(sessionPath)
+	saved := newSaved(c.current(cookies), c, old, picked, time.Now())
+	saved.Sites = c.siteCookies()
+	if refused { // the loop waits too, as after a refusal of its own
+		saved.WaitUntil, saved.Refusals = time.Now().Add(RefusedWait), 1
+	}
+	if err := saved.Save(sessionPath); err != nil {
+		return err
+	}
+	if !refused {
+		handOver(sessionPath, c)
+	}
+	return nil
+}
+
+// connectRead is the history a connect just read, by session file, for the
+// loop to match at once. Asking Amazon for it again a minute and a half
+// later was refused (2026-12-13), and the match waited ten minutes more.
+var (
+	connectMu   sync.Mutex
+	connectRead = map[string]pageAt{}
+)
+
+type pageAt struct {
+	page *page
+	at   time.Time
+}
+
+func handOver(sessionPath string, from *Client) {
+	from.mu.Lock()
+	p := pageAt{from.last, from.lastAt}
+	from.mu.Unlock()
+	if p.page == nil {
+		return
+	}
+	connectMu.Lock()
+	connectRead[sessionPath] = p
+	connectMu.Unlock()
+}
+
+// ConnectRead is the history a connect read moments ago, once: for the
+// loop that matches it (the dashboard's checks leave it alone).
+func (c *Client) ConnectRead() ([]Viewed, bool) {
+	connectMu.Lock()
+	p, ok := connectRead[c.SessionPath]
+	delete(connectRead, c.SessionPath)
+	connectMu.Unlock()
+	if !ok || time.Since(p.at) > 5*time.Minute {
+		return nil, false
+	}
+	c.mu.Lock()
+	c.last, c.lastAt = p.page, p.at
+	c.mu.Unlock()
+	return p.page.history, true
+}
+
+// RefusedWait is how long to leave Amazon alone after its first refusal.
+const RefusedWait = 10 * time.Minute
+
+// siteSignedIn says whether an Amazon site's cookies are a sign-in there:
+// at-main, or at-acb<country>.
+func siteSignedIn(cs map[string]string) bool {
+	for k, v := range cs {
+		if strings.HasPrefix(k, "at-") && v != "" {
+			return true
+		}
+	}
+	return false
 }
 
 // current is cookies with what Amazon renewed or deleted in this client's
@@ -317,6 +423,9 @@ func newSaved(cookies map[string]string, c *Client, old *Saved, picked bool, now
 		saved.Profile, saved.Profiles = active, profiles
 	} else if old != nil { // Amazon refused: keep what it last said
 		saved.Profile, saved.Profiles = old.Profile, old.Profiles
+	}
+	if old != nil {
+		saved.RenewSite = old.RenewSite
 	}
 	saved.Confirmed = picked || (len(saved.Profiles) <= 1 && saved.Profile != "") ||
 		(old != nil && old.Confirmed && old.Profile == saved.Profile)
@@ -400,7 +509,10 @@ func signedIn(ctx context.Context, profileDir string, start time.Time, stop <-ch
 
 // Client reads the account's watch history with a session.
 type Client struct {
-	Cookies     func() (map[string]string, error)
+	Cookies func() (map[string]string, error)
+	// Sites are the Amazon sites' cookies when there is no SessionPath to
+	// read them from (a session being taken from the window).
+	Sites       map[string]map[string]string
 	SessionPath string // updated with the cookies Amazon renews, so the session lasts
 	BaseURL     string // "" = https://www.primevideo.com (tests override)
 	HTTP        *http.Client
@@ -489,10 +601,32 @@ func (j recordingJar) SetCookies(u *url.URL, cs []*http.Cookie) {
 			delete(j.c.fresh, k.Name)
 			j.c.gone[k.Name] = true
 		} else {
-			j.c.fresh[k.Name] = k.Value
+			j.c.fresh[k.Name] = rawValue(k)
 			delete(j.c.gone, k.Name)
 		}
 	}
+}
+
+// Some of Amazon's cookies (x-main-av, x-acbmx) have their value in double
+// quotes, and a browser sends them so. Go keeps the quotes apart
+// (Cookie.Quoted) and drops any left in Value, so a session read from the
+// browser went out with those cookies changed.
+
+// siteCookie is a cookie as a browser stored it, its quotes kept.
+func siteCookie(name, value, domain string) *http.Cookie {
+	k := &http.Cookie{Name: name, Value: value, Domain: domain, Path: "/"}
+	if len(value) >= 2 && value[0] == '"' && value[len(value)-1] == '"' {
+		k.Value, k.Quoted = value[1:len(value)-1], true
+	}
+	return k
+}
+
+// rawValue is the value as a browser stores it, with its quotes.
+func rawValue(k *http.Cookie) string {
+	if k.Quoted {
+		return `"` + k.Value + `"`
+	}
+	return k.Value
 }
 
 // SessionCookies reads the cookies of the saved session.
@@ -665,7 +799,7 @@ func (c *Client) cookieJar() (http.CookieJar, error) {
 	u, _ := url.Parse(c.base())
 	list := make([]*http.Cookie, 0, len(cookies))
 	for k, v := range cookies {
-		list = append(list, &http.Cookie{Name: k, Value: v, Domain: u.Hostname(), Path: "/"})
+		list = append(list, siteCookie(k, v, u.Hostname()))
 	}
 	if strings.HasPrefix(u.Hostname(), "www.") {
 		for _, k := range list {
@@ -674,21 +808,23 @@ func (c *Client) cookieJar() (http.CookieJar, error) {
 	}
 	jar.SetCookies(u, list)
 	c.sites = map[string]bool{}
+	sites := c.Sites
 	if c.SessionPath != "" {
 		if sv, err := LoadSaved(c.SessionPath); err == nil {
-			for site, cs := range sv.Sites {
-				su, err := url.Parse("https://www." + site + "/")
-				if err != nil || !amazonSite(site) {
-					continue
-				}
-				var l []*http.Cookie
-				for k, v := range cs {
-					l = append(l, &http.Cookie{Name: k, Value: v, Domain: site, Path: "/"})
-				}
-				jar.SetCookies(su, l)
-				c.sites[site] = true
-			}
+			sites = sv.Sites
 		}
+	}
+	for site, cs := range sites {
+		su, err := url.Parse("https://www." + site + "/")
+		if err != nil || !amazonSite(site) {
+			continue
+		}
+		var l []*http.Cookie
+		for k, v := range cs {
+			l = append(l, siteCookie(k, v, site))
+		}
+		jar.SetCookies(su, l)
+		c.sites[site] = true
 	}
 	c.jar = recordingJar{jar, c}
 	return c.jar, nil
@@ -853,7 +989,7 @@ func (c *Client) keepSession() {
 	if c.jar != nil {
 		if u, err := url.Parse(c.base()); err == nil {
 			for _, k := range c.jar.Cookies(u) {
-				live[k.Name] = append(live[k.Name], k.Value)
+				live[k.Name] = append(live[k.Name], rawValue(k))
 			}
 		}
 	}
@@ -873,32 +1009,47 @@ func (c *Client) keepSession() {
 	if !signedInCookies(s.Cookies) {
 		return // Amazon took the sign-in away: keep what there was, to show it
 	}
-	// the Amazon sites' cookies as the jar now holds them (renewed on the
-	// hop through the site; one it deleted is gone)
-	for site := range c.sites {
-		if c.jar == nil {
-			break
+	for site, cs := range c.jarSites() {
+		if s.Sites == nil {
+			s.Sites = map[string]map[string]string{}
 		}
-		su, err := url.Parse("https://www." + site + "/")
-		if err != nil {
-			continue
-		}
-		cs := map[string]string{}
-		for _, k := range c.jar.Cookies(su) {
-			cs[k.Name] = k.Value // a host cookie set on the hop comes after the seeded domain one
-		}
-		if len(cs) > 0 {
-			if s.Sites == nil {
-				s.Sites = map[string]map[string]string{}
-			}
-			s.Sites[site] = cs
-		}
+		s.Sites[site] = cs
 	}
 	s.LastRead = time.Now() // called once per request
 	s.SavedAt = s.LastRead
 	if s.Save(c.SessionPath) == nil {
 		c.seen = s.SavedAt
 	}
+}
+
+// siteCookies are the Amazon sites' cookies as the jar now holds them.
+func (c *Client) siteCookies() map[string]map[string]string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.jarSites()
+}
+
+// jarSites reads the Amazon sites' cookies from the jar (renewed on the hop
+// through the site; one it deleted is gone). Call it with c.mu held.
+func (c *Client) jarSites() map[string]map[string]string {
+	if c.jar == nil {
+		return nil
+	}
+	out := map[string]map[string]string{}
+	for site := range c.sites {
+		su, err := url.Parse("https://www." + site + "/")
+		if err != nil {
+			continue
+		}
+		cs := map[string]string{}
+		for _, k := range c.jar.Cookies(su) {
+			cs[k.Name] = rawValue(k) // a host cookie set on the hop comes after the seeded domain one
+		}
+		if len(cs) > 0 {
+			out[site] = cs
+		}
+	}
+	return out
 }
 
 var reData = regexp.MustCompile(`(?s)<script[^>]*type="(?:application/json|text/template)"[^>]*>(.*?)</script>`)
@@ -1083,6 +1234,12 @@ func ms(v any) time.Time {
 // NextRead is the earliest time HistoryPaced will ask Amazon again: MinGap
 // after the last read by this client or by a connect (saved LastRead).
 func (c *Client) NextRead() time.Time {
+	connectMu.Lock()
+	_, ready := connectRead[c.SessionPath]
+	connectMu.Unlock()
+	if ready { // a connect's read waits: no request needed
+		return time.Time{}
+	}
 	c.mu.Lock()
 	last := c.lastAt
 	if c.last == nil {

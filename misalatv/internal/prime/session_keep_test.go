@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 )
@@ -163,5 +164,101 @@ func TestSignedInPage(t *testing.T) {
 		if got := signedInPage(u); got != want {
 			t.Errorf("%s: %v", u, got)
 		}
+	}
+}
+
+// Amazon's quoted cookies go out as a browser sends them, quotes and all,
+// and come back from the saved session the same way.
+func TestQuotedCookiesKeepTheirQuotes(t *testing.T) {
+	var got string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = r.Header.Get("Cookie")
+		w.Header().Add("Set-Cookie", `session-token="new+token/="; Path=/`)
+		w.Write([]byte(pageFor("Eduardo", "Patricia", eduardo)))
+	}))
+	defer srv.Close()
+	path := savedSession(t)
+	s, _ := LoadSaved(path)
+	s.Cookies["x-main-av"] = `"a@b"`
+	s.Save(path)
+	c := &Client{BaseURL: srv.URL, Cookies: SessionCookies(path), SessionPath: path}
+	if _, err := c.History(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(got, `x-main-av="a@b"`) {
+		t.Errorf("sent %s", got)
+	}
+	s, _ = LoadSaved(path)
+	if s.Cookies["session-token"] != `"new+token/="` || s.Cookies["x-main-av"] != `"a@b"` {
+		t.Errorf("saved %v", s.Cookies)
+	}
+	restarted := &Client{BaseURL: srv.URL, Cookies: SessionCookies(path), SessionPath: path}
+	if _, err := restarted.History(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(got, `session-token="new+token/="`) {
+		t.Errorf("after a restart sent %s", got)
+	}
+}
+
+// The window's session carries the cookies of the Amazon site that renews
+// it, and only the sites it is signed in to.
+func TestWindowSessionCoversAmazonsSite(t *testing.T) {
+	for d, want := range map[string]string{
+		"primevideo.com": "primevideo.com", "www.primevideo.com": "primevideo.com",
+		"amazon.com.mx": "amazon.com.mx", "www.amazon.com.mx": "amazon.com.mx",
+		"evilprimevideo.com": "", "notamazon.com": "", "example.com": "",
+	} {
+		if got := cookieGroup(d); got != want {
+			t.Errorf("cookieGroup(%q) = %q, want %q", d, got, want)
+		}
+	}
+	if !siteSignedIn(map[string]string{"at-acbmx": "x"}) || siteSignedIn(map[string]string{"session-id": "x"}) {
+		t.Error("siteSignedIn")
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(pageFor("Eduardo", "Patricia", eduardo)))
+	}))
+	defer srv.Close()
+	c := &Client{BaseURL: srv.URL, Cookies: func() (map[string]string, error) { return map[string]string{"at-main-av": "x"}, nil },
+		Sites: map[string]map[string]string{"amazon.com.mx": {"at-acbmx": "y", "x-acbmx": `"z"`}}}
+	if _, err := c.History(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if got := c.siteCookies()["amazon.com.mx"]; got["at-acbmx"] != "y" || got["x-acbmx"] != `"z"` {
+		t.Errorf("kept %v", got)
+	}
+}
+
+// What a connect read is matched at once, with no second request.
+func TestConnectHandsItsReadOver(t *testing.T) {
+	asked := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asked++
+		w.Write([]byte(pageFor("Eduardo", "Patricia", eduardo)))
+	}))
+	defer srv.Close()
+	path := savedSession(t)
+	window := &Client{BaseURL: srv.URL, Cookies: SessionCookies(path)}
+	if _, err := window.History(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	s, _ := LoadSaved(path)
+	s.LastRead = time.Now()
+	s.Save(path)
+	handOver(path, window)
+	loop := &Client{BaseURL: srv.URL, Cookies: SessionCookies(path), SessionPath: path}
+	if !loop.NextRead().IsZero() {
+		t.Error("the loop would wait")
+	}
+	// the dashboard looking first neither asks Amazon nor uses it up
+	if _, err := loop.HistoryPaced(context.Background()); !errors.Is(err, ErrTooSoon) {
+		t.Errorf("the dashboard's check: %v", err)
+	}
+	if v, ok := loop.ConnectRead(); !ok || len(v) == 0 || asked != 1 {
+		t.Fatalf("%d entries, %d requests, %v", len(v), asked, ok)
+	}
+	if _, ok := loop.ConnectRead(); ok {
+		t.Error("handed over twice")
 	}
 }

@@ -17,7 +17,7 @@ import android.util.SizeF
 import android.view.View
 import android.widget.RemoteViews
 import java.text.DateFormat
-import java.time.Instant
+import java.time.OffsetDateTime
 import java.util.Date
 import java.util.concurrent.Executors
 import org.json.JSONArray
@@ -92,18 +92,22 @@ class NowWidget : AppWidgetProvider() {
                 val s = all.firstOrNull { !it.optBoolean("paused") } ?: all.firstOrNull()
                 if (s != null) {
                     val it0 = s.optJSONArray("items")?.optJSONObject(0)
-                    val title = it0?.optString("title")?.takeIf { it.isNotEmpty() }
+                    val app = s.optJSONObject("app")?.optString("name").orEmpty()
+                    val known = it0?.optString("title")?.takeIf { it.isNotEmpty() }
                         ?: s.optJSONObject("hint")?.optString("title")?.takeIf { it.isNotEmpty() }
-                        ?: s.optJSONObject("app")?.optString("name").orEmpty()
+                    // no title yet (Prime tells it some minutes in): the app,
+                    // said once, and that it is being looked up
+                    val title = known ?: app
                     val where = listOfNotNull(
                         s.optJSONObject("device")?.optString("name")?.takeIf { it.isNotEmpty() },
-                        s.optJSONObject("app")?.optString("name")?.takeIf { it.isNotEmpty() },
+                        app.takeIf { it.isNotEmpty() && known != null },
                     ).joinToString(" · ")
-                    val ep = it0?.let { episode(it) }.orEmpty()
+                    val ep = if (known == null) "Finding the title…" else it0?.let { episode(it) }.orEmpty()
                     val progress = s.optDouble("progress", Double.NaN).takeIf { !it.isNaN() }
                     val ends = when {
                         s.optBoolean("paused") -> "Paused"
                         s.has("ends_at") -> "Ends at " + time(s.optString("ends_at"))
+                        known == null && s.has("started_at") -> "Since " + time(s.optString("started_at"))
                         else -> ""
                     } + (progress?.let { " · ${(it * 100).toInt()}%" } ?: "")
                     return View0(if (s.optBoolean("paused")) "Paused at home" else "Playing at home",
@@ -134,7 +138,7 @@ class NowWidget : AppWidgetProvider() {
         }
 
         private fun time(iso: String) = try {
-            DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(Instant.parse(iso).toEpochMilli()))
+            DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(OffsetDateTime.parse(iso).toInstant().toEpochMilli()))
         } catch (e: Exception) {
             ""
         }

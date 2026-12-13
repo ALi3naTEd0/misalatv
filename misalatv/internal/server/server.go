@@ -982,6 +982,8 @@ func (s *Server) primeClient() *prime.Client {
 		s.pv.waitUntil, s.pv.refusals = saved.WaitUntil, saved.Refusals
 		if saved.SignedOutAt.After(saved.ConnectedAt) {
 			s.pv.err = prime.ErrSignedOut // a restart does not ask with it again
+		} else if time.Now().Before(saved.WaitUntil) {
+			s.pv.err = prime.ErrRefused // still waiting: the dashboard says so
 		}
 	}
 	return s.pv.client
@@ -1001,6 +1003,13 @@ func (s *Server) primeAllowed() bool {
 	s.pv.mu.Lock()
 	defer s.pv.mu.Unlock()
 	return !errors.Is(s.pv.err, prime.ErrSignedOut) && time.Now().After(s.pv.waitUntil)
+}
+
+// primeRefused says whether Amazon asked to wait (the session still works).
+func (s *Server) primeRefused() bool {
+	s.pv.mu.Lock()
+	defer s.pv.mu.Unlock()
+	return errors.Is(s.pv.err, prime.ErrRefused)
 }
 
 // primeSignedOut says whether Amazon signed the session out and MiSalaTV
@@ -1030,11 +1039,11 @@ func (s *Server) reconnectPrime(ctx context.Context) {
 	defer func() { c.mu.Lock(); c.running = false; c.mu.Unlock() }()
 	rctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
-	if err := prime.Reconnect(rctx, filepath.Join(s.DataDir, "prime-browser"), prime.SessionPath(s.DataDir)); err != nil {
+	if err := prime.Reconnect(rctx, filepath.Join(s.DataDir, "prime-browser"), prime.SessionPath(s.DataDir), s.Log.With("part", "prime").Info); err != nil {
 		s.Log.Info("Prime Video: taking the session again from the browser did not work; connect again", "err", err)
 		return
 	}
-	s.Log.Info("Prime Video: session taken again from the browser")
+	s.Log.Info("Prime Video: session taken again from the browser", "amazon_sites", prime.SavedSites(prime.SessionPath(s.DataDir)))
 	s.primeKick()
 }
 
@@ -1160,7 +1169,10 @@ func (s *Server) IdentifyPrime(ctx context.Context, c *prime.Client) (n int, ask
 	if pending = left; len(pending) == 0 {
 		return n, false, nil
 	}
-	viewed, err := c.HistoryPaced(ctx)
+	viewed, ok := c.ConnectRead()
+	if !ok {
+		viewed, err = c.HistoryPaced(ctx)
+	}
 	if errors.Is(err, prime.ErrTooSoon) {
 		s.Log.Debug("Prime Video read moments ago")
 		return n, false, nil

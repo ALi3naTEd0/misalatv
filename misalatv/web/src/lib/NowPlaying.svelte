@@ -37,7 +37,7 @@
   let primeOut = $state('')
   $effect(() => {
     if (!waiting || !prime) { primeOut = ''; return }
-    const check = () => api.prime().then(p => { primeOut = p.saved && !p.works ? (p.error || 'Amazon signed this session out') : '' }).catch(() => {})
+    const check = () => api.prime().then(p => { primeOut = p.saved && !p.works ? (p.error ?? '') : '' }).catch(() => {})
     check()
     const t = setInterval(check, 120000) // the status may ask Amazon (paced): not often
     return () => clearInterval(t)

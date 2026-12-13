@@ -32,6 +32,13 @@ top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
   with the service, picture and sound quality and how far it is; and your year.
   Three shapes (Story, Post, Wide), seen before they go, to any app or saved,
   with several ways to say it.
+- Prime Video connected from the computer stays connected: the session also
+  covers the Amazon site that renews it every hour or so, and its cookies go
+  out exactly as the browser had them. Connect it once more after updating.
+- While Amazon only asks to wait, Prime Video no longer shows as disconnected,
+  so nobody signs in again for nothing.
+- Phone widget: while a title is being looked up it says so and since when it
+  plays, with a larger logo.
 - The browser extension is in Firefox Add-ons, for Firefox, Zen, LibreWolf and
   Floorp (140 or newer), and updates itself from there. Its next version needs
   142 or newer.

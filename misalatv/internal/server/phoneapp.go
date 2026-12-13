@@ -345,7 +345,8 @@ func (s *Server) phoneAppRoutes(mux *http.ServeMux) {
 		if who == "" {
 			who = ps.Profile
 		}
-		out["prime"] = state{Connected: ps.Saved && ps.Error == "", Profile: who, Profiles: ps.Profiles,
+		// refused for now is still connected: signing in again does not help
+		out["prime"] = state{Connected: ps.Saved && (ps.Error == "" || s.primeRefused()), Profile: who, Profiles: ps.Profiles,
 			Confirmed: ps.Confirmed || len(ps.Profiles) == 1, Error: ps.Error, Site: s.primeSite()}
 		writeJSONResp(w, out)
 	}))

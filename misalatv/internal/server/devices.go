@@ -462,7 +462,7 @@ func (s *Server) ConnectPrime(pick bool) error {
 			c.mu.Lock()
 			c.message = msg
 			c.mu.Unlock()
-		})
+		}, s.Log.With("part", "prime").Info)
 		c.mu.Lock()
 		defer c.mu.Unlock()
 		c.running = false
@@ -470,6 +470,7 @@ func (s *Server) ConnectPrime(pick bool) error {
 			c.err = err.Error()
 			return
 		}
+		s.Log.Info("Prime Video connected", "amazon_sites", prime.SavedSites(prime.SessionPath(dir)))
 		c.message = "Connected"
 		s.primeKick() // read the history as soon as pacing allows
 	}()
