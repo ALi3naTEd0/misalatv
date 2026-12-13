@@ -52,7 +52,7 @@ class NowWidget : AppWidgetProvider() {
     companion object {
         private const val TALL_W = 250
         private const val TALL_H = 160
-        private val CHIPS = intArrayOf(R.id.chip1, R.id.chip2, R.id.chip3, R.id.chip4)
+        private val CHIPS = intArrayOf(R.id.chip1, R.id.chip2, R.id.chip3, R.id.chip4, R.id.chip5)
 
         private val io = Executors.newSingleThreadExecutor()
 
@@ -124,12 +124,9 @@ class NowWidget : AppWidgetProvider() {
             return View0("MiSalaTV", "Nothing playing", "What plays at home shows here", null, "", null)
         }
 
-        /** Picture and sound, short enough for one row: 4K UHD, HDR10, HEVC, DD+ 5.1. */
-        private fun quality(q: JSONObject?): List<String> {
-            if (q == null) return emptyList()
-            val audio = q.optString("audio").substringBefore(" · ").replace("Dolby Digital", "DD").removePrefix("Dolby ")
-            return listOf(Home.resolution(q), q.optString("hdr").replace("Dolby Vision", "DV"), q.optString("codec").replace("Dolby Vision", "DV"), audio).filter { it.isNotEmpty() }.distinct()
-        }
+        /** Picture and sound, short enough for one row: 4K, UHD, HDR10, HEVC, DD+ 5.1. */
+        private fun quality(q: JSONObject?): List<String> = Home.badges(q)
+            .map { it.replace("Dolby Digital", "DD").replace("Dolby Vision", "DV").removePrefix("Dolby ") }.distinct()
 
         private fun episode(o: JSONObject): String {
             if (o.optInt("season") == 0 && o.optInt("episode") == 0) return ""

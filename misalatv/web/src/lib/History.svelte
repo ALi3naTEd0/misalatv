@@ -1,4 +1,5 @@
 <script lang="ts">
+  import QualityChips from './QualityChips.svelte'
   import Stars from './Stars.svelte'
   import { onMount } from 'svelte'
   import type { Session } from './api'
@@ -79,11 +80,6 @@
     if (why.size > 1) return { text: [...why].map(([e, ks]) => `${ks.join(', ')}: ${e}`).join(' · '), tone: 'muted' }
     if (s.items.length > 1) return { text: `${s.items.length} episodes in one sitting`, tone: 'info' }
   }
-  function chips(s: Session) {
-    const q = s.quality
-    if (!q) return []
-    return [q.resolution && `${q.resolution}${q.grade ? ` ${q.grade}` : ''}`, q.hdr, q.codec].filter(Boolean) as string[]
-  }
   function delivery(s: Session) {
     const sinks = app.status?.sinks ?? []
     return sinks.map(k => {
@@ -151,7 +147,7 @@
             {/if}
           </div>
           <div class="right">
-            <div class="fmt">{#each chips(s) as c (c)}<span>{c}</span>{/each}</div>
+            <div class="fmt"><QualityChips q={s.quality} small /></div>
             {#if s.items.length}
               <div class="del">
                 {#each delivery(s) as d (d.k)}
@@ -235,7 +231,6 @@
   .note.muted { color: #7fa39d; }
   .right { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
   .fmt { display: flex; flex-wrap: wrap; gap: 6px; }
-  .fmt span { padding: 4px 8px; border-radius: 6px; background: #1e2128; font-size: 12px; font-weight: 600; color: var(--text-2); }
   .del { display: flex; gap: 6px; }
   .del span { padding: 5px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #1e2128; color: var(--muted); white-space: nowrap; }
   .del span.ok { background: #16243a; color: var(--sent-fg); }

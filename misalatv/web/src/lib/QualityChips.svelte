@@ -1,21 +1,25 @@
 <script lang="ts">
   import type { Quality } from './api'
-  let { q }: { q?: Quality } = $props()
+  import { badges } from './quality'
+  // small: one line of a list, without the sound
+  let { q, small = false }: { q?: Quality; small?: boolean } = $props()
+  const list = $derived(badges(q, !small))
+  const rate = $derived(small ? '' : (q?.audio?.split(' · ')[1] ?? ''))
 </script>
 
-{#if q}
-  <div class="chips" title={q.width ? `${q.width}×${q.height} as decoded by the device` : ''}>
-    {#if q.resolution}<span class="chip gold">{q.resolution}{q.grade ? ` ${q.grade}` : ''}</span>{/if}
-    {#if q.hdr}<span class="chip gold">{q.hdr}</span>{/if}
-    {#if q.codec}<span class="chip">{q.codec}</span>{/if}
-    {#if q.audio}<span class="chip audio" title="Audio">{q.audio}</span>{/if}
+{#if list.length}
+  <div class="badges" class:small title={q?.width ? `${q.width}×${q.height} as decoded by the device` : undefined}>
+    {#each list as b (b.what)}<span title={b.what}>{b.text}</span>{/each}
+    {#if rate}<em title="Audio bitrate">{rate}</em>{/if}
   </div>
 {/if}
 
 <style>
-  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
-  .chip { padding: 5px 10px; border-radius: 8px; background: rgba(255, 255, 255, 0.08); color: #e3d6ea;
-    font-size: 12px; font-weight: 700; letter-spacing: 0.02em; }
-  .audio { background: rgba(125, 211, 252, 0.12); color: #bae6fd; }
-  .gold { background: var(--accent-soft); color: var(--accent); font-weight: 800; letter-spacing: 0.04em; }
+  /* all alike: white, with a thin white outline */
+  .badges { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  span { display: inline-flex; align-items: center; height: 22px; padding: 0 7px; border-radius: 5px; border: 1px solid var(--text);
+    color: var(--text); font-size: 11px; font-weight: 600; line-height: 1; letter-spacing: 0.04em; white-space: nowrap; }
+  em { margin-left: 2px; color: var(--muted); font-size: 12px; font-style: normal; }
+  .small { gap: 4px; }
+  .small span { height: 18px; padding: 0 5px; border-radius: 4px; font-size: 10px; }
 </style>

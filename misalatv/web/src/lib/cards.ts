@@ -4,6 +4,7 @@
 import { MARKS, WORDS } from './logos'
 import { serviceColor } from './colors'
 import { BRAND } from './share'
+import type { Badge } from './quality'
 
 export type Shape = 'story' | 'post' | 'wide'
 export const SIZES: Record<Shape, [number, number]> = { story: [1080, 1920], post: [1080, 1350], wide: [1600, 900] }
@@ -13,7 +14,7 @@ export interface NowCard {
   title: string
   line: string            // "S1 · E7 · The Letter", "2026 · Documentary"
   service: string; slug?: string
-  chips: string[]         // 4K UHD, HDR10, Dolby Digital+
+  marks: Badge[]          // 4K, UHD, HDR10, HEVC, Dolby Digital+ 5.1
   frac?: number           // how far it is, 0–1
   left?: string           // "38 min left"
   paused?: boolean
@@ -258,34 +259,51 @@ function sign(ctx: Ctx, x: number, y: number, k: number, align: Align, line: str
   ctx.restore()
 }
 
-/** Rounded labels in a row, the first with the service's mark. Returns the height. */
-function chipRow(ctx: Ctx, c: NowCard, x: number, y: number, width: number, k: number, align: Align): number {
-  const h = 56 * k, pad = 20 * k, gap = 12 * k
+/** The service, then the picture and the sound as quiet marks (QualityChips). Returns the height. */
+function markRow(ctx: Ctx, c: NowCard, x: number, y: number, width: number, k: number, align: Align): number {
+  const h = 48 * k, gap = 10 * k
+  const face = (i: number) => `600 ${(i === 0 ? 32 : 23) * k}px ${body}`
   ctx.save()
   ctx.textBaseline = 'middle'; ctx.textAlign = 'left'
-  ctx.font = `600 ${27 * k}px ${body}`
-  const all = [c.service, ...c.chips].map((t, i) => ({ t, i, w: ctx.measureText(t).width + pad * 2 + (i === 0 ? 46 * k : 0) }))
-  const rows: (typeof all)[] = [[]]
+  const all = [{ text: c.service, what: '' }, ...c.marks].map((b, i) => {
+    ctx.font = face(i)
+    const t = ctx.measureText(b.text).width
+    return { ...b, i, w: i === 0 ? h + 14 * k + t + 14 * k : t + 26 * k }
+  })
   const len = (r: typeof all) => r.reduce((n, a) => n + a.w, 0) + gap * Math.max(0, r.length - 1)
-  for (const a of all) {
-    const r = rows[rows.length - 1]
-    if (r.length && len([...r, a]) > width) rows.push([a]); else r.push(a)
-  }
+  // one line, or the service on its own and the marks below
+  const rows = len(all) <= width ? [all] : [[all[0]], ...split(all.slice(1), width, len)]
   rows.forEach((r, n) => {
     let cx = align === 'center' ? x - len(r) / 2 : x
-    const cy = y + n * (h + gap)
+    const cy = y + n * (h + gap * 1.4)
     for (const a of r) {
-      ctx.fillStyle = 'rgba(255,255,255,0.1)'; rr(ctx, { x: cx, y: cy, w: a.w, h }, h / 2); ctx.fill()
-      ctx.strokeStyle = 'rgba(255,255,255,0.14)'; ctx.lineWidth = 1.5; ctx.stroke()
-      let tx = cx + pad
-      if (a.i === 0) { mark(ctx, c.slug, c.service, { x: cx + 10 * k, y: cy + 9 * k, w: 38 * k, h: 38 * k }); tx = cx + 46 * k + pad }
-      ctx.fillStyle = a.i === 0 ? INK : SOFT
-      ctx.fillText(a.t, tx, cy + h / 2 + 1.5 * k)
+      ctx.font = face(a.i)
+      if (a.i === 0) {
+        mark(ctx, c.slug, c.service, { x: cx, y: cy, w: h, h })
+        ctx.fillStyle = INK
+        ctx.fillText(a.text, cx + h + 14 * k, cy + h / 2 + 1.5 * k)
+      } else {
+        const b = { x: cx, y: cy + 3 * k, w: a.w, h: h - 6 * k }
+        rr(ctx, b, 9 * k)
+        ctx.strokeStyle = INK; ctx.lineWidth = 2 * k; ctx.stroke()
+        ctx.fillStyle = INK
+        ctx.fillText(a.text, cx + 13 * k, cy + h / 2 + 1 * k)
+      }
       cx += a.w + gap
     }
   })
   ctx.restore()
-  return rows.length * h + (rows.length - 1) * gap
+  return rows.length * h + (rows.length - 1) * gap * 1.4
+}
+
+/** Splits into the lines that fit width. */
+function split<T>(all: T[], width: number, len: (r: T[]) => number): T[][] {
+  const out: T[][] = []
+  for (const a of all) {
+    const r = out[out.length - 1]
+    if (r && len([...r, a]) <= width) r.push(a); else out.push([a])
+  }
+  return out
 }
 
 const png = (cv: HTMLCanvasElement) => new Promise<Blob | null>((ok) => cv.toBlob(ok, 'image/png'))
@@ -373,7 +391,7 @@ export async function nowCard(c: NowCard, shape: Shape): Promise<Blob | null> {
     for (const l of wrap(ctx, c.line, width, wide ? 2 : shape === 'story' ? 2 : 1)) { ctx.fillText(l, X, y + 32 * k); y += 48 * k }
     y += 22 * k
   }
-  y += chipRow(ctx, c, X, y, width, k, align)
+  y += markRow(ctx, c, X, y, width, k, align)
   if (c.frac !== undefined) {
     ctx.textAlign = align; ctx.textBaseline = 'alphabetic'
     ctx.font = `500 ${30 * k}px ${body}`; ctx.fillStyle = GREY

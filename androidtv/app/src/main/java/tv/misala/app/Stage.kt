@@ -518,11 +518,17 @@ abstract class Stage : Activity() {
         }
     }
 
-    protected fun chip(t: String) = line(10.5f, SOFT, t).apply {
+    /** A label of the picture or the sound: white on a thin white outline. */
+    protected fun chip(t: String) = line(10f, Color.WHITE, t).apply {
         typeface = MEDIUM
-        setPadding(dp(7), dp(2), dp(7), dp(2))
-        background = GradientDrawable().apply { setColor(Color.TRANSPARENT); setStroke(dp(1), 0x40FFFFFF); cornerRadius = dp(5).toFloat() }
-        layoutParams = LinearLayout.LayoutParams(WRAP, WRAP).apply { marginEnd = dp(6) }
+        letterSpacing = 0.04f
+        setPadding(dp(6), dp(3), dp(6), dp(3))
+        background = GradientDrawable().apply {
+            setColor(Color.TRANSPARENT)
+            setStroke(dp(1), Color.WHITE)
+            cornerRadius = dp(4).toFloat()
+        }
+        layoutParams = LinearLayout.LayoutParams(WRAP, WRAP).apply { marginEnd = dp(5) }
     }
 
     /** A service's logo, small and square. */

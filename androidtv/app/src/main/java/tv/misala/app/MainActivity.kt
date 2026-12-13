@@ -313,7 +313,7 @@ class MainActivity : Stage() {
             overview = a?.optString("overview").orEmpty().ifEmpty { j.optString("overview") },
             progress = if (p.now && j.has("progress")) j.optDouble("progress") else -1.0,
             time = if (p.now) timeLine(j) else "",
-            chips = if (p.now) quality(j.optJSONObject("quality")) else emptyList(),
+            chips = if (p.now) Home.badges(j.optJSONObject("quality")) else emptyList(),
         )
         if (header(p.key, h)) last(p)
         if (a == null) {
@@ -402,9 +402,6 @@ class MainActivity : Stage() {
         val plain = t.replace(Regex("\\.\\d+"), "").replace("Z", "+00:00")
         java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", java.util.Locale.US).parse(plain)!!.time
     }.getOrNull()
-
-    private fun quality(q: JSONObject?): List<String> =
-        (listOf(Home.resolution(q)) + listOf("hdr", "codec", "audio").map { q?.optString(it).orEmpty() }).filter { it.isNotEmpty() }
 
     // ---- opening things ----
 

@@ -104,12 +104,16 @@ class Home(private val context: Context) {
             override fun sizeOf(key: String, value: Bitmap) = value.byteCount
         }
 
-        /** "4K UHD", "1080p HD": the picture's size in the quality MiSalaTV sends. */
-        fun resolution(q: JSONObject?): String {
-            val size = q?.optString("resolution").orEmpty()
+        /**
+         * The picture and sound as labels, each thing on its own: 4K, UHD,
+         * HDR10, HEVC, Dolby Digital+ 5.1.
+         */
+        fun badges(q: JSONObject?): List<String> {
+            if (q == null) return emptyList()
             // a MiSalaTV from before the grade says only whether it is 4K
-            val grade = q?.optString("grade").orEmpty().ifEmpty { if (q?.optBoolean("uhd") == true) "UHD" else "" }
-            return "$size $grade".trim()
+            val grade = q.optString("grade").ifEmpty { if (q.optBoolean("uhd")) "UHD" else "" }
+            return listOf(q.optString("resolution"), grade, q.optString("hdr"), q.optString("codec"), q.optString("audio").substringBefore(" · "))
+                .filter { it.isNotEmpty() }
         }
 
         /** A picture already in memory, or null. */

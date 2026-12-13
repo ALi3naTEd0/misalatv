@@ -4,6 +4,7 @@
   import { nowTexts, onTV, SITE, targets, yearTexts } from './share'
   import { dateText, episodeLine, hrs, titleOf } from './format'
   import { slugFor } from './logos'
+  import { badges } from './quality'
 
   // what plays (session, item), or a year
   let { session, item, recap, label = 'Share what you are watching' }:
@@ -63,14 +64,13 @@
 
   async function nowOf(s: Session, it?: Item) {
     const art = it?.ids.tmdb ? await api.art(it.kind === 'movie' ? 'movie' : 'show', it.ids.tmdb).catch(() => undefined) : undefined
-    const q = s.quality
     const total = s.duration_secs ?? (it?.runtime_min ? it.runtime_min * 60 : undefined)
     const left = s.progress !== undefined && total ? Math.round(((1 - Math.min(1, s.progress)) * total) / 60) : 0
     return {
       title: titleOf(s),
       line: it ? (it.kind === 'movie' ? [it.year, art?.genres?.slice(0, 2).join(', ')].filter(Boolean).join(' · ') : episodeLine(it)) : (s.hint?.subtitle ?? ''),
       service: s.app.name, slug: slugFor(s.app.id, s.app.name),
-      chips: [q?.resolution && `${q.resolution}${q.grade ? ` ${q.grade}` : ''}`, q?.hdr, q?.audio?.split(' · ')[0]].filter(Boolean) as string[],
+      marks: badges(s.quality),
       frac: s.progress, left: left > 0 ? `${left} min left` : undefined,
       paused: s.paused, tv: onTV(s), poster: it?.poster, backdrop: art?.backdrop, logo: art?.logo,
     }

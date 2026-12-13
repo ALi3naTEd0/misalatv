@@ -25,7 +25,8 @@ top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
   one is never taken with it.
 - Phone app: the widget has MiSalaTV's colours, a large poster and larger text,
   and shows the resolution, HDR, codec and audio of what plays.
-- 1080p and 720p are marked HD, as 4K is UHD: `1080p HD`.
+- Picture and sound labels are cleaner everywhere, each thing on its own: `4K`
+  `UHD` `HDR10` `HEVC` `Dolby Digital+ 5.1`. 1080p and 720p are marked `HD`.
 - The Trakt link opens the title's own page also while Trakt asks to wait, and
   requests no longer hang when the computer's connection changes.
 - Share has new pictures: what plays, on a TV in a dark room lit by its scene,
