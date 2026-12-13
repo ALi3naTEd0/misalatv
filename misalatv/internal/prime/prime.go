@@ -261,6 +261,11 @@ func Reconnect(ctx context.Context, profileDir, sessionPath string, log func(str
 	if _, err := os.Stat(profileDir); err != nil {
 		return err
 	}
+	// Only a sign-in made in that profile since: otherwise it holds the very
+	// session Amazon just ended, and each read with it only adds refusals.
+	if old, err := LoadSaved(sessionPath); err == nil && !signedInAfter(profileDir, old.ConnectedAt) {
+		return ErrSignedOut
+	}
 	return takeSession(ctx, bin, profileDir, sessionPath, false, false, log) // a refusal is no proof it works
 }
 
@@ -513,6 +518,11 @@ func sawSignIn(profileDir string, start time.Time) bool {
 	if url, at, err := chromium.LastVisit(profileDir); err == nil && at.After(start) && signedInPage(url) {
 		return true
 	}
+	return signedInAfter(profileDir, start)
+}
+
+// signedInAfter says whether the profile's cookies show a sign-in after start.
+func signedInAfter(profileDir string, start time.Time) bool {
 	c, err := chromium.CookieTimes(profileDir, "primevideo.com")
 	if err != nil {
 		return false
