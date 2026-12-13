@@ -46,8 +46,8 @@ approves the version:
   (Zen, LibreWolf and Floorp too): repository secrets `AMO_JWT_ISSUER` and
   `AMO_JWT_SECRET`, from addons.mozilla.org → Developer Hub → Manage API
   Keys. The license and the notes for Mozilla's reviewers are in
-  `store/firefox-version.json`. The `firefox-screenshots` workflow, run by
-  hand, puts `store/screenshot*.png` in the listing.
+  `store/firefox-version.json`. The `firefox-listing` workflow, run by
+  hand, puts `store/icon-128.png` and `store/screenshot*.png` in the listing.
 
 Without a store's secrets the release still goes out, and that store's zip
 is uploaded by hand. A store takes each version number once, so every change

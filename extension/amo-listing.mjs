@@ -1,6 +1,7 @@
-// Puts the store screenshots in the Firefox Add-ons listing, in order, and
-// takes the old ones out once the new ones are up (add-ons API v5).
-// Usage: node amo-previews.mjs (the firefox-screenshots workflow runs it)
+// Puts the logo and the store screenshots in the Firefox Add-ons listing, in
+// order, and takes the old screenshots out once the new ones are up (add-ons
+// API v5). The listing does not take the logo from the extension's manifest.
+// Usage: node amo-listing.mjs (the firefox-listing workflow runs it)
 // Env: AMO_JWT_ISSUER, AMO_JWT_SECRET (Developer Hub → Manage API Keys).
 import { createHmac, randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
@@ -37,11 +38,18 @@ async function call(method, path, body) {
 
 const previews = async () => (await call('GET', '')).previews ?? []
 
+const png = (file) => new File([readFileSync(new URL(`store/${file}`, import.meta.url))], file, { type: 'image/png' })
+
+const logo = new FormData()
+logo.set('icon', png('icon-128.png'))
+await call('PATCH', '', logo)
+console.log('logo')
+
 const old = await previews()
 const ids = []
 for (const [i, [file]] of shots.entries()) {
   const form = new FormData()
-  form.set('image', new File([readFileSync(new URL(`store/${file}`, import.meta.url))], file, { type: 'image/png' }))
+  form.set('image', png(file))
   form.set('position', String(i))
   ids.push((await call('POST', 'previews/', form)).id)
   console.log(`${i + 1}. ${file}`)

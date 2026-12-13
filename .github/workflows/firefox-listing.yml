@@ -1,8 +1,8 @@
-name: firefox-screenshots
+name: firefox-listing
 
-# By hand, after changing extension/store/screenshot*.png: puts them in the
-# Firefox Add-ons listing in place of the ones there
-# (extension/amo-previews.mjs), with the same secrets as the extension workflow.
+# By hand, after changing extension/store/icon-128.png or screenshot*.png:
+# puts them in the Firefox Add-ons listing in place of the ones there
+# (extension/amo-listing.mjs), with the same secrets as the extension workflow.
 
 on:
   workflow_dispatch:
@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: firefox-screenshots
+  group: firefox-listing
   cancel-in-progress: false
 
 jobs:
@@ -23,8 +23,8 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 22
-      - name: Put the screenshots in the listing
+      - name: Put the logo and the screenshots in the listing
         env:
           AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
           AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
-        run: node extension/amo-previews.mjs
+        run: node extension/amo-listing.mjs
