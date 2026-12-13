@@ -528,8 +528,6 @@ func friendlyPrime(err error) string {
 	switch {
 	case errors.Is(err, prime.ErrSignedOut):
 		return "Amazon signed this session out: connect Prime Video again"
-	case errors.Is(err, prime.ErrRenewing):
-		return "Amazon is renewing the session; MiSalaTV reads again in a couple of minutes"
 	case errors.Is(err, prime.ErrRefused):
 		return "Amazon is refusing requests for now; MiSalaTV waits 10–30 min before asking again (nothing is lost: what you watch meanwhile is matched then)"
 	}

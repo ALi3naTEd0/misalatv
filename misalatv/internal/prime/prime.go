@@ -36,11 +36,9 @@ var Apps = []string{"com.amazon.amazonvideo.livingroom", "com.amazon.avod.thirdp
 type Saved struct {
 	Cookies map[string]string `json:"cookies"`
 	// Sites are the cookies of Amazon's own site the sign-in went through
-	// (amazon.com.mx, say), by domain. Prime's own tokens last about an
-	// hour; then Prime sends the session to Amazon's site, which renews
-	// them with these, as a browser does. Without them that hop lands on
-	// the sign-in page: Prime sessions handed over without them were
-	// signed out an hour or two later (2026-12-10).
+	// (amazon.com.mx, say), by domain. They do not renew a session Amazon
+	// ended: the sign-in page it then sends to asks for the password
+	// whatever the cookies (max_auth_age=0, seen 2026-12-13).
 	Sites   map[string]map[string]string `json:"sites,omitempty"`
 	SavedAt time.Time                    `json:"saved_at"`
 	// ConnectedAt changes only when you connect again (SavedAt also moves
@@ -203,8 +201,15 @@ func Connect(ctx context.Context, profileDir, sessionPath string, pick bool, sta
 		return err
 	}
 	handBack(ctx, bin, profileDir, sessionPath)
-	if !pick {
-		if err := takeSession(ctx, bin, profileDir, sessionPath, false, log); err == nil {
+	// While Amazon refuses, asking once more only prolongs it: straight to the
+	// window.
+	old, _ := LoadSaved(sessionPath)
+	if refusing := old != nil && time.Now().Before(old.WaitUntil); !pick && !refusing {
+		// Only a history that really opened counts here: a refusal (503) does
+		// not tell a live session from one Amazon signed out, and taking it
+		// for a connection left a dead one "connected", with no window to
+		// sign in (2026-12-13).
+		if err := takeSession(ctx, bin, profileDir, sessionPath, false, false, log); err == nil {
 			return nil
 		}
 	}
@@ -231,7 +236,11 @@ func Connect(ctx context.Context, profileDir, sessionPath string, pick bool, sta
 		chromium.Close(win, closed)
 	}
 	status("Reading the session…")
-	err = takeSession(ctx, bin, profileDir, sessionPath, pick, log)
+	// You just signed in: a refusal now only means waiting.
+	err = takeSession(ctx, bin, profileDir, sessionPath, pick, pick || sawSignIn(profileDir, start), log)
+	if errors.Is(err, ErrRefused) {
+		return errors.New("prime: Amazon is refusing requests for now, and no new sign-in was seen; connect again later and sign in in the window")
+	}
 	if errors.Is(err, errNotSignedIn) {
 		return errors.New("prime: the window closed before signing in to Prime Video; try again")
 	}
@@ -252,7 +261,7 @@ func Reconnect(ctx context.Context, profileDir, sessionPath string, log func(str
 	if _, err := os.Stat(profileDir); err != nil {
 		return err
 	}
-	return takeSession(ctx, bin, profileDir, sessionPath, false, log)
+	return takeSession(ctx, bin, profileDir, sessionPath, false, false, log) // a refusal is no proof it works
 }
 
 // handBack gives the window's profile the session MiSalaTV kept, when it
@@ -296,8 +305,9 @@ func cookieGroup(domain string) string {
 }
 
 // takeSession reads the profile's session and keeps it if the watch
-// history opens with it.
-func takeSession(ctx context.Context, bin, profileDir, sessionPath string, picked bool, log func(string, ...any)) error {
+// history opens with it. trusted is for one you just signed in to: it is
+// kept too when Amazon refuses the read (HTTP 503) for now.
+func takeSession(ctx context.Context, bin, profileDir, sessionPath string, picked, trusted bool, log func(string, ...any)) error {
 	// Prime's cookies and those of the Amazon sites the sign-in went
 	// through: without these the first renewal, an hour later, lands on the
 	// sign-in page (every session taken from the window until 2026-12-13).
@@ -316,12 +326,9 @@ func takeSession(ctx context.Context, bin, profileDir, sessionPath string, picke
 		}
 	}
 	c := &Client{Cookies: func() (map[string]string, error) { return cookies, nil }, Sites: all, Log: log}
-	// Signed in but Amazon refusing for now (HTTP 503): keep the session
-	// anyway; the loop asks again later. Opening the window again would
-	// not help.
 	_, err = c.History(ctx)
 	refused := errors.Is(err, ErrRefused)
-	if err != nil && !refused {
+	if err != nil && !keepSigned(err, trusted) {
 		return err
 	}
 	old, _ := LoadSaved(sessionPath)
@@ -338,6 +345,10 @@ func takeSession(ctx context.Context, bin, profileDir, sessionPath string, picke
 	}
 	return nil
 }
+
+// keepSigned says whether a session whose first read failed is kept: only
+// one just signed in to, when Amazon refused (the loop asks again later).
+func keepSigned(err error, trusted bool) bool { return trusted && errors.Is(err, ErrRefused) }
 
 // connectRead is the history a connect just read, by session file, for the
 // loop to match at once. Asking Amazon for it again a minute and a half
@@ -488,23 +499,30 @@ func signedIn(ctx context.Context, profileDir string, start time.Time, stop <-ch
 				return
 			case <-tick.C:
 			}
-			if url, at, err := chromium.LastVisit(profileDir); err == nil && at.After(start) && signedInPage(url) {
+			if sawSignIn(profileDir, start) {
 				close(done)
 				return
-			}
-			c, err := chromium.CookieTimes(profileDir, "primevideo.com")
-			if err != nil {
-				continue
-			}
-			for name, t := range c {
-				if signInCookie(name) && (t.Created.After(start) || t.Updated.After(start)) {
-					close(done)
-					return
-				}
 			}
 		}
 	}()
 	return done
+}
+
+// sawSignIn says whether the window signed in after start (see signedIn).
+func sawSignIn(profileDir string, start time.Time) bool {
+	if url, at, err := chromium.LastVisit(profileDir); err == nil && at.After(start) && signedInPage(url) {
+		return true
+	}
+	c, err := chromium.CookieTimes(profileDir, "primevideo.com")
+	if err != nil {
+		return false
+	}
+	for name, t := range c {
+		if signInCookie(name) && (t.Created.After(start) || t.Updated.After(start)) {
+			return true
+		}
+	}
+	return false
 }
 
 // Client reads the account's watch history with a session.
@@ -645,13 +663,6 @@ var ErrNotConnected = errors.New("prime: Prime Video is not connected")
 
 // ErrSignedOut means Amazon no longer takes the saved session.
 var ErrSignedOut = errors.New("prime: the saved Prime Video session no longer works: connect again")
-
-// ErrRenewing means Amazon answered with its sign-in page once. That answer
-// renews the session's tokens, and the next read works with them: on
-// 2026-12-10 the same session met the sign-in page at 16:28 and read the
-// history at 16:30. Giving the session up there, and going back to the
-// browser's older copy of it, is what got the reads refused afterwards.
-var ErrRenewing = errors.New("prime: Amazon renewed the session; reading again in a moment")
 
 // ErrRefused means Amazon turned the request away (too many, or it took it
 // for a robot): wait a good while before asking again.
