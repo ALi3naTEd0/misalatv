@@ -1,0 +1,6 @@
+{
+  "version": {
+    "license": "MIT",
+    "approval_notes": "The code is not minified or bundled: it is the extension/ folder of https://github.com/ALi3naTEd0/misalatv, built with `node build.mjs`, which only writes Firefox's manifest. The extension sends what plays on the streaming sites to MiSalaTV, the user's own program (free, from the same repository), so linking it needs MiSalaTV running."
+  }
+}

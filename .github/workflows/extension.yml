@@ -3,15 +3,15 @@ name: extension
 # The browser extension, released on its own: when extension/manifest.json
 # gets a new version on main, this builds it for Chromium (Chrome, Edge,
 # Brave, Vivaldi, Opera) and Firefox (and Zen, LibreWolf, Floorp), and
-# publishes them as the GitHub release "extension-v<version>", which the
-# landing links to (a pre-release while MiSalaTV is in beta, so it is never
-# GitHub's "latest").
+# publishes them as the GitHub release "extension-v<version>" (a pre-release
+# while MiSalaTV is in beta, so it is never GitHub's "latest").
 #
-# Firefox only keeps an extension Mozilla signed. With the AMO_JWT_ISSUER
-# and AMO_JWT_SECRET secrets (addons.mozilla.org → Developer Hub → Manage
-# API Keys) the Firefox build is signed as "unlisted": automatic, free, not
-# shown on the store, and installed with one click from the release. Without
-# them the release has the Firefox zip only (a temporary add-on).
+# Firefox: with the AMO_JWT_ISSUER and AMO_JWT_SECRET secrets
+# (addons.mozilla.org → Developer Hub → Manage API Keys) the Firefox build is
+# uploaded to Firefox Add-ons as a listed version and submitted for review;
+# Firefox updates everyone once Mozilla approves it. Running this workflow by
+# hand submits the current version there even when its release is already out
+# (it fails if Firefox Add-ons has that version).
 #
 # Chrome: with the CWS_SERVICE_ACCOUNT (a Google Cloud service account's
 # JSON key, added in the Chrome Web Store dashboard → Account) and
@@ -52,23 +52,8 @@ jobs:
             echo "done=1" >> "$GITHUB_OUTPUT"
           fi
       - name: Build
-        if: steps.v.outputs.done != '1'
         working-directory: extension
         run: node build.mjs
-      - name: Sign for Firefox (unlisted)
-        if: steps.v.outputs.done != '1'
-        working-directory: extension
-        env:
-          AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
-          AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
-        run: |
-          if [ -z "$AMO_JWT_ISSUER" ] || [ -z "$AMO_JWT_SECRET" ]; then
-            echo "No AMO keys: the Firefox build stays unsigned"
-            exit 0
-          fi
-          npx --yes web-ext@8 sign --channel=unlisted --source-dir dist/firefox --artifacts-dir dist/signed \
-            --api-key "$AMO_JWT_ISSUER" --api-secret "$AMO_JWT_SECRET"
-          mv dist/signed/*.xpi "dist/misalatv-firefox-${{ steps.v.outputs.ver }}.xpi"
       - name: Chrome Web Store (upload and submit for review)
         if: steps.v.outputs.done != '1'
         continue-on-error: true # the GitHub release goes out anyway
@@ -93,16 +78,29 @@ jobs:
 
           **Chrome, Edge, Brave, Vivaldi, Opera:** download \`misalatv-chrome-$ver.zip\` and unzip it. Open \`chrome://extensions\`, turn on Developer mode, then Load unpacked → the unzipped folder.
 
-          **Firefox, Zen, LibreWolf, Floorp:** open \`misalatv-firefox-$ver.xpi\` in the browser and accept. Without the .xpi (not signed yet): \`about:debugging\` → This Firefox → Load Temporary Add-on → the zip; it lasts until the browser closes.
+          **Firefox, Zen, LibreWolf, Floorp (140+):** install it from [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/misalatv/); it updates itself once Mozilla approves each version. To try this one before that: \`about:debugging\` → This Firefox → Load Temporary Add-on → \`misalatv-firefox-$ver.zip\`; it lasts until the browser closes.
 
           Then the extension's button → Link to MiSalaTV → Link.
           EOF
-          shopt -s nullglob
-          files=(extension/dist/*.zip extension/dist/*.xpi)
-          gh release create "extension-v$ver" "${files[@]}" \
+          gh release create "extension-v$ver" extension/dist/*.zip \
             --repo "$GITHUB_REPOSITORY" --title "MiSalaTV browser extension $ver" \
             --notes-file notes.md --prerelease
       - name: The changelog says the new version
         if: steps.v.outputs.done != '1'
         continue-on-error: true # the release is out already
         run: packaging/changelog-push.sh extension "${{ steps.v.outputs.ver }}"
+      # Last, so a refusal shows as a failed run with everything else published.
+      - name: Firefox Add-ons (upload and submit for review)
+        if: steps.v.outputs.done != '1' || github.event_name == 'workflow_dispatch'
+        working-directory: extension
+        env:
+          WEB_EXT_API_KEY: ${{ secrets.AMO_JWT_ISSUER }}
+          WEB_EXT_API_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+        run: |
+          if [ -z "$WEB_EXT_API_KEY" ] || [ -z "$WEB_EXT_API_SECRET" ]; then
+            echo "::warning::No Firefox Add-ons keys: upload dist/misalatv-firefox-${{ steps.v.outputs.ver }}.zip in the Developer Hub"
+            exit 0
+          fi
+          # a person may review it: the run does not wait for the approval
+          npx --yes web-ext@8 sign --channel=listed --approval-timeout=0 \
+            --source-dir dist/firefox --artifacts-dir dist/signed --amo-metadata store/firefox-version.json

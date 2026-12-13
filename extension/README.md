@@ -22,7 +22,7 @@ It asks for nothing else: no history, cookies or other tabs.
 1. Chrome: `chrome://extensions` → Developer mode → Load unpacked → this
    folder. Firefox or Zen: `node build.mjs`, then `about:debugging` → This
    Firefox → Load Temporary Add-on → `dist/firefox/manifest.json` (it stays
-   until the browser closes; a signed build stays for good).
+   until the browser closes; the one from Firefox Add-ons stays for good).
 2. The extension's button → Link to MiSalaTV → Link.
 3. Play something on a streaming site: it shows in Now playing.
 
@@ -34,16 +34,20 @@ has **Allow all streaming sites**.
 
 Raise `version` in `manifest.json` and push to main: the `extension`
 workflow builds both and publishes the GitHub release
-`extension-v<version>` (a pre-release, so it is never GitHub's "latest"),
-which the website links to.
+`extension-v<version>` (a pre-release, so it is never GitHub's "latest").
 
-Firefox keeps only extensions Mozilla signed. With the repository secrets
-`AMO_JWT_ISSUER` and `AMO_JWT_SECRET` (addons.mozilla.org → Developer Hub →
-Manage API Keys) the workflow signs the Firefox build as **unlisted**:
-automatic, free, not listed on the store, and the release gets a `.xpi`
-that installs with one click. A version can be signed only once, so every
-change needs a new version.
+The same run submits each build to its store, which updates everyone once it
+approves the version:
 
-Later: the Chrome Web Store (one-time 5 USD; Edge, Brave, Vivaldi and Opera
-install from it) and a listed add-on on addons.mozilla.org, which also
-update by themselves.
+- [Chrome Web Store](https://chromewebstore.google.com/detail/misalatv/npeodimajnbbafihhmaddnoeoofninfj)
+  (Edge, Brave, Vivaldi and Opera install from it): repository secrets
+  `CWS_SERVICE_ACCOUNT` and `CWS_PUBLISHER_ID`.
+- [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/misalatv/)
+  (Zen, LibreWolf and Floorp too): repository secrets `AMO_JWT_ISSUER` and
+  `AMO_JWT_SECRET`, from addons.mozilla.org → Developer Hub → Manage API
+  Keys. The license and the notes for Mozilla's reviewers are in
+  `store/firefox-version.json`.
+
+Without a store's secrets the release still goes out, and that store's zip
+is uploaded by hand. A store takes each version number once, so every change
+needs a new version.
