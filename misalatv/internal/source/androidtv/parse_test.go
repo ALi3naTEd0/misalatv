@@ -266,9 +266,10 @@ func TestTitleChangeThroughTheApp(t *testing.T) {
 			}
 			r := &reader{}
 			read := func(title string, at, pos, length float64) *time.Duration {
-				p := time.Duration(math.Min(pos, length)) * time.Millisecond
+				lag := float64(int(at/5_000) % 7) // ms between the stamp and the read (2653002, 2653007, …)
+				p := time.Duration(math.Min(pos, length)+lag) * time.Millisecond
 				o := model.Observation{App: model.App{ID: "com.tubitv"}, Hint: model.Hint{Title: title}, Position: &p}
-				s := &posSample{base: math.Min(pos, length), speed: 1, updated: at, at: at, playing: true}
+				s := &posSample{base: math.Min(pos, length), speed: 1, updated: at - lag, at: at, playing: true}
 				if sendsLength {
 					s.length = length
 				}
@@ -277,7 +278,7 @@ func TestTitleChangeThroughTheApp(t *testing.T) {
 			}
 			at := t0
 			for ; at < t0+787_000; at += 5_000 { // the last 14 s are past its length
-				if p := read("S03:E14 - Pam", at, 1_819_000+at-t0, e14); p == nil || *p > 2592*time.Second {
+				if p := read("S03:E14 - Pam", at, 1_819_000+at-t0, e14); p == nil || *p > 2593*time.Second {
 					t.Fatalf("E14: %v", p)
 				}
 			}
@@ -289,10 +290,10 @@ func TestTitleChangeThroughTheApp(t *testing.T) {
 				}
 			}
 			// paused and played: Tubi publishes the episode's own place
-			if p := read("S03:E15 - Jill", at, 580_000, next); p == nil || *p != 580*time.Second {
+			if p := read("S03:E15 - Jill", at, 580_000, next); p == nil || p.Truncate(time.Second) != 580*time.Second {
 				t.Fatalf("after a new state: %v", p)
 			}
-			if p := read("S03:E15 - Jill", at+5_000, 585_000, next); p == nil || *p != 585*time.Second {
+			if p := read("S03:E15 - Jill", at+5_000, 585_000, next); p == nil || p.Truncate(time.Second) != 585*time.Second {
 				t.Fatalf("after a new state, later: %v", p)
 			}
 		}

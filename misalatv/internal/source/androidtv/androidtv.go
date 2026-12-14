@@ -761,7 +761,8 @@ type titleClock struct {
 	title   string
 	updated float64 // the stamp last read
 	at      float64 // box uptime of that read
-	raw     float64 // the position it gave
+	base    float64 // the position published at that stamp
+	raw     float64 // the same, brought up to the read
 	free    float64 // the same, had Android not stopped it at the title's length
 	since   float64 // box uptime where the title changed on the old clock; 0 = it did not
 	lost    bool    // at the title's end since the first read: the real place is unknown
@@ -800,7 +801,7 @@ func (r *reader) reanchor(o *model.Observation, s *posSample) {
 		r.clocks[app] = c
 	} else {
 		moved := c.free + math.Max(0, s.at-c.at)*s.speed
-		held := atEnd || (s.speed > 0 && s.at > c.at && s.updated != c.updated && raw == c.raw)
+		held := atEnd || (s.speed > 0 && s.at > c.at && s.updated != c.updated && s.base == c.base)
 		old := s.updated == c.updated || (held && raw <= moved+clockSlack) ||
 			(raw >= c.raw && raw <= moved+clockSlack)
 		switch {
@@ -818,7 +819,7 @@ func (r *reader) reanchor(o *model.Observation, s *posSample) {
 			c.title = title
 		}
 	}
-	c.updated, c.at, c.raw = s.updated, s.at, raw
+	c.updated, c.at, c.base, c.raw = s.updated, s.at, s.base, raw
 	switch {
 	case c.since > 0:
 		d := time.Duration(math.Max(0, s.at-c.since)*s.speed) * time.Millisecond
