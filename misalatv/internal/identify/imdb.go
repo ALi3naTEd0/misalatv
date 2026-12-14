@@ -98,9 +98,14 @@ func (m *IMDb) suggest(ctx context.Context, q string) ([]imdbSuggestion, error) 
 	return r.D, nil
 }
 
+// longTitle is how many words make a title nobody else is likely to have.
+const longTitle = 5
+
 // Poster finds a poster on IMDb: by IMDb id when there is one, otherwise
-// only a single exact match by title, year (when known) and kind. "" when
-// there is none.
+// only a single exact match by title, year (when known) and kind. IMDb and
+// TMDB do not always agree on the kind (The Boy on the Milk Carton: a film
+// on one, a mini-series on the other): a long title that only one entry has
+// is taken whatever its kind. "" when there is none.
 func (m *IMDb) Poster(ctx context.Context, kind model.ItemKind, title string, year int, imdbID string) string {
 	q := imdbID
 	if q == "" {
@@ -117,7 +122,8 @@ func (m *IMDb) Poster(ctx context.Context, kind model.ItemKind, title string, ye
 	if kind == model.KindEpisode {
 		want = Show
 	}
-	var hits []string
+	var hits, others []string
+	long := len(strings.Fields(store.NormalizeTitle(title))) >= longTitle
 	for _, r := range res {
 		if r.Image.URL == "" {
 			continue
@@ -128,10 +134,19 @@ func (m *IMDb) Poster(ctx context.Context, kind model.ItemKind, title string, ye
 			}
 			continue
 		}
-		if imdbKinds[r.Kind] == want && store.NormalizeTitle(r.Title) == store.NormalizeTitle(title) &&
-			(year == 0 || r.Year == year) {
-			hits = append(hits, r.Image.URL)
+		kind, known := imdbKinds[r.Kind]
+		if !known || store.NormalizeTitle(r.Title) != store.NormalizeTitle(title) {
+			continue
 		}
+		switch {
+		case kind == want && (year == 0 || r.Year == year):
+			hits = append(hits, r.Image.URL)
+		case kind != want && long && (year == 0 || r.Year == 0 || r.Year == year):
+			others = append(others, r.Image.URL)
+		}
+	}
+	if len(hits) == 0 {
+		hits = others
 	}
 	if len(hits) == 1 {
 		return posterSize(hits[0])

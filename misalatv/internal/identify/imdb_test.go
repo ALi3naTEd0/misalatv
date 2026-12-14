@@ -60,6 +60,23 @@ func TestIMDbPoster(t *testing.T) {
 	}
 }
 
+// TMDB has it as a film, IMDb as a mini-series with no year.
+func TestIMDbPosterOfAnotherKind(t *testing.T) {
+	const title = "The Boy on the Milk Carton: The Disappearance of Etan Patz"
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(`{"d":[{"id":"tt51326301","l":"` + title + `","qid":"tvMiniSeries","i":{"imageUrl":"https://x/etan._V1_.jpg"}},
+			{"id":"tt2","l":"Dark","y":2017,"qid":"tvSeries","i":{"imageUrl":"https://x/dark._V1_.jpg"}}]}`))
+	}))
+	defer srv.Close()
+	m := &IMDb{BaseURL: srv.URL}
+	if p := m.Poster(context.Background(), model.KindMovie, title, 0, ""); p != "https://x/etan._V1_QL75_UX300_.jpg" {
+		t.Errorf("poster %q", p)
+	}
+	if p := m.Poster(context.Background(), model.KindMovie, "Dark", 0, ""); p != "" {
+		t.Errorf("a short title took another kind's poster: %q", p)
+	}
+}
+
 func TestItemPosterFromIMDbWhenTMDBHasNone(t *testing.T) {
 	srv, _ := imdbServer(t)
 	cat := catalog()
