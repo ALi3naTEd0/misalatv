@@ -1,11 +1,10 @@
 <script lang="ts">
   import type { Link } from './api'
   import Logo from './Logo.svelte'
-  import { app } from './store.svelte'
+  import { linked } from './store.svelte'
   let { links: all, size = 28 }: { links: Link[]; size?: number } = $props()
   const slug = { tmdb: 'themoviedatabase', trakt: 'trakt', simkl: 'simkl' } as Record<string, string>
-  // Trakt and Simkl only when linked: open where your history is; IMDb and TMDB always
-  const links = $derived(all.filter(l => (l.site !== 'trakt' && l.site !== 'simkl') || app.status?.sinks.includes(l.site)))
+  const links = $derived(linked(all))
 </script>
 
 {#if links.length}

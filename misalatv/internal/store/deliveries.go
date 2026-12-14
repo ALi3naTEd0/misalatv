@@ -113,9 +113,12 @@ func (s *Store) item(ctx context.Context, id int64) (model.Item, error) {
 // SetDelivery records what a destination said about an item. A failure
 // counts an attempt; anything else resets them.
 func (s *Store) SetDelivery(ctx context.Context, itemID int64, sink string, st model.DeliveryStatus, msg string, now time.Time) error {
-	return s.exec(ctx, `UPDATE deliveries SET status = ?, error = ?, updated_at = ?,
+	if err := s.exec(ctx, `UPDATE deliveries SET status = ?, error = ?, updated_at = ?,
 		attempts = CASE WHEN ? = 'error' THEN attempts + 1 ELSE 0 END WHERE item_id = ? AND sink = ?`,
-		string(st), msg, ms(now), string(st), itemID, sink)
+		string(st), msg, ms(now), string(st), itemID, sink); err != nil {
+		return err
+	}
+	return s.matchFrom(ctx, itemID, sink, st)
 }
 
 // SetDeliveryNote leaves the status as it is and says why it waits.
@@ -281,9 +284,12 @@ func (s *Store) ConfirmGuess(ctx context.Context, itemID int64) error {
 // MarkWatchedLive records that the live scrobble already marked an item as
 // watched there: nothing is left to send for it.
 func (s *Store) MarkWatchedLive(ctx context.Context, itemID int64, sink string, now time.Time) error {
-	return s.exec(ctx, `UPDATE deliveries SET status = 'added', error = '', attempts = 0, updated_at = ?
+	if err := s.exec(ctx, `UPDATE deliveries SET status = 'added', error = '', attempts = 0, updated_at = ?
 		WHERE item_id = ? AND sink = ? AND status IN ('pending', 'ready', 'error', 'not_found')`,
-		ms(now), itemID, sink)
+		ms(now), itemID, sink); err != nil {
+		return err
+	}
+	return s.matchFrom(ctx, itemID, sink, model.Added)
 }
 
 // SetRuntime fills in an item's runtime from the player itself (Plex knows

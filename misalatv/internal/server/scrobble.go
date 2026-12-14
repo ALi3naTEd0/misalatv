@@ -29,6 +29,9 @@ type scrobbler struct {
 	// watched is told when a destination counted a recorded item as
 	// watched, so its delivery shows as sent.
 	watched func(ctx context.Context, itemID int64, sink string)
+	// found is told whether a destination has the title, as its answer to
+	// a start says.
+	found func(ctx context.Context, sink string, it model.Item, has bool)
 
 	mu        sync.Mutex
 	plays     map[string]*livePlay // by device
@@ -173,6 +176,10 @@ func (sc *scrobbler) update(ctx context.Context, now []play, at time.Time) {
 			watched, err := sk.Scrobble(ctx, c.action, c.p.item, progress)
 			if c.action == "start" {
 				sc.noteStart(c.device, c.p.key, sk.Name(), err == nil || !passing(err))
+				var st *sink.Status
+				if none := errors.As(err, &st) && st.Code == http.StatusNotFound; sc.found != nil && (err == nil || none) {
+					sc.found(ctx, sk.Name(), c.p.item, !none)
+				}
 			}
 			switch {
 			case err != nil && sc.quiet.seen(sk.Name(), err):

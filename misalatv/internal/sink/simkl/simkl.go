@@ -98,6 +98,40 @@ type ids struct {
 	IMDb  string `json:"imdb,omitempty"`
 	TMDB  any    `json:"tmdb,omitempty"`
 	TVDB  any    `json:"tvdb,omitempty"`
+	Slug  string `json:"slug,omitempty"` // its name in simkl.com's addresses; only in answers
+}
+
+// pages are titles' addresses on simkl.com, by kind and TMDB id, as Simkl's
+// answers give them (a scrobble, your lists).
+var pages sync.Map // "movie:27205" → "https://simkl.com/movies/472214/inception"
+
+// remember keeps a title's page; section is movies, tv or anime (where
+// Simkl keeps anime films too, so kind says which the TMDB id is of).
+func remember(kind, section, tmdb string, x ids) {
+	if tmdb == "" || tmdb == "0" || x.Simkl == 0 {
+		return
+	}
+	u := fmt.Sprintf("https://simkl.com/%s/%d", section, x.Simkl)
+	if x.Slug != "" {
+		u += "/" + url.PathEscape(x.Slug)
+	}
+	pages.Store(kind+":"+tmdb, u)
+}
+
+// KnownPage is the address of a title's page on simkl.com (an episode's when
+// season and episode are given) when Simkl has already named it in some
+// answer, "" when it has not: it asks nothing. kind is "movie" or "show".
+func KnownPage(kind string, tmdb, season, episode int) string {
+	v, ok := pages.Load(fmt.Sprintf("%s:%d", kind, tmdb))
+	if !ok {
+		return ""
+	}
+	u := v.(string)
+	// an episode's address needs the title's name; Simkl numbers anime its own way
+	if kind == "show" && season > 0 && episode > 0 && strings.HasPrefix(u, "https://simkl.com/tv/") && strings.Count(u, "/") == 5 {
+		u += fmt.Sprintf("/season-%d/episode-%d", season, episode)
+	}
+	return u
 }
 
 func str(v any) string {
@@ -184,6 +218,14 @@ func (s *Simkl) all(ctx context.Context) (*lists, error) {
 			l.movies = res[typ]
 		} else {
 			l.shows = append(l.shows, res[typ]...)
+		}
+		for _, x := range res[typ] {
+			switch {
+			case x.Movie != nil:
+				remember("movie", "movies", str(x.Movie.IDs.TMDB), x.Movie.IDs)
+			case x.Show != nil && typ == "shows":
+				remember("show", "tv", str(x.Show.IDs.TMDB), x.Show.IDs)
+			}
 		}
 	}
 	c.lists, c.activity, c.stale = l, act.All, false
@@ -420,7 +462,10 @@ func (s *Simkl) Scrobble(ctx context.Context, action string, it model.Item, prog
 		body["episode"] = map[string]any{"season": it.Season, "number": it.Episode}
 	}
 	var res struct {
-		Action string `json:"action"`
+		Action string    `json:"action"`
+		Movie  listTitle `json:"movie"`
+		Show   listTitle `json:"show"`
+		Anime  listTitle `json:"anime"`
 	}
 	err = s.Do(ctx, "POST", s.url("/scrobble/"+action, nil), h, body, &res, true)
 	var st *sink.Status
@@ -432,6 +477,13 @@ func (s *Simkl) Scrobble(ctx context.Context, action string, it model.Item, prog
 	if err != nil {
 		return false, err
 	}
+	kind, tmdb := "movie", fmt.Sprint(it.TMDB)
+	if it.Kind == model.KindEpisode {
+		kind = "show"
+	}
+	remember(kind, "movies", tmdb, res.Movie.IDs)
+	remember(kind, "tv", tmdb, res.Show.IDs)
+	remember(kind, "anime", tmdb, res.Anime.IDs)
 	return res.Action == "scrobble", nil
 }
 

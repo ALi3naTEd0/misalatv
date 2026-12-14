@@ -193,3 +193,34 @@ func TestScrobblerTellsWatched(t *testing.T) {
 		t.Fatalf("got %v", got)
 	}
 }
+
+type answerLive struct {
+	fakeLive
+	err error
+}
+
+func (f *answerLive) Scrobble(context.Context, string, model.Item, float64) (bool, error) {
+	return false, f.err
+}
+
+// The answer to a start says whether the destination has the title; a rate
+// limit or a hiccup says nothing.
+func TestScrobblerTellsFound(t *testing.T) {
+	for _, c := range []struct {
+		err  error
+		want string
+	}{
+		{nil, "trakt true"},
+		{&sink.Status{Code: 404}, "trakt false"},
+		{&sink.Status{Code: 503}, ""},
+		{&sink.RateLimited{}, ""},
+	} {
+		got := ""
+		sc := &scrobbler{sinks: []sink.Live{&answerLive{err: c.err}}, threshold: 80, log: slog.New(slog.NewTextHandler(io.Discard, nil)),
+			found: func(_ context.Context, sk string, _ model.Item, has bool) { got = fmt.Sprint(sk, " ", has) }}
+		sc.update(context.Background(), []play{{device: "tv:box", session: 7, item: ep(1, "A"), state: model.StatePlaying}}, time.Now())
+		if got != c.want {
+			t.Errorf("%v: %q, want %q", c.err, got, c.want)
+		}
+	}
+}

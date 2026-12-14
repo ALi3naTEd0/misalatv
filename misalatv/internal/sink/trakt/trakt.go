@@ -206,6 +206,11 @@ func (t *Trakt) exists(ctx context.Context, it model.Item) (bool, error) {
 		// even for type=show: only a hit of the right type counts.
 		for _, r := range res {
 			if r["type"] == typ && r[typ] != nil {
+				if m, ok := r[typ].(map[string]any); ok {
+					x, _ := m["ids"].(map[string]any)
+					slug, _ := x["slug"].(string)
+					remember(typ, ids{TMDB: it.TMDB, Slug: slug})
+				}
 				return true, nil
 			}
 		}

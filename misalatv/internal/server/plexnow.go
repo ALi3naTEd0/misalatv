@@ -85,6 +85,10 @@ func (s *Server) PlexSessions(ctx context.Context) []api.Session {
 		if pos, at, ok := s.boxPosition(ctx, it); ok {
 			off, seen = pos, at
 		}
+		matches, err := s.Store.Matches(ctx, it)
+		if err != nil {
+			s.Log.Warn("plex: links", "err", err)
+		}
 		v := api.Session{
 			Device:     api.Device{ID: px.DeviceID, Kind: "plex", Name: n.Device},
 			App:        api.App{ID: "plex", Name: "Plex"},
@@ -97,7 +101,7 @@ func (s *Server) PlexSessions(ctx context.Context) []api.Session {
 			Quality:    api.QualityOf(n.Video),
 			Items: []api.Item{{Kind: string(it.Kind), Title: it.Title, Year: it.Year, Season: it.Season, Episode: it.Episode,
 				EpisodeTitle: it.EpisodeTitle, Poster: poster, RuntimeMin: int(n.Duration.Minutes()),
-				IDs: api.IDs{TMDB: it.TMDB, TVDB: it.TVDB, IMDb: it.IMDb}, Links: api.LinksOf(it), Deliveries: map[string]api.Delivery{}}},
+				IDs: api.IDs{TMDB: it.TMDB, TVDB: it.TVDB, IMDb: it.IMDb}, Links: api.LinksOf(it, matches), Deliveries: map[string]api.Delivery{}}},
 		}
 		if n.Duration > 0 {
 			d := n.Duration

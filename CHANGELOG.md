@@ -33,6 +33,8 @@ top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
 - The Trakt link opens the title's own page also while Trakt asks to wait, and
   is trakt.tv's own address once Trakt has named the title. Requests
   no longer hang when the computer's connection changes.
+- Trakt and Simkl links show only on titles they have, and Simkl's opens the
+  page directly too.
 - Share has new pictures: what plays, on a TV in a dark room lit by its scene,
   with the service, picture and sound quality and how far it is; and your year.
   Three shapes (Story, Post, Wide), seen before they go, to any app or saved,

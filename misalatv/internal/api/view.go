@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/ALi3naTEd0/misalatv/internal/model"
+	"github.com/ALi3naTEd0/misalatv/internal/sink/simkl"
 	"github.com/ALi3naTEd0/misalatv/internal/sink/trakt"
 	"github.com/ALi3naTEd0/misalatv/internal/store"
 )
@@ -104,7 +105,7 @@ type IDs struct {
 // Link is a small icon link to a site that knows the title. MiSalaTV is not
 // a database; it points to the ones people use.
 type Link struct {
-	Site string `json:"site"` // imdb | tmdb | trakt
+	Site string `json:"site"` // imdb | tmdb | trakt | simkl
 	Name string `json:"name"`
 	URL  string `json:"url"`
 }
@@ -136,10 +137,14 @@ func (a *API) view(ctx context.Context, s *model.Session, devs map[int64]store.D
 		if err != nil {
 			return v, err
 		}
+		matches, err := a.Store.Matches(ctx, it.Identity)
+		if err != nil {
+			return v, err
+		}
 		iv := Item{ID: it.ID, Kind: string(it.Kind), Title: it.Title, Year: it.Year, Season: it.Season,
 			Episode: it.Episode, EpisodeTitle: model.EpisodeName(it.EpisodeTitle), Poster: it.Poster, RuntimeMin: it.RuntimeMinutes,
 			RuntimeEst: it.RuntimeEstimated, Guessed: it.Guessed, IDs: IDs{TMDB: it.TMDB, TVDB: it.TVDB, IMDb: it.IMDb},
-			Links: LinksOf(it.Identity), Deliveries: map[string]Delivery{}}
+			Links: LinksOf(it.Identity, matches), Deliveries: map[string]Delivery{}}
 		for _, dl := range dels {
 			iv.Deliveries[dl.Sink] = Delivery{Status: string(dl.Status), Error: dl.Error, UpdatedAt: dl.UpdatedAt}
 		}
@@ -270,8 +275,10 @@ func AudioLabel(codec string, channels, kbps int) string {
 	return s
 }
 
-// LinksOf builds links to IMDb, TMDB and Trakt from the IDs it has.
-func LinksOf(id model.Identity) []Link {
+// LinksOf builds a title's links: IMDb and TMDB from its ids, Trakt and
+// Simkl only when they have it (matches: the store's Matches), as a link to
+// a site that does not know the title leads nowhere.
+func LinksOf(id model.Identity, matches map[string]string) []Link {
 	links := []Link{}
 	ep := id.Kind == model.KindEpisode && id.Season > 0 && id.Episode > 0
 	if id.IMDb != "" {
@@ -287,30 +294,59 @@ func LinksOf(id model.Identity) []Link {
 			}
 		}
 		links = append(links, Link{Site: "tmdb", Name: "TMDB", URL: u})
-		kind := "movie"
-		if id.Kind == model.KindEpisode {
-			kind = "show"
+	}
+	kind := "movie"
+	if id.Kind == model.KindEpisode {
+		kind = "show"
+	}
+	page := func(site string) (string, bool) {
+		u, ok := matches[site]
+		if ok && u == "" {
+			u = KnownPage(site, id)
 		}
-		// trakt.tv's addresses have the title's name there, known once Trakt
-		// has answered about it. Until then the link is relative to the
-		// dashboard (at home /, through misala.tv /c/<id>/) and MiSalaTV
-		// finds the page when it is opened (openTrakt).
-		season, episode := 0, 0
-		if ep {
-			season, episode = id.Season, id.Episode
-		}
-		tu := trakt.KnownPage(kind, id.TMDB, season, episode)
-		if tu == "" {
-			tu = fmt.Sprintf("api/v1/open/trakt?type=%s&tmdb=%d", kind, id.TMDB)
+		return u, ok
+	}
+	if u, ok := page("trakt"); ok {
+		if u == "" && id.TMDB != 0 {
+			// Trakt has it but its page's name is not known yet. The link is
+			// relative to the dashboard (at home /, through misala.tv
+			// /c/<id>/): MiSalaTV finds the page when it is opened (openTrakt).
+			u = fmt.Sprintf("api/v1/open/trakt?type=%s&tmdb=%d", kind, id.TMDB)
 			if ep {
-				tu += fmt.Sprintf("&s=%d&e=%d", id.Season, id.Episode)
+				u += fmt.Sprintf("&s=%d&e=%d", id.Season, id.Episode)
 			}
 		}
-		links = append(links, Link{Site: "trakt", Name: "Trakt", URL: tu})
-		links = append(links, Link{Site: "simkl", Name: "Simkl",
-			URL: fmt.Sprintf("https://api.simkl.com/redirect?to=Simkl&tmdb=%d&type=%s", id.TMDB, kind)})
-	} else if id.IMDb != "" && id.Kind == model.KindMovie {
-		links = append(links, Link{Site: "simkl", Name: "Simkl", URL: "https://api.simkl.com/redirect?to=Simkl&imdb=" + id.IMDb})
+		if u != "" {
+			links = append(links, Link{Site: "trakt", Name: "Trakt", URL: u})
+		}
+	}
+	if u, ok := page("simkl"); ok {
+		switch { // Simkl's own redirect to the page
+		case u != "":
+		case id.TMDB != 0:
+			u = fmt.Sprintf("https://api.simkl.com/redirect?to=Simkl&tmdb=%d&type=%s", id.TMDB, kind)
+		case id.IMDb != "":
+			u = "https://api.simkl.com/redirect?to=Simkl&imdb=" + id.IMDb
+		}
+		if u != "" {
+			links = append(links, Link{Site: "simkl", Name: "Simkl", URL: u})
+		}
 	}
 	return links
+}
+
+// KnownPage is a title's page on Trakt or Simkl when one of their answers
+// has named it, "" when not.
+func KnownPage(site string, id model.Identity) string {
+	kind := "movie"
+	if id.Kind == model.KindEpisode {
+		kind = "show"
+	}
+	switch site {
+	case "trakt":
+		return trakt.KnownPage(kind, id.TMDB, id.Season, id.Episode)
+	case "simkl":
+		return simkl.KnownPage(kind, id.TMDB, id.Season, id.Episode)
+	}
+	return ""
 }

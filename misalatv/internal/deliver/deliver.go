@@ -347,6 +347,8 @@ func (d *Deliverer) sendDue(ctx context.Context, sk sink.Sink, watches []store.W
 			if r.Status == model.Added {
 				d.Store.SetDelivery(ctx, r.ItemID, name, model.Added, "", now)
 				rep.add(name, model.Added)
+			} else if r.Status == model.Ready { // there, so it can link to it
+				d.Store.SetItemMatch(ctx, r.ItemID, name)
 			}
 		}
 	}

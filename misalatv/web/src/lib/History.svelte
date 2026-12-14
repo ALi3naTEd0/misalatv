@@ -8,7 +8,7 @@
   import { current, dayLabel, deliveryWord, episodeLine, minutes, sinkName, time, titleOf } from './format'
   import { slugFor } from './logos'
   import Logo from './Logo.svelte'
-  import { app, guesses, toIdentify } from './store.svelte'
+  import { app, guesses, linked, toIdentify } from './store.svelte'
 
   type Tab = 'all' | 'identify' | 'unsent' | 'sent' | 'hidden' | 'test'
   let tab = $state<Tab>((sessionStorage.getItem('history-tab') as Tab) || 'all')
@@ -165,7 +165,7 @@
               <div class="menu" role="menu">
                 {#if app.status?.identify}<button role="menuitem" onclick={() => identify(s)}>{it ? 'Change what it was' : 'Identify'}</button>{/if}
                 {#if app.status?.identify && !it}<button role="menuitem" onclick={() => autoIdentify(s)}>Identify automatically</button>{/if}
-                {#if it}{#each it.links as l (l.site)}<a role="menuitem" href={l.url} target="_blank" rel="noopener noreferrer">Open on {l.name}</a>{/each}{/if}
+                {#if it}{#each linked(it.links) as l (l.site)}<a role="menuitem" href={l.url} target="_blank" rel="noopener noreferrer">Open on {l.name}</a>{/each}{/if}
                 {#if it && !s.hidden && !s.open && Object.values(it.deliveries ?? {}).some(d => d.status === 'pending' && /Watched \d+%/.test(d.error ?? ''))}<button role="menuitem" onclick={() => markFinished(s)}>I finished it</button>{/if}
                 {#if s.hidden}
                   <button role="menuitem" onclick={() => setHidden(s, false)}>Show in history</button>

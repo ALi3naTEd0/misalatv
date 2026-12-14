@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"testing"
 	"time"
 
@@ -44,20 +45,33 @@ func TestQualityInPlainWords(t *testing.T) {
 }
 
 func TestLinksFromIDs(t *testing.T) {
-	ep := LinksOf(model.Identity{Kind: model.KindEpisode, TMDB: 277831, IMDb: "tt1", Season: 1, Episode: 4})
-	if len(ep) != 4 || ep[3].URL != "https://api.simkl.com/redirect?to=Simkl&tmdb=277831&type=show" || ep[1].URL != "https://www.themoviedb.org/tv/277831/season/1/episode/4" ||
-		ep[2].URL != "api/v1/open/trakt?type=show&tmdb=277831&s=1&e=4" || ep[0].Site != "imdb" {
-		t.Errorf("episode: %+v", ep)
+	urls := func(id model.Identity, m map[string]string) string {
+		var out []string
+		for _, l := range LinksOf(id, m) {
+			out = append(out, l.Site+" "+l.URL)
+		}
+		return strings.Join(out, "\n")
 	}
-	mv := LinksOf(model.Identity{Kind: model.KindMovie, TMDB: 603})
-	if len(mv) != 3 || mv[0].URL != "https://www.themoviedb.org/movie/603" {
-		t.Errorf("movie: %+v", mv)
+	ep := model.Identity{Kind: model.KindEpisode, TMDB: 277831, IMDb: "tt1", Season: 1, Episode: 4}
+	base := "imdb https://www.imdb.com/title/tt1/\ntmdb https://www.themoviedb.org/tv/277831/season/1/episode/4"
+	// Trakt and Simkl only when they have the title
+	if got := urls(ep, nil); got != base {
+		t.Errorf("no match:\n%s", got)
 	}
-	if im := LinksOf(model.Identity{Kind: model.KindMovie, IMDb: "tt0113277"}); len(im) != 2 || im[1].URL != "https://api.simkl.com/redirect?to=Simkl&imdb=tt0113277" {
-		t.Errorf("imdb only: %+v", im)
+	if got := urls(ep, map[string]string{"trakt": "https://trakt.tv/shows/x/seasons/1/episodes/4"}); got != base+"\ntrakt https://trakt.tv/shows/x/seasons/1/episodes/4" {
+		t.Errorf("on Trakt only:\n%s", got)
 	}
-	if n := LinksOf(model.Identity{Kind: model.KindMovie, Title: "x"}); len(n) != 0 {
-		t.Errorf("no ids: %+v", n)
+	// there, its page not known yet
+	if got := urls(ep, map[string]string{"trakt": "", "simkl": ""}); got != base+"\ntrakt api/v1/open/trakt?type=show&tmdb=277831&s=1&e=4"+
+		"\nsimkl https://api.simkl.com/redirect?to=Simkl&tmdb=277831&type=show" {
+		t.Errorf("no pages:\n%s", got)
+	}
+	im := model.Identity{Kind: model.KindMovie, IMDb: "tt0113277"}
+	if got := urls(im, map[string]string{"trakt": "", "simkl": ""}); got != "imdb https://www.imdb.com/title/tt0113277/\nsimkl https://api.simkl.com/redirect?to=Simkl&imdb=tt0113277" {
+		t.Errorf("imdb only:\n%s", got)
+	}
+	if got := urls(model.Identity{Kind: model.KindMovie, Title: "x"}, nil); got != "" {
+		t.Errorf("no ids: %s", got)
 	}
 }
 
@@ -101,7 +115,7 @@ func TestNowShowsWhenItEnds(t *testing.T) {
 	if s.EndsAt == nil || !s.EndsAt.Equal(now.Add(40*time.Minute)) {
 		t.Errorf("ends at %v, want %v", s.EndsAt, now.Add(40*time.Minute))
 	}
-	if len(s.Items) != 1 || s.Items[0].Deliveries["trakt"].Status != "pending" || len(s.Items[0].Links) != 3 {
+	if len(s.Items) != 1 || s.Items[0].Deliveries["trakt"].Status != "pending" || len(s.Items[0].Links) != 1 {
 		t.Errorf("items: %+v", s.Items)
 	}
 	if s.Paused {
@@ -147,7 +161,7 @@ func TestTraktLinkDirect(t *testing.T) {
 	defer srv.Close()
 	id := model.Identity{Kind: model.KindEpisode, TMDB: 990001, Season: 2, Episode: 3}
 	link := func(id model.Identity) string {
-		for _, l := range LinksOf(id) {
+		for _, l := range LinksOf(id, map[string]string{"trakt": ""}) {
 			if l.Site == "trakt" {
 				return l.URL
 			}

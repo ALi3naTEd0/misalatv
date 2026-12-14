@@ -1,6 +1,6 @@
 // App-wide state: where you are, and the data every screen shares, polled
 // from the API. Screens load their own extra data (insights, services).
-import { api, NeedsPairing, type RatingView, type Session, type Status } from './api'
+import { api, type Link, NeedsPairing, type RatingView, type Session, type Status } from './api'
 import { syncClock } from './clock.svelte'
 
 export type Route = 'home' | 'history' | 'list' | 'where' | 'insights' | 'recap' | 'services' | 'about' | 'setup' | 'browser' | 'test'
@@ -117,3 +117,8 @@ export async function rate(kind: 'movie' | 'show', tmdb: number, rating: number,
     toast(`Not saved: ${(e as Error).message}`)
   }
 }
+
+// Trakt and Simkl only while linked (the server already leaves them out of a
+// title they do not have); IMDb and TMDB always
+export const linked = (links: Link[]) =>
+  links.filter(l => (l.site !== 'trakt' && l.site !== 'simkl') || app.status?.sinks.includes(l.site))
