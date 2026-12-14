@@ -2,6 +2,7 @@ package tv.misala.app
 
 import android.content.ComponentName
 import android.content.Context
+import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
@@ -56,7 +57,10 @@ object Snapshots {
             .put("speed", st.playbackSpeed.toDouble())
             .put("updated", st.lastPositionUpdateTime.toDouble())
             .put("actions", st.actions)
-        val d = c.metadata?.description
+        val m = c.metadata
+        // Android stops the position it gives here at this length
+        m?.getLong(MediaMetadata.METADATA_KEY_DURATION)?.takeIf { it > 0 }?.let { o.put("duration", it) }
+        val d = m?.description
         d?.title?.toString()?.takeIf { it.isNotEmpty() }?.let { o.put("title", it) }
         d?.subtitle?.toString()?.takeIf { it.isNotEmpty() }?.let { o.put("subtitle", it) }
         return o

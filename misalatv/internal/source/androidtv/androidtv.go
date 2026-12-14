@@ -396,15 +396,13 @@ type reader struct {
 	looked     bool      // a first state was read
 	res        *resEvent // picture size the driver decodes right now (adaptive streaming moves it)
 	resLast    float64
-	resApp     string             // app the live size belongs to (the one playing when it was first applied)
-	audioCh    int                // its channels, when the box says
-	audio      string             // compressed format the box sends to the TV right now ("" = PCM or nothing)
-	audioByApp map[string]string  // last audio decoder each app released (Opus, AAC): what it decodes itself
-	stamp      map[string]float64 // last position timestamp each app published
-	skew       map[string]float64 // how far behind the box's clock each app stamps (ms)
-	titleOf    map[string]string  // title each app published with its last stamp
-	titleStamp map[string]float64 // that stamp
-	anchor     map[string]float64 // where the title changed on an unchanged stamp (ms)
+	resApp     string                 // app the live size belongs to (the one playing when it was first applied)
+	audioCh    int                    // its channels, when the box says
+	audio      string                 // compressed format the box sends to the TV right now ("" = PCM or nothing)
+	audioByApp map[string]string      // last audio decoder each app released (Opus, AAC): what it decodes itself
+	stamp      map[string]float64     // last position timestamp each app published
+	skew       map[string]float64     // how far behind the box's clock each app stamps (ms)
+	clocks     map[string]*titleClock // each app's playing clock (reanchor)
 }
 
 const stateCmd = "dumpsys power | grep -m1 mWakefulness=; echo @@; " +
@@ -713,6 +711,7 @@ func applySnapshot(snap Snapshot, o *model.Observation) *posSample {
 // playing is false when the app was paused or buffering.
 type posSample struct {
 	base, speed, updated, at float64
+	length                   float64 // the title's, ms; 0 unknown
 	playing                  bool
 	ad                       bool // an ad break: "playing", not moving, no seeking
 }
@@ -732,6 +731,7 @@ type posSample struct {
 // marked unsure (shown, not counted as watched) until the app publishes again.
 func (r *reader) rebase(o *model.Observation, s *posSample) {
 	if s == nil || !s.playing || o.App.ID == "" {
+		delete(r.clocks, o.App.ID) // a pause ends the old clock: what plays next publishes its own
 		return
 	}
 	if r.stamp == nil {
@@ -756,28 +756,75 @@ func (r *reader) rebase(o *model.Observation, s *posSample) {
 	r.reanchor(o, s)
 }
 
+// titleClock follows one app's playing clock from read to read.
+type titleClock struct {
+	title   string
+	updated float64 // the stamp last read
+	at      float64 // box uptime of that read
+	raw     float64 // the position it gave
+	free    float64 // the same, had Android not stopped it at the title's length
+	since   float64 // box uptime where the title changed on the old clock; 0 = it did not
+	lost    bool    // at the title's end since the first read: the real place is unknown
+}
+
+// clockSlack is how far past the expected place a position can be and still
+// be the old clock's: it stops at a title's length between two reads.
+const clockSlack = 10_000
+
 // reanchor: Tubi autoplays the next episode publishing only the new title,
 // not a new playing state, so the old one's clock runs on: 5:06 stamped
 // when Intervention 3x8 started read as 58 min into 3x9 (2026-12-03). A
-// title that changes on an unchanged stamp starts at 0 where it changed.
+// title that changes while the old clock runs on starts at 0 there.
+//
+// Over ADB the old clock shows in its unchanged stamp. MiSalaTV's app on the
+// box cannot see that: Android brings the position up to now for it (a new
+// stamp every read) and stops it at the title's length, so 3x15 sat at 100 %
+// (2026-12-14). There the old clock is a position that just goes on from the
+// last one, or one held at the length.
 func (r *reader) reanchor(o *model.Observation, s *posSample) {
-	if r.titleOf == nil {
-		r.titleOf, r.titleStamp, r.anchor = map[string]string{}, map[string]float64{}, map[string]float64{}
+	if o.Position == nil {
+		return
+	}
+	if r.clocks == nil {
+		r.clocks = map[string]*titleClock{}
 	}
 	app, title := o.App.ID, o.Hint.Title
-	last, seen := r.titleStamp[app]
-	if !seen || last != s.updated {
-		r.anchor[app] = 0 // a new state: its position is the title's own
-	} else if prev := r.titleOf[app]; title != "" && prev != "" && prev != title && o.Position != nil {
-		r.anchor[app] = float64(o.Position.Milliseconds())
+	raw := float64(*o.Position) / float64(time.Millisecond)
+	atEnd := s.length > 0 && s.speed > 0 && raw >= s.length
+	c := r.clocks[app]
+	if c != nil && s.updated != c.updated && s.at-c.at > 60_000 {
+		c = nil // not read for a while: no telling what happened in between
 	}
-	r.titleStamp[app] = s.updated
-	if title != "" {
-		r.titleOf[app] = title
+	if c == nil {
+		c = &titleClock{title: title, free: raw, lost: atEnd}
+		r.clocks[app] = c
+	} else {
+		moved := c.free + math.Max(0, s.at-c.at)*s.speed
+		held := atEnd || (s.speed > 0 && s.at > c.at && s.updated != c.updated && raw == c.raw)
+		old := s.updated == c.updated || (held && raw <= moved+clockSlack) ||
+			(raw >= c.raw && raw <= moved+clockSlack)
+		switch {
+		case !old:
+			c.since = 0 // a new state: its position is the title's own
+		case title != "" && c.title != "" && title != c.title:
+			c.since = s.at
+		}
+		c.free = raw
+		if old && held {
+			c.free = moved
+		}
+		c.lost = c.lost && atEnd && c.since == 0
+		if title != "" {
+			c.title = title
+		}
 	}
-	if a := r.anchor[app]; a > 0 && o.Position != nil {
-		d := max(0, *o.Position-time.Duration(a)*time.Millisecond)
+	c.updated, c.at, c.raw = s.updated, s.at, raw
+	switch {
+	case c.since > 0:
+		d := time.Duration(math.Max(0, s.at-c.since)*s.speed) * time.Millisecond
 		o.Position = &d
+	case c.lost:
+		o.Position = nil // the engine goes on from the last place it knew
 	}
 }
 
@@ -882,7 +929,7 @@ func pickSession(sessions []Session, pkg string, uptimeMS float64) (play, title,
 		}
 		pos, smp = nil, nil
 		if p := se.Position; p >= 0 && !noPosition[pkg] {
-			smp = &posSample{base: p, speed: se.Speed, updated: se.Updated, at: uptimeMS, playing: code == 3}
+			smp = &posSample{base: p, speed: se.Speed, updated: se.Updated, at: uptimeMS, length: se.Duration, playing: code == 3}
 			// Prime's ad breaks: still "playing", at speed 0, and the
 			// actions lose seeking (SEEK_TO, 256) until the episode is back.
 			if code == 3 && se.Speed == 0 && se.Actions >= 0 {

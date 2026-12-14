@@ -1,6 +1,7 @@
 package androidtv
 
 import (
+	"math"
 	"strconv"
 	"strings"
 	"testing"
@@ -250,6 +251,94 @@ func TestTitleChangeOnTheSameStamp(t *testing.T) {
 	// Tubi publishes again (a pause, a seek): its position is the title's own.
 	if got := read("S03:E09 - Ashley", t0+2_930_000, 425_000, t0+2_929_000); got != 426*time.Second {
 		t.Fatalf("after a new state: %v", got)
+	}
+}
+
+// The same through MiSalaTV's app on the box: Android gives it the position
+// brought up to now, with a new stamp, stopped at the title's length
+// (Intervention 3x15 sat at 100 %, 2026-12-14).
+func TestTitleChangeThroughTheApp(t *testing.T) {
+	const t0, e14 = 323_791_709.0, 2_592_000.0
+	for _, next := range []float64{2_653_000, 2_400_000} { // longer and shorter than the one before
+		for _, sendsLength := range []bool{true, false} {
+			if !sendsLength && next < e14 {
+				continue // only the length tells a shorter title's end from a place to resume at
+			}
+			r := &reader{}
+			read := func(title string, at, pos, length float64) *time.Duration {
+				p := time.Duration(math.Min(pos, length)) * time.Millisecond
+				o := model.Observation{App: model.App{ID: "com.tubitv"}, Hint: model.Hint{Title: title}, Position: &p}
+				s := &posSample{base: math.Min(pos, length), speed: 1, updated: at, at: at, playing: true}
+				if sendsLength {
+					s.length = length
+				}
+				r.rebase(&o, s)
+				return o.Position
+			}
+			at := t0
+			for ; at < t0+787_000; at += 5_000 { // the last 14 s are past its length
+				if p := read("S03:E14 - Pam", at, 1_819_000+at-t0, e14); p == nil || *p > 2592*time.Second {
+					t.Fatalf("E14: %v", p)
+				}
+			}
+			start := at
+			for ; at < start+600_000; at += 5_000 {
+				want := time.Duration(at-start) * time.Millisecond
+				if p := read("S03:E15 - Jill", at, 1_819_000+at-t0, next); p == nil || *p != want {
+					t.Fatalf("E15 (length %v, sent %v): %v, want %v", next, sendsLength, p, want)
+				}
+			}
+			// paused and played: Tubi publishes the episode's own place
+			if p := read("S03:E15 - Jill", at, 580_000, next); p == nil || *p != 580*time.Second {
+				t.Fatalf("after a new state: %v", p)
+			}
+			if p := read("S03:E15 - Jill", at+5_000, 585_000, next); p == nil || *p != 585*time.Second {
+				t.Fatalf("after a new state, later: %v", p)
+			}
+		}
+	}
+}
+
+// Another title picked by hand keeps the place it resumes at.
+func TestTitleChangeWithItsOwnPlace(t *testing.T) {
+	r := &reader{}
+	read := func(title string, at, pos float64) time.Duration {
+		p := time.Duration(pos) * time.Millisecond
+		o := model.Observation{App: model.App{ID: "com.tubitv"}, Hint: model.Hint{Title: title}, Position: &p}
+		r.rebase(&o, &posSample{base: pos, speed: 1, updated: at, at: at, length: 3_000_000, playing: true})
+		return *o.Position
+	}
+	read("A", 100_000, 1_000_000)
+	read("A", 105_000, 1_005_000)
+	for i, pos := range []float64{600_000, 605_000, 610_000} {
+		if got := read("B", 110_000+float64(i)*5_000, pos); got != time.Duration(pos)*time.Millisecond {
+			t.Fatalf("B at %v: %v", pos, got)
+		}
+	}
+	// B paused half an hour, then C picked, further on than B was
+	p := 610 * time.Second
+	o := model.Observation{App: model.App{ID: "com.tubitv"}, Hint: model.Hint{Title: "B"}, Position: &p}
+	r.rebase(&o, &posSample{base: 610_000, speed: 1, updated: 121_000, at: 121_000})
+	if got := read("C", 1_921_000, 900_000); got != 900*time.Second {
+		t.Fatalf("C after a pause: %v", got)
+	}
+}
+
+// MiSalaTV starts while the position is already held at the title's length:
+// it says nothing until the app publishes a place.
+func TestStartedAtTheHeldEnd(t *testing.T) {
+	r := &reader{}
+	read := func(at, pos float64) *time.Duration {
+		p := time.Duration(pos) * time.Millisecond
+		o := model.Observation{App: model.App{ID: "com.tubitv"}, Hint: model.Hint{Title: "E15"}, Position: &p}
+		r.rebase(&o, &posSample{base: pos, speed: 1, updated: at, at: at, length: 2_653_000, playing: true})
+		return o.Position
+	}
+	if read(100_000, 2_653_000) != nil || read(105_000, 2_653_000) != nil {
+		t.Fatal("a held end taken as the place")
+	}
+	if p := read(110_000, 700_000); p == nil || *p != 700*time.Second {
+		t.Fatalf("after a new state: %v", p)
 	}
 }
 
