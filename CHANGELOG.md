@@ -31,7 +31,8 @@ top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
 - Picture and sound labels are cleaner everywhere, each thing on its own: `4K`
   `UHD` `HDR10` `HEVC` `Dolby Digital+ 5.1`. 1080p and 720p are marked `HD`.
 - The Trakt link opens the title's own page also while Trakt asks to wait, and
-  requests no longer hang when the computer's connection changes.
+  is trakt.tv's own address once Trakt has named the title. Requests
+  no longer hang when the computer's connection changes.
 - Share has new pictures: what plays, on a TV in a dark room lit by its scene,
   with the service, picture and sound quality and how far it is; and your year.
   Three shapes (Story, Post, Wide), seen before they go, to any app or saved,

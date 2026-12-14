@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/ALi3naTEd0/misalatv/internal/model"
+	"github.com/ALi3naTEd0/misalatv/internal/sink/trakt"
 	"github.com/ALi3naTEd0/misalatv/internal/store"
 )
 
@@ -135,6 +136,37 @@ func TestNowShowsWhenItEnds(t *testing.T) {
 	a.Handler().ServeHTTP(rec, httptest.NewRequest("GET", "/api/v1/sessions/999", nil))
 	if rec.Code != 404 {
 		t.Errorf("missing session: %d", rec.Code)
+	}
+}
+
+// Once Trakt has named a title, its link is the page's own address.
+func TestTraktLinkDirect(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(`[{"type":"show","show":{"ids":{"slug":"some-show","tmdb":990001}}}]`))
+	}))
+	defer srv.Close()
+	id := model.Identity{Kind: model.KindEpisode, TMDB: 990001, Season: 2, Episode: 3}
+	link := func(id model.Identity) string {
+		for _, l := range LinksOf(id) {
+			if l.Site == "trakt" {
+				return l.URL
+			}
+		}
+		return ""
+	}
+	if u := link(id); u != "api/v1/open/trakt?type=show&tmdb=990001&s=2&e=3" {
+		t.Errorf("before: %q", u)
+	}
+	tr := &trakt.Trakt{ClientID: "cid", BaseURL: srv.URL}
+	if _, err := tr.Page(context.Background(), "show", 990001, 2, 3); err != nil {
+		t.Fatal(err)
+	}
+	if u := link(id); u != "https://trakt.tv/shows/some-show/seasons/2/episodes/3" {
+		t.Errorf("after: %q", u)
+	}
+	// a movie can have the same number: it is another title
+	if u := link(model.Identity{Kind: model.KindMovie, TMDB: 990001}); u != "api/v1/open/trakt?type=movie&tmdb=990001" {
+		t.Errorf("movie: %q", u)
 	}
 }
 

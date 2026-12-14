@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/ALi3naTEd0/misalatv/internal/model"
+	"github.com/ALi3naTEd0/misalatv/internal/sink/trakt"
 	"github.com/ALi3naTEd0/misalatv/internal/store"
 )
 
@@ -290,11 +291,20 @@ func LinksOf(id model.Identity) []Link {
 		if id.Kind == model.KindEpisode {
 			kind = "show"
 		}
-		// relative to the dashboard (at home /, through misala.tv /c/<id>/):
-		// MiSalaTV finds the title's own page on trakt.tv (openTrakt)
-		tu := fmt.Sprintf("api/v1/open/trakt?type=%s&tmdb=%d", kind, id.TMDB)
+		// trakt.tv's addresses have the title's name there, known once Trakt
+		// has answered about it. Until then the link is relative to the
+		// dashboard (at home /, through misala.tv /c/<id>/) and MiSalaTV
+		// finds the page when it is opened (openTrakt).
+		season, episode := 0, 0
 		if ep {
-			tu += fmt.Sprintf("&s=%d&e=%d", id.Season, id.Episode)
+			season, episode = id.Season, id.Episode
+		}
+		tu := trakt.KnownPage(kind, id.TMDB, season, episode)
+		if tu == "" {
+			tu = fmt.Sprintf("api/v1/open/trakt?type=%s&tmdb=%d", kind, id.TMDB)
+			if ep {
+				tu += fmt.Sprintf("&s=%d&e=%d", id.Season, id.Episode)
+			}
 		}
 		links = append(links, Link{Site: "trakt", Name: "Trakt", URL: tu})
 		links = append(links, Link{Site: "simkl", Name: "Simkl",

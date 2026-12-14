@@ -583,6 +583,20 @@ func (t *Trakt) all(ctx context.Context, path string, h map[string]string, out a
 	return json.Unmarshal(b, out)
 }
 
+// KnownPage is the address of a title's own page on trakt.tv when Trakt has
+// already named the title in some answer, "" when it has not: it asks nothing.
+func KnownPage(kind string, tmdb, season, episode int) string {
+	slug, ok := slugs.Load(slugKey(kind, tmdb))
+	if !ok {
+		return ""
+	}
+	u := "https://trakt.tv/" + kind + "s/" + url.PathEscape(slug.(string))
+	if kind == "show" && season > 0 && episode > 0 {
+		u += fmt.Sprintf("/seasons/%d/episodes/%d", season, episode)
+	}
+	return u
+}
+
 // Page is the address of a title's own page on trakt.tv (an episode's when
 // season and episode are given), found by its TMDB id; kind is "movie" or
 // "show". Trakt's site has no address by TMDB id other than a search. A
@@ -591,15 +605,8 @@ func (t *Trakt) Page(ctx context.Context, kind string, tmdb, season, episode int
 	if kind != "movie" && kind != "show" {
 		return "", fmt.Errorf("trakt page: kind %q", kind)
 	}
-	page := func(slug string) string {
-		u := "https://trakt.tv/" + kind + "s/" + url.PathEscape(slug)
-		if kind == "show" && season > 0 && episode > 0 {
-			u += fmt.Sprintf("/seasons/%d/episodes/%d", season, episode)
-		}
-		return u
-	}
-	if slug, ok := slugs.Load(slugKey(kind, tmdb)); ok {
-		return page(slug.(string)), nil
+	if u := KnownPage(kind, tmdb, season, episode); u != "" {
+		return u, nil
 	}
 	h, err := t.headers(ctx, false)
 	if err != nil {
@@ -620,7 +627,7 @@ func (t *Trakt) Page(ctx context.Context, kind string, tmdb, season, episode int
 		}
 		if slug := it.IDs.Slug; slug != "" {
 			remember(kind, ids{TMDB: tmdb, Slug: slug})
-			return page(slug), nil
+			return KnownPage(kind, tmdb, season, episode), nil
 		}
 	}
 	return "", errors.New("trakt page: not found")
