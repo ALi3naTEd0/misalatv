@@ -84,6 +84,9 @@ type Observation struct {
 	// PositionUnsure: the position may be far off (its clock not checked
 	// yet). It is shown, but not counted as watched.
 	PositionUnsure bool
+	// HeldAt: no position, because the one published is held at the title's
+	// length since MiSalaTV started looking: the place is unknown.
+	HeldAt *time.Duration
 	// Ad: the app is in an ad break (Prime: "playing" at speed 0 with
 	// seeking turned off). Not counted as watched.
 	Ad       bool

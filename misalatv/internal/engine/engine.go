@@ -349,6 +349,15 @@ func (t *Tracker) observe(ctx context.Context, o model.Observation) (*model.Sess
 		}
 		t.playPos[sess.ID] = *o.Position
 	}
+	if playing && o.HeldAt != nil && sess.LivePosition != nil && *sess.LivePosition >= *o.HeldAt && sess.Played < *o.HeldAt {
+		// The last sample was that same held end (Tubi going on to the next
+		// episode, before that was told apart): what it has played is the
+		// nearest place there is. Shown only, like any live position.
+		if err := t.st.SetLivePosition(ctx, sess.ID, sess.Played); err != nil {
+			return nil, err
+		}
+		sess.LivePosition = &sess.Played
+	}
 	if o.Position != nil {
 		set := t.st.SetPosition
 		if o.PositionUnsure {

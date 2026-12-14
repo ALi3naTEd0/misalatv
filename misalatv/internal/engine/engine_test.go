@@ -460,6 +460,20 @@ func TestLivePositionMovesOnWithoutSamples(t *testing.T) {
 	}
 }
 
+// An episode whose last sample was the held end of its title (Tubi, 3x15)
+// goes on from what it has played, not from 100 %.
+func TestHeldEndGoesOnFromWhatPlayed(t *testing.T) {
+	r := newRig(t, true)
+	r.play(0, 900, youtube, media("E15"), pos(2653*time.Second))
+	length := 2653 * time.Second
+	held := func(o *model.Observation) { o.HeldAt = &length }
+	r.play(905, 1000, youtube, media("E15"), held)
+	s := r.wantSessions(1)[0]
+	if *s.LivePosition < 980*time.Second || *s.LivePosition > 1010*time.Second {
+		t.Errorf("live %v, want about 16m40s", *s.LivePosition)
+	}
+}
+
 func TestHintKeepsFirst(t *testing.T) {
 	r := newRig(t, true)
 	r.play(0, 300, netflix, media("Dark"), hint("Dark"))

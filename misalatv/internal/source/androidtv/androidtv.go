@@ -825,7 +825,8 @@ func (r *reader) reanchor(o *model.Observation, s *posSample) {
 		d := time.Duration(math.Max(0, s.at-c.since)*s.speed) * time.Millisecond
 		o.Position = &d
 	case c.lost:
-		o.Position = nil // the engine goes on from the last place it knew
+		d := time.Duration(s.length) * time.Millisecond
+		o.Position, o.HeldAt = nil, &d // the engine goes on from the last place it knew
 	}
 }
 
