@@ -73,10 +73,8 @@ type Config struct {
 	// trying a new device or app (an Apple TV, a friend's TV) apart from
 	// your history. Off, it shows only while a device is in test mode.
 	TestMode bool `toml:"test_mode,omitempty"`
-	// Trakt and Simkl credentials, until MiSalaTV's own sign-in: for now
-	// trakt-scrobbler's token and your Simkl folder. The client IDs are
-	// public API keys; the tokens stay in their files.
-	Trakt *Service `toml:"trakt"`
+	// Simkl is your Simkl folder's sign-in, used until you connect Simkl in
+	// MiSalaTV. The client ID is a public API key; the token stays in its file.
 	Simkl *Service `toml:"simkl"`
 	// Live are the destinations that follow playback as it happens
 	// (scrobble: "watching now" on your profile); the others get each title
@@ -133,7 +131,6 @@ type Service struct {
 	TokenFile string `toml:"token_file"` // JSON with access_token (and expires_at / created_at+expires_in)
 	// RenewCommand is run when the token has expired, so the app that owns
 	// it renews it (a refresh token is single-use; only one app may spend it).
-	// Empty: "trakts auth" when the token belongs to trakt-scrobbler.
 	RenewCommand []string `toml:"renew_command"`
 }
 
@@ -172,7 +169,7 @@ func Load(path string) (*Config, error) {
 		c.EnvFiles[i] = Expand(f)
 	}
 	c.DB = Expand(c.DB)
-	for _, s := range []*Service{c.Trakt, c.Simkl} {
+	for _, s := range []*Service{c.Simkl} {
 		if s != nil {
 			s.TokenFile = Expand(s.TokenFile)
 		}
@@ -304,7 +301,6 @@ func FromTvpresence(path string) (*Config, error) {
 	c.ReadOnly = true
 	c.Presence, c.DiscordClientID = "dry-run", old.ClientID // tvpresence still shows your status
 	c.Sinks = []string{"trakt", "simkl"}
-	c.Trakt = &Service{TokenFile: filepath.Join(home, ".local", "share", "trakt-scrobbler", "trakt_token.json")}
 	c.Simkl = &Service{TokenFile: filepath.Join(home, ".config", "simkl", "token.json")}
 	c.EnvFiles = append(c.EnvFiles, filepath.Join(home, ".config", "simkl", ".env"))
 	return c, nil

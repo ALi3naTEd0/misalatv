@@ -1,6 +1,6 @@
 # Full-history reconciliation (`tvsync_reconcile.py`)
 
-The dashboard only handles **recent** viewings. This CLI compares the **whole** Trakt and Simkl histories, with Plex's own play log as a witness, and produces batches to make them uniform. It is the one Python piece left (stdlib only, Python ≥ 3.11), with its helpers in `tvsync_common.py`, and never refreshes the Trakt token.
+The dashboard only handles **recent** viewings. This CLI compares the **whole** Trakt and Simkl histories, with Plex's own play log as a witness, and produces batches to make them uniform. It is the one Python piece left (stdlib only, Python ≥ 3.11), with its helpers in `tvsync_common.py`, and never refreshes the Trakt token: it uses MiSalaTV's own sign-in (Settings → Connect), which MiSalaTV renews.
 
 It reads the old tvpresence settings, `[history]` in `~/.config/tvpresence/config.toml` (all optional):
 
@@ -10,7 +10,7 @@ tmdb_language = "es-MX"
 plex_db = ""                                # "" = the OS default
 env_files = ["~/.config/tvpresence/.env"]   # TMDB_API_KEY, PLEX_TOKEN
 simkl_dir = "~/.config/simkl"               # .env with SIMKL_CLIENT_ID + token.json
-trakt_python = ""                           # trakt-scrobbler's venv python; "" = found via pipx
+misalatv_dir = ""                           # MiSalaTV's settings folder; "" = the OS default
 ```
 
 ```bash

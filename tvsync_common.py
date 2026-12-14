@@ -9,7 +9,6 @@ import json
 import os
 import re
 import sqlite3
-import subprocess
 import sys
 import time
 import tomllib
@@ -20,8 +19,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 
-def app_dir(kind: str) -> Path:
-    """Per-platform config ("config") or data ("data") directory for tvpresence.
+def app_dir(kind: str, app: str = "tvpresence") -> Path:
+    """Per-platform config ("config") or data ("data") directory, tvpresence's or MiSalaTV's.
 
     Linux: XDG (~/.config/tvpresence, ~/.local/share/tvpresence)
     macOS: ~/Library/Application Support/tvpresence
@@ -29,16 +28,16 @@ def app_dir(kind: str) -> Path:
     TVPRESENCE_CONFIG_DIR / TVPRESENCE_DATA_DIR override everything.
     """
     override = os.environ.get("TVPRESENCE_CONFIG_DIR" if kind == "config" else "TVPRESENCE_DATA_DIR")
-    if override:
+    if override and app == "tvpresence":
         return Path(override).expanduser()
     home = Path.home()
     if sys.platform == "win32":
         var, fallback = ("APPDATA", "Roaming") if kind == "config" else ("LOCALAPPDATA", "Local")
-        return Path(os.environ.get(var) or home / "AppData" / fallback) / "tvpresence"
+        return Path(os.environ.get(var) or home / "AppData" / fallback) / app
     if sys.platform == "darwin":
-        return home / "Library" / "Application Support" / "tvpresence"
+        return home / "Library" / "Application Support" / app
     var, fallback = ("XDG_CONFIG_HOME", ".config") if kind == "config" else ("XDG_DATA_HOME", ".local/share")
-    return Path(os.environ.get(var) or home / fallback) / "tvpresence"
+    return Path(os.environ.get(var) or home / fallback) / app
 
 
 CONFIG_DIR = app_dir("config")
@@ -64,7 +63,7 @@ def load_cfg() -> dict:
         "plex_days": int(h.get("plex_import_days", 7)),         # look-back on the first import
         "plex_db": h.get("plex_db") or default_plex_db(),
         "env_files": [Path(p).expanduser() for p in h.get("env_files", [])],   # extra .env files with keys
-        "trakt_python": h.get("trakt_python", ""),              # python of trakt-scrobbler's venv (auto-detected)
+        "misalatv_dir": Path(h.get("misalatv_dir") or app_dir("config", "misalatv")).expanduser(),  # its tokens folder has the Trakt sign-in
         "simkl_dir": Path(h.get("simkl_dir", "~/.config/simkl")).expanduser(),  # .env (SIMKL_CLIENT_ID) + token.json
         "auto_push": bool(h.get("auto_push", True)),            # send identified sessions when they end
         "auto_push_min_ratio": float(h.get("auto_push_min_ratio", 0.8)),  # watched share of the runtime
@@ -114,53 +113,21 @@ def tmdb_key() -> str:
     return _cache["tmdb"]
 
 
-def trakt_python() -> Path:
-    """Python of trakt-scrobbler's pipx venv: config override, `pipx environment`, then the usual spots."""
-    if CFG["trakt_python"]:
-        return Path(CFG["trakt_python"]).expanduser()
-    exe = Path("Scripts/python.exe") if os.name == "nt" else Path("bin/python")
-    roots = []
-    try:
-        r = subprocess.run(["pipx", "environment", "--value", "PIPX_LOCAL_VENVS"],
-                           capture_output=True, text=True, timeout=15)
-        if r.returncode == 0 and r.stdout.strip():
-            roots.append(Path(r.stdout.strip()))
-    except (OSError, subprocess.SubprocessError):
-        pass
-    roots += [HOME / ".local/share/pipx/venvs", HOME / ".local/pipx/venvs", HOME / "pipx/venvs"]
-    for root in roots:
-        if (root / "trakt-scrobbler" / exe).exists():
-            return root / "trakt-scrobbler" / exe
-    raise RuntimeError("trakt-scrobbler's venv not found; set [history] trakt_python in config.toml")
-
-
-def trakt_scrobbler_info() -> dict:
-    """Client id and data dir (where trakt_token.json lives), asked to trakt-scrobbler itself."""
-    if "trakt" not in _cache:
-        code = ("from trakt_scrobbler import trakt_key_holder as k\n"
-                "from trakt_scrobbler.app_dirs import DATA_DIR\n"
-                "print('CID=' + k.get_id()); print('DIR=' + str(DATA_DIR))")
-        r = subprocess.run([str(trakt_python()), "-c", code], capture_output=True, text=True, timeout=30)
-        out = dict(line.split("=", 1) for line in r.stdout.splitlines() if line[:4] in ("CID=", "DIR="))
-        if not re.fullmatch(r"[0-9a-f]{40,}", out.get("CID", "")) or not out.get("DIR"):
-            raise RuntimeError("Could not read the client id from trakt-scrobbler")
-        _cache["trakt"] = {"cid": out["CID"], "dir": Path(out["DIR"])}
-    return _cache["trakt"]
-
-
-def trakt_client_id() -> str:
-    return trakt_scrobbler_info()["cid"]
+def trakt_token() -> dict:
+    """MiSalaTV's own Trakt sign-in (Settings → Connect)."""
+    f = CFG["misalatv_dir"] / "tokens" / "trakt.json"
+    if not f.exists():
+        raise RuntimeError(f"Trakt is not connected in MiSalaTV (Settings → Connect): no {f}")
+    return json.loads(f.read_text())
 
 
 def trakt_headers(auth: bool) -> dict:
-    h = {"trakt-api-key": trakt_client_id(), "trakt-api-version": "2"}
+    tok = trakt_token()  # read each time: MiSalaTV renews it while a long run goes on
+    h = {"trakt-api-key": tok["client_id"], "trakt-api-version": "2"}
     if auth:
-        tok = json.loads((trakt_scrobbler_info()["dir"] / "trakt_token.json").read_text())
-        exp = tok.get("expires_at") or (tok.get("created_at", 0) + tok.get("expires_in", 0))
-        if exp and exp < time.time():
-            # Not renewed here: the refresh token is single-use and trakt-scrobbler
-            # renews it itself; renewing from two places would break its session.
-            raise RuntimeError("Trakt token expired; trakt-scrobbler renews it on its next use (or run `trakts auth`)")
+        # Not renewed here: the refresh token is single-use and it is MiSalaTV's
+        if tok.get("expires_at") and tok["expires_at"] < time.time():
+            raise RuntimeError("Trakt token expired: start MiSalaTV, which renews it, and try again")
         h["Authorization"] = f"Bearer {tok['access_token']}"
     return h
 

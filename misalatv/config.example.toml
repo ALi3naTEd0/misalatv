@@ -26,18 +26,12 @@ env_files = ["~/.config/misalatv/.env"]   # KEY=value lines: MISALATV_TMDB_KEY, 
 
 # Plex, Trakt and Simkl are best connected from Settings → Connect (a code on
 # plex.tv/link, trakt.tv/activate, simkl.com/pin). MiSalaTV's own Trakt and
-# Simkl sign-ins live in ~/.config/misalatv/tokens/ and win over the blocks
-# below, which only describe the older, borrowed sign-ins.
+# Simkl sign-ins live in ~/.config/misalatv/tokens/ and win over the
+# [simkl] block below, which only describes an older sign-in.
 [plex]
   url = "http://127.0.0.1:32400"
   account = 1                 # 1 = the server owner
   import_days = 7             # look-back on the first import
 
-# Borrowed Trakt sign-in (before Connect): trakt-scrobbler's token, renewed by
-# running `trakts auth`. The client id is trakt-scrobbler's public API key.
-[trakt]
-  client_id = ""
-  token_file = "~/.local/share/trakt-scrobbler/trakt_token.json"
-
-[simkl]                        # borrowed Simkl sign-in (before Connect)
+[simkl]                        # your Simkl folder, used until you connect Simkl
   token_file = "~/.config/simkl/token.json"   # client id: SIMKL_CLIENT_ID in an env file

@@ -81,9 +81,8 @@ CREATE TABLE deliveries (
 );
 CREATE INDEX deliveries_open ON deliveries(sink, status) WHERE status <> 'added';
 
--- Aliases: "when a device or Plex calls it this, it is that". MiSalaTV's
--- answer to trakt-scrobbler's remap_rules.toml, but made from the dashboard
--- when you correct an identification, and resolved to IDs, never to titles.
+-- Aliases: "when a device or Plex calls it this, it is that". Made
+-- from the dashboard when you correct an identification, and resolved to IDs, never to titles.
 CREATE TABLE aliases (
   id          INTEGER PRIMARY KEY,
   user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,

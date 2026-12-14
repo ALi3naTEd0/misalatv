@@ -8,7 +8,7 @@ Status: written at stage 2 (Design); see the note above for where it stands.
 
 1. **Installs in one step, anywhere.** One static binary for Linux, Windows and
    macOS on amd64 and arm64, a multi-arch Docker image and an AUR package. No
-   Python, no venv, no trakt-scrobbler, no hand-made API keys.
+   Python, no venv, no hand-made API keys.
 2. **Your own history first, useful with no accounts.** MiSalaTV records what
    you watch on any TV or player and works with zero sign-ins. Trakt, Simkl,
    Letterboxd (CSV export) and Discord are optional *outputs*, never required.
@@ -185,7 +185,7 @@ unofficial endpoint) and TVmaze as a fallback for episodes TMDB has not added.
 
 ## Corrections and aliases (instead of a remap file)
 
-trakt-scrobbler needs `remap_rules.toml` because it sends *titles* and lets
+A program that sends *titles* needs a remap file, because it lets
 Trakt's search pick the item, which picks wrong for foreign titles,
 remakes and same-name films. MiSalaTV sends **IDs** (TMDB / IMDb / TVDB), so
 that whole class of error does not happen: the films in the current remap
@@ -273,8 +273,7 @@ and keeps a resumable playback below; Plex marks played at 90 % by
 default (70–95 % configurable).
 
 **Read-only** (`read_only = true`): only Check, never Push or Remove. The
-parallel run uses it with the credentials tvpresence already has
-(trakt-scrobbler's token, your Simkl folder), and `misalatv check` lists
+parallel run uses it with the credentials tvpresence already has, and `misalatv check` lists
 what Trakt and Simkl have for what MiSalaTV identified. Sending is on since
 the switch-over (2026-11-27); where the credentials come from is in
 [Accounts and keys](#accounts-and-keys).
@@ -450,11 +449,9 @@ saved at once.
 `deliver.Sinks`, per destination in `sinks`:
 
 1. **MiSalaTV's own sign-in** (`tokens/{service}.json`) — always wins.
-2. **Borrowed** (until you connect): Trakt from trakt-scrobbler's token
-   (`[trakt] client_id` + `token_file`; when it expires MiSalaTV runs
-   `trakts auth` so trakt-scrobbler renews it, since its refresh token is
-   not MiSalaTV's to spend); Simkl from your Simkl folder (`token.json` +
-   `SIMKL_CLIENT_ID`).
+2. **Your Simkl folder** (Simkl only, until you connect it): `token.json` +
+   `SIMKL_CLIENT_ID`. Trakt has no second way in: the borrowed
+   trakt-scrobbler token was removed on 2026-12-13.
 3. Neither: the destination is left out with a warning in the log.
 
 ### Migration (borrowed → own), done once per service
@@ -464,10 +461,10 @@ saved at once.
 2. Put its client ID in the source (`auth.*ClientID`) — public, committed.
 3. Set up → Connect → type the code. From then on the own token is used;
    nothing else changes (history, deliveries and their statuses stay).
-4. The borrowed settings (`[trakt]`, `[simkl]` in config.toml, the Simkl
-   folder, trakt-scrobbler) are no longer read for that service and can be
-   removed; leaving them is harmless. **Rollback:** Sign out, and the
-   borrowed sign-in is used again when you turn the service on.
+4. The older settings (`[simkl]` in config.toml and the Simkl folder) are no
+   longer read once Simkl is connected and can be removed; leaving them is
+   harmless. A `[trakt]` block is ignored, and goes the next time MiSalaTV
+   saves its settings.
 
 **Status (2026-12-01):** done on the owner's setup for Trakt (`edfortuny`)
 and Simkl (`Eduardo`, after a second Connect: the first token was read-only,

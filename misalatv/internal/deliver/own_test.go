@@ -19,7 +19,7 @@ func TestOwnSignInWins(t *testing.T) {
 	if len(out) != 1 || out[0].(*simkl.Simkl).ClientID != "NEW" {
 		t.Fatalf("simkl from MiSalaTV's own sign-in: %+v %v", out, errs)
 	}
-	if len(errs) != 1 { // trakt: neither signed in here nor borrowed
+	if len(errs) != 1 { // trakt: not connected
 		t.Fatalf("errs %v", errs)
 	}
 }

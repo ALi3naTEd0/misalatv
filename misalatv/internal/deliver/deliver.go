@@ -13,7 +13,6 @@ import (
 	"log/slog"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -479,7 +478,7 @@ func Sinks(cfg *config.Config) ([]sink.Sink, []error) {
 	var errs []error
 	for _, name := range cfg.Sinks {
 		// MiSalaTV's own sign-in, when you connected it, wins over the
-		// borrowed ones below.
+		// Simkl folder below.
 		if s, ok, err := ownSink(cfg, name); ok || err != nil {
 			if err != nil {
 				errs = append(errs, err)
@@ -490,19 +489,7 @@ func Sinks(cfg *config.Config) ([]sink.Sink, []error) {
 		}
 		switch name {
 		case "trakt":
-			s := cfg.Trakt
-			if s == nil {
-				s = &config.Service{}
-			}
-			id := s.ClientID
-			if id == "" {
-				id = cfg.Secret("MISALATV_TRAKT_CLIENT_ID")
-			}
-			if id == "" || s.TokenFile == "" {
-				errs = append(errs, errors.New("trakt: no client id (MISALATV_TRAKT_CLIENT_ID) or token file"))
-				continue
-			}
-			out = append(out, &trakt.Trakt{ClientID: id, Token: tokenFrom(s.TokenFile, renewFor(s))})
+			errs = append(errs, errors.New("trakt: not connected (Settings → Connect, or misalatv connect trakt)"))
 		case "simkl":
 			s := cfg.Simkl
 			if s == nil {
@@ -516,7 +503,7 @@ func Sinks(cfg *config.Config) ([]sink.Sink, []error) {
 				errs = append(errs, errors.New("simkl: no client id (SIMKL_CLIENT_ID) or token file"))
 				continue
 			}
-			out = append(out, &simkl.Simkl{ClientID: id, Token: tokenFrom(s.TokenFile, renewFor(s))})
+			out = append(out, &simkl.Simkl{ClientID: id, Token: tokenFrom(s.TokenFile, s.RenewCommand)})
 		default:
 			errs = append(errs, fmt.Errorf("unknown destination %q", name))
 		}
@@ -550,7 +537,7 @@ func ownSink(cfg *config.Config, name string) (sink.Sink, bool, error) {
 }
 
 // tokenFrom reads an OAuth token file. MiSalaTV never spends the refresh
-// token itself: the token belongs to another app (trakt-scrobbler, your
+// token itself: the token belongs to another app (your
 // Simkl setup) and a refresh token is single-use. When the token has
 // expired it runs renew, which asks that app to renew it, then reads again.
 func tokenFrom(path string, renew []string) func(context.Context) (string, error) {
@@ -605,28 +592,6 @@ func readToken(path string) (tok string, expired bool, err error) {
 		return "", false, fmt.Errorf("no access_token in %s", path)
 	}
 	return t.AccessToken, false, nil
-}
-
-// renewFor is the command that renews s's token: renew_command, or
-// "trakts auth" for a trakt-scrobbler token (it renews an expired token
-// without asking anything, and is a no-op while the token is valid).
-func renewFor(s *config.Service) []string {
-	if len(s.RenewCommand) > 0 {
-		return s.RenewCommand
-	}
-	if !strings.Contains(s.TokenFile, "trakt-scrobbler") {
-		return nil
-	}
-	if p, err := exec.LookPath("trakts"); err == nil {
-		return []string{p, "auth"}
-	}
-	if home, err := os.UserHomeDir(); err == nil { // pipx; systemd's PATH lacks ~/.local/bin
-		p := filepath.Join(home, ".local", "bin", "trakts")
-		if _, err := os.Stat(p); err == nil {
-			return []string{p, "auth"}
-		}
-	}
-	return nil
 }
 
 func lastLine(b []byte) string {

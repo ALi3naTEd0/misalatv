@@ -10,7 +10,7 @@
 
 Read-only except `apply`/`delete` with --yes. Everything is written by external ID
 (imdb/tmdb/tvdb), never by title. Credentials and helpers come from
-tvsync_common.py; never renews the Trakt token (trakt-scrobbler does).
+tvsync_common.py; the Trakt sign-in is MiSalaTV's, which renews it.
 """
 from __future__ import annotations
 
@@ -391,7 +391,7 @@ def analyze(D) -> dict:
 # ------------------------------------------------------------- sospechas
 def strays_strict(R) -> dict:
     """Only events that are almost certainly the same view recorded against something else:
-    Trakt = scrobble (trakt-scrobbler) within ±30 min of the Plex view; Simkl = same time (±3 min)."""
+    Trakt = scrobble within ±30 min of the Plex view; Simkl = same time (±3 min)."""
     T, S = R["T"], R["S"]
     out = {"trakt": [], "simkl": []}
     for p, st in R["plex"]["wrong"]["trakt"]:
@@ -659,10 +659,10 @@ def write_report(D, R) -> None:
       f"({sum(len(T[k]['eps']) for k in only_T_s)} episodes) and {sum(len(m) for *_, m in R['ep_T'])} loose episodes in {len(R['ep_T'])} shows already there.")
     w(f"- (b) Missing on **Trakt**: {len(only_S_m)} movies, {len(only_S_s)} shows ({sum(S[k]['wcount'] for k in only_S_s)} episodes) "
       f"and {sum(len(m) for *_, m in R['ep_S'])} loose episodes. Also, {len(P['miss']['trakt'])} Plex views are not on Trakt.")
-    w(f"- (c) Suspicions: {len(sus_T)} Plex views trakt-scrobbler recorded against another work, {len(sus_S)} on Simkl, "
+    w(f"- (c) Suspicions: {len(sus_T)} Plex views Trakt recorded against another work, {len(sus_S)} on Simkl, "
       f"{len(same_title)} same titles with different IDs, {len(R['conflicts'])} conflicting IDs within a match, "
       f"{len(homonyms)} held homonyms, "
-      f"and any known trakt-scrobbler mismatches (c5).")
+      f"and any known mismatches (c5).")
     w("- Anything flagged as suspicious is **not** added to batches (a bad match is never propagated to the other service).")
     w("")
     w("**Proposed batches** (nothing is applied without your OK, batch by batch):")
@@ -757,7 +757,7 @@ def write_report(D, R) -> None:
     w("")
     w("### c1. Plex views Trakt recorded against another work")
     w("")
-    w("A trakt-scrobbler scrobble within ±30 min of a Plex view Trakt does not have, pointing at something else. "
+    w("A scrobble within ±30 min of a Plex view Trakt does not have, pointing at something else. "
       "Plex IDs are Plex's own match (the reference). Fix = add the Plex item (in `trakt-from-plex`) "
       "and **delete the wrong history id** (confirmed one by one).")
     w("")
@@ -816,14 +816,14 @@ def write_report(D, R) -> None:
         w(f"| {label(x)} · {idstr(x['ids'])} | {how} | {'; '.join(label(S[h]) + ' · ' + idstr(S[h]['ids']) for h in hit)} |")
     w("")
     # Optional, personal: reconcile/known-mismatches.json (git-ignored), e.g.
-    # [{"trakt": 283137, "real": "Real Title (2026)", "wrong": "What Trakt matched", "cache_key": "Real Title2026"}]
+    # [{"trakt": 283137, "real": "Real Title (2026)", "wrong": "What Trakt matched"}]
     km_file = OUT / "known-mismatches.json"
     km = json.loads(km_file.read_text()) if km_file.exists() else []
     known = {m["trakt"]: m for m in km}
     if known:
-        w("### c5. Known trakt-scrobbler mismatches")
+        w("### c5. Known mismatches")
         w("")
-        w("Scrobbles that trakt-scrobbler pointed at the wrong title. Below 80 % they never reach **history**, "
+        w("Scrobbles that another program pointed at the wrong title. Below 80 % they never reach **history**, "
           "but they leave **playback progress** (`/sync/playback`) against the wrong item:")
         w("")
         w("| What you watched | Trakt pointed it at | In history? | Progress on Trakt (playback id) |")
@@ -834,11 +834,6 @@ def write_report(D, R) -> None:
             wrong = (pb[0].get("show") or pb[0].get("movie"))["title"] if pb else m.get("wrong", "?")
             pbs = ", ".join(f"`{pp['id']}` ({pp['progress']:.1f} %, {pp['paused_at'][:10]})" for pp in pb) or "no"
             w(f"| {m['real']} | {wrong} (trakt {tid}) | {'yes' if inh else 'no'} | {pbs} |")
-        keys = [f"`{m['cache_key']}`→{tid}" for tid, m in known.items() if m.get("cache_key")]
-        if keys:
-            w("")
-            w("trakt-scrobbler's `trakt_cache.json` still maps " + ", ".join(keys) +
-              "; while those keys remain, the next scrobble repeats the error. Fix them only with the user's OK.")
         w("")
     w("### c6. Plex views without external IDs (cannot be reconciled automatically)")
     w("")

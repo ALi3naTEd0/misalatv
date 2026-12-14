@@ -41,6 +41,12 @@ var KnownApps = map[string]string{
 	"com.nbcu.tve.usatv.androidtv":               "USA Network",
 	"com.channel4.ondemand":                      "Channel 4",
 	"ca.cbc.android.cbctv":                       "CBC Gem",
+	"no.nrk.tv":                                  "NRK TV",
+	"com.cbs.ott":                                "Paramount+",
+	"com.hulu.livingroomplus":                    "Hulu",
+	"com.mubi":                                   "MUBI",
+	"com.peacocktv.peacockandroid":               "Peacock",
+	"tv.pluto.android":                           "Pluto TV",
 	"com.spotify.tv.android":                     "Spotify",
 	"tv.mirada.iris.android.inspire.izzitv.byod": "izzi tv",
 	// the same services' phone apps (MiSalaTV's phone app)

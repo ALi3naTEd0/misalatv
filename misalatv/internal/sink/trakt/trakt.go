@@ -17,14 +17,13 @@ import (
 
 // Window is how far a play in your Trakt history may be from an entry's
 // watched time and still be that viewing (Trakt keeps the time you send,
-// but plays may come from other apps: trakt-scrobbler, Plex).
+// but plays may come from other apps, like Plex).
 const Window = 12 * time.Hour
 
 // Trakt is the destination.
 type Trakt struct {
 	ClientID string
-	// Token returns a valid access token (MiSalaTV's device login, or for
-	// now trakt-scrobbler's token, which it renews itself).
+	// Token returns a valid access token (MiSalaTV's device login).
 	Token   func(context.Context) (string, error)
 	BaseURL string // "" = https://api.trakt.tv
 	sink.Client

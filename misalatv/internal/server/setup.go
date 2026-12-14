@@ -10,13 +10,11 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"runtime"
 	"slices"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/ALi3naTEd0/misalatv/internal/api"
@@ -69,11 +67,6 @@ func (s *Server) setupState(ctx context.Context, cfg *config.Config) api.SetupSt
 	}
 
 	st.Trakt.On = slices.Contains(cfg.Sinks, "trakt")
-	if _, err := traktScrobbler(ctx); err == nil {
-		st.Trakt.Available, st.Trakt.Via = true, "trakt-scrobbler"
-	} else {
-		st.Trakt.Note = err.Error()
-	}
 	st.Simkl.On = slices.Contains(cfg.Sinks, "simkl")
 	if _, _, ok := simklFound(cfg); ok {
 		st.Simkl.Available, st.Simkl.Via = true, "your Simkl folder"
@@ -87,7 +80,7 @@ func (s *Server) setupState(ctx context.Context, cfg *config.Config) api.SetupSt
 	st.Discord.Connected = st.Discord.On && s.discord.Connected()
 	s.mu.Unlock()
 	st.Trakt.Live, st.Simkl.Live = slices.Contains(cfg.Live, "trakt"), slices.Contains(cfg.Live, "simkl")
-	// MiSalaTV's own sign-in, which wins over the borrowed ones.
+	// MiSalaTV's own sign-in, which wins over your Simkl folder's.
 	for _, x := range []struct {
 		name string
 		sk   *api.SinkSetup
@@ -205,11 +198,7 @@ func (s *Server) ApplySetup(ctx context.Context, ch api.SetupChange) (api.SetupS
 	}
 	if ch.Trakt != nil {
 		if own, _ := auth.Load(cfg.TokenDir(), "trakt"); *ch.Trakt && own == nil {
-			ts, err := traktScrobbler(ctx)
-			if err != nil {
-				return api.SetupState{}, api.ErrSetup{Msg: "Trakt: " + err.Error()}
-			}
-			cfg.Trakt = &config.Service{ClientID: ts.clientID, TokenFile: ts.tokenFile}
+			return api.SetupState{}, api.ErrSetup{Msg: "Trakt: press Connect first"}
 		}
 		cfg.Sinks = withSink(cfg.Sinks, "trakt", *ch.Trakt)
 		restart = true
@@ -285,7 +274,6 @@ var (
 	reLang   = regexp.MustCompile(`^[a-z]{2}(-[A-Z]{2})?$`)
 	reRegion = regexp.MustCompile(`^[A-Z]{2}$`)
 	reToken  = regexp.MustCompile(`PlexOnlineToken="([^"]+)"`)
-	reHexID  = regexp.MustCompile(`^[0-9a-f]{40,}$`)
 )
 
 func withSink(sinks []string, name string, on bool) []string {
@@ -390,78 +378,6 @@ func plexLocalToken() string {
 		}
 	}
 	return ""
-}
-
-type traktScrobblerInfo struct {
-	clientID  string
-	tokenFile string
-}
-
-var tsCache struct {
-	sync.Mutex
-	info traktScrobblerInfo
-	err  error
-	at   time.Time
-}
-
-// traktScrobbler finds trakt-scrobbler's sign-in: its public client id and
-// its token, asked to trakt-scrobbler itself (from the Python its `trakts`
-// command runs on). MiSalaTV borrows them until it has its own sign-in.
-func traktScrobbler(ctx context.Context) (traktScrobblerInfo, error) {
-	tsCache.Lock()
-	defer tsCache.Unlock()
-	if !tsCache.at.IsZero() && time.Since(tsCache.at) < 5*time.Minute {
-		return tsCache.info, tsCache.err
-	}
-	tsCache.info, tsCache.err = askTraktScrobbler(ctx)
-	tsCache.at = time.Now()
-	return tsCache.info, tsCache.err
-}
-
-func askTraktScrobbler(ctx context.Context) (traktScrobblerInfo, error) {
-	const missing = "trakt-scrobbler is not installed. Install it (pipx install trakt-scrobbler), run `trakts auth` once, then try again"
-	trakts := ""
-	if p, err := exec.LookPath("trakts"); err == nil {
-		trakts = p
-	} else if home, err := os.UserHomeDir(); err == nil {
-		if p := filepath.Join(home, ".local", "bin", "trakts"); fileExists(p) {
-			trakts = p
-		}
-	}
-	if trakts == "" {
-		return traktScrobblerInfo{}, errors.New(missing)
-	}
-	b, err := os.ReadFile(trakts)
-	if err != nil || !strings.HasPrefix(string(b), "#!") {
-		return traktScrobblerInfo{}, errors.New(missing)
-	}
-	python := strings.TrimSpace(strings.SplitN(string(b[2:]), "\n", 2)[0])
-	if strings.ContainsAny(python, " \t") || !fileExists(python) {
-		return traktScrobblerInfo{}, errors.New(missing)
-	}
-	cctx, cancel := context.WithTimeout(ctx, 30*time.Second)
-	defer cancel()
-	code := "from trakt_scrobbler import trakt_key_holder as k\nfrom trakt_scrobbler.app_dirs import DATA_DIR\nprint('CID=' + k.get_id()); print('DIR=' + str(DATA_DIR))"
-	out, err := exec.CommandContext(cctx, python, "-I", "-c", code).Output()
-	if err != nil {
-		return traktScrobblerInfo{}, errors.New("could not ask trakt-scrobbler for its sign-in")
-	}
-	var info traktScrobblerInfo
-	for _, line := range strings.Split(string(out), "\n") {
-		if v, ok := strings.CutPrefix(line, "CID="); ok {
-			info.clientID = strings.TrimSpace(v)
-		}
-		if v, ok := strings.CutPrefix(line, "DIR="); ok {
-			info.tokenFile = filepath.Join(strings.TrimSpace(v), "trakt_token.json")
-		}
-	}
-	if !reHexID.MatchString(info.clientID) || info.tokenFile == "" {
-		return traktScrobblerInfo{}, errors.New("could not ask trakt-scrobbler for its sign-in")
-	}
-	if !fileExists(info.tokenFile) {
-		return traktScrobblerInfo{}, errors.New("trakt-scrobbler is not signed in yet: run `trakts auth` once, then try again")
-	}
-	return info, nil
 }
 
 func simklDir() string {

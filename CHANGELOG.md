@@ -59,6 +59,8 @@ top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
   plays, with a larger logo.
 - Browser extension: NRK TV (tv.nrk.no), from its next version. Series with
   their season and episode, and films; trailers are left out.
+- Trakt is only connected from MiSalaTV (Settings → Connect). The token of an
+  installed trakt-scrobbler is no longer used, nor anything else of it.
 - The browser extension is in Firefox Add-ons, for Firefox, Zen, LibreWolf and
   Floorp (140 or newer), and updates itself from there. Its next version needs
   142 or newer.

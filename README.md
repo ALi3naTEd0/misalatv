@@ -186,7 +186,7 @@ Settings land in `~/.config/misalatv/config.toml` (secrets in the `.env` next to
 ### Accounts and keys
 
 - **Trakt, Simkl, Plex:** Settings → **Connect** shows a code; type it on trakt.tv/activate, simkl.com/pin or plex.tv/link (or scan the QR) and allow MiSalaTV. MiSalaTV's own apps are built in (their client IDs are public), Trakt and Simkl tokens renew themselves, and **Sign out** forgets them. On a computer without a screen: `misalatv connect trakt|simkl`. MiSalaTV's sign-ins live in `~/.config/misalatv/tokens/` (mode 600).
-  Until you connect, MiSalaTV still uses what an older setup had: the token of [trakt-scrobbler](https://github.com/iamkroot/trakt-scrobbler) (renewed by running `trakts auth`) and a Simkl `token.json` + `SIMKL_CLIENT_ID`.
+  Until you connect, MiSalaTV still uses the Simkl sign-in of an older setup, if there is one: a `token.json` + `SIMKL_CLIENT_ID`.
 - **TMDB:** MiSalaTV's own key is built into release builds, so you never see it. A build of your own needs `MISALATV_TMDB_KEY` (environment or one of the `env_files`); Settings asks for it only then.
 - **Netflix and Prime Video:** optional. You sign in yourself in a browser window MiSalaTV opens, and MiSalaTV keeps that session to read your own viewing history every few minutes while a session waits to be identified. Your password never reaches MiSalaTV. Reading your own account this way is not an official API: if Netflix or Amazon change their pages it can stop working until MiSalaTV is updated.
 - **Plex** without Connect: `MISALATV_PLEX_TOKEN`, or "Use a token instead" in Settings.
@@ -206,7 +206,7 @@ Secrets never go in `config.toml`, so it can be shared.
 
 ## Browser extension
 
-The extension adds what you watch on streaming sites in the browser to the same history: Netflix, Prime Video, YouTube, HBO Max, Disney+, Tubi, Pluto TV, ViX, USA Network, NRK TV and more, with the stream's quality (codec, HDR when the stream says it, audio). The browser shows up in Devices like a TV, with its own test mode. It reads only those sites: no history, cookies or other tabs. Titles that a page gives in another language are found by their other names on TMDB, and by the director and cast the page publishes.
+The extension adds what you watch on streaming sites in the browser to the same history: Netflix, Prime Video, YouTube, HBO Max, Disney+, Tubi, Pluto TV, ViX, USA Network and more ([the full list](docs/services.md)), with the stream's quality (codec, HDR when the stream says it, audio). The browser shows up in Devices like a TV, with its own test mode. It reads only those sites: no history, cookies or other tabs. Titles that a page gives in another language are found by their other names on TMDB, and by the director and cast the page publishes.
 
 - **Chrome, Edge, Brave, Vivaldi, Opera:** [MiSalaTV in the Chrome Web Store](https://chromewebstore.google.com/detail/misalatv/npeodimajnbbafihhmaddnoeoofninfj), and it updates itself. (Each version is also an `extension-v…` [release](https://github.com/ALi3naTEd0/misalatv/releases): unzip `misalatv-chrome-….zip` and **Load unpacked** it in `chrome://extensions` with Developer mode on.)
 - **Firefox, Zen, LibreWolf, Floorp (140+):** [MiSalaTV in Firefox Add-ons](https://addons.mozilla.org/firefox/addon/misalatv/), and it updates itself. Firefox asks for each site: when the button shows a **!**, its menu has **Allow all streaming sites**.
@@ -244,6 +244,7 @@ NEW and LOST fail until you look and accept them (`-accept`). TMDB's answers are
 ## Docs
 
 - [Changelog](CHANGELOG.md): the version of each part, and what changed
+- [docs/services.md](docs/services.md): the services it supports on each device, and what is left to test
 - [docs/architecture.md](docs/architecture.md): how the program at home and misala.tv fit together, with diagrams
 - [docs/go-design.md](docs/go-design.md): the program's design, identification rules, store and API
 - [docs/gotchas.md](docs/gotchas.md): what ADB, Plex, Trakt and Simkl really do

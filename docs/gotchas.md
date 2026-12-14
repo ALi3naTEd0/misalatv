@@ -15,16 +15,7 @@ Why it is no longer a source, in case it comes up again:
 - `/sync/watched` is truncated (100 items, no seasons for some shapes). Use paginated `/sync/history`.
 - Only a scrobble **stop above 80 %** writes history. Below that it stays in `/sync/playback` (resume points), which is why "Trakt notified me but nothing is in my history". A `/scrobble/pause` past 80 % is refused ("use stop"), so the live scrobbler skips pauses there.
 - Titles that exist on TMDB/IMDb/TVDB can still be missing on Trakt for days; search does not "pull" them on demand and VIP does not change that. Mark them `not_found` and push later.
-- **Sign-in (2026-12):** apps created since 2026-10-01 have **no client secret** (PKCE / device code with the client ID alone), and every OAuth route moved to **`auth.trakt.tv`** (`/oauth/device/code`, `/oauth/device/token`, `/oauth/token`); the rest of the API stays on `api.trakt.tv`. MiSalaTV's own token renews itself a day before it expires.
-- **Never refresh a borrowed token.** Refresh tokens are single-use: trakt-scrobbler's token (the fallback before MiSalaTV's own sign-in) is renewed by running `trakts auth`, never by MiSalaTV.
-
-## trakt-scrobbler (`trakts`)
-
-- It covers **Plex only** here, not the TV apps. The Universal Trakt Scrobbler browser extension is a different thing.
-- `get_trakt_id(title, item_type, year)` takes the top fuzzy hit; its score guard is ineffective, so similar titles mis-match.
-- Its cache (`~/.local/share/trakt-scrobbler/trakt_cache.json`) is permanent; `-1` means "no match". Wrong entries stick until removed by hand (back it up first).
-- `item_type` must be `episode` or `movie`. Passing `show` silently writes bad cache entries.
-- `422` lines in its log are benign (duplicate scrobble).
+- **Sign-in (2026-12):** apps created since 2026-10-01 have **no client secret** (PKCE / device code with the client ID alone), and every OAuth route moved to **`auth.trakt.tv`** (`/oauth/device/code`, `/oauth/device/token`, `/oauth/token`); the rest of the API stays on `api.trakt.tv`. MiSalaTV's own token renews itself a day before it expires. A refresh token is single-use: only one program may spend it.
 
 ## Simkl
 

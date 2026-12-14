@@ -96,7 +96,7 @@ export interface SinkSetup {
   on: boolean; available: boolean; via?: string; note?: string
   /** MiSalaTV has its own app there: Connect signs in with a code. */
   can_sign_in?: boolean
-  /** Signed in from MiSalaTV (not borrowed from another app). */
+  /** Signed in from MiSalaTV (not from your Simkl folder). */
   own?: boolean
   account?: string
   /** Follows playback as it happens (scrobble); else each title goes when you finish it. */

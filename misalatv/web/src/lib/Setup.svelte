@@ -553,7 +553,7 @@
           <Logo slug={key} size={30} />
           <div class="dn"><b>{name}</b>
             <span class:warn={sk.reconnect}>{sk.reconnect ? `Signed in${sk.account ? ` as ${sk.account}` : ''}, but read only: connect again to send` : sk.own ? `${sk.on ? 'On' : 'Off'} · signed in${sk.account ? ` as ${sk.account}` : ''}`
-              : sk.on ? `On${sk.via ? ` · signed in through ${sk.via}` : ''}` : sk.available ? `Ready · signed in through ${sk.via}` : sk.can_sign_in ? 'Not connected' : (sk.note || 'Sign-in from MiSalaTV is coming')}</span>
+              : sk.on && sk.available ? `On${sk.via ? ` · signed in through ${sk.via}` : ''}` : sk.available ? `Ready · signed in through ${sk.via}` : sk.can_sign_in ? 'Not connected' : (sk.note || 'Sign-in from MiSalaTV is coming')}</span>
           </div>
           {#if sk.can_sign_in && (!sk.own || sk.reconnect)}
             <button class="primary" onclick={() => (signingIn = { key, name })}>{sk.reconnect ? 'Connect again' : 'Connect'}</button>
