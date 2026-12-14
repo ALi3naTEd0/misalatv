@@ -2,11 +2,14 @@ package api
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/ALi3naTEd0/misalatv/internal/discover"
+	"github.com/ALi3naTEd0/misalatv/internal/store"
 )
 
 // DeviceHooks are what the setup screen needs from the running server;
@@ -229,6 +232,35 @@ func (a *API) setDeviceTest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, map[string]bool{"test": req.Test})
+}
+
+// renameBrowser gives a browser the name it is shown with ("" = the one it
+// was linked as).
+func (a *API) renameBrowser(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	var req struct {
+		Name string `json:"name"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	name := strings.Join(strings.Fields(req.Name), " ")
+	if len([]rune(name)) > 40 {
+		badRequest(w, "names are up to 40 characters")
+		return
+	}
+	switch err := a.Store.RenameBrowser(r.Context(), id, name); {
+	case errors.Is(err, store.ErrNoBrowser):
+		http.NotFound(w, r)
+	case err != nil:
+		a.fail(w, err)
+	default:
+		writeJSON(w, map[string]string{"name": name})
+	}
 }
 
 // removeBrowser unlinks a browser (its history stays).

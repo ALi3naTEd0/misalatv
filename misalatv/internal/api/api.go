@@ -155,6 +155,7 @@ func (a *API) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/setup/scan", a.scan)
 	mux.HandleFunc("POST /api/v1/setup/devices", a.addDevice)
 	mux.HandleFunc("PUT /api/v1/devices/{id}/test", a.setDeviceTest)
+	mux.HandleFunc("PUT /api/v1/devices/{id}/name", a.renameBrowser)
 	mux.HandleFunc("DELETE /api/v1/devices/{id}", a.removeBrowser)
 	mux.HandleFunc("DELETE /api/v1/devices/{id}/app", a.unlinkApp)
 	mux.HandleFunc("GET /api/v1/netflix", a.netflixStatus)
@@ -221,6 +222,8 @@ type Device struct {
 	Kind  string       `json:"kind"`
 	Name  string       `json:"name"`
 	State *DeviceState `json:"state,omitempty"` // TVs and boxes being listened to
+	// Linked is the name it was linked as, when you gave it another.
+	Linked string `json:"linked,omitempty"`
 	// Test: in test mode, its sessions kept apart from yours.
 	Test bool `json:"test,omitempty"`
 }
@@ -278,7 +281,7 @@ func (a *API) status(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		_, mine := devs[d.ID]
-		dv := Device{ID: d.ID, Kind: d.Kind, Name: d.Name, Test: !mine}
+		dv := Device{ID: d.ID, Kind: d.Kind, Name: d.Name, Linked: d.Linked, Test: !mine}
 		if x, ok := states[d.ID]; ok {
 			dv.State = &x
 		}

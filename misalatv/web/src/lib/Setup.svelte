@@ -106,6 +106,21 @@
       setTimeout(() => { loadStatus(); loadHistory() }, 2500)
     } catch (e) { toast((e as Error).message) } finally { busyTest = undefined }
   }
+  // the name being typed for a browser, by its id
+  let renaming = $state<{ id: number; name: string }>()
+  async function renameBrowser(ev: Event) {
+    ev.preventDefault()
+    if (!renaming) return
+    const { id, name } = renaming
+    busyTest = id
+    try {
+      await api.renameBrowser(id, name)
+      renaming = undefined
+      await loadStatus()
+      loadHistory()
+      toast(`Saved: it shows as “${app.status?.devices.find(d => d.id === id)?.name ?? name}” now`)
+    } catch (e) { toast((e as Error).message) } finally { busyTest = undefined }
+  }
   async function removeBrowser(d: { id: number; name: string; kind: string }) {
     if (!confirm(`Remove ${d.name}? It stops sending what it plays; what it already played stays in your history.`)) return
     busyTest = d.id
@@ -327,6 +342,16 @@
           {#each tvs as d (d.id)}
             <li>
               <span class="dot {d.state?.state ?? ''}"></span>
+              {#if renaming?.id === d.id}
+              <form class="rename" onsubmit={renameBrowser}>
+                <!-- svelte-ignore a11y_autofocus -->
+                <input bind:value={renaming.name} maxlength="40" placeholder={d.linked ?? d.name} aria-label="Name of this browser" autofocus
+                  onkeydown={(e) => { if (e.key === 'Escape') renaming = undefined }} />
+                <button class="primary" disabled={busyTest === d.id}>Save</button>
+                <button class="ghost" type="button" onclick={() => (renaming = undefined)}>Cancel</button>
+                <small>Work, Laptop, Home… Empty = {d.linked ?? d.name}</small>
+              </form>
+              {:else}
               <div class="dn"><b>{d.name}</b><span>{KIND[d.kind] ?? d.kind}{d.state?.model ? ` · ${d.state.model}` : ''}</span></div>
               <span class="ds">
                 {#if !d.state}—
@@ -342,10 +367,14 @@
                 Test mode
               </label>
               {/if}
+              {#if d.kind === 'browser'}
+                <button class="ghost" disabled={busyTest === d.id} onclick={() => (renaming = { id: d.id, name: d.name })}>Rename</button>
+              {/if}
               {#if d.kind === 'browser' || d.kind === 'kodi'}
                 <button class="ghost" disabled={busyTest === d.id} onclick={() => removeBrowser(d)}>Remove</button>
               {:else if d.state?.app_linked}
                 <button class="ghost" disabled={busyTest === d.id} onclick={() => unlinkApp(d)} title="Its MiSalaTV app stops reporting here until you link it again with a code">Unlink app</button>
+              {/if}
               {/if}
             </li>
           {/each}
@@ -766,6 +795,9 @@
   .devs li, .found li { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line); }
   .devs li .ds { margin-left: auto; text-align: right; }
   .devs li > button { flex: none; }
+  .rename { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .rename input { flex: 1 1 180px; min-width: 0; }
+  .rename small { flex-basis: 100%; color: var(--muted); }
   .dot { width: 10px; height: 10px; border-radius: 5px; background: #4b505a; flex: 0 0 auto; }
   .dot.playing, .dot.paused { background: var(--ok); } .dot.idle { background: #6ea8fe; } .dot.waiting { background: var(--accent); }
   .live { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }

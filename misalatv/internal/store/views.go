@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"time"
 
@@ -13,12 +14,14 @@ import (
 type Device struct {
 	ID   int64
 	Kind string // webos | androidtv | plex
-	Name string
+	Name string // as shown: the name you gave it, or the one it was linked as
+	// Linked is the name it was linked as, when you gave it another.
+	Linked string
 }
 
 // Devices returns the user's devices by id.
 func (s *Store) Devices(ctx context.Context, userID int64) (map[int64]Device, error) {
-	rows, err := s.db.QueryContext(ctx, "SELECT id, kind, name FROM devices WHERE user_id = ?", userID)
+	rows, err := s.db.QueryContext(ctx, "SELECT id, kind, name, label FROM devices WHERE user_id = ?", userID)
 	if err != nil {
 		return nil, fmt.Errorf("store: %w", err)
 	}
@@ -26,12 +29,34 @@ func (s *Store) Devices(ctx context.Context, userID int64) (map[int64]Device, er
 	out := map[int64]Device{}
 	for rows.Next() {
 		var d Device
-		if err := rows.Scan(&d.ID, &d.Kind, &d.Name); err != nil {
+		var label string
+		if err := rows.Scan(&d.ID, &d.Kind, &d.Name, &label); err != nil {
 			return nil, fmt.Errorf("store: %w", err)
+		}
+		if label != "" {
+			d.Name, d.Linked = label, d.Name
 		}
 		out[d.ID] = d
 	}
 	return out, rows.Err()
+}
+
+// ErrNoBrowser: no browser has that id.
+var ErrNoBrowser = errors.New("store: no such browser")
+
+// RenameBrowser gives a browser the name it is shown with, everywhere and
+// for what it already played too; "" = the one it was linked as. Only what
+// is shown changes: the extension's link goes by the name it was linked as.
+func (s *Store) RenameBrowser(ctx context.Context, id int64, label string) error {
+	res, err := s.db.ExecContext(ctx, `UPDATE devices SET label = CASE WHEN name = ? THEN '' ELSE ? END
+		WHERE id = ? AND kind = 'browser'`, label, label, id)
+	if err != nil {
+		return fmt.Errorf("store: %w", err)
+	}
+	if n, err := res.RowsAffected(); err == nil && n == 0 {
+		return ErrNoBrowser
+	}
+	return nil
 }
 
 // SessionsSince returns the user's sessions that started at or after since,
@@ -152,7 +177,7 @@ func (s *Store) LastUsed(ctx context.Context, userID int64) (map[string]time.Tim
 
 // ServiceDevices returns, per app id, the devices it was watched on.
 func (s *Store) ServiceDevices(ctx context.Context, userID int64) (map[string][]string, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT DISTINCT s.app_id, d.name FROM sessions s
+	rows, err := s.db.QueryContext(ctx, `SELECT DISTINCT s.app_id, COALESCE(NULLIF(d.label, ''), d.name) FROM sessions s
 		JOIN devices d ON d.id = s.device_id WHERE s.user_id = ? AND s.hidden = ''`, userID)
 	if err != nil {
 		return nil, fmt.Errorf("store: %w", err)

@@ -43,3 +43,38 @@ func TestMoveDeviceKeepsSessionsApart(t *testing.T) {
 		t.Fatalf("back: mine %d test %d", len(mine), len(test))
 	}
 }
+
+func TestRenameBrowser(t *testing.T) {
+	s := openTemp(t)
+	ctx := context.Background()
+	id, _ := s.EnsureDevice(ctx, LocalUserID, "browser", "Firefox 2", "browser-x")
+	tv, _ := s.EnsureDevice(ctx, LocalUserID, "androidtv", "Android TV", "10.0.0.5")
+	if _, err := s.StartSession(ctx, id, model.App{ID: "web.tubi", Name: "Tubi"}, "", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.RenameBrowser(ctx, id, "Work"); err != nil {
+		t.Fatal(err)
+	}
+	devs, _ := s.Devices(ctx, LocalUserID)
+	if devs[id].Name != "Work" || devs[id].Linked != "Firefox 2" {
+		t.Errorf("renamed: %+v", devs[id])
+	}
+	if by, _ := s.ServiceDevices(ctx, LocalUserID); len(by["web.tubi"]) != 1 || by["web.tubi"][0] != "Work" {
+		t.Errorf("services: %v", by)
+	}
+	// the name it was linked as still finds it: same device, same history
+	if again, _ := s.EnsureDevice(ctx, LocalUserID, "browser", "Firefox 2", "browser-x"); again != id {
+		t.Errorf("a new device %d", again)
+	}
+	for _, back := range []string{"", "Firefox 2"} {
+		if err := s.RenameBrowser(ctx, id, back); err != nil {
+			t.Fatal(err)
+		}
+		if devs, _ = s.Devices(ctx, LocalUserID); devs[id].Name != "Firefox 2" || devs[id].Linked != "" {
+			t.Errorf("%q: %+v", back, devs[id])
+		}
+	}
+	if err := s.RenameBrowser(ctx, tv, "Work"); err != ErrNoBrowser {
+		t.Errorf("a TV was renamed: %v", err)
+	}
+}
