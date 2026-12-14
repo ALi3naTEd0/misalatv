@@ -54,6 +54,7 @@ season and episode, and the right position.
 | Service | Country | Android TV app | What is left |
 |---|---|:-:|---|
 | NRK TV | Norway | yes | a way to know the title on the TV; a film that plays outside Norway; a show numbered by date (*Nytt på nytt*) |
+| Fawesome | United States and others | yes | a way to see it at all: tried on the TV while a video played (app 21.7), it opens no media session, shows no text Android can read and adds nothing to the continue-watching row. The box only says that it has sound on, so there is no title, position or length |
 | Vidio | Indonesia | yes | on the web only the first 7 minutes play without paying: that piece must not count as watched before the site can be added. Whether the TV app cuts it too |
 | Stremio | any | yes | on the web it needs its own program running; the TV app with public-domain films (the box it was tried on had no room for it: about 400 MB free was not enough) |
 
