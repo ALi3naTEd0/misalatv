@@ -30,6 +30,7 @@ What MiSalaTV records today, and what is left to try. Updated 2026-12-13.
 | CBC Gem | ✅ | – | – | one viewing so far |
 | NRK TV | 🟡 | 🟡 | – | TV: playback, position and quality are right, but the app does not say the title, so you pick it. Browser: from the next extension version; series tested with a test server, films not (the ones tried play only in Norway) |
 | Vidio | 🟡 | – | – | TV: title, position and quality are right on the one title tried; not yet tried with one TMDB has |
+| Stremio | 🟡 | – | – | TV: title, position, pause and quality are right (app 1.14.1, no account, a public-domain film). The app says only the title, with no year or length: a name several films share (*Night of the Living Dead*) waits for you to pick |
 | Apple TV | 🟡 | 🟡 | 🟡 | |
 | Crunchyroll | 🟡 | 🟡 | 🟡 | |
 | Paramount+ | 🟡 | 🟡 | 🟡 | |
@@ -56,7 +57,7 @@ season and episode, and the right position.
 | NRK TV | Norway | yes | a way to know the title on the TV; a film that plays outside Norway; a show numbered by date (*Nytt på nytt*) |
 | Fawesome | United States and others | yes | a way to see it at all: tried on the TV while a video played (app 21.7), it opens no media session, shows no text Android can read and adds nothing to the continue-watching row. The box only says that it has sound on, so there is no title, position or length |
 | Vidio | Indonesia | yes | on the web only the first 7 minutes play without paying: that piece must not count as watched before the site can be added. Whether the TV app cuts it too |
-| Stremio | any | yes | on the web it needs its own program running; the TV app with public-domain films (the box it was tried on had no room for it: about 400 MB free was not enough) |
+| Stremio | any | yes | a series (how it names the episode) and a film with a name of its own, on the TV. On the web it needs its own streaming server, and the page gives the title |
 
 ### Needs a subscription, an account or to be in the country
 
