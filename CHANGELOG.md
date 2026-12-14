@@ -37,8 +37,6 @@ top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
   its turn and goes afterwards. Before, it was given up after five tries.
 - What plays shows as "watching now" on Trakt or Simkl once their wait is over.
   Before, a title found while they asked to wait was never shown there.
-- Netflix titles are identified also when Netflix leaves the name blank in your
-  account: the name comes from the title's own public page.
 - MiSalaTV asks Trakt far less: your lists are read once, shared by every
   screen, and read again only when Trakt says they changed. Trakt also limits
   requests per internet address, for everything in your home together.
