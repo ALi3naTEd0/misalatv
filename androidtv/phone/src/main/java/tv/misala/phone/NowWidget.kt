@@ -167,7 +167,7 @@ class NowWidget : AppWidgetProvider() {
             return View0("MiSalaTV", "Nothing playing", "What plays at home shows here", null, "", null)
         }
 
-        /** Picture and sound, short enough for one row: 4K, UHD, HDR10, HEVC, DD+ 5.1. */
+        /** Picture and sound, short enough for one row: 4K, UHD, HDR, HEVC, DD+ 5.1. */
         private fun quality(q: JSONObject?): List<String> = Home.badges(q)
             .map { it.replace("Dolby Digital", "DD").replace("Dolby Vision", "DV").removePrefix("Dolby ") }.distinct()
 

@@ -7,7 +7,7 @@ import java.util.concurrent.Executors
 import org.json.JSONObject
 
 /**
- * The picture's size, range (HDR10, HLG), codec and audio of what plays,
+ * The picture's size, range (HDR, HLG), codec and audio of what plays,
  * read the way MiSalaTV on a computer reads them over ADB: Android gives
  * them to no app, only to one holding the DUMP permission, which MiSalaTV
  * grants this app over ADB once (pm grant; pm revoke takes it back). The

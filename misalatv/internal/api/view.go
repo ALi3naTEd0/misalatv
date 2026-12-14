@@ -70,7 +70,7 @@ type Quality struct {
 	Grade      string `json:"grade,omitempty"`      // UHD (4K) or HD (1080p, 720p), shown after the resolution: "4K UHD", "1080p HD"
 	UHD        bool   `json:"uhd,omitempty"`        // 4K, for apps from before Grade
 	Codec      string `json:"codec,omitempty"`      // HEVC, AV1, H.264, VP9
-	HDR        string `json:"hdr,omitempty"`        // HDR10, HLG, Dolby Vision; "" for SDR (not shown)
+	HDR        string `json:"hdr,omitempty"`        // HDR, HDR10+, HLG, Dolby Vision; "" for SDR (not shown)
 	Width      int    `json:"width,omitempty"`
 	Height     int    `json:"height,omitempty"`
 	Label      string `json:"label"`           // "4K UHD · HEVC · Dolby Vision"
@@ -209,7 +209,7 @@ func secs(d *time.Duration) *int {
 // QualityOf turns a decoded format into plain words. Resolution goes by
 // width or height: scope films are 3840×1606 (still 4K) or 1920×800 (still
 // 1080p), and 4:3 masters 1440×1080 (still 1080p). SDR is the norm, so it is
-// left out; HDR formats are named.
+// left out; plain HDR10 is just "HDR", the other formats are named.
 func QualityOf(v *model.Video) *Quality {
 	if v == nil || (v.Width == 0 && v.Codec == "" && v.HDR == "" && v.Audio == "") {
 		return nil
@@ -230,6 +230,8 @@ func QualityOf(v *model.Video) *Quality {
 	case "", "SDR":
 	case "DV", "DOLBY VISION":
 		q.HDR = "Dolby Vision"
+	case "HDR10":
+		q.HDR = "HDR"
 	case "HDR10+", "HDR10PLUS":
 		q.HDR = "HDR10+"
 	default:

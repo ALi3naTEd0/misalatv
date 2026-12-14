@@ -14,7 +14,7 @@ export interface NowCard {
   title: string
   line: string            // "S1 · E7 · The Letter", "2026 · Documentary"
   service: string; slug?: string
-  marks: Badge[]          // 4K, UHD, HDR10, HEVC, Dolby Digital+ 5.1
+  marks: Badge[]          // 4K, UHD, HDR, HEVC, Dolby Digital+ 5.1
   frac?: number           // how far it is, 0–1
   left?: string           // "38 min left"
   paused?: boolean

@@ -3,7 +3,7 @@ import type { Quality } from './api'
 /** One label of the picture or the sound. */
 export interface Badge { text: string; what: string }
 
-/** The picture and sound as labels, each thing on its own: 4K · UHD · HDR10 · HEVC · Dolby Digital+ 5.1. */
+/** The picture and sound as labels, each thing on its own: 4K · UHD · HDR · HEVC · Dolby Digital+ 5.1. */
 export function badges(q?: Quality, sound = true): Badge[] {
   if (!q) return []
   return [

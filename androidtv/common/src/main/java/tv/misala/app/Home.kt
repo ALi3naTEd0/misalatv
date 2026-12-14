@@ -106,7 +106,7 @@ class Home(private val context: Context) {
 
         /**
          * The picture and sound as labels, each thing on its own: 4K, UHD,
-         * HDR10, HEVC, Dolby Digital+ 5.1.
+         * HDR, HEVC, Dolby Digital+ 5.1.
          */
         fun badges(q: JSONObject?): List<String> {
             if (q == null) return emptyList()
