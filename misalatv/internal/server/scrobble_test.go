@@ -261,3 +261,35 @@ func TestScrobblerFindsThePageWhileItWaits(t *testing.T) {
 		t.Errorf("%q", got)
 	}
 }
+
+func TestVideoRuntime(t *testing.T) {
+	dur := func(d time.Duration) *time.Duration { return &d }
+	film := model.Item{Identity: model.Identity{Kind: model.KindMovie, TMDB: 1851456}}
+	known, guessed, episode := film, film, film
+	known.RuntimeMinutes = 84
+	guessed.Guessed = true
+	episode.Kind = model.KindEpisode
+	whole := model.Observation{Position: dur(time.Minute), Duration: dur(5414 * time.Second)}
+	clip, ad, live := whole, whole, whole
+	clip.Duration = dur(3 * time.Minute)
+	ad.Ad = true
+	live.Duration = nil
+	for _, c := range []struct {
+		name string
+		it   model.Item
+		o    model.Observation
+		want int
+	}{
+		{"unknown length", film, whole, 90},
+		{"known", known, whole, 0},
+		{"guessed", guessed, whole, 0},
+		{"episode", episode, whole, 0},
+		{"trailer", film, clip, 0},
+		{"ad", film, ad, 0},
+		{"live", film, live, 0},
+	} {
+		if got := videoRuntime(c.it, c.o); got != c.want {
+			t.Errorf("%s: %d, want %d", c.name, got, c.want)
+		}
+	}
+}

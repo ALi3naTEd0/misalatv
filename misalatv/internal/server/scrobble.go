@@ -287,6 +287,21 @@ func (s *Server) scrobbleLoop(ctx context.Context, sc *scrobbler) {
 	}
 }
 
+// shortestFilm: a shorter video on a film's page is its trailer or a clip.
+const shortestFilm = 40 * time.Minute
+
+// videoRuntime is the length, in minutes, of a film no one lists a length
+// for (The Boy on the Milk Carton), from the page's own player: 0 when it
+// is known already or the video cannot be the whole film. Without it the
+// film is neither followed live nor sent.
+func videoRuntime(it model.Item, o model.Observation) int {
+	if it.Kind != model.KindMovie || it.Guessed || (it.RuntimeMinutes > 0 && !it.RuntimeEstimated) ||
+		o.Ad || o.Position == nil || o.Duration == nil || *o.Duration < shortestFilm {
+		return 0
+	}
+	return int(o.Duration.Minutes())
+}
+
 // livePlays is what the box and Plex play or have paused, identified, with
 // a real position and runtime. Plex on the box is the linked server's to
 // tell while it sees a play (as for the Discord status), so a title is
@@ -318,6 +333,14 @@ func (s *Server) livePlays(ctx context.Context) (out []play, hidden []int64) {
 			continue
 		}
 		it := its[len(its)-1]
+		if m := videoRuntime(it, o); m > 0 && d.kind == "browser" {
+			if err := s.Store.SetRuntime(ctx, it.ID, m); err != nil {
+				s.Log.Warn("film length from the browser", "err", err)
+			} else {
+				it.RuntimeMinutes, it.RuntimeEstimated = m, false
+				s.Log.Info("film length from the browser", "item", it.ID, "tmdb", it.TMDB, "minutes", m)
+			}
+		}
 		if p, ok := progressOf(it, o.Position); ok {
 			out = append(out, play{device: "tv:" + d.name, session: sess.ID, item: it, state: o.State, progress: p})
 		}

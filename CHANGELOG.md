@@ -23,6 +23,8 @@ top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
 - Android TV: when an app goes on to the next episode by itself without saying
   it starts over (Tubi), "now playing" starts over too. It sat at 100 % of the
   new episode, which also told Trakt and Simkl it was at its end.
+- A film TMDB has no length for takes the one the browser's player gives, so it
+  is followed live and sent to Trakt and Simkl like any other.
 - A title with no poster on TMDB takes IMDb's also when IMDb calls it a
   mini-series and TMDB a film.
 - macOS: opening MiSalaTV right after it was stopped or updated starts it again.
