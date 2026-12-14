@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
-	"strings"
 	"sync"
 	"time"
 
@@ -410,11 +409,11 @@ func (t *Trakt) Seen(ctx context.Context) (map[string]bool, error) {
 				IDs ids `json:"ids"`
 			} `json:"show"`
 		}
-		q := ""
+		q, group := "", "movies"
 		if kind == "shows" {
-			q = "?extended=noseasons" // which episodes is not needed
+			q, group = "?extended=noseasons", "episodes" // which episodes is not needed
 		}
-		if err := t.all(ctx, "/sync/watched/"+kind+q, h, &list); err != nil {
+		if err := t.list(ctx, "/sync/watched/"+kind+q, group, "watched_at", h, &list); err != nil {
 			return nil, fmt.Errorf("trakt: reading what you watched: %w", err)
 		}
 		for _, x := range list {
@@ -485,7 +484,7 @@ func (t *Trakt) Watchlist(ctx context.Context) ([]sink.Wanted, error) {
 			Movie *title `json:"movie"`
 			Show  *title `json:"show"`
 		}
-		if err := t.all(ctx, "/sync/watchlist/"+kind, h, &list); err != nil {
+		if err := t.list(ctx, "/sync/watchlist/"+kind, kind, "watchlisted_at", h, &list); err != nil {
 			return nil, fmt.Errorf("trakt: reading your watchlist: %w", err)
 		}
 		for _, x := range list {
@@ -523,7 +522,7 @@ func (t *Trakt) Ratings(ctx context.Context) ([]sink.Rated, error) {
 				IDs   ids    `json:"ids"`
 			} `json:"show"`
 		}
-		if err := t.all(ctx, "/sync/ratings/"+kind, h, &list); err != nil {
+		if err := t.list(ctx, "/sync/ratings/"+kind, kind, "rated_at", h, &list); err != nil {
 			return nil, fmt.Errorf("trakt: reading your ratings: %w", err)
 		}
 		for _, x := range list {
@@ -562,44 +561,8 @@ func (t *Trakt) Rate(ctx context.Context, kind string, tmdb, rating int) error {
 	if err := t.Do(ctx, "POST", t.base()+path, h, map[string]any{key: []any{entry}}, nil, true); err != nil {
 		return fmt.Errorf("trakt: rating: %w", err)
 	}
+	t.forget("/sync/ratings/")
 	return nil
-}
-
-// all reads every page of a Trakt list into out (a pointer to a slice):
-// Trakt gives a list 100 at a time now, even the ones it used to give whole
-// (/sync/watched, 2026-12). A server that ignores the page and sends it all
-// again is read once.
-func (t *Trakt) all(ctx context.Context, path string, h map[string]string, out any) error {
-	const limit = 100
-	sep := "?"
-	if strings.Contains(path, "?") {
-		sep = "&"
-	}
-	var items []json.RawMessage
-	var first string
-	for page := 1; page <= 200; page++ {
-		var batch []json.RawMessage
-		if err := t.Do(ctx, "GET", fmt.Sprintf("%s%s%spage=%d&limit=%d", t.base(), path, sep, page, limit), h, nil, &batch, false); err != nil {
-			return err
-		}
-		if len(batch) > 0 {
-			if page > 1 && string(batch[0]) == first {
-				break // the same page again: paging ignored
-			}
-			if page == 1 {
-				first = string(batch[0])
-			}
-		}
-		items = append(items, batch...)
-		if len(batch) < limit {
-			break
-		}
-	}
-	b, err := json.Marshal(items)
-	if err != nil {
-		return err
-	}
-	return json.Unmarshal(b, out)
 }
 
 // KnownPage is the address of a title's own page on trakt.tv when Trakt has

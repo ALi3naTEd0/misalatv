@@ -171,6 +171,8 @@ func TestSeen(t *testing.T) {
 			t.Errorf("%s %s %q", r.Method, r.URL, r.Header.Get("Authorization"))
 		}
 		switch r.URL.Path {
+		case "/sync/last_activities":
+			w.Write([]byte(`{}`))
 		case "/sync/watched/movies":
 			w.Write([]byte(`[{"plays":1,"movie":{"title":"A","ids":{"trakt":1,"tmdb":11}}},{"movie":{"ids":{"imdb":"tt1"}}}]`))
 		case "/sync/watched/shows":
