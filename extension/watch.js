@@ -19,6 +19,7 @@
     [/(^|\.)vix\.com$/, 'vix'],
     [/(^|\.)pluto\.tv$/, 'pluto'],
     [/(^|\.)usanetwork\.com$/, 'usanetwork'],
+    [/^tv\.nrk\.no$/, 'nrk'],
   ]
   const site = (SITES.find(([re]) => re.test(location.hostname)) || [])[1]
   if (!site) return
@@ -34,6 +35,7 @@
     disneyplus: /\/(play|video)\//,
     tubi: /\/(movies|tv-shows|series)\//,
     pluto: /\/(movies|series|on-demand)\//,
+    nrk: /^\/(program\/|serie\/.+\/episode\/)/,
   }
 
   // the main video: the largest one that has something loaded and fills a
@@ -48,6 +50,7 @@
     if (!best || area < 0.25 * innerWidth * innerHeight) return null
     // Prime plays its trailers muted behind the page; its player has sound
     if (site === 'primevideo' && best.muted) return null
+    if (site === 'nrk' && nrkTrailer(best)) return null
     return best
   }
 
@@ -55,6 +58,7 @@
     const u = new URL(location.href)
     if (site === 'netflix') return (u.pathname.match(/\/watch\/(\d+)/) || [])[1] || ''
     if (site === 'youtube') return u.searchParams.get('v') || (u.pathname.match(/^\/live\/([\w-]+)/) || [])[1] || ''
+    if (site === 'nrk') return (u.pathname.match(/\/(?:program|episode)\/([^/]+)/) || [])[1] || ''
     if (WATCH[site]) return u.pathname.replace(/\/+$/, '') // the title's own page
     return ''
   }
@@ -169,7 +173,57 @@
     const base = fromTitle() // "Prime Video: La Oficina": the show
     return primeEp && base.title ? { title: base.title, season: primeEp.season, episode: primeEp.episode } : base
   }
+  // NRK TV (Norway) has no media session, and when it goes on to the next
+  // episode its schema.org data and og:title stay at the one before: the
+  // headings on the page are what is right. The show is the h1 the tab's
+  // title names, the episode the h2 after it: "1. Testkjøring", or its date
+  // ("4. desember") on shows that have no numbers.
+  function nrkTitle() {
+    const name = strip((document.title || '').replace(/\s+-\s+NRK TV$/, ''))
+    if (!name || name === 'NRK TV') return {}
+    if (/^\/program\//.test(location.pathname)) {
+      const y = [...document.querySelectorAll('div, span')]
+        .find((e) => !e.children.length && /^\s*(19|20)\d\d\s*$/.test(e.textContent))
+      return { title: name + (y ? ` (${y.textContent.trim()})` : '') }
+    }
+    const heads = [...document.querySelectorAll('h1, h2')]
+    const at = heads.findIndex((h) => h.tagName === 'H1' && strip(h.textContent) === name)
+    const h = at >= 0 ? heads[at + 1] : null
+    const title = h && h.tagName === 'H2' ? strip(h.textContent) : ''
+    const date = /^\d+\.\s*(januar|februar|mars|april|mai|juni|juli|august|september|oktober|november|desember)\b/i
+    const ep = !date.test(title) && title.match(/^(\d+)\.\s*(.+)$/)
+    if (!ep) return { title: title || name, artist: name }
+    return { title: ep[2] === 'episode' ? title : ep[2], artist: name, season: nrkSeason(), episode: +ep[1] }
+  }
+  // the season is in the address, or (opened from a short link) in that of
+  // the same episode in the page's list
+  function nrkSeason() {
+    const re = /\/sesong\/(\d+)\/episode\/([^/?#]+)/
+    const own = location.pathname.match(re)
+    if (own) return +own[1]
+    const id = mediaId()
+    for (const a of document.querySelectorAll('a[href*="/sesong/"]')) {
+      const m = a.pathname.match(re)
+      if (m && m[2] === id) return +m[1]
+    }
+    return 0
+  }
+  // a film's trailer plays at the film's own address: it is much shorter
+  // than the length the page gives the film ("PT1H47M8.4S")
+  function nrkTrailer(v) {
+    if (!/^\/program\//.test(location.pathname) || !isFinite(v.duration)) return false
+    for (const s of document.querySelectorAll('script[type="application/ld+json"]')) {
+      try {
+        const d = JSON.parse(s.textContent)
+        const m = String(d.embedUrl).endsWith('/' + mediaId()) &&
+          String(d.duration).match(/^PT(?:(\d+)H)?(?:(\d+)M)?(?:([\d.]+)S)?$/)
+        if (m) return v.duration < ((+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0)) / 2
+      } catch {}
+    }
+    return false
+  }
   function pageTitle(id) {
+    if (site === 'nrk') return nrkTitle()
     if (site === 'primevideo') return primeTitle()
     if (site === 'netflix') return netflixTitle(id)
     if (site === 'youtube') return {} // its media session says it all

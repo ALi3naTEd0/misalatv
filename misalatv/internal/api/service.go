@@ -36,6 +36,7 @@ var known = []struct {
 	{[]string{"vix"}, ServiceInfo{Key: "vix", Name: "ViX"}},
 	{[]string{"mubi"}, ServiceInfo{Key: "mubi", Name: "MUBI"}},
 	{[]string{"usanetwork", "usatv"}, ServiceInfo{Key: "usanetwork", Name: "USA Network"}},
+	{[]string{"web.nrk", "nrk tv", "no.nrk"}, ServiceInfo{Key: "nrk", Name: "NRK TV", Free: "free"}},
 	{[]string{"channel4"}, ServiceInfo{Key: "channel4", Name: "Channel 4", Free: "ads"}},
 	{[]string{"cbc"}, ServiceInfo{Key: "cbcgem", Name: "CBC Gem", Free: "ads"}},
 }

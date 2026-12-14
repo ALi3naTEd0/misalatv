@@ -68,6 +68,7 @@ var Sites = map[string]string{
 	"vix":         "ViX",
 	"pluto":       "Pluto TV",
 	"usanetwork":  "USA Network",
+	"nrk":         "NRK TV",
 }
 
 // AppID is the app id a site's sessions are recorded with.

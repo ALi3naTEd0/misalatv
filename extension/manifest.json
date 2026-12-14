@@ -58,7 +58,8 @@
         "https://vix.com/*",
         "https://www.vix.com/*",
         "https://pluto.tv/*",
-        "https://www.usanetwork.com/*"
+        "https://www.usanetwork.com/*",
+        "https://tv.nrk.no/*"
       ],
       "js": [
         "watch.js"
@@ -91,7 +92,8 @@
         "https://vix.com/*",
         "https://www.vix.com/*",
         "https://pluto.tv/*",
-        "https://www.usanetwork.com/*"
+        "https://www.usanetwork.com/*",
+        "https://tv.nrk.no/*"
       ],
       "js": [
         "page.js"

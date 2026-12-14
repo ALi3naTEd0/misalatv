@@ -80,3 +80,18 @@ func TestTaglineInOtherLanguages(t *testing.T) {
 		t.Error("a title is seen as a tagline")
 	}
 }
+
+// NRK TV: the show, season and episode the extension reads from the page;
+// a show numbered by dates has its date as the title and no number.
+func TestNRK(t *testing.T) {
+	o, ok := Event{State: "playing", Site: "nrk", MediaID: "DVFJ65100226", Title: "Bøle i Valdres 3",
+		Artist: "Der ingen skulle tru at nokon kunne bu", Season: 25, Episode: 2, Position: 8, Duration: 2620}.Observation(1, time.Now())
+	if !ok || o.App.ID != "web.nrk" || o.App.Name != "NRK TV" || o.Hint.Season != 25 || o.Hint.Episode != 2 ||
+		o.Hint.Subtitle != "Der ingen skulle tru at nokon kunne bu" || o.MediaID != "DVFJ65100226" {
+		t.Fatalf("%v %+v", ok, o)
+	}
+	o, _ = Event{State: "playing", Site: "nrk", Title: "4. desember", Artist: "Nytt på nytt"}.Observation(1, time.Now())
+	if o.Hint.Episode != 0 || o.Hint.Title != "4. desember" {
+		t.Fatalf("%+v", o.Hint)
+	}
+}

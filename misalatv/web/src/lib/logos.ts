@@ -52,6 +52,7 @@ export const WORDS: Record<string, Word> = {
   pluto: { label: 'Pluto TV', tile: '#FFF200', fill: '#0B0C0F', text: 'pluto' },
   vix: { label: 'ViX', tile: '#FF5A00', fill: '#FFFFFF', text: 'ViX' },
   usanetwork: { label: 'USA Network', tile: '#0B3D91', fill: '#FFFFFF', text: 'USA' },
+  nrk: { label: 'NRK TV', tile: '#061629', fill: '#FFFFFF', text: 'NRK' },
 }
 
 /** The mark for an app, by its id or name on any device ("com.netflix.ninja", "netflix", "HBO Max"). */
@@ -76,5 +77,6 @@ export function slugFor(appId: string, appName = ''): string | undefined {
   if (s.includes('cbc')) return 'cbcgem'
   if (s.includes('channel4') || s.includes('channel 4')) return 'channel4'
   if (s.includes('usanetwork') || s.includes('usatv') || s.includes('usa network')) return 'usanetwork'
+  if (s.includes('web.nrk') || s.includes('no.nrk') || s.includes('nrk tv')) return 'nrk'
   return undefined
 }

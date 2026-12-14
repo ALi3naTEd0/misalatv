@@ -57,6 +57,8 @@ top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
   so nobody signs in again for nothing.
 - Phone widget: while a title is being looked up it says so and since when it
   plays, with a larger logo.
+- Browser extension: NRK TV (tv.nrk.no), from its next version. Series with
+  their season and episode, and films; trailers are left out.
 - The browser extension is in Firefox Add-ons, for Firefox, Zen, LibreWolf and
   Floorp (140 or newer), and updates itself from there. Its next version needs
   142 or newer.

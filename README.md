@@ -206,7 +206,7 @@ Secrets never go in `config.toml`, so it can be shared.
 
 ## Browser extension
 
-The extension adds what you watch on streaming sites in the browser to the same history: Netflix, Prime Video, YouTube, HBO Max, Disney+, Tubi, Pluto TV, ViX, USA Network and more, with the stream's quality (codec, HDR when the stream says it, audio). The browser shows up in Devices like a TV, with its own test mode. It reads only those sites: no history, cookies or other tabs. Titles that a page gives in another language are found by their other names on TMDB, and by the director and cast the page publishes.
+The extension adds what you watch on streaming sites in the browser to the same history: Netflix, Prime Video, YouTube, HBO Max, Disney+, Tubi, Pluto TV, ViX, USA Network, NRK TV and more, with the stream's quality (codec, HDR when the stream says it, audio). The browser shows up in Devices like a TV, with its own test mode. It reads only those sites: no history, cookies or other tabs. Titles that a page gives in another language are found by their other names on TMDB, and by the director and cast the page publishes.
 
 - **Chrome, Edge, Brave, Vivaldi, Opera:** [MiSalaTV in the Chrome Web Store](https://chromewebstore.google.com/detail/misalatv/npeodimajnbbafihhmaddnoeoofninfj), and it updates itself. (Each version is also an `extension-v…` [release](https://github.com/ALi3naTEd0/misalatv/releases): unzip `misalatv-chrome-….zip` and **Load unpacked** it in `chrome://extensions` with Developer mode on.)
 - **Firefox, Zen, LibreWolf, Floorp (140+):** [MiSalaTV in Firefox Add-ons](https://addons.mozilla.org/firefox/addon/misalatv/), and it updates itself. Firefox asks for each site: when the button shows a **!**, its menu has **Allow all streaming sites**.

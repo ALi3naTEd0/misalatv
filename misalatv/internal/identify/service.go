@@ -75,6 +75,7 @@ var brands = map[string][]string{
 	"hulu":        {"hulu"},
 	"starz":       {"starz"},
 	"usanetwork":  {"usa network"},
+	"nrk":         {"nrk tv", "nrk"},
 }
 
 var plans = []string{"", " with ads", " standard with ads", " basic with ads", " premium", " premium plus",
