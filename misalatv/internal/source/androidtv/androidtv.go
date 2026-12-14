@@ -46,6 +46,7 @@ var KnownApps = map[string]string{
 	"com.hulu.livingroomplus":                    "Hulu",
 	"com.mubi":                                   "MUBI",
 	"com.peacocktv.peacockandroid":               "Peacock",
+	"com.vidio.android.tv":                       "Vidio",
 	"tv.pluto.android":                           "Pluto TV",
 	"com.spotify.tv.android":                     "Spotify",
 	"tv.mirada.iris.android.inspire.izzitv.byod": "izzi tv",

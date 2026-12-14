@@ -28,7 +28,8 @@ What MiSalaTV records today, and what is left to try. Updated 2026-12-13.
 | ViX | 🟡 | ✅ | 🟡 | |
 | USA Network | 🟡 | ✅ | – | |
 | CBC Gem | ✅ | – | – | one viewing so far |
-| NRK TV | 🟡 | 🟡 | – | browser: from the next extension version. Series tested with a test server; films not, the ones tried play only in Norway |
+| NRK TV | 🟡 | 🟡 | – | TV: playback, position and quality are right, but the app does not say the title, so you pick it. Browser: from the next extension version; series tested with a test server, films not (the ones tried play only in Norway) |
+| Vidio | 🟡 | – | – | TV: title, position and quality are right on the one title tried; not yet tried with one TMDB has |
 | Apple TV | 🟡 | 🟡 | 🟡 | |
 | Crunchyroll | 🟡 | 🟡 | 🟡 | |
 | Paramount+ | 🟡 | 🟡 | 🟡 | |
@@ -52,9 +53,9 @@ season and episode, and the right position.
 
 | Service | Country | Android TV app | What is left |
 |---|---|:-:|---|
-| NRK TV | Norway | yes | the TV app; a film that plays outside Norway; a show numbered by date (*Nytt på nytt*) |
-| Vidio | Indonesia | yes | only the first 7 minutes play without paying: that piece must not count as watched before it can be added |
-| Stremio | any | yes | on the web it needs its own program running; the TV app with public-domain films |
+| NRK TV | Norway | yes | a way to know the title on the TV; a film that plays outside Norway; a show numbered by date (*Nytt på nytt*) |
+| Vidio | Indonesia | yes | on the web only the first 7 minutes play without paying: that piece must not count as watched before the site can be added. Whether the TV app cuts it too |
+| Stremio | any | yes | on the web it needs its own program running; the TV app with public-domain films (the box it was tried on had no room for it: about 400 MB free was not enough) |
 
 ### Needs a subscription, an account or to be in the country
 
