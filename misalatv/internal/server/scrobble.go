@@ -30,8 +30,8 @@ type scrobbler struct {
 	// watched, so its delivery shows as sent.
 	watched func(ctx context.Context, itemID int64, sink string)
 	// found is told whether a destination has the title, as its answer to
-	// a start says.
-	found func(ctx context.Context, sink string, it model.Item, has bool)
+	// a start says, and its page there when that is known.
+	found func(ctx context.Context, sink string, it model.Item, has bool, page string)
 
 	mu        sync.Mutex
 	plays     map[string]*livePlay // by device
@@ -177,8 +177,17 @@ func (sc *scrobbler) update(ctx context.Context, now []play, at time.Time) {
 			if c.action == "start" {
 				sc.noteStart(c.device, c.p.key, sk.Name(), err == nil || !passing(err))
 				var st *sink.Status
-				if none := errors.As(err, &st) && st.Code == http.StatusNotFound; sc.found != nil && (err == nil || none) {
-					sc.found(ctx, sk.Name(), c.p.item, !none)
+				var rl *sink.RateLimited
+				switch none := errors.As(err, &st) && st.Code == http.StatusNotFound; {
+				case sc.found == nil:
+				case err == nil || none:
+					sc.found(ctx, sk.Name(), c.p.item, !none, "")
+				case errors.As(err, &rl): // it has to wait; its page may be found all the same
+					if f, ok := sk.(sink.Finder); ok {
+						if page, err := f.Find(ctx, c.p.item); err == nil {
+							sc.found(ctx, sk.Name(), c.p.item, page != "", page)
+						}
+					}
 				}
 			}
 			switch {

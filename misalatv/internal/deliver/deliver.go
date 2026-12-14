@@ -68,6 +68,40 @@ func (d *Deliverer) peekDue(itemID int64, sinkName string, now time.Time) bool {
 	return true
 }
 
+// look is Check for entries that only wait. A title the destination is known
+// to have is not asked for again: with everything that waits, that was a
+// request each, after every start (Simkl gives 500 a day).
+func (d *Deliverer) look(ctx context.Context, sk sink.Sink, entries []sink.Entry) ([]sink.Result, error) {
+	pk, ok := sk.(sink.Peeker)
+	if !ok {
+		return sk.Check(ctx, entries)
+	}
+	have, err := pk.Peek(ctx, entries)
+	if err != nil {
+		return nil, err
+	}
+	var out []sink.Result
+	var unknown []sink.Entry
+	for _, e := range entries {
+		if have[e.Item.ID] {
+			out = append(out, sink.Result{ItemID: e.Item.ID, Status: model.Added})
+			continue
+		}
+		m, err := d.Store.Matches(ctx, e.Item.Identity)
+		if err != nil {
+			return nil, err
+		}
+		if _, known := m[sk.Name()]; !known {
+			unknown = append(unknown, e)
+		}
+	}
+	if len(unknown) == 0 {
+		return out, nil
+	}
+	res, err := sk.Check(ctx, unknown)
+	return append(out, res...), err
+}
+
 func (d *Deliverer) now() time.Time {
 	if d.Now != nil {
 		return d.Now()
@@ -317,7 +351,8 @@ func (d *Deliverer) sendDue(ctx context.Context, sk sink.Sink, watches []store.W
 			switch del.Status {
 			case model.Pending, model.Ready:
 			case model.Failed:
-				if del.Attempts >= 5 {
+				// earlier versions counted being asked to wait as attempts
+				if del.Attempts >= 5 && !strings.Contains(del.Error, " to wait ") {
 					continue
 				}
 			case model.NotFound: // titles get listed later: ask again daily
@@ -339,7 +374,7 @@ func (d *Deliverer) sendDue(ctx context.Context, sk sink.Sink, watches []store.W
 		}
 	}
 	if len(peek) > 0 { // only a look: what is there already counts as sent
-		res, err := sk.Check(ctx, peek)
+		res, err := d.look(ctx, sk, peek)
 		if err != nil {
 			return err
 		}
@@ -348,10 +383,11 @@ func (d *Deliverer) sendDue(ctx context.Context, sk sink.Sink, watches []store.W
 				d.Store.SetDelivery(ctx, r.ItemID, name, model.Added, "", now)
 				rep.add(name, model.Added)
 			} else if r.Status == model.Ready { // there, so it can link to it
-				d.Store.SetItemMatch(ctx, r.ItemID, name)
+				d.Store.SetItemMatch(ctx, r.ItemID, name, r.Page)
 			}
 		}
 	}
+	var waits error // said once, not per item
 	if len(due) > 0 {
 		res, err := sk.Check(ctx, due)
 		if err != nil {
@@ -359,8 +395,12 @@ func (d *Deliverer) sendDue(ctx context.Context, sk sink.Sink, watches []store.W
 		}
 		var send []sink.Entry
 		for i, r := range res {
-			switch r.Status {
-			case model.Ready:
+			switch {
+			case r.Waits:
+				d.Store.SetDeliveryWaits(ctx, r.ItemID, name, r.Error, now)
+				waits = errors.New(r.Error)
+			case r.Status == model.Ready:
+				d.Store.SetItemMatch(ctx, r.ItemID, name, r.Page)
 				send = append(send, due[i])
 				if d.ReadOnly {
 					d.Store.SetDelivery(ctx, r.ItemID, name, model.Ready, "", now)
@@ -378,6 +418,11 @@ func (d *Deliverer) sendDue(ctx context.Context, sk sink.Sink, watches []store.W
 				return err
 			}
 			for _, r := range res {
+				if r.Waits {
+					d.Store.SetDeliveryWaits(ctx, r.ItemID, name, r.Error, d.now())
+					waits = errors.New(r.Error)
+					continue
+				}
 				d.Store.SetDelivery(ctx, r.ItemID, name, r.Status, r.Error, d.now())
 				rep.add(name, r.Status)
 				d.logFailure(name, r)
@@ -392,7 +437,7 @@ func (d *Deliverer) sendDue(ctx context.Context, sk sink.Sink, watches []store.W
 			}
 		}
 	}
-	return nil
+	return waits
 }
 
 // takeOut removes from sk what corrections replaced and what you hid, and

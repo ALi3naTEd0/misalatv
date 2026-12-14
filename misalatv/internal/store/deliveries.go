@@ -121,6 +121,13 @@ func (s *Store) SetDelivery(ctx context.Context, itemID int64, sink string, st m
 	return s.matchFrom(ctx, itemID, sink, st)
 }
 
+// SetDeliveryWaits keeps an item in line for a destination that asked to
+// wait or could not be reached: no attempt is counted.
+func (s *Store) SetDeliveryWaits(ctx context.Context, itemID int64, sink, msg string, now time.Time) error {
+	return s.exec(ctx, `UPDATE deliveries SET status = 'pending', error = ?, attempts = 0, updated_at = ?
+		WHERE item_id = ? AND sink = ? AND (status <> 'pending' OR error <> ?)`, msg, ms(now), itemID, sink, msg)
+}
+
 // SetDeliveryNote leaves the status as it is and says why it waits.
 func (s *Store) SetDeliveryNote(ctx context.Context, itemID int64, sink, msg string, now time.Time) error {
 	return s.exec(ctx, "UPDATE deliveries SET error = ?, updated_at = ? WHERE item_id = ? AND sink = ? AND error <> ?",

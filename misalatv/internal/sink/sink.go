@@ -19,6 +19,10 @@ type Result struct {
 	ItemID int64
 	Status model.DeliveryStatus
 	Error  string // set when Status is Failed; a reason for people otherwise
+	// Waits: Failed only because the service asked to wait, or could not be
+	// reached. It said nothing of the entry, which keeps its turn.
+	Waits bool
+	Page  string // the title's page there, when the answer gave it
 }
 
 // Sink is a destination for watch history. Everything goes by external ID
@@ -41,6 +45,18 @@ type Sink interface {
 	// correction replaced (status Remove). Only the play at WatchedAt goes,
 	// never other viewings of the same title. Success is Removed.
 	Remove(ctx context.Context, entries []Entry) ([]Result, error)
+}
+
+// Peeker is a destination that can say which entries are already in your
+// history from your lists alone, without asking for each title.
+type Peeker interface {
+	Peek(ctx context.Context, entries []Entry) (have map[int64]bool, err error) // by item id
+}
+
+// Finder is a destination that can look up a title's page without using up
+// its daily quota, also while it asks to wait. "" = it does not have it.
+type Finder interface {
+	Find(ctx context.Context, it model.Item) (page string, err error)
 }
 
 // Live is a destination that can follow playback as it happens (scrobble):

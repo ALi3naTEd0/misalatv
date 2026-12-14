@@ -32,12 +32,13 @@ func newSimkl(t *testing.T, writes *[]string) *Simkl {
 			default:
 				w.Write([]byte(`{}`))
 			}
-		case r.URL.Path == "/search/id":
-			if r.URL.Query().Get("tmdb") == "340615" || r.URL.Query().Get("imdb") == "tt1" {
-				w.Write([]byte(`[{"ids":{"simkl":5}}]`))
-				return
+		case r.URL.Path == "/redirect":
+			to := "https://simkl.com" // a title it does not have
+			if q := r.URL.Query(); q.Get("tmdb") == "340615" && q.Get("type") == "show" {
+				to = "https://simkl.com/tv/5/x/season-" + q.Get("season") + "/episode-" + q.Get("episode") + "/?client_id=cid"
 			}
-			w.Write([]byte(`[]`))
+			w.Header().Set("Location", to)
+			w.WriteHeader(301)
 		case r.URL.Path == "/sync/history", r.URL.Path == "/sync/history/remove":
 			b, _ := io.ReadAll(r.Body)
 			*writes = append(*writes, r.URL.Path+" "+string(b))
@@ -89,6 +90,9 @@ func TestCheck(t *testing.T) {
 		if r.Status != want[i] {
 			t.Errorf("entry %d: %s (%s), want %s", i, r.Status, r.Error, want[i])
 		}
+	}
+	if res[2].Page != "https://simkl.com/tv/5/x/season-1/episode-3" {
+		t.Errorf("page %q", res[2].Page)
 	}
 	if len(w) != 0 {
 		t.Errorf("check wrote %v", w)
@@ -145,7 +149,7 @@ func TestListsReadOnce(t *testing.T) {
 		switch {
 		case r.URL.Path == "/sync/activities":
 			checks++
-			w.Write([]byte(`{"all":"` + activity + `"}`))
+			w.Write([]byte(`{"all":"x","movies":{"all":"` + activity + `"},"tv_shows":{"all":"a"},"anime":{"all":"a"}}`))
 		case strings.HasPrefix(r.URL.Path, "/sync/all-items/"):
 			full++
 			w.Write([]byte(`{}`))
@@ -169,7 +173,7 @@ func TestListsReadOnce(t *testing.T) {
 	activity = "2026-12-09T11:00:00Z"
 	a.changed()
 	a.all(ctx)
-	if full != 6 {
-		t.Fatalf("activity changed: %d full reads, want 6", full)
+	if full != 4 { // only the list that changed
+		t.Fatalf("a film changed: %d full reads, want 4", full)
 	}
 }

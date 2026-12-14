@@ -43,7 +43,7 @@ func TestMatches(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.MarkWatchedLive(ctx, 1, "simkl", now)
-	s.SetItemMatch(ctx, 1, "trakt") // knows no page: the one kept stays
+	s.SetItemMatch(ctx, 1, "trakt", "") // knows no page: the one kept stays
 	if m := check("both", 2); m["trakt"] != "https://trakt.tv/x" {
 		t.Errorf("page lost: %v", m)
 	}

@@ -217,10 +217,29 @@ func TestScrobblerTellsFound(t *testing.T) {
 	} {
 		got := ""
 		sc := &scrobbler{sinks: []sink.Live{&answerLive{err: c.err}}, threshold: 80, log: slog.New(slog.NewTextHandler(io.Discard, nil)),
-			found: func(_ context.Context, sk string, _ model.Item, has bool) { got = fmt.Sprint(sk, " ", has) }}
+			found: func(_ context.Context, sk string, _ model.Item, has bool, _ string) { got = fmt.Sprint(sk, " ", has) }}
 		sc.update(context.Background(), []play{{device: "tv:box", session: 7, item: ep(1, "A"), state: model.StatePlaying}}, time.Now())
 		if got != c.want {
 			t.Errorf("%v: %q, want %q", c.err, got, c.want)
 		}
+	}
+}
+
+type findLive struct{ answerLive }
+
+func (f *findLive) Find(context.Context, model.Item) (string, error) {
+	return "https://simkl.com/movies/1/a", nil
+}
+
+// Asked to wait, its page is still found where the service allows it.
+func TestScrobblerFindsThePageWhileItWaits(t *testing.T) {
+	got := ""
+	sc := &scrobbler{sinks: []sink.Live{&findLive{answerLive{err: &sink.RateLimited{}}}}, threshold: 80, log: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		found: func(_ context.Context, _ string, _ model.Item, has bool, page string) {
+			got = fmt.Sprint(has, " ", page)
+		}}
+	sc.update(context.Background(), []play{{device: "tv:box", session: 7, item: ep(1, "A"), state: model.StatePlaying}}, time.Now())
+	if got != "true https://simkl.com/movies/1/a" {
+		t.Errorf("%q", got)
 	}
 }

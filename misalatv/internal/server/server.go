@@ -248,8 +248,11 @@ func (s *Server) Run(ctx context.Context) error {
 						s.Log.Warn("mark watched (live)", "err", err)
 					}
 				}
-				sc.found = func(ctx context.Context, sinkName string, it model.Item, has bool) {
-					if err := s.Store.SetMatch(ctx, sinkName, it.Identity, has, api.KnownPage(sinkName, it.Identity)); err != nil {
+				sc.found = func(ctx context.Context, sinkName string, it model.Item, has bool, page string) {
+					if page == "" {
+						page = api.KnownPage(sinkName, it.Identity)
+					}
+					if err := s.Store.SetMatch(ctx, sinkName, it.Identity, has, page); err != nil {
 						s.Log.Warn("title found (live)", "err", err)
 					}
 				}

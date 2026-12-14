@@ -241,7 +241,7 @@ func (t *Trakt) Check(ctx context.Context, entries []sink.Entry) ([]sink.Result,
 		if match(e, plays[kindOf(e.Item)]) != nil {
 			r.Status, r.Error = model.Added, "Already in your history"
 		} else if ok, err := t.exists(ctx, e.Item); err != nil {
-			r.Status, r.Error = model.Failed, err.Error()
+			r.Status, r.Error, r.Waits = model.Failed, err.Error(), sink.Waits(err)
 		} else if ok {
 			r.Status = model.Ready
 		} else {
@@ -250,6 +250,21 @@ func (t *Trakt) Check(ctx context.Context, entries []sink.Entry) ([]sink.Result,
 		out = append(out, r)
 	}
 	return out, nil
+}
+
+// Peek implements sink.Peeker.
+func (t *Trakt) Peek(ctx context.Context, entries []sink.Entry) (map[int64]bool, error) {
+	plays, err := t.plays(ctx, entries)
+	if err != nil {
+		return nil, err
+	}
+	have := map[int64]bool{}
+	for _, e := range entries {
+		if match(e, plays[kindOf(e.Item)]) != nil {
+			have[e.Item.ID] = true
+		}
+	}
+	return have, nil
 }
 
 // bodyFor is the /sync/history body for one play.
@@ -285,7 +300,7 @@ func (t *Trakt) Push(ctx context.Context, entries []sink.Entry) ([]sink.Result, 
 			NotFound map[string]any `json:"not_found"`
 		}
 		if err := t.Do(ctx, "POST", t.base()+"/sync/history", h, bodyFor(e), &res, true); err != nil {
-			r.Status, r.Error = model.Failed, "Trakt: "+err.Error()
+			r.Status, r.Error, r.Waits = model.Failed, "Trakt: "+err.Error(), sink.Waits(err)
 		} else if res.Added["movies"]+res.Added["episodes"] >= 1 {
 			r.Status = model.Added
 		} else if notEmpty(res.NotFound) {
@@ -332,7 +347,7 @@ func (t *Trakt) Remove(ctx context.Context, entries []sink.Entry) ([]sink.Result
 			Deleted map[string]int `json:"deleted"`
 		}
 		if err := t.Do(ctx, "POST", t.base()+"/sync/history/remove", h, map[string]any{"ids": []int64{p.ID}}, &res, true); err != nil {
-			r.Status, r.Error = model.Failed, "Trakt: "+err.Error()
+			r.Status, r.Error, r.Waits = model.Failed, "Trakt: "+err.Error(), sink.Waits(err)
 		}
 		out = append(out, r)
 	}

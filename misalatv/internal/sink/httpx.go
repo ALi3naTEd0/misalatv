@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -59,6 +60,15 @@ type RateLimited struct{ Until time.Time }
 
 func (e *RateLimited) Error() string {
 	return fmt.Sprintf("asked to wait until %s (rate limit)", e.Until.Local().Format("15:04"))
+}
+
+// Waits says whether a request failed for a reason that passes by itself and
+// is not about what was sent: the service asked to wait, or there was no
+// connection to it.
+func Waits(err error) bool {
+	var rl *RateLimited
+	var conn *neturl.Error
+	return errors.As(err, &rl) || errors.As(err, &conn)
 }
 
 // Status is an HTTP answer that was not a success.

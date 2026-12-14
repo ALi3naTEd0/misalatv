@@ -5,7 +5,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
+	"net/http"
 	"net/url"
+	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -32,13 +36,14 @@ type Simkl struct {
 type cache struct {
 	mu        sync.Mutex
 	lists     *lists
-	activity  string    // /sync/activities "all" when lists was read
-	checkedAt time.Time // last /sync/activities call
-	stale     bool      // we changed your lists since
+	activity  map[string]string // /sync/activities when lists was read, by list
+	checkedAt time.Time         // last /sync/activities call
+	stale     bool              // we changed your lists since
 }
 
-// checkEvery is how often /sync/activities is asked while lists are cached.
-const checkEvery = 5 * time.Minute
+// checkEvery is how often /sync/activities is asked while lists are cached:
+// it counts for the daily quota too, and Simkl asks for 15 minutes or more.
+const checkEvery = 15 * time.Minute
 
 var (
 	cachesMu sync.Mutex
@@ -174,7 +179,10 @@ type listEntry struct {
 	} `json:"seasons"`
 }
 
-type lists struct{ movies, shows []listEntry }
+type lists struct {
+	movies, series, anime []listEntry
+	shows                 []listEntry // series and anime together
+}
 
 // all reads your Simkl lists: from the shared cache while /sync/activities
 // says nothing changed, otherwise in full.
@@ -189,8 +197,13 @@ func (s *Simkl) all(ctx context.Context) (*lists, error) {
 	if err != nil {
 		return nil, err
 	}
-	var act struct {
+	type changed struct {
 		All string `json:"all"`
+	}
+	var act struct {
+		Movies changed `json:"movies"`
+		Shows  changed `json:"tv_shows"`
+		Anime  changed `json:"anime"`
 	}
 	if err := s.Do(ctx, "GET", s.url("/sync/activities", nil), h, nil, &act, false); err != nil {
 		if c.lists != nil && !c.stale {
@@ -200,24 +213,37 @@ func (s *Simkl) all(ctx context.Context) (*lists, error) {
 		if errors.As(err, &rl) {
 			return nil, fmt.Errorf("simkl: reading your lists: %w", err)
 		}
-		act.All = "" // no answer: read in full, and check again next time
+		// no answer: read in full, and check again next time
 	}
 	c.checkedAt = time.Now()
-	if c.lists != nil && act.All != "" && act.All == c.activity {
+	now := map[string]string{"movies": act.Movies.All, "shows": act.Shows.All, "anime": act.Anime.All}
+	var read []string // only the lists that changed
+	for _, typ := range []string{"movies", "shows", "anime"} {
+		if c.lists == nil || now[typ] == "" || now[typ] != c.activity[typ] {
+			read = append(read, typ)
+		}
+	}
+	if len(read) == 0 {
 		c.stale = false
 		return c.lists, nil
 	}
 	l := &lists{}
-	for _, typ := range []string{"movies", "shows", "anime"} {
+	if c.lists != nil {
+		*l = *c.lists
+	}
+	for _, typ := range read {
 		var res map[string][]listEntry
 		q := url.Values{"extended": {"full"}, "episode_watched_at": {"yes"}}
 		if err := s.Do(ctx, "GET", s.url("/sync/all-items/"+typ, q), h, nil, &res, false); err != nil {
 			return nil, fmt.Errorf("simkl: reading your lists: %w", err)
 		}
-		if typ == "movies" {
+		switch typ {
+		case "movies":
 			l.movies = res[typ]
-		} else {
-			l.shows = append(l.shows, res[typ]...)
+		case "shows":
+			l.series = res[typ]
+		default:
+			l.anime = res[typ]
 		}
 		for _, x := range res[typ] {
 			switch {
@@ -228,7 +254,8 @@ func (s *Simkl) all(ctx context.Context) (*lists, error) {
 			}
 		}
 	}
-	c.lists, c.activity, c.stale = l, act.All, false
+	l.shows = slices.Concat(l.series, l.anime)
+	c.lists, c.activity, c.stale = l, now, false
 	return l, nil
 }
 
@@ -275,39 +302,71 @@ func idsFor(it model.Item) ids {
 	return x
 }
 
-func (s *Simkl) exists(ctx context.Context, it model.Item) (bool, error) {
+// titlePage is what Simkl's redirect answers for a title it has; for one it
+// does not have it answers its home page.
+var titlePage = regexp.MustCompile(`^https://simkl\.com/(movies|tv|anime)/\d+`)
+
+// Find implements sink.Finder, with Simkl's redirect from another site's id
+// to its own page. Simkl leaves it out of the daily quota (500 requests for
+// a free account, all its apps together), so it is asked also while the
+// rest has to wait.
+func (s *Simkl) Find(ctx context.Context, it model.Item) (string, error) {
 	x := idsFor(it)
-	typ := "movie"
+	q := url.Values{"to": {"Simkl"}, "type": {"movie"}}
 	if it.Kind == model.KindEpisode {
-		typ = "show"
+		q.Set("type", "show")
+		if it.Season > 0 && it.Episode > 0 {
+			q.Set("season", strconv.Itoa(it.Season))
+			q.Set("episode", strconv.Itoa(it.Episode))
+		}
 	}
+	hc := &http.Client{Timeout: 20 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	tried := false
-	for _, q := range []struct{ src, id string }{{"imdb", x.IMDb}, {"tvdb", str(x.TVDB)}, {"tmdb", str(x.TMDB)}} {
-		if q.id == "" {
+	for _, id := range []struct{ src, id string }{{"imdb", x.IMDb}, {"tvdb", str(x.TVDB)}, {"tmdb", str(x.TMDB)}} {
+		if id.id == "" {
 			continue
 		}
 		tried = true
-		v := url.Values{q.src: {q.id}}
-		if q.src != "imdb" {
-			v.Set("type", typ)
-		}
-		var res []map[string]any
-		// with the user's token: Simkl's OAuth 2.0 apps need it even to search
-		h, err := s.auth(ctx)
+		v := maps.Clone(q)
+		v.Set(id.src, id.id)
+		req, err := http.NewRequestWithContext(ctx, "GET", s.url("/redirect", v), nil)
 		if err != nil {
-			return false, err
+			return "", err
 		}
-		if err := s.Do(ctx, "GET", s.url("/search/id", v), h, nil, &res, false); err != nil {
-			return false, err
+		req.Header.Set("User-Agent", "MiSalaTV")
+		resp, err := hc.Do(req)
+		if err != nil {
+			return "", err
 		}
-		if len(res) > 0 {
-			return true, nil
+		resp.Body.Close()
+		if resp.StatusCode < 300 || resp.StatusCode > 399 {
+			return "", &sink.Status{Code: resp.StatusCode}
+		}
+		// it hands on what the request carried (client_id): not part of the page
+		page, _, _ := strings.Cut(resp.Header.Get("Location"), "?")
+		if page = strings.TrimSuffix(page, "/"); titlePage.MatchString(page) {
+			return page, nil
 		}
 	}
 	if !tried {
-		return false, fmt.Errorf("simkl: no external IDs")
+		return "", fmt.Errorf("simkl: no external IDs")
 	}
-	return false, nil
+	return "", nil
+}
+
+// Peek implements sink.Peeker.
+func (s *Simkl) Peek(ctx context.Context, entries []sink.Entry) (map[int64]bool, error) {
+	l, err := s.all(ctx)
+	if err != nil {
+		return nil, err
+	}
+	have := map[int64]bool{}
+	for _, e := range entries {
+		if l.has(e.Item) {
+			have[e.Item.ID] = true
+		}
+	}
+	return have, nil
 }
 
 // Check implements sink.Sink.
@@ -321,10 +380,10 @@ func (s *Simkl) Check(ctx context.Context, entries []sink.Entry) ([]sink.Result,
 		r := sink.Result{ItemID: e.Item.ID}
 		if l.has(e.Item) {
 			r.Status, r.Error = model.Added, "Already in your history"
-		} else if ok, err := s.exists(ctx, e.Item); err != nil {
-			r.Status, r.Error = model.Failed, err.Error()
-		} else if ok {
-			r.Status = model.Ready
+		} else if page, err := s.Find(ctx, e.Item); err != nil {
+			r.Status, r.Error, r.Waits = model.Failed, err.Error(), sink.Waits(err)
+		} else if page != "" {
+			r.Status, r.Page = model.Ready, page
 		} else {
 			r.Status, r.Error = model.NotFound, "Not on Simkl yet"
 		}
@@ -381,11 +440,12 @@ func (r syncResult) notFound() bool {
 func sum(c counts) int { return c.Movies + c.Shows + c.Episodes }
 
 func failed(err error) sink.Result {
-	msg := "Simkl: " + err.Error()
+	msg, waits := "Simkl: "+err.Error(), sink.Waits(err)
 	if strings.Contains(strings.ToUpper(err.Error()), "RATE_LIMIT") {
 		msg = "Simkl asks to wait a few seconds between writes; it will be retried"
+		waits = true
 	}
-	return sink.Result{Status: model.Failed, Error: msg}
+	return sink.Result{Status: model.Failed, Error: msg, Waits: waits}
 }
 
 // Push implements sink.Sink.

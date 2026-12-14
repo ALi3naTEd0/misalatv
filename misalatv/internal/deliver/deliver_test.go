@@ -334,3 +334,100 @@ func TestUnsendableAlreadyThereShowsSent(t *testing.T) {
 		t.Errorf("looked up again: %d → %d", checked, m.checked)
 	}
 }
+
+// waitSink asks to wait, at the check or at the send, until open.
+type waitSink struct {
+	memSink
+	open, atPush bool
+}
+
+func (w *waitSink) wait(es []sink.Entry) ([]sink.Result, error) {
+	var out []sink.Result
+	for _, e := range es {
+		out = append(out, sink.Result{ItemID: e.Item.ID, Status: model.Failed, Waits: true, Error: "asked to wait until 23:00 (rate limit)"})
+	}
+	return out, nil
+}
+
+func (w *waitSink) Check(ctx context.Context, es []sink.Entry) ([]sink.Result, error) {
+	if !w.open && !w.atPush {
+		return w.wait(es)
+	}
+	return w.memSink.Check(ctx, es)
+}
+
+func (w *waitSink) Push(ctx context.Context, es []sink.Entry) ([]sink.Result, error) {
+	if !w.open {
+		return w.wait(es)
+	}
+	return w.memSink.Push(ctx, es)
+}
+
+// Being asked to wait uses up no attempt: it is sent once, when it ends.
+func TestAskedToWaitKeepsItsTurn(t *testing.T) {
+	for _, atPush := range []bool{false, true} {
+		r := newRig(t)
+		id := r.tvSession(1, 100, 95, false)
+		w := &waitSink{atPush: atPush}
+		d := &Deliverer{Store: r.st, Sinks: []sink.Sink{w}}
+		for range 8 {
+			if _, err := d.Run(r.ctx); err == nil {
+				t.Fatal("the wait is not told")
+			}
+		}
+		if del, _ := r.st.DeliveryOf(r.ctx, id, "trakt"); del.Status != model.Pending || del.Attempts != 0 || del.Error == "" {
+			t.Fatalf("while waiting: %+v", del)
+		}
+		w.open = true
+		d.Run(r.ctx)
+		d.Run(r.ctx)
+		if r.status(id) != model.Added || len(w.pushed) != 1 {
+			t.Errorf("after: %s, pushed %v", r.status(id), w.pushed)
+		}
+	}
+}
+
+// One given up by an earlier version while asked to wait goes now; one that
+// failed five times for another reason does not.
+func TestGivenUpWhileWaitingIsSent(t *testing.T) {
+	r := newRig(t)
+	waited, broken := r.tvSession(1, 100, 95, false), r.tvSession(2, 100, 95, false)
+	for range 5 {
+		r.st.SetDelivery(r.ctx, waited, "trakt", model.Failed, "asked to wait until 23:00 (rate limit)", t0)
+		r.st.SetDelivery(r.ctx, broken, "trakt", model.Failed, "HTTP 400", t0)
+	}
+	m := &memSink{}
+	(&Deliverer{Store: r.st, Sinks: []sink.Sink{m}}).Run(r.ctx)
+	if r.status(waited) != model.Added || r.status(broken) != model.Failed || len(m.pushed) != 1 {
+		t.Errorf("waited=%s broken=%s pushed=%v", r.status(waited), r.status(broken), m.pushed)
+	}
+}
+
+// peekSink can tell from your lists alone what you already have there.
+type peekSink struct{ memSink }
+
+func (p *peekSink) Peek(_ context.Context, es []sink.Entry) (map[int64]bool, error) {
+	have := map[int64]bool{}
+	for _, e := range es {
+		have[e.Item.ID] = p.has[e.Item.TMDB]
+	}
+	return have, nil
+}
+
+// What waits is looked up once, not after every start.
+func TestWaitingTitlesAreLookedUpOnce(t *testing.T) {
+	r := newRig(t)
+	id := r.tvSession(1, 100, 50, false)
+	m := &peekSink{}
+	for range 3 { // three starts
+		(&Deliverer{Store: r.st, Sinks: []sink.Sink{m}}).Run(r.ctx)
+	}
+	if m.checked != 1 {
+		t.Errorf("asked %d times, want 1", m.checked)
+	}
+	m.has = map[int]bool{1: true} // marked there by you since
+	(&Deliverer{Store: r.st, Sinks: []sink.Sink{m}}).Run(r.ctx)
+	if m.checked != 1 || r.status(id) != model.Added {
+		t.Errorf("asked %d times, %s", m.checked, r.status(id))
+	}
+}

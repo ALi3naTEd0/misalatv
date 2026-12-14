@@ -72,8 +72,12 @@ func (s *Store) matchFrom(ctx context.Context, itemID int64, sink string, st mod
 	return s.SetMatch(ctx, sink, it.Identity, found, "")
 }
 
-// SetItemMatch records that a destination has an item, leaving its delivery
-// as it is.
-func (s *Store) SetItemMatch(ctx context.Context, itemID int64, sink string) error {
-	return s.matchFrom(ctx, itemID, sink, model.Ready)
+// SetItemMatch records that a destination has an item, and its page there
+// when known, leaving its delivery as it is.
+func (s *Store) SetItemMatch(ctx context.Context, itemID int64, sink, page string) error {
+	it, err := s.item(ctx, itemID)
+	if err != nil {
+		return err
+	}
+	return s.SetMatch(ctx, sink, it.Identity, true, page)
 }
