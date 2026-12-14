@@ -153,6 +153,24 @@ func TestScrobblerDoesNotRetryNotFound(t *testing.T) {
 	}
 }
 
+// Asked to wait (Trakt, 2026-12-13: "Bikram" was identified while Trakt had
+// asked to wait until 22:25), the start goes out once the wait is over, with
+// where the film is by then, and nothing is asked before.
+func TestScrobblerStartsOnceTheWaitIsOver(t *testing.T) {
+	ctx := context.Background()
+	t0 := time.Date(2026, 12, 13, 22, 16, 0, 0, time.UTC)
+	trakt := &flakyLive{name: "trakt", fails: 1, err: &sink.RateLimited{Until: t0.Add(9 * time.Minute)}}
+	sc := &scrobbler{sinks: []sink.Live{trakt}, threshold: 80, log: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	for s := 0; s <= 600; s += 5 { // 10 minutes of 50
+		at := time.Duration(s) * time.Second
+		sc.update(ctx, []play{{device: "tv:box", session: 394, item: ep(1, "A"), state: model.StatePlaying,
+			progress: 100 * at.Minutes() / 50}}, t0.Add(at))
+	}
+	if got := strings.Join(trakt.calls, "|"); got != "fail start|start A 18" {
+		t.Errorf("trakt: %s", got)
+	}
+}
+
 // "Not mine" while it plays: Live goes quiet, no stop that could mark it
 // watched.
 func TestScrobblerForgetsAHiddenSessionWithoutAStop(t *testing.T) {

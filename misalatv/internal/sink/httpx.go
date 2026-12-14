@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	neturl "net/url"
 	"strconv"
@@ -153,6 +154,9 @@ func (c *Client) Do(ctx context.Context, method, url string, headers map[string]
 				blockedMu.Lock()
 				blocked[host] = until
 				blockedMu.Unlock()
+				// which of the service's limits it was (Trakt names it)
+				slog.Warn("asked to wait", "host", host, "request", method+" "+req.URL.Path,
+					"until", until.Local().Format("15:04"), "limit", resp.Header.Get("X-Ratelimit"))
 				return &RateLimited{Until: until}
 			}
 			if err := c.sleep(ctx, time.Duration(wait)*time.Second); err != nil {

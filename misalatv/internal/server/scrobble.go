@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"maps"
 	"math"
 	"net/http"
 	"slices"
@@ -47,9 +46,10 @@ type livePlay struct {
 	progress float64 // percent
 	at       time.Time
 	started  bool // a start was sent: a stop is owed
-	// retry: destinations whose start failed (a network hiccup); it is
-	// sent to them again on the next pass while this keeps playing.
-	retry map[string]bool
+	// retry: destinations whose start failed (a network hiccup, or they
+	// asked to wait), and from when it may be sent to them again while this
+	// keeps playing.
+	retry map[string]time.Time
 }
 
 // play is what one device is doing now.
@@ -138,7 +138,15 @@ func (sc *scrobbler) update(ctx context.Context, now []play, at time.Time) {
 			// past 80 % the services only take a stop: the pause waits
 			calls = append(calls, call{action: "pause", p: *prev, device: p.device})
 		case p.state == model.StatePlaying && len(prev.retry) > 0:
-			calls = append(calls, call{action: "start", p: *prev, device: p.device, only: maps.Clone(prev.retry)})
+			only := map[string]bool{}
+			for name, from := range prev.retry {
+				if !at.Before(from) {
+					only[name] = true
+				}
+			}
+			if len(only) > 0 {
+				calls = append(calls, call{action: "start", p: *prev, device: p.device, only: only})
+			}
 		}
 	}
 	for dev, prev := range sc.plays { // stopped, or the device went idle
@@ -175,7 +183,7 @@ func (sc *scrobbler) update(ctx context.Context, now []play, at time.Time) {
 			}
 			watched, err := sk.Scrobble(ctx, c.action, c.p.item, progress)
 			if c.action == "start" {
-				sc.noteStart(c.device, c.p.key, sk.Name(), err == nil || !passing(err))
+				sc.noteStart(c.device, c.p.key, sk.Name(), err)
 				var st *sink.Status
 				var rl *sink.RateLimited
 				switch none := errors.As(err, &st) && st.Code == http.StatusNotFound; {
@@ -210,38 +218,40 @@ func (sc *scrobbler) update(ctx context.Context, now []play, at time.Time) {
 	}
 }
 
-// passing says whether a failed send may work if tried again soon: a
-// network hiccup or the service's own trouble, not an answer like "this is
-// not on Trakt" (404) or a long rate limit.
-func passing(err error) bool {
+// again says whether a failed start may work if sent again, and from when:
+// after a network hiccup or the service's own trouble at once, after being
+// asked to wait when that wait is over, and never after an answer like
+// "this is not on Trakt" (404).
+func again(err error) (from time.Time, ok bool) {
 	var rl *sink.RateLimited
 	if errors.As(err, &rl) {
-		return false
+		return rl.Until, true
 	}
 	var st *sink.Status
 	if errors.As(err, &st) {
-		return st.Code == http.StatusRequestTimeout || st.Code == http.StatusTooManyRequests || st.Code >= 500
+		return time.Time{}, st.Code == http.StatusRequestTimeout || st.Code == http.StatusTooManyRequests || st.Code >= 500
 	}
-	return true
+	return time.Time{}, err != nil
 }
 
 // noteStart remembers a destination whose start failed, to send it again,
-// and forgets it once one goes through.
-func (sc *scrobbler) noteStart(device, key, sinkName string, ok bool) {
+// and forgets it once one goes through or cannot.
+func (sc *scrobbler) noteStart(device, key, sinkName string, err error) {
 	sc.mu.Lock()
 	defer sc.mu.Unlock()
 	lp := sc.plays[device]
 	if lp == nil || lp.key != key {
 		return
 	}
-	if ok {
+	from, ok := again(err)
+	if !ok {
 		delete(lp.retry, sinkName)
 		return
 	}
 	if lp.retry == nil {
-		lp.retry = map[string]bool{}
+		lp.retry = map[string]time.Time{}
 	}
-	lp.retry[sinkName] = true
+	lp.retry[sinkName] = from
 }
 
 // forget drops the plays of sessions you hid without telling the

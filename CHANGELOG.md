@@ -35,6 +35,8 @@ top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
   no longer hang when the computer's connection changes.
 - When Trakt or Simkl ask to wait, or there is no connection, what is due keeps
   its turn and goes afterwards. Before, it was given up after five tries.
+- What plays shows as "watching now" on Trakt or Simkl once their wait is over.
+  Before, a title found while they asked to wait was never shown there.
 - MiSalaTV asks Simkl far less. A free Simkl account has 500 requests a day for
   all its apps, and every start used dozens to look at titles that only wait.
 - Trakt and Simkl links show only on titles they have, and Simkl's opens the
