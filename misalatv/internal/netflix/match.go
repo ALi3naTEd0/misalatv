@@ -65,11 +65,11 @@ func Resolve(ctx context.Context, c *Client, id *identify.Identifier, v Viewed) 
 		if md.Type != "show" {
 			return nil, nil
 		}
-		name := md.Title
-		if name == "" {
-			name = v.SeriesTitle
+		name, year, err := c.nameOf(ctx, md, v.Series, v.SeriesTitle)
+		if err != nil {
+			return nil, err
 		}
-		show, err := id.Unique(ctx, name, identify.Show, md.Year)
+		show, err := id.Unique(ctx, name, identify.Show, year)
 		if err != nil || show == nil {
 			return nil, err
 		}
@@ -105,11 +105,11 @@ func Resolve(ctx context.Context, c *Client, id *identify.Identifier, v Viewed) 
 	if err != nil {
 		return nil, err
 	}
-	name := md.Title
-	if name == "" {
-		name = v.Title
+	name, year, err := c.nameOf(ctx, md, v.MovieID, v.Title)
+	if err != nil {
+		return nil, err
 	}
-	mv, err := id.Unique(ctx, name, identify.Movie, md.Year)
+	mv, err := id.Unique(ctx, name, identify.Movie, year)
 	if err != nil || mv == nil {
 		return nil, err
 	}

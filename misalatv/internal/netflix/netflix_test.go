@@ -52,6 +52,13 @@ func TestCookiesFromMostRecentProfile(t *testing.T) {
 
 func fakeNetflix(t *testing.T) *httptest.Server {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/title/777" { // public: asked without the session
+			if r.Header.Get("Cookie") != "" {
+				t.Error("the public page was asked with the session")
+			}
+			w.Write([]byte(`<script type="application/ld+json">{"@type":"Movie","name":"One Last Order","dateCreated":"2026-5-16"}</script>`))
+			return
+		}
 		if !strings.Contains(r.Header.Get("Cookie"), "NetflixId=abc") {
 			w.Write([]byte("<html>login</html>"))
 			return
@@ -76,6 +83,8 @@ func fakeNetflix(t *testing.T) *httptest.Server {
 			case "900":
 				w.Write([]byte(`{"video":{"id":900,"type":"show","title":"A Gardening Show","hiddenEpisodeNumbers":true,
 					"seasons":[{"seq":1,"episodes":[{"id":901,"seq":1,"title":"The Evidence"},{"id":902,"seq":2,"title":"Not on TMDB"}]}]}}`))
+			case "777":
+				w.Write([]byte(`{"video":{"id":777,"type":"movie","title":" ","runtime":6921}}`))
 			case "82980714":
 				w.Write([]byte(`{"video":{"id":82980714,"type":"movie","title":"One Last Order","year":2026,"runtime":6921}}`))
 			default:
@@ -175,6 +184,10 @@ func TestResolve(t *testing.T) {
 	mv, err := Resolve(ctx, c, id, Viewed{MovieID: 82980714, Title: "One Last Order"})
 	if err != nil || mv == nil || mv.TMDB != 1655112 || mv.Kind != model.KindMovie {
 		t.Fatalf("movie %+v %v", mv, err)
+	}
+	// Netflix names it blank everywhere: its public page has name and year.
+	if blank, err := Resolve(ctx, c, id, Viewed{MovieID: 777, Title: " "}); err != nil || blank == nil || blank.TMDB != 1655112 {
+		t.Errorf("blank name %+v %v", blank, err)
 	}
 	// No runtime on TMDB yet (a brand-new film): Netflix's own length.
 	if mv.RuntimeMinutes != 115 || mv.RuntimeEstimated {

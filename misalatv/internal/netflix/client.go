@@ -28,6 +28,7 @@ type Client struct {
 	profile *Profile
 	profAt  time.Time
 	meta    map[int64]*Video
+	pages   map[int64]*Video // names from public pages (see public)
 }
 
 // Profile is what the viewing-activity page says about the signed-in profile.

@@ -4,6 +4,7 @@
 package server
 
 import (
+	"cmp"
 	"context"
 	"crypto/tls"
 	"database/sql"
@@ -785,7 +786,8 @@ func (s *Server) IdentifyNetflix(ctx context.Context, c *netflix.Client) (int, e
 				continue
 			}
 			if it == nil {
-				s.Log.Info("Netflix title not identified for sure", "session", p.Session.ID, "title", p.Viewed.Title, "series", p.Viewed.SeriesTitle, "by", by)
+				s.Log.Info("Netflix title not identified for sure", "session", p.Session.ID, "title", p.Viewed.Title, "series", p.Viewed.SeriesTitle,
+					"netflix", cmp.Or(p.Viewed.Series, p.Viewed.MovieID), "by", by)
 				continue
 			}
 			if err := s.Store.Identify(ctx, p.Session.ID, []model.Item{*it}, s.Config.Sinks, time.Now()); err != nil {
