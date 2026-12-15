@@ -28,13 +28,16 @@ addEventListener('hashchange', () => { app.route = parse(); scrollTo(0, 0) })
 
 export function go(r: Route) { location.hash = r === 'home' ? '/' : `/${r}` }
 
-// "Can't reach MiSalaTV" only after two failures in a row: one dropped
-// request (a restart, the relay reconnecting) is not worth the banner
-let failures = 0
+// "Can't reach MiSalaTV" only once nothing has answered for a while: a
+// restart or the misala.tv relay reconnecting (a few seconds, often several
+// times an hour on some connections) is not worth the banner
+const OFFLINE_AFTER = 15_000
+let failingSince = 0
 async function poll(fn: () => Promise<void>) {
-  try { await fn(); failures = 0; app.offline = false; app.pairing = false } catch (e) {
-    if (e instanceof NeedsPairing) app.pairing = true
-    else if (++failures >= 2) app.offline = true
+  try { await fn(); failingSince = 0; app.offline = false; app.pairing = false } catch (e) {
+    if (e instanceof NeedsPairing) { app.pairing = true; return }
+    failingSince ||= Date.now()
+    if (Date.now() - failingSince >= OFFLINE_AFTER) app.offline = true
   }
 }
 // The history changed (a title identified, a session closed, a send done):
