@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"net/url"
 	"sync"
 	"time"
@@ -623,31 +624,116 @@ func (t *Trakt) EpisodeRuntime(ctx context.Context, tmdb, season, episode int) (
 }
 
 // Episode is an episode's length in minutes and its title as Trakt lists them.
+// Answers are kept for a while: the same episodes are asked about over and
+// over (Up next on every dashboard, the week's episodes with no length, an
+// episode guessed from where it ended), and Trakt's limits are per address.
 func (t *Trakt) Episode(ctx context.Context, tmdb, season, episode int) (int, string, error) {
-	h, err := t.headers(ctx, false)
+	key := [3]int{tmdb, season, episode}
+	if f, ok := episodes.get(key); ok {
+		return f.runtime, f.title, nil
+	}
+	show, err := t.showID(ctx, tmdb)
 	if err != nil {
 		return 0, "", err
 	}
-	var res []struct {
-		Show struct {
-			IDs struct {
-				Trakt int `json:"trakt"`
-			} `json:"ids"`
-		} `json:"show"`
-	}
-	if err := t.Do(ctx, "GET", fmt.Sprintf("%s/search/tmdb/%d?type=show", t.base(), tmdb), h, nil, &res, false); err != nil {
-		return 0, "", err
-	}
-	if len(res) == 0 || res[0].Show.IDs.Trakt == 0 {
+	if show == 0 {
+		episodes.put(key, episodeFacts{})
 		return 0, "", nil
+	}
+	h, err := t.headers(ctx, false)
+	if err != nil {
+		return 0, "", err
 	}
 	var ep struct {
 		Runtime int    `json:"runtime"`
 		Title   string `json:"title"`
 	}
-	err = t.Do(ctx, "GET", fmt.Sprintf("%s/shows/%d/seasons/%d/episodes/%d?extended=full", t.base(), res[0].Show.IDs.Trakt, season, episode), h, nil, &ep, false)
+	err = t.Do(ctx, "GET", fmt.Sprintf("%s/shows/%d/seasons/%d/episodes/%d?extended=full", t.base(), show, season, episode), h, nil, &ep, false)
+	var st *sink.Status
+	if errors.As(err, &st) && st.Code == http.StatusNotFound {
+		episodes.put(key, episodeFacts{}) // not listed (yet)
+		return 0, "", nil
+	}
 	if err != nil {
 		return 0, "", err
 	}
+	episodes.put(key, episodeFacts{runtime: ep.Runtime, title: ep.Title})
 	return ep.Runtime, ep.Title, nil
+}
+
+// showID is Trakt's own id for a show, by its TMDB id (0: Trakt has none).
+func (t *Trakt) showID(ctx context.Context, tmdb int) (int, error) {
+	if id, ok := shows.get(tmdb); ok {
+		return id, nil
+	}
+	h, err := t.headers(ctx, false)
+	if err != nil {
+		return 0, err
+	}
+	var res []struct {
+		Show struct {
+			IDs struct {
+				Trakt int    `json:"trakt"`
+				Slug  string `json:"slug"`
+			} `json:"ids"`
+		} `json:"show"`
+	}
+	if err := t.Do(ctx, "GET", fmt.Sprintf("%s/search/tmdb/%d?type=show", t.base(), tmdb), h, nil, &res, false); err != nil {
+		return 0, err
+	}
+	id := 0
+	if len(res) > 0 {
+		id = res[0].Show.IDs.Trakt
+		remember("show", ids{TMDB: tmdb, Slug: res[0].Show.IDs.Slug})
+	}
+	shows.put(tmdb, id)
+	return id, nil
+}
+
+type episodeFacts struct {
+	runtime int
+	title   string
+}
+
+// What Trakt answered about shows and episodes, for answerFor: a new
+// episode's length or name may show up within the day.
+const answerFor = 6 * time.Hour
+
+var (
+	shows    = &answers[int, int]{}
+	episodes = &answers[[3]int, episodeFacts]{}
+)
+
+// answers holds what Trakt said for answerFor.
+type answers[K comparable, V any] struct {
+	mu sync.Mutex
+	m  map[K]keptValue[V]
+}
+
+type keptValue[V any] struct {
+	v  V
+	at time.Time
+}
+
+func (k *answers[K, V]) get(key K) (V, bool) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	x, ok := k.m[key]
+	if !ok || time.Since(x.at) > answerFor {
+		var zero V
+		return zero, false
+	}
+	return x.v, true
+}
+
+func (k *answers[K, V]) put(key K, v V) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	if k.m == nil {
+		k.m = map[K]keptValue[V]{}
+	}
+	if len(k.m) > 5000 { // a long-running server: start over rather than grow
+		k.m = map[K]keptValue[V]{}
+	}
+	k.m[key] = keptValue[V]{v, time.Now()}
 }

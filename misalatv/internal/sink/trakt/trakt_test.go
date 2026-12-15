@@ -258,3 +258,36 @@ func TestSeenReadsEveryPage(t *testing.T) {
 		}
 	}
 }
+
+func TestEpisodeAskedOnce(t *testing.T) {
+	calls := map[string]int{}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls[r.URL.Path]++
+		switch r.URL.Path {
+		case "/search/tmdb/987001":
+			w.Write([]byte(`[{"type":"show","show":{"ids":{"trakt":55,"slug":"a-show"}}}]`))
+		case "/shows/55/seasons/1/episodes/2":
+			w.Write([]byte(`{"runtime":42,"title":"Two"}`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	tr := &Trakt{ClientID: "x", BaseURL: srv.URL}
+	for range 3 {
+		m, name, err := tr.Episode(context.Background(), 987001, 1, 2)
+		if err != nil || m != 42 || name != "Two" {
+			t.Fatalf("got %d %q %v", m, name, err)
+		}
+	}
+	// an episode Trakt does not list: asked once too, the show not again
+	for range 2 {
+		if m, _, err := tr.Episode(context.Background(), 987001, 1, 9); err != nil || m != 0 {
+			t.Fatalf("missing episode: %d %v", m, err)
+		}
+	}
+	want := map[string]int{"/search/tmdb/987001": 1, "/shows/55/seasons/1/episodes/2": 1, "/shows/55/seasons/1/episodes/9": 1}
+	if fmt.Sprint(calls) != fmt.Sprint(want) {
+		t.Fatalf("calls %v, want %v", calls, want)
+	}
+}

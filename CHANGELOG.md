@@ -26,6 +26,10 @@ top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
 - A film TMDB has no length for takes the one the browser's player gives, so it
   is followed live and sent to Trakt and Simkl like any other.
 - USA Network shows its own logo.
+- MiSalaTV asks Trakt about an episode's length and name once every few
+  hours instead of each time it needs them (Up next on every dashboard, the
+  week's episodes): the many repeats got Trakt to make it wait, and to block
+  your home's address for a while.
 - Away from home, a short drop of the link to misala.tv no longer brings up
   "Can't reach MiSalaTV": the dashboard waits 15 seconds before saying so, and
   misala.tv waits for MiSalaTV to connect again instead of failing at once.
