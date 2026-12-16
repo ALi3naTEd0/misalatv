@@ -106,6 +106,7 @@ type metadata struct {
 		Title   string `json:"title"`
 		Product string `json:"product"`
 		State   string `json:"state"`
+		Address string `json:"address"`
 	} `json:"Player"`
 	Media []media `json:"Media"`
 }
@@ -325,6 +326,7 @@ func (c *Client) playsFromHTTP(ctx context.Context, since time.Time) ([]source.P
 type Now struct {
 	Identity model.Identity
 	Device   string
+	Address  string // the player's IP, as the server sees it
 	State    model.PlayState
 	Offset   time.Duration
 	Duration time.Duration
@@ -349,7 +351,7 @@ func (c *Client) NowPlaying(ctx context.Context) ([]Now, error) {
 		if fmt.Sprint(m.User.ID) != strconv.Itoa(c.AccountID) && (c.User == "" || m.User.Title != c.User) {
 			continue // other accounts on the server
 		}
-		n := Now{Identity: c.identity(ctx, m, cache), Device: m.Player.Title,
+		n := Now{Identity: c.identity(ctx, m, cache), Device: m.Player.Title, Address: m.Player.Address,
 			Offset: time.Duration(m.ViewOffset) * time.Millisecond, Duration: time.Duration(m.Duration) * time.Millisecond,
 			State: model.StatePlaying, Video: videoOf(m.Media)}
 		if n.Device == "" {

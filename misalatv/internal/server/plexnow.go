@@ -127,16 +127,34 @@ func plexEnded(n plex.Now) bool {
 }
 
 // plexShowing is what Plex plays for the dashboard and Discord: without the
-// sessions left paused at the end.
+// sessions left paused at the end. A player on a box MiSalaTV reads goes by
+// the box's name, so the same box is not "Xiaomi Box" for Plex and "Android
+// TV" for everything else.
 func (s *Server) plexShowing(ctx context.Context) []plex.Now {
 	var out []plex.Now
 	for _, n := range s.plexPlaying(ctx) {
 		if !plexEnded(n) {
 			n.Identity = s.catalogNamed(ctx, n.Identity)
+			if name := s.boxNamed(n.Address); name != "" {
+				n.Device = name
+			}
 			out = append(out, n)
 		}
 	}
 	return out
+}
+
+// boxNamed is the name of the box at this address, or "".
+func (s *Server) boxNamed(addr string) string {
+	if addr == "" {
+		return ""
+	}
+	for _, d := range filterKind(s.deviceTrackers(), "androidtv") {
+		if hostOnly(d.host) == addr {
+			return d.name
+		}
+	}
+	return ""
 }
 
 // catalogNamed gives a title from Plex the name and year TMDB lists for its

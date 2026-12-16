@@ -26,6 +26,8 @@ top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
 - A film TMDB has no length for takes the one the browser's player gives, so it
   is followed live and sent to Trakt and Simkl like any other.
 - USA Network shows its own logo.
+- Plex playing on the box shows the box's name in Now playing and on Discord
+  ("on Android TV"), not the name Plex gives it ("on Xiaomi Box").
 - MiSalaTV asks Trakt about an episode's length and name once every few
   hours instead of each time it needs them (Up next on every dashboard, the
   week's episodes): the many repeats got Trakt to make it wait, and to block
