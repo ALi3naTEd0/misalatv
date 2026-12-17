@@ -1258,7 +1258,7 @@ func (s *Server) fillRuntimes(ctx context.Context, asked map[int64]time.Time) {
 		}
 		asked[it.ID] = time.Now()
 		f, from := s.Ident.FillRuntime(ctx, it)
-		if m := f.Runtime; m > 0 && (it.RuntimeMinutes == 0 || it.RuntimeEstimated) {
+		if m := f.Runtime; m > 0 && !f.Default && (it.RuntimeMinutes == 0 || it.RuntimeEstimated) {
 			if err := s.Store.SetRuntime(ctx, it.ID, m); err == nil {
 				s.Log.Info("episode length", "from", from, "item", it.ID, "tmdb", it.TMDB, "season", it.Season, "episode", it.Episode, "minutes", m)
 			}

@@ -302,6 +302,25 @@ func videoRuntime(it model.Item, o model.Observation) int {
 	return int(o.Duration.Minutes())
 }
 
+// appEpisodeRuntime is the length, in minutes, of an episode whose length
+// is unknown or only an estimate (TheTVDB's and Trakt's usual slot for an
+// "Episode 3" TMDB has not filled in), from the app playing it: 0 when the
+// length is known already or the app's is no episode's (an ad, a clip).
+func appEpisodeRuntime(it model.Item, o model.Observation) int {
+	if it.Kind != model.KindEpisode || it.Guessed || (it.RuntimeMinutes > 0 && !it.RuntimeEstimated) ||
+		o.Ad || o.Position == nil || o.Duration == nil || *o.Duration < shortestEpisode || *o.Duration > longestEpisode {
+		return 0
+	}
+	return int(o.Duration.Round(time.Minute).Minutes())
+}
+
+// shortestEpisode and longestEpisode bound what an app's length can be for
+// a whole episode: shorter is a preview, longer a stream with no end.
+const (
+	shortestEpisode = 10 * time.Minute
+	longestEpisode  = 4 * time.Hour
+)
+
 // livePlays is what the box and Plex play or have paused, identified, with
 // a real position and runtime. Plex on the box is the linked server's to
 // tell while it sees a play (as for the Discord status), so a title is
@@ -339,6 +358,14 @@ func (s *Server) livePlays(ctx context.Context) (out []play, hidden []int64) {
 			} else {
 				it.RuntimeMinutes, it.RuntimeEstimated = m, false
 				s.Log.Info("film length from the browser", "item", it.ID, "tmdb", it.TMDB, "minutes", m)
+			}
+		}
+		if m := appEpisodeRuntime(it, o); m > 0 && d.kind == "androidtv" {
+			if err := s.Store.SetRuntime(ctx, it.ID, m); err != nil {
+				s.Log.Warn("episode length from the app", "err", err)
+			} else {
+				s.Log.Info("episode length from the app", "item", it.ID, "tmdb", it.TMDB, "season", it.Season, "episode", it.Episode, "was", it.RuntimeMinutes, "minutes", m)
+				it.RuntimeMinutes, it.RuntimeEstimated = m, false
 			}
 		}
 		if p, ok := progressOf(it, o.Position); ok {

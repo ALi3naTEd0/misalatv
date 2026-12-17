@@ -703,6 +703,10 @@ func applySnapshot(snap Snapshot, o *model.Observation) *posSample {
 	o.Hint = model.Hint{Title: title, Subtitle: subtitle}
 	o.Position = pos
 	o.Ad = smp != nil && smp.ad
+	if smp != nil && smp.length > 0 {
+		d := time.Duration(smp.length) * time.Millisecond
+		o.Duration = &d // the app's own length of what plays
+	}
 	return smp
 }
 

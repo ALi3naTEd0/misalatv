@@ -182,7 +182,7 @@ func (id *Identifier) Item(ctx context.Context, k Kind, tmdbID, season, episode 
 	if it.RuntimeEstimated || it.RuntimeMinutes == 0 || it.EpisodeTitle == "" {
 		f, _ := id.otherFacts(ctx, it, it.RuntimeEstimated || it.RuntimeMinutes == 0)
 		if f.Runtime > 0 && (it.RuntimeEstimated || it.RuntimeMinutes == 0) {
-			it.RuntimeMinutes, it.RuntimeEstimated = f.Runtime, false
+			it.RuntimeMinutes, it.RuntimeEstimated = f.Runtime, f.Default
 		}
 		if it.EpisodeTitle == "" {
 			it.EpisodeTitle = model.EpisodeName(f.Name)
@@ -199,6 +199,9 @@ func (id *Identifier) Item(ctx context.Context, k Kind, tmdbID, season, episode 
 type EpisodeFacts struct {
 	Runtime int
 	Name    string
+	// Default: the length came with a stand-in name ("Episode 3"), so it is
+	// the source's usual slot, not the episode's own: an estimate.
+	Default bool
 }
 
 // RuntimeSource is one place to ask an episode's length and name (TheTVDB,
@@ -227,13 +230,15 @@ func (id *Identifier) otherFacts(ctx context.Context, it model.Item, needRuntime
 		if err != nil {
 			continue
 		}
-		if out.Name == "" {
+		if out.Name == "" || (placeholderName(out.Name) && !placeholderName(f.Name) && f.Name != "") {
 			out.Name = f.Name
 		}
-		if out.Runtime == 0 && f.Runtime > 0 {
-			out.Runtime, from = f.Runtime, src.Name
+		// a length that comes with a stand-in name is a default: kept only
+		// until a source with the episode's own length answers
+		if f.Runtime > 0 && (out.Runtime == 0 || (out.Default && !placeholderName(f.Name))) {
+			out.Runtime, out.Default, from = f.Runtime, placeholderName(f.Name), src.Name
 		}
-		if out.Runtime > 0 || (!needRuntime && out.Name != "") {
+		if (out.Runtime > 0 && !out.Default) || (!needRuntime && out.Name != "" && !placeholderName(out.Name)) {
 			break
 		}
 	}
@@ -268,6 +273,11 @@ func (id *Identifier) listedElsewhere(ctx context.Context, cur model.Item, seaso
 }
 
 var standInName = regexp.MustCompile(`(?i)^\s*(episode|episodio|épisode|folge|ep\.?)\s*#?\d+\s*$|^\s*(tba|tbd|untitled|sin título)\s*$`)
+
+// placeholderName is a stand-in name ("Episode 3", "TBA"), not an empty one.
+func placeholderName(name string) bool {
+	return strings.TrimSpace(name) != "" && (standInName.MatchString(name) || isPlaceholder(name))
+}
 
 // standIn is a placeholder name, or none.
 func standIn(name string) bool {

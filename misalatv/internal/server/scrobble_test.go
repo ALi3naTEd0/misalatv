@@ -293,3 +293,39 @@ func TestVideoRuntime(t *testing.T) {
 		}
 	}
 }
+
+func TestAppEpisodeRuntime(t *testing.T) {
+	dur := func(d time.Duration) *time.Duration { return &d }
+	slot := model.Item{Identity: model.Identity{Kind: model.KindEpisode, TMDB: 316961, Season: 1, Episode: 3}, RuntimeMinutes: 55, RuntimeEstimated: true}
+	unknown, known, guessed, film := slot, slot, slot, slot
+	unknown.RuntimeMinutes, unknown.RuntimeEstimated = 0, false
+	known.RuntimeEstimated = false
+	guessed.Guessed = true
+	film.Kind = model.KindMovie
+	whole := model.Observation{Position: dur(time.Minute), Duration: dur(44*time.Minute + 20*time.Second)}
+	preview, ad, endless, nopos := whole, whole, whole, whole
+	preview.Duration = dur(2 * time.Minute)
+	ad.Ad = true
+	endless.Duration = dur(24 * time.Hour)
+	nopos.Position = nil
+	for _, c := range []struct {
+		name string
+		it   model.Item
+		o    model.Observation
+		want int
+	}{
+		{"estimated", slot, whole, 44},
+		{"unknown", unknown, whole, 44},
+		{"known", known, whole, 0},
+		{"guessed", guessed, whole, 0},
+		{"film", film, whole, 0},
+		{"preview", slot, preview, 0},
+		{"ad", slot, ad, 0},
+		{"endless", slot, endless, 0},
+		{"no position", slot, nopos, 0},
+	} {
+		if got := appEpisodeRuntime(c.it, c.o); got != c.want {
+			t.Errorf("%s: %d, want %d", c.name, got, c.want)
+		}
+	}
+}

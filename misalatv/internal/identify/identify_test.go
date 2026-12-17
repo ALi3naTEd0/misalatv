@@ -344,3 +344,34 @@ func TestFit(t *testing.T) {
 		t.Error("two episodes fit: nothing to change")
 	}
 }
+
+// TheTVDB and Trakt give an "Episode 3" TMDB has not filled in their usual
+// slot's length (Colosio's third: 55 for 44 played to the end): an estimate,
+// unless another source has the episode's own.
+func TestStandInLengthIsAnEstimate(t *testing.T) {
+	id := &Identifier{Catalog: catalog()}
+	ctx := context.Background()
+	slot := RuntimeSource{Name: "TheTVDB", Get: func(context.Context, model.Item) (EpisodeFacts, error) {
+		return EpisodeFacts{Runtime: 55, Name: "Episode 3"}, nil
+	}}
+	id.EpisodeRuntimes = []RuntimeSource{slot}
+	f, _ := id.otherFacts(ctx, model.Item{Identity: model.Identity{Kind: model.KindEpisode, TMDB: 1, Season: 1, Episode: 3}}, true)
+	if f.Runtime != 55 || !f.Default {
+		t.Errorf("stand-in: %+v", f)
+	}
+	own := RuntimeSource{Name: "Trakt", Get: func(context.Context, model.Item) (EpisodeFacts, error) {
+		return EpisodeFacts{Runtime: 44, Name: "The Second Shooter"}, nil
+	}}
+	id.EpisodeRuntimes = []RuntimeSource{slot, own}
+	f, from := id.otherFacts(ctx, model.Item{Identity: model.Identity{Kind: model.KindEpisode, TMDB: 1, Season: 1, Episode: 3}}, true)
+	if f.Runtime != 44 || f.Default || from != "Trakt" || f.Name != "The Second Shooter" {
+		t.Errorf("own length after a stand-in: %+v %s", f, from)
+	}
+	// an empty name is no stand-in: TheTVDB leaves names out in other languages
+	id.EpisodeRuntimes = []RuntimeSource{{Name: "TheTVDB", Get: func(context.Context, model.Item) (EpisodeFacts, error) {
+		return EpisodeFacts{Runtime: 47}, nil
+	}}}
+	if f, _ := id.otherFacts(ctx, model.Item{Identity: model.Identity{Kind: model.KindEpisode, TMDB: 1, Season: 1, Episode: 3}}, true); f.Runtime != 47 || f.Default {
+		t.Errorf("no name: %+v", f)
+	}
+}

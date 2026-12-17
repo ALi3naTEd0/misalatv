@@ -30,6 +30,10 @@ top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
   ("on Android TV"), not the name Plex gives it ("on Xiaomi Box").
 - An episode TMDB has not named yet ("Episode 3") is identified when it is
   the show's only unnamed one and the app's name for it matches no other.
+- An episode's length from TheTVDB or Trakt counts as an estimate when they
+  too only call it "Episode 3", and the box's app gives the real one while it
+  plays: Colosio's last episode, 44 minutes watched to the end, was held as
+  79% of a made-up 55.
 - MiSalaTV asks Trakt about an episode's length and name once every few
   hours instead of each time it needs them (Up next on every dashboard, the
   week's episodes): the many repeats got Trakt to make it wait, and to block
