@@ -796,7 +796,15 @@ func (id *Identifier) episodeOf(ctx context.Context, userID int64, show, season,
 		return &it, how, nil
 	}
 	if !placeholders {
-		return nil, "", nil // the name is ambiguous, or not this show's
+		s, e, ok, err := id.onlyUnnamed(ctx, show, epName)
+		if err != nil || !ok {
+			return nil, "", err // the name is ambiguous, or not this show's
+		}
+		it, err := id.Item(ctx, Show, show, s, e)
+		if err != nil {
+			return nil, "", err
+		}
+		return &it, how, nil
 	}
 	// The show lists no episode names yet: guess the one after your last.
 	return id.guessNext(ctx, userID, show)
@@ -925,6 +933,52 @@ func (id *Identifier) byName(ctx context.Context, show int, name string) (season
 		return named[0].s, named[0].e, true, false, nil
 	}
 	return 0, 0, false, placeholders, nil
+}
+
+// onlyUnnamed is the one aired episode of show that TMDB has no name for
+// yet, when name is like none of the named ones: HBO calls an episode "The
+// Second Shooter" while TMDB still lists it as "Episode 3". With two or more
+// unnamed episodes, or a name close to a named one, it is not sure.
+func (id *Identifier) onlyUnnamed(ctx context.Context, show int, name string) (season, episode int, ok bool, err error) {
+	want := store.NormalizeTitle(name)
+	if want == "" {
+		return 0, 0, false, nil
+	}
+	t, err := id.Catalog.Get(ctx, Show, show)
+	if err != nil {
+		return 0, 0, false, err
+	}
+	today := time.Now().Format("2006-01-02")
+	var hits int
+	for _, se := range t.Seasons {
+		if se.Episodes == 0 || se.Number == 0 { // specials are not "the next one"
+			continue
+		}
+		eps, err := id.Catalog.Season(ctx, show, se.Number)
+		if err != nil && !errors.Is(err, ErrNotFound) {
+			return 0, 0, false, err
+		}
+		for _, e := range eps {
+			unnamed := true
+			for _, n := range e.names() {
+				if isPlaceholder(n) {
+					continue
+				}
+				unnamed = false
+				if titleSimilarity(want, store.NormalizeTitle(n)) >= 0.6 {
+					return 0, 0, false, nil // close to a named one: not sure
+				}
+			}
+			if unnamed && (e.AirDate == "" || e.AirDate <= today) {
+				hits++
+				season, episode = se.Number, e.Number
+			}
+		}
+	}
+	if hits != 1 {
+		return 0, 0, false, nil
+	}
+	return season, episode, true, nil
 }
 
 // titleSimilarity is 1 for equal normalized titles, 0.85 when one title's

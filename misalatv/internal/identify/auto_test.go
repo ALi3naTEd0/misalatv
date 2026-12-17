@@ -118,6 +118,38 @@ func TestAutoNamedEpisodesButNoMatchAsks(t *testing.T) {
 	}
 }
 
+func TestAutoTheOneEpisodeTMDBHasNotNamed(t *testing.T) {
+	id, _ := autoRig(t)
+	c := id.Catalog.(*fakeCatalog)
+	colosio := Title{Kind: Show, TMDB: 316961, Title: "Colosio: Political Assassination", Year: 2026, Seasons: []Season{{Number: 1, Episodes: 3}}}
+	c.titles["tv:316961"] = colosio
+	c.searches["Colosio: Political Assassination"] = []Title{colosio}
+	c.seasons["316961:1"] = []Episode{
+		{Number: 1, Name: "The Condemned Man", AirDate: "2026-03-19"},
+		{Number: 2, Name: "The Intellectual Author", AirDate: "2026-03-26"},
+		{Number: 3, Name: "Episode 3", AirDate: "2026-04-02"},
+	}
+	ctx := context.Background()
+	it, how, err := id.Auto(ctx, store.LocalUserID, hbo("The Second Shooter", "Colosio: Political Assassination"))
+	if err != nil || it == nil || it.TMDB != 316961 || it.Season != 1 || it.Episode != 3 || how != ByMatch {
+		t.Fatalf("%+v %q %v", it, how, err)
+	}
+	// A name close to a named episode is not taken for the unnamed one.
+	if it, _, _ := id.Auto(ctx, store.LocalUserID, hbo("The Intellectual Authors", "Colosio: Political Assassination")); it != nil && it.Episode == 3 {
+		t.Errorf("near name went to E3: %+v", it)
+	}
+	// Two unnamed episodes: not sure which.
+	c.seasons["316961:1"] = append(c.seasons["316961:1"], Episode{Number: 4, Name: "Episode 4", AirDate: "2026-04-09"})
+	if it, _, _ := id.Auto(ctx, store.LocalUserID, hbo("The Second Shooter", "Colosio: Political Assassination")); it != nil {
+		t.Errorf("picked one of two unnamed: %+v", it)
+	}
+	// An unnamed episode not out yet does not count.
+	c.seasons["316961:1"][3].AirDate = "2999-01-01"
+	if it, _, _ := id.Auto(ctx, store.LocalUserID, hbo("The Second Shooter", "Colosio: Political Assassination")); it == nil || it.Episode != 3 {
+		t.Errorf("unaired E4 got in the way: %+v", it)
+	}
+}
+
 func TestAutoTubiContinuesTheShow(t *testing.T) {
 	id, st := autoRig(t)
 	ctx := context.Background()
