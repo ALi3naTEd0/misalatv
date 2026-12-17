@@ -191,7 +191,8 @@ func TestFillFilmRuntimes(t *testing.T) {
 		return sess.ID
 	}
 	film("com.netflix.ninja", 1831555)
-	film("com.wbd.stream", 1831555) // same link, another app: Netflix is not asked
+	film("com.wbd.stream", 1831555)    // same link, another app: Netflix is not asked
+	film("com.netflix.ninja", 1831556) // not on Netflix from here: asked again soon
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/settings/viewed/" {
 			w.Write([]byte(`<script>netflix.reactContext = {"models":{"userInfo":{"data":{"name":"Gordo","authURL":"a","userGuid":"G"}},"serverDefs":{"data":{"BUILD_IDENTIFIER":"v1"}}}}</script>`))
@@ -222,8 +223,22 @@ func TestFillFilmRuntimes(t *testing.T) {
 		}
 		return out
 	}
-	if got := runtimes(); len(got) != 2 || got[0] != 89 || got[1] != 0 {
+	if got := runtimes(); len(got) != 3 || got[0] != 89 || got[1] != 0 || got[2] != 0 {
 		t.Fatalf("after Netflix: %v", got)
+	}
+	var ids []int64
+	rows, _ := st.DB().Query("SELECT id FROM items ORDER BY id")
+	for rows.Next() {
+		var id int64
+		rows.Scan(&id)
+		ids = append(ids, id)
+	}
+	rows.Close()
+	if due := asked[ids[2]].Add(6 * time.Hour); time.Until(due) > netflixRetry+time.Second {
+		t.Errorf("Netflix gave none, asked again in %v", time.Until(due))
+	}
+	if due := asked[ids[1]].Add(6 * time.Hour); time.Until(due) < 5*time.Hour {
+		t.Errorf("not a Netflix play, asked again in %v", time.Until(due))
 	}
 	cat.runtime = 88
 	s.fillFilmRuntimes(ctx, asked) // asked a moment ago: not again yet
@@ -232,7 +247,7 @@ func TestFillFilmRuntimes(t *testing.T) {
 	}
 	clear(asked)
 	s.fillFilmRuntimes(ctx, asked)
-	if got := runtimes(); got[0] != 89 || got[1] != 88 {
+	if got := runtimes(); got[0] != 89 || got[1] != 88 || got[2] != 88 {
 		t.Errorf("after TMDB has it: %v", got)
 	}
 }
@@ -244,5 +259,9 @@ type runtimeCatalog struct {
 }
 
 func (c *runtimeCatalog) Get(_ context.Context, k identify.Kind, id int) (identify.Title, error) {
-	return identify.Title{Kind: k, TMDB: id, Title: "A Deadly Affair", Runtime: c.runtime, Homepage: c.homepage}, nil
+	home := c.homepage
+	if id == 1831556 {
+		home = "https://www.netflix.com/title/99" // Netflix has no metadata for it from here
+	}
+	return identify.Title{Kind: k, TMDB: id, Title: "A Deadly Affair", Runtime: c.runtime, Homepage: home}, nil
 }

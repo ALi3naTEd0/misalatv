@@ -1272,6 +1272,10 @@ func (s *Server) fillRuntimes(ctx context.Context, asked map[int64]time.Time) {
 	}
 }
 
+// netflixRetry is how soon a film's length is asked of Netflix again when
+// it gave none.
+const netflixRetry = 15 * time.Minute
+
 // fillFilmRuntimes gives the week's films with no length the one TMDB has
 // since (a film out today gets it within days), or else, for a film played
 // in Netflix, Netflix's own (its link on TMDB names it): the progress bar
@@ -1298,8 +1302,19 @@ func (s *Server) fillFilmRuntimes(ctx context.Context, asked map[int64]time.Time
 		nf := s.nf
 		s.mu.Unlock()
 		if id := netflix.TitleID(t.Homepage); m == 0 && id > 0 && nf != nil && slices.Contains(netflix.Apps, f.AppID) {
-			if v, err := nf.Metadata(ctx, id); err == nil && v.Type == "movie" && v.Runtime > 0 {
+			v, err := nf.Metadata(ctx, id)
+			switch {
+			case err != nil:
+				s.Log.Info("film length: Netflix gave none", "item", f.Item.ID, "netflix", id, "err", err)
+			case v.Type != "movie" || v.Runtime <= 0:
+				s.Log.Info("film length: Netflix gave none", "item", f.Item.ID, "netflix", id, "type", v.Type)
+			default:
 				m, from = (v.Runtime+30)/60, "Netflix"
+			}
+			if m == 0 {
+				// asked again soon: Netflix answers once the title is in
+				// the country it is asked from (a VPN switched back)
+				asked[f.Item.ID] = time.Now().Add(-6*time.Hour + netflixRetry)
 			}
 		}
 		if m <= 0 {
