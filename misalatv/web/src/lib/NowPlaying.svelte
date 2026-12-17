@@ -29,6 +29,10 @@
   const frac = $derived(session?.progress === undefined ? undefined : total && pos !== undefined ? Math.min(1, pos / total) : session.progress)
   const pct = $derived(frac !== undefined ? Math.min(100, Math.round(frac * 100)) : undefined)
   // Not identified yet: what MiSalaTV is waiting for, in words
+  // Netflix lists a title 2–6 minutes in; past this it is not coming (another
+  // profile, or a VPN: the activity read from here leaves out what Netflix
+  // does not carry in this country)
+  const NETFLIX_SURE = 10 * 60
   const waitedSecs = $derived(session ? Math.max(0, Math.round((clock.now - Date.parse(session.started_at)) / 1000)) : 0)
   const netflix = $derived(!!session && /netflix/i.test(session.app.id))
   const prime = $derived(!!session && /amazon|prime/i.test(session.app.id))
@@ -64,7 +68,7 @@
     }
     primeCheck()
   }
-  const waitKind = $derived(!waiting ? '' : netflix ? 'netflix' : prime ? (primeOut ? 'primeout' : 'prime') : session?.hint?.title ? (waitedSecs < 90 ? 'lookup' : 'unsure') : 'silent')
+  const waitKind = $derived(!waiting ? '' : netflix ? (waitedSecs < NETFLIX_SURE ? 'netflix' : 'netflixlong') : prime ? (primeOut ? 'primeout' : 'prime') : session?.hint?.title ? (waitedSecs < 90 ? 'lookup' : 'unsure') : 'silent')
 </script>
 
 <section class="hero" aria-label="Now playing" style:--poster={it?.poster ? `url("${it.poster}")` : 'none'}>
@@ -110,6 +114,7 @@
             {#if waitKind === 'netflix' || waitKind === 'lookup'}<div class="ibar"><span></span></div>{/if}
             <p>
               {#if waitKind === 'netflix'}Netflix does not say on the TV what plays: MiSalaTV reads it from your Netflix activity, which Netflix fills in a few minutes after you start (usually 2–6 min).
+              {:else if waitKind === 'netflixlong'}Netflix still does not list this in your activity. That happens when it plays on another Netflix profile, or through a VPN: Netflix leaves out what it does not carry in the country MiSalaTV reads from. Pick it and it goes as usual.
               {:else if waitKind === 'primeout' && /signed/i.test(primeOut)}{#if primeConnecting}Opening Prime Video in a window on the computer with MiSalaTV. It closes by itself; sign in there only if it asks.{:else}Amazon signed MiSalaTV out of Prime Video, so it cannot read what plays. Connect it again: a window opens on the computer with MiSalaTV, and often closes by itself without asking for your password. This, and anything else from this week, gets identified then.{/if}
               {:else if waitKind === 'primeout'}{primeOut}.
               {:else if waitKind === 'prime'}Prime Video does not say on the TV what plays: MiSalaTV reads it from your Prime Video watch history, which Prime fills in a few minutes after you start. It reads one profile's history: if this never shows, check in Settings that it is the profile used on the TV.

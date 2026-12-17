@@ -34,6 +34,9 @@ top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
   too only call it "Episode 3", and the box's app gives the real one while it
   plays: Colosio's last episode, 44 minutes watched to the end, was held as
   79% of a made-up 55.
+- A Netflix play still missing from your activity after 10 minutes says why
+  it may never show (another profile, or a VPN) and asks you to pick it,
+  instead of "Identifying…" with no end.
 - MiSalaTV asks Trakt about an episode's length and name once every few
   hours instead of each time it needs them (Up next on every dashboard, the
   week's episodes): the many repeats got Trakt to make it wait, and to block
