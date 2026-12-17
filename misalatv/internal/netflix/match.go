@@ -3,6 +3,9 @@ package netflix
 import (
 	"context"
 	"fmt"
+	"regexp"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/ALi3naTEd0/misalatv/internal/identify"
@@ -200,4 +203,17 @@ func ResumeStart(s *model.Session, viewed []Viewed, now time.Time) (time.Duratio
 // for a title restarted from the top and wrong after switching titles.
 func MidTitle(s *model.Session) bool {
 	return s.Position != nil && *s.Position-s.Played >= ResumeSlack
+}
+
+var reTitleLink = regexp.MustCompile(`^https?://(?:www\.)?netflix\.com/(?:[a-z]{2}(?:-[a-z]{2})?/)?title/(\d+)`)
+
+// TitleID is the Netflix id in a title's link (TMDB's homepage of a
+// Netflix film: https://www.netflix.com/title/81770985), 0 if none.
+func TitleID(link string) int64 {
+	m := reTitleLink.FindStringSubmatch(strings.ToLower(strings.TrimSpace(link)))
+	if m == nil {
+		return 0
+	}
+	id, _ := strconv.ParseInt(m[1], 10, 64)
+	return id
 }

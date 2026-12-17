@@ -311,6 +311,36 @@ func (s *Store) SetEpisodeTitle(ctx context.Context, itemID int64, title string)
 	return s.exec(ctx, `UPDATE items SET episode_title = ? WHERE id = ? AND COALESCE(episode_title, '') = ''`, title, itemID)
 }
 
+// FilmMissingRuntime is a film with no length yet and the app it played in.
+type FilmMissingRuntime struct {
+	Item  model.Item
+	AppID string
+}
+
+// FilmsMissingRuntime lists identified films of sessions started after
+// since that have no length (TMDB has none yet for a film out today).
+func (s *Store) FilmsMissingRuntime(ctx context.Context, since time.Time) ([]FilmMissingRuntime, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT i.id, i.tmdb, COALESCE(s.app_id, '') FROM items i
+		JOIN sessions s ON s.id = i.session_id
+		WHERE i.replaced_at IS NULL AND i.kind = 'movie' AND i.tmdb > 0
+		AND (i.runtime_min IS NULL OR i.runtime_min = 0 OR i.runtime_estimated = 1)
+		AND s.started_at > ?
+		ORDER BY i.id`, ms(since))
+	if err != nil {
+		return nil, fmt.Errorf("store: %w", err)
+	}
+	defer rows.Close()
+	var out []FilmMissingRuntime
+	for rows.Next() {
+		f := FilmMissingRuntime{Item: model.Item{Identity: model.Identity{Kind: model.KindMovie}}}
+		if err := rows.Scan(&f.Item.ID, &f.Item.TMDB, &f.AppID); err != nil {
+			return nil, fmt.Errorf("store: %w", err)
+		}
+		out = append(out, f)
+	}
+	return out, rows.Err()
+}
+
 // EpisodesMissingFacts lists identified episodes of sessions started after
 // since whose length is unknown or only the show's usual one, or that have
 // no name.

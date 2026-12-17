@@ -175,6 +175,7 @@ type Title struct {
 	TVDB     int
 	Runtime  int      // movie minutes, or the show's usual episode length
 	Seasons  []Season // shows only
+	Homepage string   // its official page (a Netflix film's netflix.com/title/…), filled by Get
 }
 
 // Season is a show's season as the show lists it.
@@ -207,6 +208,7 @@ type listing struct {
 	BackdropPath  string `json:"backdrop_path"`
 	Overview      string `json:"overview"`
 	Runtime       int    `json:"runtime"`
+	Homepage      string `json:"homepage"`
 	EpisodeRun    []int  `json:"episode_run_time"`
 	Seasons       []struct {
 		Number   int `json:"season_number"`
@@ -222,7 +224,7 @@ type listing struct {
 func (l listing) title(k Kind) Title {
 	t := Title{Kind: k, TMDB: l.ID, Title: l.Title, OriginalTitle: l.OriginalTitle,
 		Year: yearOf(l.ReleaseDate), Overview: l.Overview, Runtime: l.Runtime,
-		IMDb: l.External.IMDb, TVDB: l.External.TVDB}
+		IMDb: l.External.IMDb, TVDB: l.External.TVDB, Homepage: l.Homepage}
 	if k == Show {
 		t.Title, t.OriginalTitle, t.Year = l.Name, l.OriginalName, yearOf(l.FirstAirDate)
 		if len(l.EpisodeRun) > 0 {

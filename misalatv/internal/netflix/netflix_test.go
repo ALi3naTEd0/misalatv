@@ -212,3 +212,19 @@ func TestContinuations(t *testing.T) {
 		t.Errorf("%+v", got)
 	}
 }
+
+func TestTitleID(t *testing.T) {
+	for in, want := range map[string]int64{
+		"https://www.netflix.com/title/81770985":       81770985,
+		"http://netflix.com/title/81770985?s=a":        81770985,
+		"https://www.netflix.com/mx-en/title/80057281": 80057281,
+		"https://www.netflix.com/es/title/80057281":    80057281,
+		"https://www.hbomax.com/movies/x/1234":         0,
+		"":                                             0,
+		"https://www.netflix.com/browse":               0,
+	} {
+		if got := TitleID(in); got != want {
+			t.Errorf("%q: %d, want %d", in, got, want)
+		}
+	}
+}

@@ -1245,6 +1245,7 @@ func (s *Server) IdentifyPrime(ctx context.Context, c *prime.Client) (n int, ask
 // ones EpisodeRuntimes have (TheTVDB, Trakt), each asked at most every 6
 // hours: the progress bar, the title and the send need them.
 func (s *Server) fillRuntimes(ctx context.Context, asked map[int64]time.Time) {
+	s.fillFilmRuntimes(ctx, asked)
 	if s.Ident == nil || len(s.Ident.EpisodeRuntimes) == 0 {
 		return
 	}
@@ -1267,6 +1268,45 @@ func (s *Server) fillRuntimes(ctx context.Context, asked map[int64]time.Time) {
 			if err := s.Store.SetEpisodeTitle(ctx, it.ID, name); err == nil {
 				s.Log.Info("episode name", "item", it.ID, "season", it.Season, "episode", it.Episode, "name", name)
 			}
+		}
+	}
+}
+
+// fillFilmRuntimes gives the week's films with no length the one TMDB has
+// since (a film out today gets it within days), or else, for a film played
+// in Netflix, Netflix's own (its link on TMDB names it): the progress bar
+// and the send need it. Each film is asked at most every 6 hours.
+func (s *Server) fillFilmRuntimes(ctx context.Context, asked map[int64]time.Time) {
+	if s.Ident == nil || s.Ident.Catalog == nil {
+		return
+	}
+	films, err := s.Store.FilmsMissingRuntime(ctx, time.Now().AddDate(0, 0, -7))
+	if err != nil {
+		return
+	}
+	for _, f := range films {
+		if time.Since(asked[f.Item.ID]) < 6*time.Hour {
+			continue
+		}
+		asked[f.Item.ID] = time.Now()
+		t, err := s.Ident.Catalog.Get(ctx, identify.Movie, f.Item.TMDB)
+		if err != nil {
+			continue
+		}
+		m, from := t.Runtime, "TMDB"
+		s.mu.Lock()
+		nf := s.nf
+		s.mu.Unlock()
+		if id := netflix.TitleID(t.Homepage); m == 0 && id > 0 && nf != nil && slices.Contains(netflix.Apps, f.AppID) {
+			if v, err := nf.Metadata(ctx, id); err == nil && v.Type == "movie" && v.Runtime > 0 {
+				m, from = (v.Runtime+30)/60, "Netflix"
+			}
+		}
+		if m <= 0 {
+			continue
+		}
+		if err := s.Store.SetRuntime(ctx, f.Item.ID, m); err == nil {
+			s.Log.Info("film length", "from", from, "item", f.Item.ID, "tmdb", f.Item.TMDB, "minutes", m)
 		}
 	}
 }

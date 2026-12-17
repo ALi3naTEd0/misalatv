@@ -37,6 +37,9 @@ top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
 - A Netflix play still missing from your activity after 10 minutes says why
   it may never show (another profile, or a VPN) and asks you to pick it,
   instead of "Identifying…" with no end.
+- A film with no length yet (out today, not on TMDB) gets one: TMDB is asked
+  again every 6 hours, and a film played in Netflix takes Netflix's own,
+  found by the Netflix link TMDB lists. Progress and the send need it.
 - MiSalaTV asks Trakt about an episode's length and name once every few
   hours instead of each time it needs them (Up next on every dashboard, the
   week's episodes): the many repeats got Trakt to make it wait, and to block

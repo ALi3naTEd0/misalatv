@@ -4,6 +4,8 @@ import (
 	"context"
 	"io"
 	"log/slog"
+	"net/http"
+	"net/http/httptest"
 	"path/filepath"
 	"testing"
 	"time"
@@ -11,6 +13,7 @@ import (
 	"github.com/ALi3naTEd0/misalatv/internal/config"
 	"github.com/ALi3naTEd0/misalatv/internal/identify"
 	"github.com/ALi3naTEd0/misalatv/internal/model"
+	"github.com/ALi3naTEd0/misalatv/internal/netflix"
 	"github.com/ALi3naTEd0/misalatv/internal/source"
 	"github.com/ALi3naTEd0/misalatv/internal/store"
 )
@@ -170,4 +173,76 @@ func TestAddDeviceWhileRunning(t *testing.T) {
 		saved.Devices[0].KeyFile != filepath.Join(dir, "adbkey-192.168.1.50") { // a key of its own
 		t.Errorf("saved %+v %v", saved, err)
 	}
+}
+
+// A film out today has no length on TMDB: Netflix's own (TMDB's homepage
+// link names the title) fills it, and TMDB's once it has one.
+func TestFillFilmRuntimes(t *testing.T) {
+	ctx := context.Background()
+	st, err := store.Open(ctx, filepath.Join(t.TempDir(), "c.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	dev, _ := st.EnsureDevice(ctx, store.LocalUserID, "androidtv", "Box", "")
+	film := func(app string, tmdb int) int64 {
+		sess, _ := st.StartSession(ctx, dev, model.App{ID: app}, "", time.Now().Add(-time.Hour))
+		st.Identify(ctx, sess.ID, []model.Item{{Identity: model.Identity{Kind: model.KindMovie, Title: "A Deadly Affair", TMDB: tmdb}}}, nil, time.Now())
+		return sess.ID
+	}
+	film("com.netflix.ninja", 1831555)
+	film("com.wbd.stream", 1831555) // same link, another app: Netflix is not asked
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/settings/viewed/" {
+			w.Write([]byte(`<script>netflix.reactContext = {"models":{"userInfo":{"data":{"name":"Gordo","authURL":"a","userGuid":"G"}},"serverDefs":{"data":{"BUILD_IDENTIFIER":"v1"}}}}</script>`))
+			return
+		}
+		if r.URL.Path == "/nq/website/memberapi/release/metadata" && r.URL.Query().Get("movieid") == "81770985" {
+			w.Write([]byte(`{"video":{"id":81770985,"type":"movie","title":"A Deadly Affair","year":2026,"runtime":5315}}`))
+			return
+		}
+		w.WriteHeader(404)
+	}))
+	defer srv.Close()
+	cat := &runtimeCatalog{homepage: "https://www.netflix.com/title/81770985"}
+	s := &Server{Store: st, Ident: &identify.Identifier{Catalog: cat}, Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		nf: &netflix.Client{BaseURL: srv.URL, Cookies: func() (map[string]string, string, error) {
+			return map[string]string{"NetflixId": "abc"}, "test", nil
+		}}}
+	asked := map[int64]time.Time{}
+	s.fillFilmRuntimes(ctx, asked)
+	runtimes := func() []int {
+		var out []int
+		rows, _ := st.DB().Query("SELECT COALESCE(runtime_min, 0) FROM items ORDER BY id")
+		defer rows.Close()
+		for rows.Next() {
+			var m int
+			rows.Scan(&m)
+			out = append(out, m)
+		}
+		return out
+	}
+	if got := runtimes(); len(got) != 2 || got[0] != 89 || got[1] != 0 {
+		t.Fatalf("after Netflix: %v", got)
+	}
+	cat.runtime = 88
+	s.fillFilmRuntimes(ctx, asked) // asked a moment ago: not again yet
+	if got := runtimes(); got[1] != 0 {
+		t.Errorf("asked again within 6 hours: %v", got)
+	}
+	clear(asked)
+	s.fillFilmRuntimes(ctx, asked)
+	if got := runtimes(); got[0] != 89 || got[1] != 88 {
+		t.Errorf("after TMDB has it: %v", got)
+	}
+}
+
+type runtimeCatalog struct {
+	catalog
+	runtime  int
+	homepage string
+}
+
+func (c *runtimeCatalog) Get(_ context.Context, k identify.Kind, id int) (identify.Title, error) {
+	return identify.Title{Kind: k, TMDB: id, Title: "A Deadly Affair", Runtime: c.runtime, Homepage: c.homepage}, nil
 }
