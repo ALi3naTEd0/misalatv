@@ -493,6 +493,25 @@ func (c *TMDB) Season(ctx context.Context, show, season int) ([]Episode, error) 
 	return out, nil
 }
 
+// EpisodeNames are an episode's names in every translation TMDB has.
+func (c *TMDB) EpisodeNames(ctx context.Context, show, season, episode int) ([]string, error) {
+	var tr struct {
+		Translations []struct {
+			Data struct {
+				Name string `json:"name"`
+			} `json:"data"`
+		} `json:"translations"`
+	}
+	if err := c.getIn(ctx, "", fmt.Sprintf("/tv/%d/season/%d/episode/%d/translations", show, season, episode), nil, &tr); err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, t := range tr.Translations {
+		out = addNames(out, t.Data.Name)
+	}
+	return out, nil
+}
+
 // AltTitleCatalog also knows every other name a title goes by. *TMDB is one.
 type AltTitleCatalog interface {
 	AltTitles(ctx context.Context, k Kind, id int) ([]string, error)

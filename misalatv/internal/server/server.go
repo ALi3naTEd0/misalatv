@@ -534,6 +534,17 @@ func (s *Server) follow(ctx context.Context, name string, src source.Source, tr 
 	}
 }
 
+// appLength is how long the app says what plays in an open session is, 0
+// when it does not say.
+func (s *Server) appLength(sess *model.Session) time.Duration {
+	for _, d := range s.deviceTrackers() {
+		if o, cur := d.tr.Last(); cur != nil && cur.ID == sess.ID && o.Duration != nil && !o.Ad && o.Hint.Title == sess.Hint.Title {
+			return *o.Duration
+		}
+	}
+	return 0
+}
+
 // autoIdentify identifies a session from what its device published, when
 // identify.Auto is sure. A session that already has items is left alone.
 // The error is a failed lookup, worth trying again; "no sure match" is nil.
@@ -566,7 +577,9 @@ func (s *Server) autoIdentify(ctx context.Context, sess *model.Session) error {
 		s.Log.Info("identified", "session", sess.ID, "title", it.Title, "season", it.Season, "episode", it.Episode, "by", "plex account")
 		return nil
 	}
-	it, how, err := s.Ident.Auto(ctx, sess.UserID, sess)
+	about := *sess
+	about.Length = s.appLength(sess)
+	it, how, err := s.Ident.Auto(ctx, sess.UserID, &about)
 	if err != nil {
 		s.Log.Warn("identify", "session", sess.ID, "title", sess.Hint.Title, "err", err)
 		return err
@@ -580,7 +593,7 @@ func (s *Server) autoIdentify(ctx context.Context, sess *model.Session) error {
 		s.Log.Error("identify", "session", sess.ID, "err", err)
 		return err
 	}
-	s.Log.Info("identified", "session", sess.ID, "title", it.Title, "season", it.Season, "episode", it.Episode, "by", how)
+	s.Log.Info("identified", "session", sess.ID, "title", it.Title, "season", it.Season, "episode", it.Episode, "by", how, "app_length", about.Length)
 	return nil
 }
 

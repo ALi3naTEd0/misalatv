@@ -133,6 +133,7 @@ type Session struct {
 	Video        *Video
 	HDRTime      map[string]time.Duration // time per dynamic range; Video.HDR is the longest
 	AutoNextFrom *int64                   // session this one was split from on autoplay
+	Length       time.Duration            // the app's own length of what plays, 0 if unknown; not stored
 }
 
 // Item is what a session actually was; a session may hold several episodes.

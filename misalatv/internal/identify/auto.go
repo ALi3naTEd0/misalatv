@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -196,6 +197,9 @@ func (id *Identifier) Auto(ctx context.Context, userID int64, s *model.Session) 
 		return nil, "", nil // no show name to search by: left to the account's activity or to you
 	}
 	first, firstHow, err := id.auto(ctx, userID, s)
+	if first != nil && firstHow == ByProgress && !plays(*first, s) {
+		return nil, "", err
+	}
 	if err != nil || (first != nil && first.Kind == model.KindEpisode) {
 		return first, firstHow, err
 	}
@@ -217,6 +221,22 @@ func (id *Identifier) Auto(ctx context.Context, userID int64, s *model.Session) 
 		}
 	}
 	return first, firstHow, nil
+}
+
+// plays reports whether a guessed episode can be what s plays, by its own
+// length: no more of it was played than there is, and the app's length of
+// what plays, when it gives one, is about the same (TMDB rounds, apps add a
+// recap or credits).
+func plays(it model.Item, s *model.Session) bool {
+	if it.RuntimeMinutes == 0 || it.RuntimeEstimated {
+		return true // nothing to compare with
+	}
+	length := time.Duration(it.RuntimeMinutes) * time.Minute
+	slack := 2*time.Minute + length/5
+	if s.Position != nil && *s.Position > length+slack {
+		return false
+	}
+	return s.Length <= 0 || (s.Length >= length-slack && s.Length <= length+slack)
 }
 
 // otherSplits are the other ways "title, subtitle" divides at ", ".
@@ -351,7 +371,7 @@ func (id *Identifier) auto(ctx context.Context, userID int64, s *model.Session) 
 				// you confirm.
 				return id.guessNext(ctx, userID, a.TMDB)
 			}
-			return id.episodeOf(ctx, userID, a.TMDB, season, episode, epName, title, ByAlias)
+			return id.episodeOf(ctx, userID, a.TMDB, season, episode, epName, title, ByAlias, true)
 		}
 	}
 
@@ -392,7 +412,7 @@ func (id *Identifier) auto(ctx context.Context, userID int64, s *model.Session) 
 				}
 				continue
 			}
-			return id.episodeOf(ctx, userID, show.TMDB, season, episode, epName, "", ByMatch)
+			return id.episodeOf(ctx, userID, show.TMDB, season, episode, epName, "", ByMatch, true)
 		}
 		// No show name (Tubi): the show you were watching in this app.
 		if id.History != nil && epName != "" {
@@ -460,7 +480,7 @@ func (id *Identifier) auto(ctx context.Context, userID int64, s *model.Session) 
 			return nil, "", err
 		}
 		if show != nil {
-			return id.episodeOf(ctx, userID, show.TMDB, 0, 0, title, title, ByMatch)
+			return id.episodeOf(ctx, userID, show.TMDB, 0, 0, title, title, ByMatch, true)
 		}
 		// Two shows with that name ("Stalked", 2018 and 2026): the one
 		// that has an episode by that name, when only one has.
@@ -474,7 +494,7 @@ func (id *Identifier) auto(ctx context.Context, userID int64, s *model.Session) 
 			return nil, "", err
 		}
 		if show != nil {
-			return id.episodeOf(ctx, userID, show.TMDB, 0, 0, title, title, ByService)
+			return id.episodeOf(ctx, userID, show.TMDB, 0, 0, title, title, ByService, true)
 		}
 	}
 
@@ -502,7 +522,7 @@ func (id *Identifier) auto(ctx context.Context, userID int64, s *model.Session) 
 			return &it, ByService, nil
 		}
 		if n == sub && title != "" {
-			return id.episodeOf(ctx, userID, t.TMDB, 0, 0, title, title, ByService)
+			return id.episodeOf(ctx, userID, t.TMDB, 0, 0, title, title, ByService, t.Named(store.NormalizeTitle(sub)))
 		}
 		// only the show's name: the next episode in order, a guess until
 		// you watch it from the start (see deliver's promotion)
@@ -776,9 +796,11 @@ func (id *Identifier) byPeople(ctx context.Context, people []string, year int) (
 
 // episodeOf builds the episode of a known show: by number when the device
 // gave one (checked against the episode's name when it gave that too), else
-// by the episode's name, else (names not listed yet) the episode after your
-// last one, as a guess.
-func (id *Identifier) episodeOf(ctx context.Context, userID int64, show, season, episode int, epName, fallbackName string, how Method) (*model.Item, Method, error) {
+// by the episode's name in any language, else the episode after your last
+// one, as a guess: no one may list the app's name for it (HBO's "Water" is
+// "Agua" everywhere). guess: the show is sure enough for that also when its
+// other episodes have names.
+func (id *Identifier) episodeOf(ctx context.Context, userID int64, show, season, episode int, epName, fallbackName string, how Method, guess bool) (*model.Item, Method, error) {
 	if episode > 0 {
 		s, e, ok, err := id.numberOrName(ctx, show, season, episode, epName, false)
 		if err != nil || !ok {
@@ -822,15 +844,15 @@ func (id *Identifier) episodeOf(ctx context.Context, userID int64, show, season,
 		}
 	}
 	if !placeholders {
-		s, e, ok, several, err := id.onlyUnnamed(ctx, show, epName)
+		s, e, ok, near, err := id.onlyUnnamed(ctx, show, epName)
 		if err != nil {
 			return nil, "", err
 		}
-		if several {
-			return id.guessNextUnnamed(ctx, userID, show)
+		if near || (!ok && !guess) {
+			return nil, "", nil // the name is ambiguous, or not this show's
 		}
 		if !ok {
-			return nil, "", nil // the name is ambiguous, or not this show's
+			return id.guessNextAired(ctx, userID, show)
 		}
 		it, err := id.Item(ctx, Show, show, s, e)
 		if err != nil {
@@ -858,9 +880,8 @@ type TitledHistory interface {
 	EpisodeTitled(ctx context.Context, userID int64, show int, title string) (season, episode int, guessed, ok bool, err error)
 }
 
-// guessNextUnnamed is guessNext when that episode is out and has no name on
-// TMDB: one with a name would have matched, or is called something else.
-func (id *Identifier) guessNextUnnamed(ctx context.Context, userID int64, show int) (*model.Item, Method, error) {
+// guessNextAired is guessNext when TMDB lists that episode and it is out.
+func (id *Identifier) guessNextAired(ctx context.Context, userID int64, show int) (*model.Item, Method, error) {
 	it, how, err := id.guessNext(ctx, userID, show)
 	if err != nil || it == nil {
 		return nil, "", err
@@ -870,7 +891,7 @@ func (id *Identifier) guessNextUnnamed(ctx context.Context, userID int64, show i
 		return nil, "", err
 	}
 	for _, e := range eps {
-		if e.Number == it.Episode && e.unnamed() && e.aired(time.Now()) {
+		if e.Number == it.Episode && e.aired(time.Now()) {
 			return it, how, nil
 		}
 	}
@@ -975,7 +996,25 @@ func (id *Identifier) byName(ctx context.Context, show int, name string) (season
 			}
 		}
 	}
-	if len(named) == 0 && want != "" && !placeholders {
+	if len(named) == 0 && want != "" && !isPlaceholder(name) {
+		// in any other language TMDB has it in: an app may publish Korean or
+		// Spanish whatever yours is
+		more, err := id.otherNames(ctx, show, t.Seasons)
+		if err != nil {
+			return 0, 0, false, false, err
+		}
+		for _, o := range more {
+			n := store.NormalizeTitle(o.name)
+			if n == "" || placeholderName(o.name) {
+				continue
+			}
+			all = append(all, cand{ref{o.season, o.episode}, n})
+			if r := (ref{o.season, o.episode}); n == want && !slices.Contains(named, r) {
+				named = append(named, r)
+			}
+		}
+	}
+	if len(named) == 0 && want != "" && len(all) > 0 {
 		// best per episode first: its two names (yours, English) are one
 		// candidate, not two competing ones
 		score := map[ref]float64{}
@@ -1002,11 +1041,78 @@ func (id *Identifier) byName(ctx context.Context, show int, name string) (season
 	return 0, 0, false, placeholders, nil
 }
 
+// EpisodeNamesCatalog also knows an episode's name in every language. *TMDB is one.
+type EpisodeNamesCatalog interface {
+	EpisodeNames(ctx context.Context, show, season, episode int) ([]string, error)
+}
+
+// maxOtherNames is the most episodes a show may have to look their names up
+// in every language: it takes a request for each.
+const maxOtherNames = 60
+
+// maxUnnamed is the most episodes without a name on TMDB to ask the other
+// sources (TheTVDB, Trakt) for.
+const maxUnnamed = 12
+
+type otherName struct {
+	season, episode int
+	name            string
+}
+
+// otherNames are the names of a show's episodes in every language TMDB has,
+// and TheTVDB's or Trakt's for those TMDB has no name for; none for a show
+// with more than maxOtherNames.
+func (id *Identifier) otherNames(ctx context.Context, show int, seasons []Season) ([]otherName, error) {
+	nc, ok := id.Catalog.(EpisodeNamesCatalog)
+	total := 0
+	for _, se := range seasons {
+		total += se.Episodes
+	}
+	if total > maxOtherNames || (!ok && len(id.EpisodeRuntimes) == 0) {
+		return nil, nil
+	}
+	t, err := id.Catalog.Get(ctx, Show, show)
+	if err != nil {
+		return nil, err
+	}
+	asked, now := 0, time.Now()
+	var out []otherName
+	for _, se := range seasons {
+		if se.Episodes == 0 {
+			continue
+		}
+		eps, err := id.Catalog.Season(ctx, show, se.Number)
+		if err != nil && !errors.Is(err, ErrNotFound) {
+			return nil, err
+		}
+		for _, e := range eps {
+			if e.unnamed() && e.aired(now) && asked < maxUnnamed {
+				asked++
+				f, _ := id.otherFacts(ctx, model.Item{Identity: model.Identity{Kind: model.KindEpisode, Title: t.Title,
+					TMDB: show, TVDB: t.TVDB, Season: se.Number, Episode: e.Number}}, false)
+				out = append(out, otherName{se.Number, e.Number, f.Name})
+			}
+			if !ok {
+				continue
+			}
+			// one left out could make another look like the only match
+			names, err := nc.EpisodeNames(ctx, show, se.Number, e.Number)
+			if err != nil && !errors.Is(err, ErrNotFound) {
+				return nil, err
+			}
+			for _, n := range names {
+				out = append(out, otherName{se.Number, e.Number, n})
+			}
+		}
+	}
+	return out, nil
+}
+
 // onlyUnnamed is the one aired episode of show that TMDB has no name for
 // yet, when name is like none of the named ones: HBO calls an episode "The
-// Second Shooter" while TMDB still lists it as "Episode 3". several: two or
-// more are unnamed, so it may be any. A name close to a named one is neither.
-func (id *Identifier) onlyUnnamed(ctx context.Context, show int, name string) (season, episode int, ok, several bool, err error) {
+// Second Shooter" while TMDB still lists it as "Episode 3". near: the name is
+// close to a named one, or to several, so it is likely one of those.
+func (id *Identifier) onlyUnnamed(ctx context.Context, show int, name string) (season, episode int, ok, near bool, err error) {
 	want := store.NormalizeTitle(name)
 	if want == "" {
 		return 0, 0, false, false, nil
@@ -1028,7 +1134,7 @@ func (id *Identifier) onlyUnnamed(ctx context.Context, show int, name string) (s
 		for _, e := range eps {
 			for _, n := range e.names() {
 				if !isPlaceholder(n) && titleSimilarity(want, store.NormalizeTitle(n)) >= 0.6 {
-					return 0, 0, false, false, nil // close to a named one: not sure
+					return 0, 0, false, true, nil
 				}
 			}
 			if e.unnamed() && e.aired(now) {
@@ -1038,7 +1144,7 @@ func (id *Identifier) onlyUnnamed(ctx context.Context, show int, name string) (s
 		}
 	}
 	if hits != 1 {
-		return 0, 0, false, hits > 1, nil
+		return 0, 0, false, false, nil
 	}
 	return season, episode, true, false, nil
 }

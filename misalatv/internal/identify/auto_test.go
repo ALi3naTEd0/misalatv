@@ -111,10 +111,70 @@ func TestAutoNewSeriesGuessesNextEpisode(t *testing.T) {
 	}
 }
 
-func TestAutoNamedEpisodesButNoMatchAsks(t *testing.T) {
+// The app's name for the episode may be a translation no one lists: the one
+// after your last, a guess, unless its length says it is another.
+func TestAutoNamedEpisodesButNoMatchGuesses(t *testing.T) {
 	id, _ := autoRig(t)
-	if it, _, _ := id.Auto(context.Background(), store.LocalUserID, hbo("Some Other Name", "Unseamly: The Investigation of Pete")); it != nil {
-		t.Errorf("guessed %+v although the show's episodes have names", it)
+	c := id.Catalog.(*fakeCatalog)
+	c.seasons["300101:1"][0].Runtime = 50
+	ctx := context.Background()
+	s := hbo("Some Other Name", "Unseamly: The Investigation of Pete")
+	if it, how, err := id.Auto(ctx, store.LocalUserID, s); err != nil || it == nil || it.Episode != 1 || how != ByProgress {
+		t.Errorf("%+v %q %v", it, how, err)
+	}
+	s.Length = 54 * time.Minute
+	if it, _, _ := id.Auto(ctx, store.LocalUserID, s); it == nil {
+		t.Error("54 min of 50: the same episode with its credits")
+	}
+	s.Length = 25 * time.Minute
+	if it, _, _ := id.Auto(ctx, store.LocalUserID, s); it != nil {
+		t.Errorf("25 min is not a 50 min episode: %+v", it)
+	}
+	s.Length = 0
+	far := 90 * time.Minute
+	s.Position = &far
+	if it, _, _ := id.Auto(ctx, store.LocalUserID, s); it != nil {
+		t.Errorf("90 min into a 50 min episode: %+v", it)
+	}
+}
+
+type episodeNames struct {
+	*fakeCatalog
+	names map[int][]string
+}
+
+func (c episodeNames) EpisodeNames(_ context.Context, _, _, episode int) ([]string, error) {
+	return c.names[episode], nil
+}
+
+// An episode is found by its name in any language TMDB has, and by
+// TheTVDB's name when TMDB has none.
+func TestAutoEpisodeNameInAnyLanguage(t *testing.T) {
+	id, _ := autoRig(t)
+	c := id.Catalog.(*fakeCatalog)
+	c.titles["tv:9"] = Title{Kind: Show, TMDB: 9, TVDB: 484373, Title: "Infamia", Year: 2026, Seasons: []Season{{Number: 1, Episodes: 4}}}
+	c.searches["Infamia"] = []Title{c.titles["tv:9"]}
+	c.seasons["9:1"] = []Episode{{Number: 1, Name: "Agua"}, {Number: 2, Name: "Fuego"}, {Number: 3, Name: "Episode 3"}, {Number: 4, Name: "Episode 4"}}
+	id.Catalog = episodeNames{c, map[int][]string{1: {"Water", "Episodio 1"}, 2: {"불의 노래"}}}
+	asked := 0
+	id.EpisodeRuntimes = []RuntimeSource{{Name: "TheTVDB", Get: func(_ context.Context, it model.Item) (EpisodeFacts, error) {
+		if it.TVDB != 484373 {
+			t.Errorf("asked for %+v", it)
+		}
+		if it.Episode < 3 {
+			return EpisodeFacts{}, nil // Item asks for their length
+		}
+		asked++
+		return EpisodeFacts{Name: map[int]string{3: "Kantuz", 4: "Episodio 4"}[it.Episode]}, nil
+	}}}
+	for name, want := range map[string]int{"Agua": 1, "Water": 1, "불의 노래": 2, "Kantuz": 3} {
+		it, how, err := id.Auto(context.Background(), store.LocalUserID, hbo(name, "Infamia"))
+		if err != nil || it == nil || it.Episode != want || how != ByMatch {
+			t.Errorf("%s: %+v %q %v", name, it, how, err)
+		}
+	}
+	if asked == 0 {
+		t.Error("TheTVDB not asked")
 	}
 }
 
@@ -480,8 +540,8 @@ func TestAutoNamesakeOnTheServiceWithUnnamedEpisodes(t *testing.T) {
 		}
 		return it, how
 	}
-	if it, _ := auto("Water"); it != nil {
-		t.Errorf("E1 has another name: asks, not %+v", it)
+	if it, how := auto("Water"); it == nil || it.TMDB != 315222 || it.Episode != 1 || how != ByProgress {
+		t.Errorf("nothing of it watched, E1 is a guess: %+v %q", it, how)
 	}
 	if it, how := auto("Agua"); it == nil || it.TMDB != 315222 || it.Episode != 1 || how != ByMatch {
 		t.Errorf("by name: %+v %q", it, how)

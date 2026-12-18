@@ -154,3 +154,14 @@ func (c *Cache) AltTitles(ctx context.Context, k identify.Kind, id int) ([]strin
 	}
 	return through(c, ctx, fmt.Sprintf("alt:%s:%d", k, id), func() ([]string, error) { return ac.AltTitles(ctx, k, id) })
 }
+
+// EpisodeNames passes through when the catalog has them (TMDB does).
+func (c *Cache) EpisodeNames(ctx context.Context, show, season, episode int) ([]string, error) {
+	nc, ok := c.Inner.(identify.EpisodeNamesCatalog)
+	if !ok {
+		return nil, nil
+	}
+	return through(c, ctx, fmt.Sprintf("epnames:%d:%d:%d", show, season, episode), func() ([]string, error) {
+		return nc.EpisodeNames(ctx, show, season, episode)
+	})
+}
