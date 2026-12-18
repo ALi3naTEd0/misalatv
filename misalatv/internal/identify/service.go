@@ -205,6 +205,46 @@ func (id *Identifier) onService(ctx context.Context, s *model.Session, title str
 	return &left[0], nil
 }
 
+// namesakeOnService is, among the shows called name, the only one on the
+// app's service: in your country, else in any, else (a new show TMDB has no
+// services for) the only one not known to stream elsewhere. nil when none or
+// several are, or when only one show has that name.
+func (id *Identifier) namesakeOnService(ctx context.Context, s *model.Session, name string) (*Title, error) {
+	pc, ok := id.Catalog.(ProviderCatalog)
+	ids := ProvidersOf(s.App.ID)
+	if !ok || len(ids) == 0 || id.Region == "" {
+		return nil, nil
+	}
+	shows, err := id.named(ctx, name, Show)
+	if err != nil || len(shows) < 2 {
+		return nil, err
+	}
+	var here, anywhere, unknown []*Title
+	for _, t := range shows {
+		prov, err := pc.Providers(ctx, Show, t.TMDB)
+		if err != nil {
+			return nil, err // one left out would make another look like the only one
+		}
+		switch {
+		case hasAny(prov[id.Region], ids):
+			here = append(here, t)
+		case onAny(prov, ids):
+			anywhere = append(anywhere, t)
+		case len(prov) == 0:
+			unknown = append(unknown, t)
+		}
+	}
+	for _, l := range [][]*Title{here, anywhere, unknown} {
+		if len(l) == 1 {
+			return l[0], nil
+		}
+		if len(l) > 1 {
+			return nil, nil
+		}
+	}
+	return nil, nil
+}
+
 // nearOnService is for a service that gets the name slightly wrong: Disney+
 // publishes the documentary Terror at the Mall (2014) as "Terror in the
 // Mall", exactly the name of a 1998 film it has in no country. When film,

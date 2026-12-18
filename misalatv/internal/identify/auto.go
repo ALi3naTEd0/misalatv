@@ -467,6 +467,15 @@ func (id *Identifier) auto(ctx context.Context, userID int64, s *model.Session) 
 		if it, err := id.episodeOfNamesake(ctx, sub, title); err != nil || it != nil {
 			return it, ByMatch, err
 		}
+		// No episode name settles it: the one on the app's service ("Infamia",
+		// 2026 on HBO Max and 2023 on Netflix).
+		show, err = id.namesakeOnService(ctx, s, sub)
+		if err != nil {
+			return nil, "", err
+		}
+		if show != nil {
+			return id.episodeOf(ctx, userID, show.TMDB, 0, 0, title, title, ByService)
+		}
 	}
 
 	// 5. The one title with those words on the app's own service in your
@@ -795,19 +804,77 @@ func (id *Identifier) episodeOf(ctx context.Context, userID int64, show, season,
 		}
 		return &it, how, nil
 	}
+	// The app called an episode of it so before, and you said which it was.
+	if h, ok := id.History.(TitledHistory); ok && epName != "" {
+		s, e, guessed, ok, err := h.EpisodeTitled(ctx, userID, show, epName)
+		if err != nil {
+			return nil, "", err
+		}
+		if ok {
+			it, err := id.Item(ctx, Show, show, s, e)
+			if err != nil {
+				return nil, "", err
+			}
+			if guessed {
+				how = ByProgress
+			}
+			return &it, how, nil
+		}
+	}
 	if !placeholders {
-		s, e, ok, err := id.onlyUnnamed(ctx, show, epName)
-		if err != nil || !ok {
-			return nil, "", err // the name is ambiguous, or not this show's
+		s, e, ok, several, err := id.onlyUnnamed(ctx, show, epName)
+		if err != nil {
+			return nil, "", err
+		}
+		if several {
+			return id.guessNextUnnamed(ctx, userID, show)
+		}
+		if !ok {
+			return nil, "", nil // the name is ambiguous, or not this show's
 		}
 		it, err := id.Item(ctx, Show, show, s, e)
 		if err != nil {
 			return nil, "", err
 		}
+		// Sure only right after your last one: the name may be a named
+		// episode's in another language (HBO's "Water" is TMDB's "Agua").
+		next, _, err := id.guessNext(ctx, userID, show)
+		if err != nil {
+			return nil, "", err
+		}
+		if next == nil || next.Season != s || next.Episode != e {
+			how = ByProgress
+		}
 		return &it, how, nil
 	}
 	// The show lists no episode names yet: guess the one after your last.
 	return id.guessNext(ctx, userID, show)
+}
+
+// TitledHistory finds an episode by what the app called it. *store.Store is one.
+type TitledHistory interface {
+	// EpisodeTitled is the episode of show (TMDB id) a past session with this
+	// title was; guessed: it was never confirmed.
+	EpisodeTitled(ctx context.Context, userID int64, show int, title string) (season, episode int, guessed, ok bool, err error)
+}
+
+// guessNextUnnamed is guessNext when that episode is out and has no name on
+// TMDB: one with a name would have matched, or is called something else.
+func (id *Identifier) guessNextUnnamed(ctx context.Context, userID int64, show int) (*model.Item, Method, error) {
+	it, how, err := id.guessNext(ctx, userID, show)
+	if err != nil || it == nil {
+		return nil, "", err
+	}
+	eps, err := id.Catalog.Season(ctx, show, it.Season)
+	if err != nil && !errors.Is(err, ErrNotFound) {
+		return nil, "", err
+	}
+	for _, e := range eps {
+		if e.Number == it.Episode && e.unnamed() && e.aired(time.Now()) {
+			return it, how, nil
+		}
+	}
+	return nil, "", nil
 }
 
 // guessNext is the episode after your last one of show (S1E1 if none), as
@@ -937,18 +1004,18 @@ func (id *Identifier) byName(ctx context.Context, show int, name string) (season
 
 // onlyUnnamed is the one aired episode of show that TMDB has no name for
 // yet, when name is like none of the named ones: HBO calls an episode "The
-// Second Shooter" while TMDB still lists it as "Episode 3". With two or more
-// unnamed episodes, or a name close to a named one, it is not sure.
-func (id *Identifier) onlyUnnamed(ctx context.Context, show int, name string) (season, episode int, ok bool, err error) {
+// Second Shooter" while TMDB still lists it as "Episode 3". several: two or
+// more are unnamed, so it may be any. A name close to a named one is neither.
+func (id *Identifier) onlyUnnamed(ctx context.Context, show int, name string) (season, episode int, ok, several bool, err error) {
 	want := store.NormalizeTitle(name)
 	if want == "" {
-		return 0, 0, false, nil
+		return 0, 0, false, false, nil
 	}
 	t, err := id.Catalog.Get(ctx, Show, show)
 	if err != nil {
-		return 0, 0, false, err
+		return 0, 0, false, false, err
 	}
-	today := time.Now().Format("2006-01-02")
+	now := time.Now()
 	var hits int
 	for _, se := range t.Seasons {
 		if se.Episodes == 0 || se.Number == 0 { // specials are not "the next one"
@@ -956,29 +1023,24 @@ func (id *Identifier) onlyUnnamed(ctx context.Context, show int, name string) (s
 		}
 		eps, err := id.Catalog.Season(ctx, show, se.Number)
 		if err != nil && !errors.Is(err, ErrNotFound) {
-			return 0, 0, false, err
+			return 0, 0, false, false, err
 		}
 		for _, e := range eps {
-			unnamed := true
 			for _, n := range e.names() {
-				if isPlaceholder(n) {
-					continue
-				}
-				unnamed = false
-				if titleSimilarity(want, store.NormalizeTitle(n)) >= 0.6 {
-					return 0, 0, false, nil // close to a named one: not sure
+				if !isPlaceholder(n) && titleSimilarity(want, store.NormalizeTitle(n)) >= 0.6 {
+					return 0, 0, false, false, nil // close to a named one: not sure
 				}
 			}
-			if unnamed && (e.AirDate == "" || e.AirDate <= today) {
+			if e.unnamed() && e.aired(now) {
 				hits++
 				season, episode = se.Number, e.Number
 			}
 		}
 	}
 	if hits != 1 {
-		return 0, 0, false, nil
+		return 0, 0, false, hits > 1, nil
 	}
-	return season, episode, true, nil
+	return season, episode, true, false, nil
 }
 
 // titleSimilarity is 1 for equal normalized titles, 0.85 when one title's

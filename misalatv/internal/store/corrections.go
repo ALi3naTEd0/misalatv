@@ -390,6 +390,22 @@ func (s *Store) LastEpisode(ctx context.Context, userID int64, tmdb int) (season
 	return season, episode, true, nil
 }
 
+// EpisodeTitled is the episode of a show (by TMDB id) that your latest
+// session with this published title was; guessed: never confirmed.
+func (s *Store) EpisodeTitled(ctx context.Context, userID int64, tmdb int, title string) (season, episode int, guessed, ok bool, err error) {
+	err = s.db.QueryRowContext(ctx, `SELECT i.season, i.episode, COALESCE(i.guessed, 0) FROM items i JOIN sessions s ON s.id = i.session_id
+		WHERE s.user_id = ? AND i.tmdb = ? AND i.kind = 'episode' AND i.replaced_at IS NULL AND s.hidden <> 'ignored'
+		AND s.hint_title = ? AND (SELECT COUNT(*) FROM items o WHERE o.session_id = s.id AND o.replaced_at IS NULL) = 1
+		ORDER BY COALESCE(i.guessed, 0), s.started_at DESC LIMIT 1`, userID, tmdb, title).Scan(&season, &episode, &guessed)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, 0, false, false, nil
+	}
+	if err != nil {
+		return 0, 0, false, false, fmt.Errorf("store: %w", err)
+	}
+	return season, episode, guessed, true, nil
+}
+
 // RecentShow is the show of the latest identified episode watched in an
 // app since a time, or nil.
 func (s *Store) RecentShow(ctx context.Context, userID int64, appID string, since time.Time) (*model.Identity, error) {

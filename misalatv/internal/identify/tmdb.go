@@ -299,6 +299,21 @@ func (e Episode) Named(want string) bool {
 	return false
 }
 
+// unnamed: TMDB has only stand-ins for its name ("Episode 3").
+func (e Episode) unnamed() bool {
+	for _, n := range e.names() {
+		if !isPlaceholder(n) {
+			return false
+		}
+	}
+	return true
+}
+
+// aired: it is out by now, or its date is unknown.
+func (e Episode) aired(now time.Time) bool {
+	return e.AirDate == "" || e.AirDate <= now.Format("2006-01-02")
+}
+
 func yearOf(date string) int {
 	if len(date) >= 4 {
 		if y, err := strconv.Atoi(date[:4]); err == nil {

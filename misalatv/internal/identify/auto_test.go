@@ -119,7 +119,7 @@ func TestAutoNamedEpisodesButNoMatchAsks(t *testing.T) {
 }
 
 func TestAutoTheOneEpisodeTMDBHasNotNamed(t *testing.T) {
-	id, _ := autoRig(t)
+	id, st := autoRig(t)
 	c := id.Catalog.(*fakeCatalog)
 	colosio := Title{Kind: Show, TMDB: 316961, Title: "Colosio: Political Assassination", Year: 2026, Seasons: []Season{{Number: 1, Episodes: 3}}}
 	c.titles["tv:316961"] = colosio
@@ -131,6 +131,14 @@ func TestAutoTheOneEpisodeTMDBHasNotNamed(t *testing.T) {
 	}
 	ctx := context.Background()
 	it, how, err := id.Auto(ctx, store.LocalUserID, hbo("The Second Shooter", "Colosio: Political Assassination"))
+	if err != nil || it == nil || it.Episode != 3 || how != ByProgress {
+		t.Fatalf("nothing of it watched, a guess: %+v %q %v", it, how, err)
+	}
+	// Right after E2 it is sure.
+	dev, _ := st.EnsureDevice(ctx, store.LocalUserID, "androidtv", "Box", "")
+	sess, _ := st.StartSession(ctx, dev, model.App{ID: "com.wbd.stream"}, "", time.Now().Add(-time.Hour))
+	st.Identify(ctx, sess.ID, []model.Item{{Identity: model.Identity{Kind: model.KindEpisode, Title: "Colosio", TMDB: 316961, Season: 1, Episode: 2}}}, nil, time.Now())
+	it, how, err = id.Auto(ctx, store.LocalUserID, hbo("The Second Shooter", "Colosio: Political Assassination"))
 	if err != nil || it == nil || it.TMDB != 316961 || it.Season != 1 || it.Episode != 3 || how != ByMatch {
 		t.Fatalf("%+v %q %v", it, how, err)
 	}
@@ -138,10 +146,10 @@ func TestAutoTheOneEpisodeTMDBHasNotNamed(t *testing.T) {
 	if it, _, _ := id.Auto(ctx, store.LocalUserID, hbo("The Intellectual Authors", "Colosio: Political Assassination")); it != nil && it.Episode == 3 {
 		t.Errorf("near name went to E3: %+v", it)
 	}
-	// Two unnamed episodes: not sure which.
+	// Two unnamed episodes: the one after your last, a guess.
 	c.seasons["316961:1"] = append(c.seasons["316961:1"], Episode{Number: 4, Name: "Episode 4", AirDate: "2026-04-09"})
-	if it, _, _ := id.Auto(ctx, store.LocalUserID, hbo("The Second Shooter", "Colosio: Political Assassination")); it != nil {
-		t.Errorf("picked one of two unnamed: %+v", it)
+	if it, how, _ := id.Auto(ctx, store.LocalUserID, hbo("The Second Shooter", "Colosio: Political Assassination")); it == nil || it.Episode != 3 || how != ByProgress {
+		t.Errorf("one of two unnamed: %+v %q", it, how)
 	}
 	// An unnamed episode not out yet does not count.
 	c.seasons["316961:1"][3].AirDate = "2999-01-01"
@@ -445,5 +453,82 @@ func TestAutoTranslatedFilm(t *testing.T) {
 	// no year from the page: the people are not enough
 	if it, _, err := id.Auto(ctx, store.LocalUserID, pluto("Amor, romance y chocolate", "Jonathan Wright")); err != nil || it != nil {
 		t.Fatalf("no year: %+v %v", it, err)
+	}
+}
+
+// Two shows called Infamia; HBO Max says "Water" for the episode TMDB has as
+// "Agua", and the rest have no name there yet.
+func TestAutoNamesakeOnTheServiceWithUnnamedEpisodes(t *testing.T) {
+	id, st := autoRig(t)
+	c := id.Catalog.(*fakeCatalog)
+	hboShow := Title{Kind: Show, TMDB: 315222, Title: "Infamy", OriginalTitle: "Infamia", Year: 2026, Seasons: []Season{{Number: 1, Episodes: 4}}}
+	other := Title{Kind: Show, TMDB: 230371, Title: "Infamy", OriginalTitle: "Infamia", Year: 2023, Seasons: []Season{{Number: 1, Episodes: 2}}}
+	c.titles["tv:315222"], c.titles["tv:230371"] = hboShow, other
+	c.searches["Infamia"] = []Title{hboShow, other}
+	c.seasons["315222:1"] = []Episode{{Number: 1, Name: "Agua", Runtime: 53}, {Number: 2, Name: "Episode 2", Runtime: 53},
+		{Number: 3, Name: "Episode 3", Runtime: 53}, {Number: 4, Name: "Episode 4", AirDate: "2999-01-01"}}
+	c.seasons["230371:1"] = []Episode{{Number: 1, Name: "Episode 1"}, {Number: 2, Name: "Episode 2"}}
+	max := ProvidersOf("com.wbd.stream")[0]
+	pc := &providerCatalog{fakeCatalog: c, where: map[string]map[string][]int{"tv:315222": {"MX": {max}}, "tv:230371": {"MX": {8}}}}
+	id.Catalog, id.Region = pc, "MX"
+	ctx := context.Background()
+	auto := func(title string) (*model.Item, Method) {
+		t.Helper()
+		it, how, err := id.Auto(ctx, store.LocalUserID, hbo(title, "Infamia"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return it, how
+	}
+	if it, _ := auto("Water"); it != nil {
+		t.Errorf("E1 has another name: asks, not %+v", it)
+	}
+	if it, how := auto("Agua"); it == nil || it.TMDB != 315222 || it.Episode != 1 || how != ByMatch {
+		t.Errorf("by name: %+v %q", it, how)
+	}
+	dev, _ := st.EnsureDevice(ctx, store.LocalUserID, "androidtv", "Box", "")
+	watched := func(title string, it model.Item, at time.Time) {
+		t.Helper()
+		sess, err := st.StartSession(ctx, dev, model.App{ID: "com.wbd.stream"}, "", at)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := st.DB().Exec("UPDATE sessions SET hint_title = ?, hint_extra = 'Infamia' WHERE id = ?", title, sess.ID); err != nil {
+			t.Fatal(err)
+		}
+		if err := st.Identify(ctx, sess.ID, []model.Item{it}, nil, at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	e1 := model.Item{Identity: model.Identity{Kind: model.KindEpisode, Title: "Infamy", TMDB: 315222, Season: 1, Episode: 1}}
+	watched("Water", e1, time.Now().Add(-3*time.Hour))
+	if it, how := auto("Water"); it == nil || it.Episode != 1 || how != ByService {
+		t.Errorf("you said what Water is: %+v %q", it, how)
+	}
+	it, how := auto("Fire")
+	if it == nil || it.TMDB != 315222 || it.Episode != 2 || how != ByProgress {
+		t.Fatalf("after E1: %+v %q", it, how)
+	}
+	it.Guessed = true
+	watched("Fire", *it, time.Now().Add(-2*time.Hour))
+	if it, how := auto("Fire"); it == nil || it.Episode != 2 || how != ByProgress {
+		t.Errorf("the same title again is the same guess, not the next: %+v %q", it, how)
+	}
+	e3 := e1
+	e3.Episode = 3
+	watched("Air", e3, time.Now().Add(-time.Hour))
+	if it, _ := auto("Earth"); it != nil {
+		t.Errorf("E4 is not out: %+v", it)
+	}
+	// As TMDB has them: the new one nowhere yet, the other only on Netflix.
+	pc.where = map[string]map[string][]int{"tv:230371": {"MX": {8}}}
+	if it, _ := auto("Fire"); it == nil || it.TMDB != 315222 {
+		t.Errorf("no services listed for the new one: %+v", it)
+	}
+	// Both on the service: asks.
+	pc.where["tv:315222"] = map[string][]int{"MX": {max}}
+	pc.where["tv:230371"] = map[string][]int{"MX": {max}}
+	if it, _ := auto("Fire"); it != nil {
+		t.Errorf("two Infamias on the service: %+v", it)
 	}
 }

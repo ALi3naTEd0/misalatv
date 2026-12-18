@@ -30,6 +30,9 @@ top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
   ("on Android TV"), not the name Plex gives it ("on Xiaomi Box").
 - An episode TMDB has not named yet ("Episode 3") is identified when it is
   the show's only unnamed one and the app's name for it matches no other.
+- Of two shows with the same name, the one on the app's service is picked
+  ("Infamia" on HBO Max). When TMDB has no names yet for several of its
+  episodes, the one after your last is suggested.
 - An episode's length from TheTVDB or Trakt counts as an estimate when they
   too only call it "Episode 3", and the box's app gives the real one while it
   plays: Colosio's last episode, 44 minutes watched to the end, was held as
