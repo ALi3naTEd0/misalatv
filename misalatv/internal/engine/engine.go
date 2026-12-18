@@ -448,11 +448,20 @@ const unknownRuntimeMin = 15 * time.Minute
 // with can still be the one of the title before.
 const leftover = 15 * time.Second
 
+// seasonOnly is a subtitle that says only the season ("Temporada 1"): the
+// title over it is the show's, the same for all its episodes.
+var seasonOnly = regexp.MustCompile(`(?i)^\s*(season|temporada|saison|staffel|stagione|series|s)\s*\.?\s*\d+\s*$`)
+
 // sameEpisode: the app's title names the episode this session already is,
-// so a jump back to the start is not the next one.
+// so a jump back to the start is not the next one. An app that gives both a
+// title and the show's name ("Water / Infamia") names each episode: while
+// that title stays, it is the same one, whatever others call it ("Agua").
 func (t *Tracker) sameEpisode(ctx context.Context, sess *model.Session, h model.Hint) bool {
 	if h.Title == "" {
 		return false
+	}
+	if h.Subtitle != "" && h.Title == sess.Hint.Title && h.Subtitle == sess.Hint.Subtitle && !seasonOnly.MatchString(h.Subtitle) {
+		return true
 	}
 	items, err := t.st.Items(ctx, sess.ID)
 	return err == nil && len(items) > 0 && strings.EqualFold(items[len(items)-1].EpisodeTitle, h.Title)

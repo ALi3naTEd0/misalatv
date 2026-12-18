@@ -852,6 +852,9 @@ func (id *Identifier) episodeOf(ctx context.Context, userID int64, show, season,
 			return nil, "", nil // the name is ambiguous, or not this show's
 		}
 		if !ok {
+			if it, err := id.bySharedWord(ctx, show, epName); err != nil || it != nil {
+				return it, ByProgress, err
+			}
 			return id.guessNextAired(ctx, userID, show)
 		}
 		it, err := id.Item(ctx, Show, show, s, e)
@@ -870,6 +873,9 @@ func (id *Identifier) episodeOf(ctx context.Context, userID int64, show, season,
 		return &it, how, nil
 	}
 	// The show lists no episode names yet: guess the one after your last.
+	if it, err := id.bySharedWord(ctx, show, epName); err != nil || it != nil {
+		return it, ByProgress, err
+	}
 	return id.guessNext(ctx, userID, show)
 }
 
@@ -1106,6 +1112,80 @@ func (id *Identifier) otherNames(ctx context.Context, show int, seasons []Season
 		}
 	}
 	return out, nil
+}
+
+// bySharedWord is the only aired episode with a name, in any language, that
+// has a long word of name: names and places stay as they are in a
+// translation ("Ockham's Razor", "La navaja de Ockham"). A word of the
+// show's own name says nothing. nil when none or several do.
+func (id *Identifier) bySharedWord(ctx context.Context, show int, name string) (*model.Item, error) {
+	t, err := id.Catalog.Get(ctx, Show, show)
+	if err != nil {
+		return nil, err
+	}
+	skip := map[string]bool{"episode": true, "episodio": true, "chapter": true, "capitulo": true}
+	for _, n := range t.names() {
+		for _, w := range longWords(n) {
+			skip[w] = true
+		}
+	}
+	words := map[string]bool{}
+	for _, w := range longWords(name) {
+		words[w] = !skip[w]
+	}
+	names, err := id.otherNames(ctx, show, t.Seasons)
+	if err != nil {
+		return nil, err
+	}
+	aired, now := map[[2]int]bool{}, time.Now()
+	for _, se := range t.Seasons {
+		if se.Episodes == 0 {
+			continue
+		}
+		eps, err := id.Catalog.Season(ctx, show, se.Number)
+		if err != nil && !errors.Is(err, ErrNotFound) {
+			return nil, err
+		}
+		for _, e := range eps {
+			aired[[2]int{se.Number, e.Number}] = e.aired(now)
+			for _, n := range e.names() {
+				names = append(names, otherName{se.Number, e.Number, n})
+			}
+		}
+	}
+	var hit [2]int
+	for _, o := range names {
+		at := [2]int{o.season, o.episode}
+		for _, w := range longWords(o.name) {
+			if !words[w] || hit == at {
+				continue
+			}
+			if hit != [2]int{} {
+				return nil, nil // two episodes have it
+			}
+			hit = at
+		}
+	}
+	if !aired[hit] {
+		return nil, nil
+	}
+	it, err := id.Item(ctx, Show, show, hit[0], hit[1])
+	if err != nil {
+		return nil, err
+	}
+	return &it, nil
+}
+
+// longWords are the words of 5 letters or more in a name, without case or
+// accents.
+func longWords(name string) []string {
+	var out []string
+	for _, w := range strings.FieldsFunc(foldText(name), func(r rune) bool { return !unicode.IsLetter(r) }) {
+		if w = strings.ToLower(w); len([]rune(w)) >= 5 {
+			out = append(out, w)
+		}
+	}
+	return out
 }
 
 // onlyUnnamed is the one aired episode of show that TMDB has no name for

@@ -176,6 +176,14 @@ func TestAutoEpisodeNameInAnyLanguage(t *testing.T) {
 	if asked == 0 {
 		t.Error("TheTVDB not asked")
 	}
+	// A translated name keeps names and places; that tells more than the order.
+	id.Catalog = episodeNames{c, map[int][]string{1: {"Agua"}, 2: {"La navaja de Ockham"}, 3: {"El regreso de Infamia"}}}
+	for name, want := range map[string]int{"Ockham's Razor": 2, "Infamia Returns": 1} {
+		it, how, err := id.Auto(context.Background(), store.LocalUserID, hbo(name, "Infamia"))
+		if err != nil || it == nil || it.Episode != want || how != ByProgress {
+			t.Errorf("%s: %+v %q %v", name, it, how, err)
+		}
+	}
 }
 
 func TestAutoTheOneEpisodeTMDBHasNotNamed(t *testing.T) {

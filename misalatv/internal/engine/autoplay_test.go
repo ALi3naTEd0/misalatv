@@ -260,3 +260,26 @@ func TestAutoplayBelievesTheTitle(t *testing.T) {
 	}
 	r.wantSessions(1)
 }
+
+// "Water / Infamia" went back to its start near its end: still "Water",
+// though TMDB calls that episode "Agua" (2026-12-18). With only the show's
+// name and the season, the next one is still seen.
+func TestAutoplaySameTitleIsTheSameEpisode(t *testing.T) {
+	for sub, sessions := range map[string]int{"Infamia": 1, "Temporada 1": 2, "": 2} {
+		r := autoplayRig(t)
+		it := episode(1, 30, false)
+		it.EpisodeTitle = "Agua"
+		named := func(o *model.Observation) { o.Hint = model.Hint{Title: "Water", Subtitle: sub} }
+		for sec := 0; sec <= 1800; sec += 5 {
+			at := sec
+			if sec > 1700 {
+				at = sec - 1700
+			}
+			s := r.at(sec, model.StatePlaying, netflix, media("Water"), named, pos(time.Duration(at)*time.Second))
+			if sec == 0 {
+				r.identify(s.ID, it)
+			}
+		}
+		r.wantSessions(sessions)
+	}
+}

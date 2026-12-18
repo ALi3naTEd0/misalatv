@@ -37,6 +37,10 @@ top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
   TheTVDB's name when TMDB has none. When no one lists the app's name for it,
   the one after your last (the first, if you have seen none) is suggested,
   unless its length says it is another.
+  A name or place the two names share ("Ockham's Razor", "La navaja de
+  Ockham") picks the episode before the order does.
+- Going back to the start of an episode near its end no longer counts as the
+  next one when the app still gives the same episode name.
 - An episode's length from TheTVDB or Trakt counts as an estimate when they
   too only call it "Episode 3", and the box's app gives the real one while it
   plays: Colosio's last episode, 44 minutes watched to the end, was held as
