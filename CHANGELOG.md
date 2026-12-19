@@ -44,6 +44,8 @@ top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
 - The length comes first from the app or player showing the title (Android TV,
   phone, browser, Netflix, Plex, Kodi, Jellyfin, Emby), and from TMDB, TheTVDB
   or Trakt only when it gives none.
+- Android TV: an episode no longer takes the resolution of the one before it
+  (a 1440p one opened after a 4K one read as 4K).
 - Going back to the start of an episode near its end no longer counts as the
   next one when the app still gives the same episode name.
 - An episode's length from TheTVDB or Trakt counts as an estimate when they

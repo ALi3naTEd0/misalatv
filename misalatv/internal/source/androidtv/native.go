@@ -210,22 +210,20 @@ func (l *Local) Run(ctx context.Context, emit func(model.Observation)) error {
 			}
 			o := model.Observation{DeviceID: l.DeviceID, At: at}
 			r.rebase(&o, applySnapshot(s, &o))
+			r.dropStale(&o, float64(at.UnixNano())/1e9)
 			if len(s.Shell) > 0 {
 				// the same reads as over ADB (the app sends them once
 				// every 10 s or so; the kernel log is not the app's),
 				// after the app playing is known (the decoders are its)
 				sh, shAt = appShell(s.Shell), at
-				r.dropStale(&o, float64(at.UnixNano())/1e9)
 				r.formats(sh)
-			} else if sh != nil {
-				r.dropStale(&o, float64(at.UnixNano())/1e9)
 			}
 			if sh != nil && at.Sub(shAt) < 30*time.Second {
 				r.decorate(&o)
 				surface(&o, sh) // the layer on screen: size and range
 			}
 			// The kernel log names the plane SurfaceFlinger cannot see.
-			applyKernel(&o, l.kernel())
+			applyKernel(&o, r.current(l.kernel()))
 			emit(o)
 			stale.Reset(staleAfter)
 		}
@@ -302,7 +300,7 @@ func rangeOf(space string) string {
 // The last line is the video now decoding. SurfaceFlinger does not see a
 // protected plane, so its layer is the overlay (often 1080p, sRGB) while
 // the decoder is in 4K HDR. A new video logs its own line within a few
-// seconds; until then the previous line can stand.
+// seconds; until then it has none (reader.current).
 func applyKernel(o *model.Observation, p kernelPic) {
 	if (o.State != model.StatePlaying && o.State != model.StatePaused) || (p.hdr == "" && p.width == 0) {
 		return

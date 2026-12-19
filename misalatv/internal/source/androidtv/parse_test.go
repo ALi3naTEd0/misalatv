@@ -507,3 +507,44 @@ func TestParseStateAndroid14(t *testing.T) {
 		t.Errorf("paused: %+v", p)
 	}
 }
+
+// Infamia, 2026-12-18: episode 4 ended in 4K, and episode 5 opened a minute
+// later in 1440p with that 4K as its size.
+func TestKernelPictureOfTheVideoBefore(t *testing.T) {
+	r := &reader{}
+	play := func(state model.PlayState, title string, pos time.Duration, now float64) {
+		o := model.Observation{State: state, App: model.App{ID: "com.wbd.stream"}, Position: &pos}
+		o.Hint.Title, o.Hint.Subtitle = title, "Infamia"
+		r.dropStale(&o, now)
+	}
+	before := kernelPic{width: 3840, height: 1634, resAt: 1000, hdr: "HDR10", hdrAt: 1000}
+	play(model.StatePlaying, "Abyss", 50*time.Minute, 1010)
+	if p := r.current(before); p.width != 3840 || p.hdr == "" {
+		t.Fatalf("what plays when MiSalaTV starts lost its picture: %+v", p)
+	}
+	play(model.StateIdle, "", 0, 1030)
+	play(model.StatePlaying, "Earth", 0, 1080)
+	if p := r.current(before); p.width != 0 || p.hdr != "" {
+		t.Fatalf("the episode before's picture stayed: %+v", p)
+	}
+	own := kernelPic{width: 2560, height: 1090, resAt: 1082, hdr: "HDR10", hdrAt: 1082}
+	if p := r.current(own); p != own {
+		t.Fatalf("its own picture: %+v", p)
+	}
+	// it goes on to the next by itself, named 30 s late; its line came as
+	// it started, and the TV stays in HDR with no line of its own
+	play(model.StatePlaying, "Earth", 52*time.Minute, 4200)
+	play(model.StatePlaying, "Infamy", 30*time.Second, 4230)
+	if p := r.current(own); p.width != 0 || p.hdr != "HDR10" {
+		t.Fatalf("after going on to the next: %+v", p)
+	}
+	next := kernelPic{width: 1920, height: 818, resAt: 4201}
+	if p := r.current(next); p.width != 1920 {
+		t.Fatalf("the next one's own size dropped: %+v", p)
+	}
+	// a new name halfway (a resumed title) says nothing about the size
+	play(model.StatePlaying, "Infamy, renamed", 20*time.Minute, 5400)
+	if p := r.current(next); p.width != 1920 {
+		t.Fatalf("a new name halfway dropped the size: %+v", p)
+	}
+}

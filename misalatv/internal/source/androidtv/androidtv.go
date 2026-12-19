@@ -394,6 +394,8 @@ type reader struct {
 	playApp    string    // app playing (or paused) now
 	playSince  float64   // when it started playing, Unix seconds; 0 = before MiSalaTV looked
 	looked     bool      // a first state was read
+	playTitle  string    // the title it gave last
+	titleSince float64   // when that title started, if the app went on to it by itself
 	res        *resEvent // picture size the driver decodes right now (adaptive streaming moves it)
 	resLast    float64
 	resApp     string                 // app the live size belongs to (the one playing when it was first applied)
@@ -539,19 +541,48 @@ func (r *reader) dropStale(o *model.Observation, now float64) {
 		r.playApp = ""
 	}
 	r.looked = true
-	const slack = 20 // seconds: the box's clock against this one's, and the poll
-	if r.playSince == 0 {
-		return
+	// The next episode, with no stop between them, is a video of its own.
+	// It started its position ago, however late the app names it; one
+	// resumed halfway goes back far enough to drop nothing. The range
+	// stays: the driver logs it when the TV changes mode, and two HDR
+	// episodes in a row change nothing.
+	if title := o.Hint.Title + "\n" + o.Hint.Subtitle; o.Hint.Title != "" && r.playApp != "" {
+		if active && r.playTitle != "" && title != r.playTitle && o.Position != nil {
+			r.titleSince = now - o.Position.Seconds()
+		}
+		r.playTitle = title
 	}
-	if r.res != nil && r.res.at < r.playSince-slack {
+	if r.playApp == "" {
+		r.playTitle, r.titleSince = "", 0
+	}
+	if r.res != nil && r.res.at < r.sizeSince() {
 		r.res = nil
 	}
-	if r.video != nil && r.videoAt < r.playSince-slack {
+	if r.video != nil && r.videoAt < r.sizeSince() {
 		r.video = nil // The Odyssey's 4K record read as the next Prime episode's
 	}
 	if r.hdr != "" && r.hdrAt < r.playSince-slack {
 		r.hdr, r.hdrApp = "", ""
 	}
+}
+
+// slack is in seconds: the box's clock against this one's, and the poll.
+const slack = 20
+
+// sizeSince is the oldest a size can be to belong to the video playing now.
+func (r *reader) sizeSince() float64 { return max(r.playSince, r.titleSince) - slack }
+
+// current is the kernel log's picture without what it logged before this
+// video started: an episode in 1440p opened a minute after one in 4K kept
+// that 4K, as a session keeps its widest (Infamia, 2026-12-18).
+func (r *reader) current(p kernelPic) kernelPic {
+	if p.resAt < r.sizeSince() {
+		p.width, p.height, p.codec = 0, 0, ""
+	}
+	if p.hdrAt < r.playSince-slack {
+		p.hdr = ""
+	}
+	return p
 }
 
 // applyHDR gives the playing video the range its driver logged when it
