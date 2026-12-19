@@ -306,6 +306,12 @@ func (s *Store) SetRuntime(ctx context.Context, itemID int64, minutes int) error
 		WHERE id = ? AND (runtime_min IS NULL OR runtime_min = 0 OR runtime_estimated = 1)`, minutes, itemID)
 }
 
+// SetPlayerRuntime is the length the player itself gives (see
+// model.Item.PlayerMinutes): it goes before any listed one.
+func (s *Store) SetPlayerRuntime(ctx context.Context, itemID int64, minutes int) error {
+	return s.exec(ctx, "UPDATE items SET runtime_min = ?, runtime_estimated = 0 WHERE id = ?", minutes, itemID)
+}
+
 // SetEpisodeTitle names an episode that had no name.
 func (s *Store) SetEpisodeTitle(ctx context.Context, itemID int64, title string) error {
 	return s.exec(ctx, `UPDATE items SET episode_title = ? WHERE id = ? AND COALESCE(episode_title, '') = ''`, title, itemID)

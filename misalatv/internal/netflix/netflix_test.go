@@ -72,7 +72,7 @@ func fakeNetflix(t *testing.T) *httptest.Server {
 			switch r.URL.Query().Get("movieid") {
 			case "81777231":
 				w.Write([]byte(`{"video":{"id":81777231,"type":"show","title":"The Trials of Karen Read","hiddenEpisodeNumbers":false,
-					"seasons":[{"seq":1,"episodes":[{"id":81949110,"seq":1,"title":"A Broken Taillight"},{"id":81949112,"seq":3,"title":"The Evidence"}]}]}}`))
+					"seasons":[{"seq":1,"episodes":[{"id":81949110,"seq":1,"title":"A Broken Taillight"},{"id":81949112,"seq":3,"title":"The Evidence","runtime":2770}]}]}}`))
 			case "900":
 				w.Write([]byte(`{"video":{"id":900,"type":"show","title":"A Gardening Show","hiddenEpisodeNumbers":true,
 					"seasons":[{"seq":1,"episodes":[{"id":901,"seq":1,"title":"The Evidence"},{"id":902,"seq":2,"title":"Not on TMDB"}]}]}}`))
@@ -189,9 +189,14 @@ func TestResolve(t *testing.T) {
 	if no, err := Resolve(ctx, c, id, Viewed{MovieID: 902, Series: 900}); err != nil || no != nil {
 		t.Errorf("unnamed episode %+v %v", no, err)
 	}
-	// TMDB's episode length wins over Netflix's.
-	if ep.RuntimeMinutes != 48 {
-		t.Errorf("episode runtime %d, want TMDB's 48", ep.RuntimeMinutes)
+	// Netflix's episode length goes before TMDB's 48, unless it is far off.
+	if ep.RuntimeMinutes != 46 {
+		t.Errorf("episode runtime %d, want Netflix's 46", ep.RuntimeMinutes)
+	}
+	far := *ep
+	fillRuntime(&far, 120)
+	if far.RuntimeMinutes != 46 {
+		t.Errorf("a 2 min clip changed the length to %d", far.RuntimeMinutes)
 	}
 }
 

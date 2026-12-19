@@ -36,4 +36,13 @@ func TestLiveWatchedAndPlexRuntime(t *testing.T) {
 	if got := items(t, s, sid)[0]; got.RuntimeMinutes != 52 {
 		t.Errorf("runtime %d, want the known 52 kept", got.RuntimeMinutes)
 	}
+	// the player's own goes before a known one, and a listed one found later
+	// does not take its place
+	if err := s.SetPlayerRuntime(ctx, it.ID, 54); err != nil {
+		t.Fatal(err)
+	}
+	s.SetRuntime(ctx, it.ID, 60)
+	if got := items(t, s, sid)[0]; got.RuntimeMinutes != 54 {
+		t.Errorf("runtime %d, want the player's 54", got.RuntimeMinutes)
+	}
 }

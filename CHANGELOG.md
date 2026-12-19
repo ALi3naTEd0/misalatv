@@ -41,6 +41,9 @@ top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
   Ockham") picks the episode before the order does.
 - The episode right after the one you just finished in the same app is no
   longer a suggestion to confirm, even when its name matches none.
+- The length comes first from the app or player showing the title (Android TV,
+  phone, browser, Netflix, Plex, Kodi, Jellyfin, Emby), and from TMDB, TheTVDB
+  or Trakt only when it gives none.
 - Going back to the start of an episode near its end no longer counts as the
   next one when the app still gives the same episode name.
 - An episode's length from TheTVDB or Trakt counts as an estimate when they

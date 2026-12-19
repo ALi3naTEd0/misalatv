@@ -262,69 +262,47 @@ func TestScrobblerFindsThePageWhileItWaits(t *testing.T) {
 	}
 }
 
-func TestVideoRuntime(t *testing.T) {
+func TestPlayerRuntime(t *testing.T) {
 	dur := func(d time.Duration) *time.Duration { return &d }
-	film := model.Item{Identity: model.Identity{Kind: model.KindMovie, TMDB: 1851456}}
-	known, guessed, episode := film, film, film
-	known.RuntimeMinutes = 84
-	guessed.Guessed = true
-	episode.Kind = model.KindEpisode
-	whole := model.Observation{Position: dur(time.Minute), Duration: dur(5414 * time.Second)}
-	clip, ad, live := whole, whole, whole
-	clip.Duration = dur(3 * time.Minute)
-	ad.Ad = true
-	live.Duration = nil
-	for _, c := range []struct {
-		name string
-		it   model.Item
-		o    model.Observation
-		want int
-	}{
-		{"unknown length", film, whole, 90},
-		{"known", known, whole, 0},
-		{"guessed", guessed, whole, 0},
-		{"episode", episode, whole, 0},
-		{"trailer", film, clip, 0},
-		{"ad", film, ad, 0},
-		{"live", film, live, 0},
-	} {
-		if got := videoRuntime(c.it, c.o); got != c.want {
-			t.Errorf("%s: %d, want %d", c.name, got, c.want)
-		}
+	see := func(d time.Duration) model.Observation {
+		return model.Observation{Position: dur(time.Minute), Duration: dur(d)}
 	}
-}
-
-func TestAppEpisodeRuntime(t *testing.T) {
-	dur := func(d time.Duration) *time.Duration { return &d }
+	film := model.Item{Identity: model.Identity{Kind: model.KindMovie, TMDB: 1851456}}
 	slot := model.Item{Identity: model.Identity{Kind: model.KindEpisode, TMDB: 316961, Season: 1, Episode: 3}, RuntimeMinutes: 55, RuntimeEstimated: true}
-	unknown, known, guessed, film := slot, slot, slot, slot
+	unknown, known, guessed, short, knownFilm, guessedFilm := slot, slot, slot, slot, film, film
 	unknown.RuntimeMinutes, unknown.RuntimeEstimated = 0, false
 	known.RuntimeEstimated = false
 	guessed.Guessed = true
-	film.Kind = model.KindMovie
-	whole := model.Observation{Position: dur(time.Minute), Duration: dur(44*time.Minute + 20*time.Second)}
-	preview, ad, endless, nopos := whole, whole, whole, whole
-	preview.Duration = dur(2 * time.Minute)
-	ad.Ad = true
-	endless.Duration = dur(24 * time.Hour)
-	nopos.Position = nil
+	short.RuntimeMinutes, short.RuntimeEstimated = 7, false
+	knownFilm.RuntimeMinutes = 84
+	guessedFilm.Guessed = true
+	ad, live, nopos := see(53*time.Minute), see(0), see(53*time.Minute)
+	ad.Ad, live.Duration, nopos.Position = true, nil, nil
 	for _, c := range []struct {
 		name string
 		it   model.Item
 		o    model.Observation
 		want int
 	}{
-		{"estimated", slot, whole, 44},
-		{"unknown", unknown, whole, 44},
-		{"known", known, whole, 0},
-		{"guessed", guessed, whole, 0},
-		{"film", film, whole, 0},
-		{"preview", slot, preview, 0},
+		{"estimated", slot, see(44*time.Minute + 20*time.Second), 44},
+		{"unknown", unknown, see(53*time.Minute + 11*time.Second), 53},
+		{"known: the app's goes first", known, see(53*time.Minute + 11*time.Second), 53},
+		{"known, the same", known, see(55 * time.Minute), 0},
+		{"known, a preview", known, see(2 * time.Minute), 0},
+		{"known, two in one file", known, see(110 * time.Minute), 0},
+		{"a short episode", short, see(6 * time.Minute), 6},
+		{"guessed", guessed, see(44 * time.Minute), 44},
+		{"preview", slot, see(2 * time.Minute), 0},
+		{"endless", slot, see(24 * time.Hour), 0},
 		{"ad", slot, ad, 0},
-		{"endless", slot, endless, 0},
+		{"no length", slot, live, 0},
 		{"no position", slot, nopos, 0},
+		{"film", film, see(5414 * time.Second), 90},
+		{"known film", knownFilm, see(90 * time.Minute), 90},
+		{"film's trailer", film, see(3 * time.Minute), 0},
+		{"guessed film", guessedFilm, see(90 * time.Minute), 0},
 	} {
-		if got := appEpisodeRuntime(c.it, c.o); got != c.want {
+		if got := playerRuntime(c.it, c.o); got != c.want {
 			t.Errorf("%s: %d, want %d", c.name, got, c.want)
 		}
 	}

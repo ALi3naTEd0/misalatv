@@ -216,3 +216,23 @@ func EpisodeName(name string) string {
 	}
 	return name
 }
+
+// PlayerMinutes is the item's length as the player that shows it says it,
+// in minutes: it knows the cut that plays, while the databases list a
+// nominal one (a third of the sessions ran past it). 0 when length cannot be
+// this item's: far from the listed one (a trailer, two episodes in one
+// file, a live stream), or, with none listed, no whole film's or episode's.
+func (it Item) PlayerMinutes(length time.Duration) int {
+	low, high := 10*time.Minute, 4*time.Hour
+	if it.Kind == KindMovie {
+		low, high = 40*time.Minute, 8*time.Hour
+	}
+	if it.RuntimeMinutes > 0 && !it.RuntimeEstimated {
+		listed := time.Duration(it.RuntimeMinutes) * time.Minute
+		low, high = listed*6/10, listed*16/10
+	}
+	if length < low || length > high {
+		return 0
+	}
+	return int(length.Round(time.Minute).Minutes())
+}

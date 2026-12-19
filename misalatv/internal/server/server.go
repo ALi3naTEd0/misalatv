@@ -1258,6 +1258,7 @@ func (s *Server) IdentifyPrime(ctx context.Context, c *prime.Client) (n int, ask
 // ones EpisodeRuntimes have (TheTVDB, Trakt), each asked at most every 6
 // hours: the progress bar, the title and the send need them.
 func (s *Server) fillRuntimes(ctx context.Context, asked map[int64]time.Time) {
+	s.playerRuntimes(ctx)
 	s.fillFilmRuntimes(ctx, asked)
 	if s.Ident == nil || len(s.Ident.EpisodeRuntimes) == 0 {
 		return

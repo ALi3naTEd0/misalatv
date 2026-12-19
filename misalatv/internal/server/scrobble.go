@@ -287,39 +287,54 @@ func (s *Server) scrobbleLoop(ctx context.Context, sc *scrobbler) {
 	}
 }
 
-// shortestFilm: a shorter video on a film's page is its trailer or a clip.
-const shortestFilm = 40 * time.Minute
-
-// videoRuntime is the length, in minutes, of a film no one lists a length
-// for (The Boy on the Milk Carton), from the page's own player: 0 when it
-// is known already or the video cannot be the whole film. Without it the
-// film is neither followed live nor sent.
-func videoRuntime(it model.Item, o model.Observation) int {
-	if it.Kind != model.KindMovie || it.Guessed || (it.RuntimeMinutes > 0 && !it.RuntimeEstimated) ||
-		o.Ad || o.Position == nil || o.Duration == nil || *o.Duration < shortestFilm {
+// playerRuntime is the item's length, in minutes, as the player showing it
+// says: 0 when it says none, it is an ad, or it is the one known already. A
+// guessed film is one of namesakes, so its length is left alone.
+func playerRuntime(it model.Item, o model.Observation) int {
+	if (it.Guessed && it.Kind == model.KindMovie) || o.Ad || o.Position == nil || o.Duration == nil {
 		return 0
 	}
-	return int(o.Duration.Minutes())
-}
-
-// appEpisodeRuntime is the length, in minutes, of an episode whose length
-// is unknown or only an estimate (TheTVDB's and Trakt's usual slot for an
-// "Episode 3" TMDB has not filled in), from the app playing it: 0 when the
-// length is known already or the app's is no episode's (an ad, a clip).
-func appEpisodeRuntime(it model.Item, o model.Observation) int {
-	if it.Kind != model.KindEpisode || it.Guessed || (it.RuntimeMinutes > 0 && !it.RuntimeEstimated) ||
-		o.Ad || o.Position == nil || o.Duration == nil || *o.Duration < shortestEpisode || *o.Duration > longestEpisode {
+	m := it.PlayerMinutes(*o.Duration)
+	if m == it.RuntimeMinutes && !it.RuntimeEstimated {
 		return 0
 	}
-	return int(o.Duration.Round(time.Minute).Minutes())
+	return m
 }
 
-// shortestEpisode and longestEpisode bound what an app's length can be for
-// a whole episode: shorter is a preview, longer a stream with no end.
-const (
-	shortestEpisode = 10 * time.Minute
-	longestEpisode  = 4 * time.Hour
-)
+// takePlayerRuntime gives the session's item the length its player says, and
+// returns the item with it.
+func (s *Server) takePlayerRuntime(ctx context.Context, its []model.Item, o model.Observation) model.Item {
+	it := its[len(its)-1]
+	if len(its) > 1 && it.RuntimeMinutes > 0 {
+		return it // several episodes: it may be another's
+	}
+	m := playerRuntime(it, o)
+	if m == 0 {
+		return it
+	}
+	if err := s.Store.SetPlayerRuntime(ctx, it.ID, m); err != nil {
+		s.Log.Warn("length from the app", "err", err)
+		return it
+	}
+	s.Log.Info("length from the app", "app", o.App.ID, "item", it.ID, "tmdb", it.TMDB, "season", it.Season, "episode", it.Episode,
+		"was", it.RuntimeMinutes, "minutes", m)
+	it.RuntimeMinutes, it.RuntimeEstimated = m, false
+	return it
+}
+
+// playerRuntimes does it for everything that plays, on any device. Plex's
+// comes from its server (livePlays).
+func (s *Server) playerRuntimes(ctx context.Context) {
+	for _, d := range s.deviceTrackers() {
+		o, sess := d.tr.Last()
+		if sess == nil || d.test || isPlexApp(o.App.ID) || o.Duration == nil || (o.State != model.StatePlaying && o.State != model.StatePaused) {
+			continue
+		}
+		if its, err := s.Store.Items(ctx, sess.ID); err == nil && len(its) > 0 {
+			s.takePlayerRuntime(ctx, its, o)
+		}
+	}
+}
 
 // livePlays is what the box and Plex play or have paused, identified, with
 // a real position and runtime. Plex on the box is the linked server's to
@@ -351,23 +366,7 @@ func (s *Server) livePlays(ctx context.Context) (out []play, hidden []int64) {
 		if err != nil || len(its) == 0 {
 			continue
 		}
-		it := its[len(its)-1]
-		if m := videoRuntime(it, o); m > 0 && d.kind == "browser" {
-			if err := s.Store.SetRuntime(ctx, it.ID, m); err != nil {
-				s.Log.Warn("film length from the browser", "err", err)
-			} else {
-				it.RuntimeMinutes, it.RuntimeEstimated = m, false
-				s.Log.Info("film length from the browser", "item", it.ID, "tmdb", it.TMDB, "minutes", m)
-			}
-		}
-		if m := appEpisodeRuntime(it, o); m > 0 && d.kind == "androidtv" {
-			if err := s.Store.SetRuntime(ctx, it.ID, m); err != nil {
-				s.Log.Warn("episode length from the app", "err", err)
-			} else {
-				s.Log.Info("episode length from the app", "item", it.ID, "tmdb", it.TMDB, "season", it.Season, "episode", it.Episode, "was", it.RuntimeMinutes, "minutes", m)
-				it.RuntimeMinutes, it.RuntimeEstimated = m, false
-			}
-		}
+		it := s.takePlayerRuntime(ctx, its, o)
 		if p, ok := progressOf(it, o.Position); ok {
 			out = append(out, play{device: "tv:" + d.name, session: sess.ID, item: it, state: o.State, progress: p})
 		}
@@ -385,8 +384,8 @@ func (s *Server) livePlays(ctx context.Context) (out []play, hidden []int64) {
 				continue
 			}
 			session, it.ID = b.session, b.item.ID
-			if (b.item.RuntimeMinutes == 0 || b.item.RuntimeEstimated) && it.RuntimeMinutes > 0 {
-				if err := s.Store.SetRuntime(ctx, b.item.ID, it.RuntimeMinutes); err != nil {
+			if m := b.item.PlayerMinutes(p.Duration); m > 0 && (m != b.item.RuntimeMinutes || b.item.RuntimeEstimated) {
+				if err := s.Store.SetPlayerRuntime(ctx, b.item.ID, m); err != nil {
 					s.Log.Warn("runtime from plex", "err", err)
 				}
 			}

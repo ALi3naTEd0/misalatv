@@ -124,13 +124,16 @@ func Resolve(ctx context.Context, c *Client, id *identify.Identifier, v Viewed) 
 	return &it, nil
 }
 
-// fillRuntime uses Netflix's own length when TMDB has none or only an
-// estimate: brand-new titles (a film out this week) often have no runtime on
-// TMDB yet, and without one there is no progress bar, no end time on
-// Discord and no live scrobble.
+// fillRuntime uses Netflix's own length, the one of what it plays: TMDB's is
+// nominal, and brand-new titles (a film out this week) often have none
+// there, and without one there is no progress bar, no end time on Discord
+// and no live scrobble.
 func fillRuntime(it *model.Item, seconds int) {
-	if seconds <= 0 || (it.RuntimeMinutes > 0 && !it.RuntimeEstimated) {
+	if seconds <= 0 {
 		return
+	}
+	if it.RuntimeMinutes > 0 && !it.RuntimeEstimated && it.PlayerMinutes(time.Duration(seconds)*time.Second) == 0 {
+		return // far from the listed one: not this title's
 	}
 	it.RuntimeMinutes, it.RuntimeEstimated = (seconds+30)/60, false
 }

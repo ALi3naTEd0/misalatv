@@ -582,8 +582,8 @@ func (s *Server) sessionInAd(sessionID int64) bool {
 	return false
 }
 
-// sessionDuration is how long a browser's video is (the page's own player
-// says it exactly; a TV's apps are left to TMDB's runtime).
+// sessionDuration is how long what plays is, as its player says it exactly
+// (the databases list whole, nominal minutes).
 func (s *Server) sessionDuration(sessionID int64) *time.Duration {
 	for _, d := range s.deviceTrackers() {
 		if o, sess := d.tr.Last(); sess != nil && sess.ID == sessionID {
@@ -593,6 +593,15 @@ func (s *Server) sessionDuration(sessionID int64) *time.Duration {
 			}
 			if isPlexApp(o.App.ID) {
 				return s.plexLength(sessionID)
+			}
+			if o.Duration == nil || o.Ad {
+				return nil
+			}
+			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+			defer cancel()
+			if its, err := s.Store.Items(ctx, sessionID); err == nil && len(its) == 1 && its[0].PlayerMinutes(*o.Duration) > 0 {
+				x := *o.Duration
+				return &x
 			}
 			return nil
 		}
