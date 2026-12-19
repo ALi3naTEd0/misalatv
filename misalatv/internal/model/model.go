@@ -54,7 +54,7 @@ type Video struct {
 
 	Audio         string // Dolby Digital+, Dolby Atmos, AAC, DTS; "" when unknown
 	AudioChannels int    // 6 = 5.1; 0 when unknown
-	AudioKbps     int    // 0 when unknown (streaming apps do not say)
+	AudioKbps     int    // 0 when unknown (streaming apps do not say; a box's is measured)
 }
 
 // Identity is an exact identification, from sources that know what played

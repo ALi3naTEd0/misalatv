@@ -109,6 +109,8 @@ type Source struct {
 	AppInstalled func(host string, code func(ctx context.Context, id string) string)
 
 	appBusy atomic.Bool
+
+	soundAt time.Time // when the audio output was last read (soundCmd)
 }
 
 // lookFirst and lookMax pace the search for a box that stopped answering:
@@ -293,6 +295,12 @@ func (s *Source) readKernel(ctx context.Context, conn **adbConn, key *Key, retry
 	if p, ok := parseKernel(out); ok {
 		s.App.noteKernel(p)
 	}
+	if now := time.Now(); now.Sub(s.soundAt) >= 10*time.Second {
+		s.soundAt = now
+		if out, err := (*conn).Shell(soundCmd, 20*time.Second); err == nil {
+			s.App.noteSound(out, now)
+		}
+	}
 }
 
 // parseKernel is the latest size and range in one kernel-log dump. ok is
@@ -400,6 +408,7 @@ type reader struct {
 	resLast    float64
 	resApp     string                 // app the live size belongs to (the one playing when it was first applied)
 	audioCh    int                    // its channels, when the box says
+	sound      soundMeter             // its channels and bitrate, over ADB
 	audio      string                 // compressed format the box sends to the TV right now ("" = PCM or nothing)
 	audioByApp map[string]string      // last audio decoder each app released (Opus, AAC): what it decodes itself
 	stamp      map[string]float64     // last position timestamp each app published
@@ -450,6 +459,7 @@ func (r *reader) decorate(o *model.Observation) {
 			o.Video = &model.Video{}
 		}
 		o.Video.Audio, o.Video.AudioChannels = a, ch
+		r.applySound(o, r.sound)
 	}
 	r.applyHDR(o)
 	if o.State == model.StatePlaying && r.liveCodec != "" && r.liveApp == o.App.ID {
@@ -572,6 +582,20 @@ const slack = 20
 // sizeSince is the oldest a size can be to belong to the video playing now.
 func (r *reader) sizeSince() float64 { return max(r.playSince, r.titleSince) - slack }
 
+// applySound adds the channels and the bitrate to the compressed audio the
+// box sends the TV, when they were read while this video played.
+func (r *reader) applySound(o *model.Observation, m soundMeter) {
+	now := float64(o.At.UnixNano()) / 1e9
+	if o.State != model.StatePlaying || o.Video == nil || o.Video.Audio == "" || r.audio == "" ||
+		m.at < r.sizeSince()+slack || now-m.at > 60 {
+		return
+	}
+	if m.channels > 0 {
+		o.Video.AudioChannels = m.channels
+	}
+	o.Video.AudioKbps = m.kbps
+}
+
 // current is the kernel log's picture without what it logged before this
 // video started: an episode in 1440p opened a minute after one in 4K kept
 // that 4K, as a session keeps its widest (Infamia, 2026-12-18).
@@ -628,6 +652,9 @@ func (r *reader) formats(c shell) {
 	}
 	if out, err := c.Shell(audioCmd, 20*time.Second); err == nil {
 		r.audio, r.audioCh = parseAudio(out)
+	}
+	if out, err := c.Shell(soundCmd, 20*time.Second); err == nil {
+		r.sound.read(out, float64(time.Now().UnixNano())/1e9)
 	}
 	if out, err := c.Shell(audioMetricsCmd, 20*time.Second); err == nil {
 		if r.audioByApp == nil {

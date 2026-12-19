@@ -71,8 +71,9 @@ type Local struct {
 	last          atomic.Int64 // when the latest report arrived (Unix ns)
 	needsDump     atomic.Bool  // the app said it lacks the DUMP permission
 	kmu           sync.Mutex
-	kpic          kernelPic // picture the kernel log last named (ADB reads it; the app cannot)
-	from          string    // the address the app last reported from (a box on the network)
+	kpic          kernelPic  // picture the kernel log last named (ADB reads it; the app cannot)
+	sound         soundMeter // the audio output ADB reads, for the same reason
+	from          string     // the address the app last reported from (a box on the network)
 	fromAt        time.Time
 }
 
@@ -150,6 +151,19 @@ func (l *Local) noteKernel(p kernelPic) {
 	l.kmu.Unlock()
 }
 
+// noteSound keeps what ADB read of the audio output (soundCmd).
+func (l *Local) noteSound(out string, now time.Time) {
+	l.kmu.Lock()
+	defer l.kmu.Unlock()
+	l.sound.read(out, float64(now.UnixNano())/1e9)
+}
+
+func (l *Local) soundNow() soundMeter {
+	l.kmu.Lock()
+	defer l.kmu.Unlock()
+	return l.sound
+}
+
 func (l *Local) kernel() kernelPic {
 	l.kmu.Lock()
 	defer l.kmu.Unlock()
@@ -224,6 +238,7 @@ func (l *Local) Run(ctx context.Context, emit func(model.Observation)) error {
 			}
 			// The kernel log names the plane SurfaceFlinger cannot see.
 			applyKernel(&o, r.current(l.kernel()))
+			r.applySound(&o, l.soundNow())
 			emit(o)
 			stale.Reset(staleAfter)
 		}
