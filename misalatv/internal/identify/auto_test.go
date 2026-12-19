@@ -600,3 +600,80 @@ func TestAutoNamesakeOnTheServiceWithUnnamedEpisodes(t *testing.T) {
 		t.Errorf("two Infamias on the service: %+v", it)
 	}
 }
+
+// "Abyss" right after finishing E3 is E4 ("Abismo"), with nothing to confirm;
+// not after an E3 left halfway, long ago, guessed, or in another app.
+func TestAutoGoesOnAfterAFinishedEpisode(t *testing.T) {
+	for name, c := range map[string]struct {
+		app     string
+		ago     time.Duration
+		pos     time.Duration
+		guessed bool
+		want    Method
+	}{
+		"finished":    {"com.wbd.stream", 2 * time.Hour, 52 * time.Minute, false, ByContinuation},
+		"halfway":     {"com.wbd.stream", 2 * time.Hour, 20 * time.Minute, false, ByProgress},
+		"long ago":    {"com.wbd.stream", 30 * 24 * time.Hour, 52 * time.Minute, false, ByProgress},
+		"a guess":     {"com.wbd.stream", 2 * time.Hour, 52 * time.Minute, true, ByProgress},
+		"another app": {"com.netflix.ninja", 2 * time.Hour, 52 * time.Minute, false, ByProgress},
+	} {
+		id, st := autoRig(t)
+		f := id.Catalog.(*fakeCatalog)
+		f.titles["tv:9"] = Title{Kind: Show, TMDB: 9, Title: "Infamia", Year: 2026, Seasons: []Season{{Number: 1, Episodes: 5}}}
+		f.searches["Infamia"] = []Title{f.titles["tv:9"]}
+		f.seasons["9:1"] = []Episode{{Number: 1, Name: "Agua"}, {Number: 2, Name: "Fuego"}, {Number: 3, Name: "Kantuz"},
+			{Number: 4, Name: "Abismo"}, {Number: 5, Name: "Tierra"}}
+		ctx, at := context.Background(), time.Now().Add(-c.ago)
+		dev, _ := st.EnsureDevice(ctx, store.LocalUserID, "androidtv", "Box", "")
+		sess, err := st.StartSession(ctx, dev, model.App{ID: c.app}, "", at)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := st.SetPosition(ctx, sess.ID, c.pos); err != nil {
+			t.Fatal(err)
+		}
+		e3 := model.Item{Identity: model.Identity{Kind: model.KindEpisode, Title: "Infamia", TMDB: 9, Season: 1, Episode: 3}, RuntimeMinutes: 53, Guessed: c.guessed}
+		if err := st.Identify(ctx, sess.ID, []model.Item{e3}, nil, at); err != nil {
+			t.Fatal(err)
+		}
+		it, how, err := id.Auto(ctx, store.LocalUserID, hbo("Abyss", "Infamia"))
+		if err != nil || it == nil || it.Episode != 4 || how != c.want {
+			t.Errorf("%s: %+v %q %v", name, it, how, err)
+		}
+	}
+}
+
+// Watching an episode again: its name is known from the first time, so it is
+// that one, not the one after your last.
+func TestAutoWatchingAnEpisodeAgain(t *testing.T) {
+	id, st := autoRig(t)
+	f := id.Catalog.(*fakeCatalog)
+	f.titles["tv:9"] = Title{Kind: Show, TMDB: 9, Title: "Infamia", Year: 2026, Seasons: []Season{{Number: 1, Episodes: 4}}}
+	f.searches["Infamia"] = []Title{f.titles["tv:9"]}
+	f.seasons["9:1"] = []Episode{{Number: 1, Name: "Agua"}, {Number: 2, Name: "Fuego"}, {Number: 3, Name: "Tierra"}, {Number: 4, Name: "Abismo"}}
+	ctx := context.Background()
+	dev, _ := st.EnsureDevice(ctx, store.LocalUserID, "androidtv", "Box", "")
+	for n, title := range []string{"Water", "Fire", "Earth"} {
+		at := time.Now().Add(time.Duration(n-5) * time.Hour)
+		sess, err := st.StartSession(ctx, dev, model.App{ID: "com.wbd.stream"}, "", at)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := st.SetHint(ctx, sess.ID, model.Hint{Title: title, Subtitle: "Infamia"}); err != nil {
+			t.Fatal(err)
+		}
+		if err := st.SetPosition(ctx, sess.ID, 52*time.Minute); err != nil {
+			t.Fatal(err)
+		}
+		e := model.Item{Identity: model.Identity{Kind: model.KindEpisode, Title: "Infamia", TMDB: 9, Season: 1, Episode: n + 1}, RuntimeMinutes: 53}
+		if err := st.Identify(ctx, sess.ID, []model.Item{e}, nil, at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for title, want := range map[string]int{"Water": 1, "Earth": 3, "Abyss": 4} {
+		it, how, err := id.Auto(ctx, store.LocalUserID, hbo(title, "Infamia"))
+		if err != nil || it == nil || it.Episode != want || how.Guessed() {
+			t.Errorf("%s: %+v %q %v", title, it, how, err)
+		}
+	}
+}

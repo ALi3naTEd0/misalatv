@@ -200,6 +200,15 @@ func (id *Identifier) Auto(ctx context.Context, userID int64, s *model.Session) 
 	if first != nil && firstHow == ByProgress && !plays(*first, s) {
 		return nil, "", err
 	}
+	if err == nil && first != nil && firstHow == ByProgress {
+		on, err := id.goesOn(ctx, userID, s, *first)
+		if err != nil {
+			return nil, "", err
+		}
+		if on {
+			firstHow = ByContinuation
+		}
+	}
 	if err != nil || (first != nil && first.Kind == model.KindEpisode) {
 		return first, firstHow, err
 	}
@@ -221,6 +230,42 @@ func (id *Identifier) Auto(ctx context.Context, userID int64, s *model.Session) 
 		}
 	}
 	return first, firstHow, nil
+}
+
+// FinishedHistory knows what you finished last. *store.Store is one.
+type FinishedHistory interface {
+	// FinishedEpisode is the episode of show (TMDB id) you last played in an
+	// app, between two times, when you finished it and it is not a guess.
+	FinishedEpisode(ctx context.Context, userID int64, show int, appID string, since, before time.Time) (season, episode int, ok bool, err error)
+}
+
+// goesOnWithin is how long after finishing an episode another name in the
+// same show is taken for the next one.
+const goesOnWithin = 7 * 24 * time.Hour
+
+// goesOn reports whether a guessed episode needs no confirming: the app
+// names its episodes ("Abyss / Infamia"), it is another name than before,
+// and it comes right after the one you just finished there.
+func (id *Identifier) goesOn(ctx context.Context, userID int64, s *model.Session, it model.Item) (bool, error) {
+	h, ok := id.History.(FinishedHistory)
+	if !ok || it.Kind != model.KindEpisode || s.Hint.Title == "" || s.Hint.Subtitle == "" {
+		return false, nil
+	}
+	before := s.StartedAt
+	if before.IsZero() {
+		before = time.Now()
+	}
+	season, episode, ok, err := h.FinishedEpisode(ctx, userID, it.TMDB, s.App.ID, before.Add(-goesOnWithin), before)
+	if err != nil || !ok {
+		return false, err
+	}
+	last := it
+	last.Season, last.Episode = season, episode
+	next, err := id.Next(ctx, last)
+	if err != nil {
+		return false, nil // no next one known: still a guess
+	}
+	return next.Season == it.Season && next.Episode == it.Episode, nil
 }
 
 // plays reports whether a guessed episode can be what s plays, by its own

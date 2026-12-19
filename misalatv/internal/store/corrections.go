@@ -390,6 +390,26 @@ func (s *Store) LastEpisode(ctx context.Context, userID int64, tmdb int) (season
 	return season, episode, true, nil
 }
 
+// FinishedEpisode is the episode of a show (by TMDB id) you last played in an
+// app, between two times, when you got through 80 % of it and it is not a
+// guess.
+func (s *Store) FinishedEpisode(ctx context.Context, userID int64, tmdb int, appID string, since, before time.Time) (season, episode int, ok bool, err error) {
+	var finished bool
+	err = s.db.QueryRowContext(ctx, `SELECT i.season, i.episode, i.guessed = 0 AND COALESCE(i.runtime_min, 0) > 0
+		AND MAX(COALESCE(s.position_ms, 0), s.played_ms) >= i.runtime_min * 48000
+		FROM items i JOIN sessions s ON s.id = i.session_id
+		WHERE s.user_id = ? AND s.app_id = ? AND i.tmdb = ? AND i.kind = 'episode' AND i.replaced_at IS NULL AND s.hidden <> 'ignored'
+		AND s.last_play_at > ? AND s.started_at < ? ORDER BY s.started_at DESC, i.id DESC LIMIT 1`,
+		userID, appID, tmdb, ms(since), ms(before)).Scan(&season, &episode, &finished)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, 0, false, nil
+	}
+	if err != nil {
+		return 0, 0, false, fmt.Errorf("store: %w", err)
+	}
+	return season, episode, finished, nil
+}
+
 // EpisodeTitled is the episode of a show (by TMDB id) that your latest
 // session with this published title was; guessed: never confirmed.
 func (s *Store) EpisodeTitled(ctx context.Context, userID int64, tmdb int, title string) (season, episode int, guessed, ok bool, err error) {
