@@ -2,6 +2,7 @@ package identify
 
 import (
 	"context"
+	"fmt"
 	"path/filepath"
 	"strconv"
 	"testing"
@@ -674,6 +675,39 @@ func TestAutoWatchingAnEpisodeAgain(t *testing.T) {
 		it, how, err := id.Auto(ctx, store.LocalUserID, hbo(title, "Infamia"))
 		if err != nil || it == nil || it.Episode != want || how.Guessed() {
 			t.Errorf("%s: %+v %q %v", title, it, how, err)
+		}
+	}
+}
+
+// HBO Max names these episodes as the show with a number (2026-12-20): the
+// number says which, in whatever order they are watched.
+func TestAutoShowNameAndNumber(t *testing.T) {
+	const name = "Love Has Won: The Cult of Mother God"
+	for _, c := range []struct {
+		title   string
+		seasons []Season
+		want    int
+		how     Method
+	}{
+		{name + " 02", []Season{{Number: 1, Episodes: 3}}, 2, ByMatch},
+		{name + " 03", []Season{{Number: 1, Episodes: 3}}, 3, ByMatch},
+		{name + " - Episode 3", []Season{{Number: 0, Episodes: 5}, {Number: 1, Episodes: 3}}, 3, ByMatch},
+		{name + " 01", []Season{{Number: 1, Episodes: 3}, {Number: 2, Episodes: 3}}, 1, ByMatch}, // none seen: S1E1 is next
+		{name + " 03", []Season{{Number: 1, Episodes: 3}, {Number: 2, Episodes: 3}}, 3, ByProgress},
+		{name + " 07", []Season{{Number: 1, Episodes: 3}}, 1, ByProgress}, // no such episode: the next, a guess
+		{"Another Cult 02", []Season{{Number: 1, Episodes: 3}}, 1, ByProgress},
+	} {
+		id, _ := autoRig(t)
+		f := id.Catalog.(*fakeCatalog)
+		f.titles["tv:238179"] = Title{Kind: Show, TMDB: 238179, Title: name, Year: 2023, Seasons: c.seasons}
+		f.searches[name] = []Title{f.titles["tv:238179"]}
+		for _, se := range c.seasons {
+			f.seasons[fmt.Sprintf("238179:%d", se.Number)] = []Episode{{Number: 1, Name: "Episode 1", AirDate: "2023-11-13"},
+				{Number: 2, Name: "Episode 2", AirDate: "2023-11-20"}, {Number: 3, Name: "Episode 3", AirDate: "2023-11-27"}}
+		}
+		it, how, err := id.Auto(context.Background(), store.LocalUserID, hbo(c.title, name))
+		if err != nil || it == nil || it.Season != 1 || it.Episode != c.want || how != c.how {
+			t.Errorf("%s, %d seasons: %+v %q %v", c.title, len(c.seasons), it, how, err)
 		}
 	}
 }

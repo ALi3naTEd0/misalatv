@@ -871,6 +871,12 @@ func (id *Identifier) episodeOf(ctx context.Context, userID int64, show, season,
 		}
 		return &it, how, nil
 	}
+	if it, sure, err := id.byShowAndNumber(ctx, userID, show, epName); err != nil || it != nil {
+		if !sure {
+			how = ByProgress
+		}
+		return it, how, err
+	}
 	// The app called an episode of it so before, and you said which it was.
 	if h, ok := id.History.(TitledHistory); ok && epName != "" {
 		s, e, guessed, ok, err := h.EpisodeTitled(ctx, userID, show, epName)
@@ -922,6 +928,52 @@ func (id *Identifier) episodeOf(ctx context.Context, userID int64, show, season,
 		return it, ByProgress, err
 	}
 	return id.guessNext(ctx, userID, show)
+}
+
+// reNumbered is a name that ends in a number: "Love Has Won 02".
+var reNumbered = regexp.MustCompile(`(?i)^(.*?[^\d\s])\s*[\s:·|,–—-]\s*(?:(?:` + episodeWords + `)\s*)?(\d{1,3})$`)
+
+// byShowAndNumber reads an episode named as its show with its number after
+// (HBO Max: "Love Has Won: The Cult of Mother God 02"); nil when name is not
+// that, or the show has no such episode. With the number in several seasons
+// it is sure only when it is the one after your last.
+func (id *Identifier) byShowAndNumber(ctx context.Context, userID int64, show int, name string) (it *model.Item, sure bool, err error) {
+	m := reNumbered.FindStringSubmatch(strings.TrimSpace(name))
+	if m == nil {
+		return nil, false, nil
+	}
+	t, err := id.Catalog.Get(ctx, Show, show)
+	if err != nil {
+		return nil, false, err
+	}
+	if !t.Named(store.NormalizeTitle(m[1])) {
+		return nil, false, nil
+	}
+	n, _ := strconv.Atoi(m[2])
+	var seasons []int
+	for _, se := range t.Seasons {
+		if se.Number > 0 && n > 0 && n <= se.Episodes {
+			seasons = append(seasons, se.Number)
+		}
+	}
+	if len(seasons) == 0 {
+		return nil, false, nil
+	}
+	season, sure := seasons[0], len(seasons) == 1
+	if !sure {
+		next, _, err := id.guessNext(ctx, userID, show)
+		if err != nil {
+			return nil, false, err
+		}
+		if next != nil && slices.Contains(seasons, next.Season) {
+			season, sure = next.Season, next.Episode == n
+		}
+	}
+	got, err := id.Item(ctx, Show, show, season, n)
+	if err != nil {
+		return nil, false, err
+	}
+	return &got, sure, nil
 }
 
 // TitledHistory finds an episode by what the app called it. *store.Store is one.
