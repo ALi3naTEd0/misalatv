@@ -51,6 +51,7 @@ export interface Session {
   quality?: Quality
   items: Item[]
   progress?: number
+  progress_estimated?: boolean // the app does not say its place: by where you left it and what has played since
   duration_secs?: number // the video's length as the device says it (a browser), while open
   ends_at?: string
   auto_next_from?: number

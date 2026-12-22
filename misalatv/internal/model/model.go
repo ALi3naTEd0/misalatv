@@ -87,6 +87,10 @@ type Observation struct {
 	// HeldAt: no position, because the one published is held at the title's
 	// length since MiSalaTV started looking: the place is unknown.
 	HeldAt *time.Duration
+	// Elapsed: the app plays but gives no place in the title; its sound has
+	// been going this long (0: not known how long). The place is then
+	// estimated, shown as such and never counted (Tracker.estimate).
+	Elapsed *time.Duration
 	// Ad: the app is in an ad break (Prime: "playing" at speed 0 with
 	// seeking turned off). Not counted as watched.
 	Ad       bool

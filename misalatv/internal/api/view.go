@@ -32,6 +32,9 @@ type Session struct {
 	// Progress is 0-1 of the current item's runtime, from the live position
 	// while open, else the furthest one. Omitted without a runtime.
 	Progress *float64 `json:"progress,omitempty"`
+	// Estimated: the app does not say its place in the title; Progress goes
+	// by where you left it and what has played since.
+	Estimated bool `json:"progress_estimated,omitempty"`
 	// DurationSecs is the length of what plays as the device says it, while
 	// open (the browser's video): exacter than TMDB's runtime, and known for
 	// titles TMDB has none for.
@@ -184,6 +187,7 @@ func (a *API) view(ctx context.Context, s *model.Session, devs map[int64]store.D
 		if pos != nil {
 			p := min(1, max(0, float64(*pos)/float64(total)))
 			v.Progress = &p
+			v.Estimated = s.Open && s.Position == nil
 			if s.Open && *pos < total {
 				end := a.now().Add(total - *pos).Truncate(time.Second)
 				v.EndsAt = &end

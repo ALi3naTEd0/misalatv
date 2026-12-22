@@ -13,7 +13,8 @@ const prime = "com.amazon.amazonvideo.livingroom"
 // what the box said while An Honest Liar played (2026-12-22)
 const (
 	silFront = "    topResumedActivity=ActivityRecord{6b8ab5b u0 com.amazon.amazonvideo.livingroom/com.amazon.ignition.IgnitionActivity t80}\n@@\n"
-	silSound = "  AudioPlaybackConfiguration piid:1087 deviceId:16 type:android.media.AudioTrack u/pid:10058/20180 state:started attr:AudioAttributes: usage=USAGE_MEDIA content=CONTENT_TYPE_UNKNOWN flags=0xA00\n@@\n"
+	silSound = "  AudioPlaybackConfiguration piid:1087 deviceId:16 type:android.media.AudioTrack u/pid:10058/20180 state:started attr:AudioAttributes: usage=USAGE_MEDIA content=CONTENT_TYPE_UNKNOWN flags=0xA00\n" +
+		"            176    yes  20180     929     229 A  0x000 00000001 00000003  48000  3   1  0     0     0     0     0  0330B800  16400   16400 A         0        0      false  503.32 t\n@@\n"
 	silOther = "  AudioPlaybackConfiguration piid:9 deviceId:16 type:android.media.AudioTrack u/pid:10063/2447 state:started attr:AudioAttributes: usage=USAGE_MEDIA content=CONTENT_TYPE_UNKNOWN flags=0xA00\n@@\n"
 	silFilm  = "20180\n@@\n    Pid: 2447\n    Pid: 20180\n        Name: <unknown client>\n        Name: c2.android.aac.decoder\n          non-secure-codec/audio-codec:[]:1\n        Name: c2.amlogic.av1.decoder.secure\n          secure-codec/video-codec:[]:1\n          battery/video-codec:[]:1\n"
 	silTease = "20180\n@@\n    Pid: 20180\n        Name: c2.android.aac.decoder\n          non-secure-codec/audio-codec:[]:1\n        Name: c2.amlogic.avc.decoder\n          non-secure-codec/video-codec:[]:1\n    Pid: 2447\n        Name: c2.amlogic.av1.decoder.secure\n          secure-codec/video-codec:[]:1\n"
@@ -21,7 +22,7 @@ const (
 
 func TestSilentPlayback(t *testing.T) {
 	p := parseSilent(silFront+silSound+silFilm, prime, model.StateIdle)
-	if p.state != model.StatePlaying || p.codec != "AV1" || p.audio != "AAC" {
+	if p.state != model.StatePlaying || p.codec != "AV1" || p.audio != "AAC" || p.elapsed != 1115*time.Second {
 		t.Errorf("the film: %+v", p)
 	}
 	for name, c := range map[string]struct {
@@ -89,7 +90,7 @@ func TestLocalTakesSilentPlaybackFromADB(t *testing.T) {
 		t.Fatalf("ADB is asked about %q", l.silentApp())
 	}
 	l.noteSilent(silFront+silSound+silFilm, prime, time.Now())
-	if o := next(snap); o.State != model.StatePlaying || o.App.ID != prime || o.Position != nil || o.Video == nil || o.Video.Codec != "AV1" {
+	if o := next(snap); o.State != model.StatePlaying || o.App.ID != prime || o.Position != nil || o.Elapsed == nil || o.Video == nil || o.Video.Codec != "AV1" {
 		t.Errorf("playing: %+v", o)
 	}
 	l.noteSilent(silFront+"@@\n"+silFilm, prime, time.Now())

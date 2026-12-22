@@ -170,6 +170,37 @@ func (s *Store) ResetPosition(ctx context.Context, id int64, p time.Duration) er
 		p.Milliseconds(), p.Milliseconds(), id)
 }
 
+// LeftAt is where the title of a session was left the last time it played in
+// the same service, within a month (0: never, or it was finished), with its
+// length and when the viewing before this one on the device ended. ok is
+// false until the session has one title of known length.
+func (s *Store) LeftAt(ctx context.Context, id int64) (left, total time.Duration, prevEnd time.Time, ok bool, err error) {
+	var n int
+	var runtime, prev, at sql.NullInt64
+	err = s.db.QueryRowContext(ctx, `SELECT COUNT(*), MAX(i.runtime_min),
+		(SELECT MAX(p.ended_at) FROM sessions p WHERE p.device_id = s.device_id AND p.id <> s.id AND p.started_at < s.started_at),
+		(SELECT MAX(COALESCE(p.position_ms, 0), p.played_ms) FROM sessions p JOIN items j ON j.session_id = p.id AND j.replaced_at IS NULL
+			WHERE p.user_id = s.user_id AND p.app_name = s.app_name AND p.id <> s.id AND p.hidden <> 'ignored'
+			AND p.started_at < s.started_at AND p.started_at > s.started_at - 30 * 86400000
+			AND j.kind = i.kind AND COALESCE(j.season, -1) = COALESCE(i.season, -1) AND COALESCE(j.episode, -1) = COALESCE(i.episode, -1)
+			AND j.tmdb = i.tmdb ORDER BY p.started_at DESC LIMIT 1)
+		FROM sessions s JOIN items i ON i.session_id = s.id AND i.replaced_at IS NULL WHERE s.id = ?`, id).Scan(&n, &runtime, &prev, &at)
+	if err != nil {
+		return 0, 0, time.Time{}, false, fmt.Errorf("store: %w", err)
+	}
+	if n != 1 || runtime.Int64 <= 0 {
+		return 0, 0, time.Time{}, false, nil
+	}
+	if prev.Valid {
+		prevEnd = fromMS(prev.Int64)
+	}
+	total = time.Duration(runtime.Int64) * time.Minute
+	if left = time.Duration(at.Int64) * time.Millisecond; left > total*9/10 {
+		left = 0
+	}
+	return left, total, prevEnd, true, nil
+}
+
 // SetLivePosition records the last sample only, for a position that may
 // be off: the furthest point (what counts as watched) stays.
 func (s *Store) SetLivePosition(ctx context.Context, id int64, pos time.Duration) error {

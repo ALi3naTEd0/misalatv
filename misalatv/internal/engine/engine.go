@@ -339,12 +339,12 @@ func (t *Tracker) observe(ctx context.Context, o model.Observation) (*model.Sess
 	// the next one's start, and the jump back must still be seen.
 	if playing && o.Position != nil && !o.PositionUnsure && t.Next != nil {
 		prev, ok := t.playPos[sess.ID]
-		if !ok && sess.LivePosition != nil {
+		if !ok && sess.LivePosition != nil && sess.Position != nil { // not an estimate
 			// MiSalaTV restarted: the last sample may already be the next
 			// episode's start (a paused screen); the furthest point is
 			// where playing reached
 			prev, ok = *sess.LivePosition, true
-			if sess.Position != nil && *sess.Position > prev {
+			if *sess.Position > prev {
 				prev = *sess.Position
 			}
 		}
@@ -437,6 +437,11 @@ func (t *Tracker) observe(ctx context.Context, o model.Observation) (*model.Sess
 				return nil, err
 			}
 		}
+		if o.Elapsed != nil && o.Position == nil && sess.LivePosition == nil {
+			if err := t.estimate(ctx, sess, *o.Elapsed, now); err != nil {
+				return nil, err
+			}
+		}
 		if r := t.hdr; add > 0 && (r != "" || t.sdr) {
 			if r == "" {
 				r = store.SDR
@@ -470,6 +475,26 @@ func (t *Tracker) observe(ctx context.Context, o model.Observation) (*model.Sess
 // whole minutes, and apps stop before the last of the credits.
 const endMargin = 2 * time.Minute
 
+// estimate gives a session of an app that says no place in the title a
+// likely one, once it is identified: where you left it the last time, plus
+// what has played since. Only a live position: shown as an estimate, moved on
+// as it plays, and never the furthest point the sends count.
+func (t *Tracker) estimate(ctx context.Context, sess *model.Session, elapsed time.Duration, now time.Time) error {
+	left, total, prevEnd, ok, err := t.st.LeftAt(ctx, sess.ID)
+	if err != nil || !ok {
+		return err
+	}
+	// The sound began before MiSalaTV noticed: that counts too, unless it
+	// goes back into another viewing or past this title's length.
+	if elapsed < sess.Played || now.Add(-elapsed).Before(prevEnd) || left+elapsed >= total {
+		elapsed = sess.Played
+	}
+	if left+elapsed >= total {
+		return nil // it was started over, or jumped: no telling where it is
+	}
+	return t.st.SetLivePosition(ctx, sess.ID, left+elapsed)
+}
+
 // atEnd tells a title paused at its very end, and where. Only with a length
 // that is known: the app's own, or the identified title's.
 func (t *Tracker) atEnd(ctx context.Context, sess *model.Session, o model.Observation) (time.Duration, bool) {
@@ -477,7 +502,7 @@ func (t *Tracker) atEnd(ctx context.Context, sess *model.Session, o model.Observ
 		return 0, false
 	}
 	pos := o.Position
-	if pos == nil {
+	if pos == nil && sess.Position != nil { // an estimate alone ends nothing
 		pos = sess.LivePosition
 	}
 	if pos == nil {

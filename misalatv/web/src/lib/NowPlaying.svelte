@@ -113,8 +113,8 @@
     {#if session.quality}<QualityChips q={session.quality} />{/if}
     <div class="left">
       {#if session.progress !== undefined && pos !== undefined && total}
-        <b>{Math.round((left ?? 0) / 60)} min left{#if session.ends_at}, ends at {time(session.ends_at)}{/if}</b>
-        <span>{clockTime(pos)} / {it?.runtime_estimated && !session.duration_secs ? '~' : ''}{clockTime(total)}</span>
+        <b title={session.progress_estimated ? 'The app does not say where it is: this goes by where you left it and what has played since' : undefined}>{session.progress_estimated ? 'About ' : ''}{Math.round((left ?? 0) / 60)} min left{#if session.ends_at}, ends at {time(session.ends_at)}{/if}</b>
+        <span>{session.progress_estimated ? '~' : ''}{clockTime(pos)} / {it?.runtime_estimated && !session.duration_secs ? '~' : ''}{clockTime(total)}</span>
       {:else if it && session.open && pos !== undefined && pos > 0}
         <b>{clockTime(pos)} watched</b><span>No one lists how long this is yet</span>
       {/if}
@@ -140,7 +140,7 @@
   {#if session.progress !== undefined && pos !== undefined && total}
     <div class="track">
       <div class="bar" role="progressbar" aria-label="Watched" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><i style:width="{((frac ?? 0) * 100).toFixed(1)}%"></i></div>
-      <span aria-hidden="true">{pct}%</span>
+      <span aria-hidden="true">{session.progress_estimated ? '~' : ''}{pct}%</span>
     </div>
   {:else}<div class="gap"></div>{/if}
   <div class="row">

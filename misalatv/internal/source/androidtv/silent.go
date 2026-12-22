@@ -3,6 +3,7 @@ package androidtv
 import (
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -34,7 +35,8 @@ func silentApp(s Snapshot) string {
 // and the decoders app holds (CodecCmd).
 func silentCmd(app string) string {
 	return "dumpsys activity activities | grep -m1 ResumedActivity; echo @@; " +
-		"dumpsys audio | grep 'state:started'; echo @@; " + CodecCmd(app)
+		"dumpsys audio | grep 'state:started'; " +
+		"dumpsys media.audio_flinger | grep -E '^ .*[0-9]+ +yes +[0-9]+ '; echo @@; " + CodecCmd(app)
 }
 
 // ADB looks at a silent app this often, and a look stands for this long.
@@ -48,10 +50,31 @@ type silentPlay struct {
 	app          string
 	state        model.PlayState // idle, playing or paused
 	codec, audio string
+	elapsed      time.Duration // sound played by its track, pauses out; 0 unknown
 	at           time.Time
 }
 
 var reTrack = regexp.MustCompile(`u/pid:\d+/(\d+) state:started .*usage=USAGE_(?:MEDIA|UNKNOWN)\b`)
+
+// reFrames is a track going in audio_flinger: its process, rate and the
+// frames played (hex) since it was opened.
+var reFrames = regexp.MustCompile(`(?m)\byes\s+(\d+)\s+\d+\s+\d+\s+\w\s+0x[0-9a-fA-F]+\s+[0-9a-fA-F]{8}\s+[0-9a-fA-F]{8}\s+(\d{4,6})\s.*?\s([0-9A-F]{8})\s+\d+\s`)
+
+// trackPlayed is how long the longest-going track of the processes has played.
+func trackPlayed(out string, pids []string) time.Duration {
+	var most time.Duration
+	for _, m := range reFrames.FindAllStringSubmatch(out, -1) {
+		if !slices.Contains(pids, m[1]) {
+			continue
+		}
+		rate, _ := strconv.ParseInt(m[2], 10, 64)
+		frames, err := strconv.ParseInt(m[3], 16, 64)
+		if err == nil && rate > 0 {
+			most = max(most, time.Duration(frames/rate)*time.Second)
+		}
+	}
+	return most
+}
 
 // parseSilent reads silentCmd's output. A protected decoder with no sound is
 // a pause only when the app was already playing: a player may open it early.
@@ -66,6 +89,7 @@ func parseSilent(out, app string, was model.PlayState) silentPlay {
 	for _, m := range reTrack.FindAllStringSubmatch(parts[1], -1) {
 		if slices.Contains(strings.Fields(pids), m[1]) {
 			p.state = model.StatePlaying
+			p.elapsed = trackPlayed(parts[1], strings.Fields(pids))
 			return p
 		}
 	}
@@ -92,12 +116,14 @@ func protectedVideo(out string) bool {
 }
 
 // apply makes an idle observation the app's playback. It has no position:
-// what counts is the time it plays.
+// what counts is the time it plays, and the place shown is an estimate.
 func (p silentPlay) apply(o *model.Observation) {
 	if o.State != model.StateIdle || (p.state != model.StatePlaying && p.state != model.StatePaused) {
 		return
 	}
 	o.State, o.App = p.state, model.App{ID: p.app, Name: KnownApps[p.app]}
+	elapsed := p.elapsed
+	o.Elapsed = &elapsed
 	if p.codec != "" || p.audio != "" {
 		o.Video = &model.Video{Codec: p.codec, Audio: p.audio}
 	}
