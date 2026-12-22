@@ -84,6 +84,7 @@ func serverCmd(ctx context.Context, args []string, stderr io.Writer) error {
 	debug := fs.Bool("debug", false, "verbose logs")
 	listen := fs.String("listen", os.Getenv("MISALATV_LISTEN"), "dashboard address, overriding the settings (like 127.0.0.1:7791; default $MISALATV_LISTEN)")
 	logFile := fs.String("log", "", "write logs to this file instead of the terminal (the Windows and macOS installers use it)")
+	noBrowser := fs.Bool("no-browser", false, "do not open the dashboard on the first run")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -144,7 +145,9 @@ func serverCmd(ctx context.Context, args []string, stderr io.Writer) error {
 			}
 			url := "http://" + addr
 			log.Info("first run: open the dashboard to set up MiSalaTV", "url", url)
-			openBrowser(url)
+			if !*noBrowser {
+				openBrowser(url)
+			}
 		}
 		err = srv.Run(runCtx)
 		cancel()

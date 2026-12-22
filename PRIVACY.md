@@ -1,0 +1,69 @@
+# MiSalaTV: privacy
+
+MiSalaTV keeps the history of what you watch on your own computer. It has no
+analytics, no ads and no telemetry, and its developer receives nothing of
+what you watch.
+
+This covers the program (Windows, macOS, Linux, Docker), its Android TV and
+phone apps, and the optional misala.tv account. The browser extension has
+[its own page](extension/PRIVACY.md).
+
+## What it reads
+
+- **Your TV or box, media server and browser**, only the ones you add: the
+  app in front, what it says is playing, its position, and the picture and
+  sound quality.
+- **Your viewing history on Netflix and Prime Video**, only if you connect
+  them. You sign in yourself in a browser window; MiSalaTV never sees your
+  password, and keeps the resulting session on your computer.
+
+## What it keeps, and where
+
+On your computer, in its data folder: your history, your settings, and the
+sign-ins of the services you connect. On Windows that is `%APPDATA%\misalatv`,
+or the app's own private folder if you installed it from the Microsoft Store.
+
+## What it sends, and to whom
+
+| To | What | When |
+|---|---|---|
+| TMDB, IMDb, Wikidata | The titles or numbers it looks up, and requests for posters | To identify what you watch |
+| misala.tv | A show's number, season and episode, with no account, passed on to TheTVDB | When TMDB lacks an episode's length or name |
+| Trakt, Simkl | What you watched and when, what is playing, and your ratings and lists as you use them | Only if you connect them |
+| Netflix, Prime Video | Requests for your own viewing history | Only if you connect them |
+| Plex, Jellyfin, Emby, Kodi | Requests for what is playing and your library | Only if you add them |
+| Discord | What you are watching, through the Discord app on your computer | Only if you turn it on |
+| GitHub | A request for the TV app's latest release | To install or update MiSalaTV on your TV |
+
+Each of them sees your internet address, as any website does, and has its own
+privacy policy. MiSalaTV sells nothing and shares nothing with anyone else.
+
+## misala.tv, if you create an account
+
+The account is optional. It lets you open your MiSalaTV away from home.
+
+- **It keeps** your email, your passkeys' public keys, your sign-in sessions,
+  the name and version of each computer you link and when it last connected,
+  and a hash of your phone's notification token.
+- **It does not keep** your history, or anything that ties a title to you.
+- **Your dashboard passes through it** while you use it from away, and phone
+  notices pass through it and Google's Firebase to reach your phone.
+- It runs on Cloudflare. Sign-in emails are sent by Resend.
+
+[How it works](docs/architecture.md) has the details.
+
+## Your choices
+
+- Hide or correct any viewing, and disconnect any service, in MiSalaTV.
+- Save a copy of everything, or restore one, in **Settings → Backup**.
+- Unlink a computer from misala.tv at any time. There is no button
+  to delete the account yet: ask at the address below, without posting your
+  email there, and we arrange it privately.
+- Uninstall MiSalaTV to stop everything. The Microsoft Store version deletes
+  your history with it; the other versions leave it in the data folder, for
+  you to keep or delete.
+
+## Questions
+
+https://github.com/ALi3naTEd0/misalatv/issues (public: leave personal data
+out of it).

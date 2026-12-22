@@ -29,6 +29,11 @@ top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
   left within its first minutes stays in your history, and no longer counts as
   watched for Up next, For you, your list, news or the year's recap.
 
+### Behind the scenes
+- MiSalaTV can be packed for the Microsoft Store and is tried on Windows by
+  itself ([how](packaging/windows/msix/README.md)). It is not in the Store yet.
+- [What MiSalaTV reads, keeps and sends](PRIVACY.md), in one page.
+
 ## 0.1.0-beta.5 (2026-12-22)
 
 ### Highlights

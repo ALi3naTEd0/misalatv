@@ -1,0 +1,67 @@
+name: windows-store
+
+# MiSalaTV for the Microsoft Store (.msix): built, installed with a throwaway
+# certificate and tried on Windows. It publishes nothing: the package to
+# upload to Partner Center is the run's artifact. See packaging/windows/msix.
+on:
+  push:
+    paths: ["packaging/windows/msix/**", ".github/workflows/windows-store.yml", "misalatv/cmd/misalatv/**", "misalatv/internal/chromium/**"]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "The release to pack (like v0.1.0-beta.5); empty = the current code, for trying"
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  msix:
+    name: Store package (.msix)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: misalatv/go.mod
+          cache-dependency-path: misalatv/go.sum
+      - name: Build
+        shell: bash
+        working-directory: misalatv
+        env:
+          CGO_ENABLED: "0"
+          TMDB_KEY: ${{ secrets.TMDB_API_KEY }}
+          REF: ${{ inputs.ref }}
+        run: |
+          if [ -z "$TMDB_KEY" ]; then echo "TMDB_API_KEY secret missing"; exit 1; fi
+          ver="${REF#v}"; [ -n "$ver" ] || ver="0.0.0-dev.${GITHUB_SHA::7}"
+          echo "VER=$ver" >> "$GITHUB_ENV"
+          go build -trimpath -ldflags "-s -w -H windowsgui -X main.packaged=app -X main.version=$ver -X github.com/ALi3naTEd0/misalatv/internal/identify.DefaultKey=$TMDB_KEY" \
+            -o ../dist/misalatv.exe ./cmd/misalatv
+          go test -c -o ../dist/chromium.test.exe ./internal/chromium
+      - name: Pack
+        shell: pwsh
+        run: packaging\windows\msix\build.ps1 -Exe dist\misalatv.exe -AppVersion $env:VER -Out dist\test
+      - name: Install it and check it works
+        timeout-minutes: 6
+        shell: powershell # the Appx commands are Windows PowerShell's
+        run: |
+          packaging\windows\msix\test.ps1 -Msix (Get-ChildItem dist\test\*.msix).FullName -ChromiumTest "$PWD\dist\chromium.test.exe"
+      # The identity Partner Center gives with the app's name (public, repository variables)
+      - name: The package to upload
+        if: vars.STORE_NAME != '' && inputs.ref != ''
+        shell: pwsh
+        env:
+          NAME: ${{ vars.STORE_NAME }}
+          PUBLISHER: ${{ vars.STORE_PUBLISHER }}
+          PUBLISHER_NAME: ${{ vars.STORE_PUBLISHER_NAME }}
+        run: packaging\windows\msix\build.ps1 -Exe dist\misalatv.exe -AppVersion $env:VER -Out dist\store -Name $env:NAME -Publisher $env:PUBLISHER -PublisherName $env:PUBLISHER_NAME
+      - uses: actions/upload-artifact@v7
+        if: vars.STORE_NAME != '' && inputs.ref != ''
+        with:
+          name: Microsoft Store package
+          path: dist/store/*.msix
+          retention-days: 14

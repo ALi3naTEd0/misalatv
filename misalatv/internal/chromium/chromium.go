@@ -27,7 +27,7 @@ import (
 
 // Open starts a plain window on page with the profile in profileDir.
 func Open(bin, profileDir, page string) (*exec.Cmd, error) {
-	win := exec.Command(bin, "--user-data-dir="+profileDir, "--no-first-run", "--no-default-browser-check",
+	win := exec.Command(bin, "--user-data-dir="+realDir(profileDir), "--no-first-run", "--no-default-browser-check",
 		"--new-window", page)
 	if err := win.Start(); err != nil {
 		return nil, fmt.Errorf("opening %s: %w", filepath.Base(bin), err)
@@ -167,7 +167,7 @@ func chromeTime(us int64) time.Time {
 // 127.0.0.1 would let any program or user of this computer read the
 // profile's cookies meanwhile. Windows keeps the port (no pipe there).
 func devtools(ctx context.Context, bin, profileDir string, fn func(call func(method string, params any, result any) error) error) error {
-	args := []string{"--headless=new", "--user-data-dir=" + profileDir, "--no-first-run", "--no-default-browser-check"}
+	args := []string{"--headless=new", "--user-data-dir=" + realDir(profileDir), "--no-first-run", "--no-default-browser-check"}
 	portFile := filepath.Join(profileDir, "DevToolsActivePort")
 	usePipe := runtime.GOOS != "windows"
 	var toBrowser, fromBrowser, theirIn, theirOut *os.File
