@@ -111,6 +111,7 @@ type Source struct {
 	appBusy atomic.Bool
 
 	soundAt  time.Time // when the audio output was last read (soundCmd)
+	adsAt    time.Time // when the ads of an app were last looked for (adLookCmd)
 	silentAt time.Time // when an app that may play unsaid was last looked at (silentCmd)
 }
 
@@ -302,6 +303,12 @@ func (s *Source) readKernel(ctx context.Context, conn **adbConn, key *Key, retry
 			s.App.noteSilent(out, app, now)
 		}
 	}
+	if app, now := s.App.splicedApp(), time.Now(); app != "" && now.Sub(s.adsAt) >= adLookGap {
+		s.adsAt = now
+		if out, err := (*conn).Shell(adLookCmd, 20*time.Second); err == nil {
+			s.App.noteAds(out, app)
+		}
+	}
 	if now := time.Now(); now.Sub(s.soundAt) >= 10*time.Second {
 		s.soundAt = now
 		if out, err := (*conn).Shell(soundCmd, 20*time.Second); err == nil {
@@ -422,6 +429,9 @@ type reader struct {
 	skew       map[string]float64     // how far behind the box's clock each app stamps (ms)
 	clocks     map[string]*titleClock // each app's playing clock (reanchor)
 	silent     silentPlay             // an app that plays without saying so (silent.go)
+	ads        adLook                 // an app whose clock runs through its ads (ads.go)
+	adsAt      time.Time
+	adsWait    float64 // box uptime since when such an app plays with no look at it
 }
 
 const stateCmd = "dumpsys power | grep -m1 mWakefulness=; echo @@; " +
@@ -434,7 +444,9 @@ func (r *reader) read(c *adbConn, o *model.Observation) error {
 		return err
 	}
 	snap := snapshotOf(out)
-	r.rebase(o, applySnapshot(snap, o))
+	smp := applySnapshot(snap, o)
+	r.rebase(o, smp)
+	r.takeOutAds(o, r.readAds(c, snap), smp)
 	r.readSilent(c, snap, o)
 	r.dropStale(o, float64(time.Now().UnixNano())/1e9)
 	r.decorate(o)

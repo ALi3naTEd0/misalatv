@@ -77,9 +77,9 @@ const (
 // adBreak is a stretch of ads, in seconds of the box's clock.
 type adBreak struct{ from, to float64 }
 
-// readAds finds the breaks in the log of the app's processes, and whether one
+// readAdLog finds the breaks in the log of the app's processes, and whether one
 // is going on. now is the box's clock, 0 when it was not asked.
-func readAds(out string, pids []string) (ads []adBreak, inAd bool, now float64) {
+func readAdLog(out string, pids []string) (ads []adBreak, inAd bool, now float64) {
 	m := reAdNow.FindStringSubmatch(out)
 	if m == nil {
 		return nil, false, 0
@@ -137,7 +137,7 @@ func (p *silentPlay) addAds(out string, was silentPlay) {
 	}
 	parts := strings.SplitN(out, "@@", 3)
 	pids, _, _ := strings.Cut(parts[2], "@@")
-	ads, inAd, now := readAds(parts[1], strings.Fields(pids))
+	ads, inAd, now := readAdLog(parts[1], strings.Fields(pids))
 	if now == 0 {
 		return
 	}

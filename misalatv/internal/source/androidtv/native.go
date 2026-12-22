@@ -77,6 +77,8 @@ type Local struct {
 	fromAt        time.Time
 	ask           string     // the app that may play without saying so (silentApp)
 	silent        silentPlay // what ADB saw of it
+	askAds        string     // the app playing whose ads ADB should look for (splicedApp)
+	ads           adLook     // what it saw
 }
 
 // kernelPic is the video the Amlogic driver is decoding: size and range,
@@ -156,6 +158,27 @@ func (l *Local) noteSilent(out, app string, now time.Time) {
 	l.silent.at = now
 }
 
+// splicedApp is the app whose ads ADB should look for now, or "".
+func (l *Local) splicedApp() string {
+	l.kmu.Lock()
+	defer l.kmu.Unlock()
+	return l.askAds
+}
+
+// noteAds keeps what ADB saw of a spliced app (adLookCmd's output).
+func (l *Local) noteAds(out, app string) {
+	look, _ := parseAdLook(out, app)
+	l.kmu.Lock()
+	l.ads = look
+	l.kmu.Unlock()
+}
+
+func (l *Local) adsNow() adLook {
+	l.kmu.Lock()
+	defer l.kmu.Unlock()
+	return l.ads
+}
+
 // silentNow is what ADB saw of the snapshot's silent app around then.
 func (l *Local) silentNow(s Snapshot, at time.Time) (silentPlay, bool) {
 	app := silentApp(s)
@@ -166,7 +189,7 @@ func (l *Local) silentNow(s Snapshot, at time.Time) (silentPlay, bool) {
 
 func (l *Local) noteDump(s Snapshot) {
 	l.kmu.Lock()
-	l.ask = silentApp(s)
+	l.ask, l.askAds = silentApp(s), splicedApp(s)
 	l.kmu.Unlock()
 	if s.Dump != nil {
 		l.needsDump.Store(!*s.Dump)
@@ -256,7 +279,9 @@ func (l *Local) Run(ctx context.Context, emit func(model.Observation)) error {
 				at = time.UnixMilli(s.At)
 			}
 			o := model.Observation{DeviceID: l.DeviceID, At: at}
-			r.rebase(&o, applySnapshot(s, &o))
+			smp := applySnapshot(s, &o)
+			r.rebase(&o, smp)
+			r.takeOutAds(&o, l.adsNow(), smp)
 			p, seen := l.silentNow(s, at)
 			if seen {
 				p.apply(&o)

@@ -28,6 +28,9 @@ top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
   by where you left the title and what has played since, and says "About". It
   is only shown: it never marks something as watched. Prime's ads do not move
   it on, and it goes away rather than say the title is over while it plays.
+- **Ads on Tubi no longer count as the show.** Tubi's clock runs on through its
+  breaks, so the bar went ahead and a title could be marked as watched too
+  soon. MiSalaTV now takes the breaks out. (Needs USB debugging allowed.)
 - **A show an app started by itself no longer shows in Up next**,
   nor as what you watched last. A title you
   left within its first minutes stays in your history, and no longer counts as
