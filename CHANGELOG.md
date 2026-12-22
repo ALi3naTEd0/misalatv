@@ -16,6 +16,18 @@ A build made from the code shows the release it comes from and what it has on
 top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
 ([`packaging/version.sh`](packaging/version.sh)).
 
+## Next release
+
+### Fixed
+- **Prime Video on Android TV is seen even when it says nothing.** After a
+  trailer its app can go on playing a film while telling Android it plays
+  nothing. MiSalaTV now looks at the box itself: Prime in front, protected
+  video being decoded, and sound. (Needs USB debugging allowed, as for the
+  picture's quality.)
+- **A show an app started by itself no longer shows in Up next.** A title you
+  left within its first minutes stays in your history, and no longer counts as
+  watched for Up next, For you, your list, news or the year's recap.
+
 ## 0.1.0-beta.5 (2026-12-22)
 
 ### Highlights

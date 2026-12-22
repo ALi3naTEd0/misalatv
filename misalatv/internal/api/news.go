@@ -54,7 +54,7 @@ func (a *API) computeNews(ctx context.Context) ([]News, error) {
 		return out, nil
 	}
 	now := a.now()
-	ps, err := a.loadPlayed(ctx, now.AddDate(-1, 0, 0))
+	ps, err := a.loadWatched(ctx, now.AddDate(-1, 0, 0))
 	if err != nil {
 		return nil, err
 	}

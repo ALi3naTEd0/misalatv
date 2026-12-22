@@ -75,6 +75,8 @@ type Local struct {
 	sound         soundMeter // the audio output ADB reads, for the same reason
 	from          string     // the address the app last reported from (a box on the network)
 	fromAt        time.Time
+	ask           string     // the app that may play without saying so (silentApp)
+	silent        silentPlay // what ADB saw of it
 }
 
 // kernelPic is the video the Amlogic driver is decoding: size and range,
@@ -134,7 +136,37 @@ func (l *Local) Feed(ctx context.Context, snaps []Snapshot) error {
 	return nil
 }
 
+// silentApp is the app ADB should look at now, or "".
+func (l *Local) silentApp() string {
+	l.kmu.Lock()
+	defer l.kmu.Unlock()
+	return l.ask
+}
+
+// noteSilent keeps what ADB saw of app (silentCmd's output).
+func (l *Local) noteSilent(out, app string, now time.Time) {
+	l.kmu.Lock()
+	defer l.kmu.Unlock()
+	was := model.StateIdle
+	if l.silent.app == app && now.Sub(l.silent.at) < staleAfter {
+		was = l.silent.state
+	}
+	l.silent = parseSilent(out, app, was)
+	l.silent.at = now
+}
+
+// silentNow is what ADB saw of the snapshot's silent app around then.
+func (l *Local) silentNow(s Snapshot, at time.Time) (silentPlay, bool) {
+	app := silentApp(s)
+	l.kmu.Lock()
+	defer l.kmu.Unlock()
+	return l.silent, app != "" && l.silent.app == app && at.Sub(l.silent.at).Abs() < silentFor
+}
+
 func (l *Local) noteDump(s Snapshot) {
+	l.kmu.Lock()
+	l.ask = silentApp(s)
+	l.kmu.Unlock()
 	if s.Dump != nil {
 		l.needsDump.Store(!*s.Dump)
 	}
@@ -224,6 +256,9 @@ func (l *Local) Run(ctx context.Context, emit func(model.Observation)) error {
 			}
 			o := model.Observation{DeviceID: l.DeviceID, At: at}
 			r.rebase(&o, applySnapshot(s, &o))
+			if p, ok := l.silentNow(s, at); ok {
+				p.apply(&o)
+			}
 			r.dropStale(&o, float64(at.UnixNano())/1e9)
 			if len(s.Shell) > 0 {
 				// the same reads as over ADB (the app sends them once

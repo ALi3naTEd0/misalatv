@@ -110,7 +110,8 @@ type Source struct {
 
 	appBusy atomic.Bool
 
-	soundAt time.Time // when the audio output was last read (soundCmd)
+	soundAt  time.Time // when the audio output was last read (soundCmd)
+	silentAt time.Time // when an app that may play unsaid was last looked at (silentCmd)
 }
 
 // lookFirst and lookMax pace the search for a box that stopped answering:
@@ -295,6 +296,12 @@ func (s *Source) readKernel(ctx context.Context, conn **adbConn, key *Key, retry
 	if p, ok := parseKernel(out); ok {
 		s.App.noteKernel(p)
 	}
+	if app, now := s.App.silentApp(), time.Now(); app != "" && now.Sub(s.silentAt) >= silentEvery {
+		s.silentAt = now
+		if out, err := (*conn).Shell(silentCmd(app), 20*time.Second); err == nil {
+			s.App.noteSilent(out, app, now)
+		}
+	}
 	if now := time.Now(); now.Sub(s.soundAt) >= 10*time.Second {
 		s.soundAt = now
 		if out, err := (*conn).Shell(soundCmd, 20*time.Second); err == nil {
@@ -414,6 +421,7 @@ type reader struct {
 	stamp      map[string]float64     // last position timestamp each app published
 	skew       map[string]float64     // how far behind the box's clock each app stamps (ms)
 	clocks     map[string]*titleClock // each app's playing clock (reanchor)
+	silent     silentPlay             // an app that plays without saying so (silent.go)
 }
 
 const stateCmd = "dumpsys power | grep -m1 mWakefulness=; echo @@; " +
@@ -425,7 +433,9 @@ func (r *reader) read(c *adbConn, o *model.Observation) error {
 	if err != nil {
 		return err
 	}
-	r.rebase(o, parseState(out, o))
+	snap := snapshotOf(out)
+	r.rebase(o, applySnapshot(snap, o))
+	r.readSilent(c, snap, o)
 	r.dropStale(o, float64(time.Now().UnixNano())/1e9)
 	r.decorate(o)
 	return nil

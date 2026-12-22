@@ -220,7 +220,7 @@ func (a *API) computeList(ctx context.Context, fresh bool) ([]ListItem, error) {
 	if a.Ident != nil {
 		cat = a.Ident.Catalog
 	}
-	ps, err := a.loadPlayed(ctx, time.Time{})
+	ps, err := a.loadWatched(ctx, time.Time{})
 	if err != nil {
 		return nil, err
 	}

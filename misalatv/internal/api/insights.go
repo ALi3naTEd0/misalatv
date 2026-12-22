@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"github.com/ALi3naTEd0/misalatv/internal/links"
 	"net/http"
+	"slices"
 	"sort"
 	"strconv"
 	"time"
@@ -202,6 +203,23 @@ func (a *API) loadPlayed(ctx context.Context, since time.Time) ([]played, error)
 		out = append(out, played{s, items})
 	}
 	return out, nil
+}
+
+// loadWatched is loadPlayed without the titles that barely showed (an app
+// that went on to another show by itself): they are not what you watch.
+func (a *API) loadWatched(ctx context.Context, since time.Time) ([]played, error) {
+	ps, err := a.loadPlayed(ctx, since)
+	if err != nil {
+		return nil, err
+	}
+	glimpses, err := a.Store.Glimpses(ctx, store.LocalUserID)
+	if err != nil {
+		return nil, err
+	}
+	for i := range ps {
+		ps[i].items = slices.DeleteFunc(ps[i].items, func(it model.Item) bool { return glimpses[it.ID] })
+	}
+	return ps, nil
 }
 
 func (a *API) computeInsights(ctx context.Context, days int) (*Insights, error) {
@@ -547,7 +565,7 @@ func (a *API) upNext(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, out)
 		return
 	}
-	ps, err := a.loadPlayed(r.Context(), a.now().AddDate(0, 0, -30))
+	ps, err := a.loadWatched(r.Context(), a.now().AddDate(0, 0, -30))
 	if err != nil {
 		a.fail(w, err)
 		return

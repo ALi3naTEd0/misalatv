@@ -67,7 +67,7 @@ func (a *API) recap(w http.ResponseWriter, r *http.Request) {
 	}
 	from := time.Date(year, 1, 1, 5, 0, 0, 0, time.Local)
 	to := time.Date(year+1, 1, 1, 5, 0, 0, 0, time.Local)
-	ps, err := a.loadPlayed(r.Context(), from)
+	ps, err := a.loadWatched(r.Context(), from)
 	if err != nil {
 		a.fail(w, err)
 		return

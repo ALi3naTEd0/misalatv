@@ -160,7 +160,7 @@ func (a *API) computeForYou(ctx context.Context, fresh bool) ([]ForYou, error) {
 		return a.fy.out, nil
 	}
 
-	ps, err := a.loadPlayed(ctx, time.Time{})
+	ps, err := a.loadWatched(ctx, time.Time{})
 	if err != nil {
 		return nil, err
 	}
