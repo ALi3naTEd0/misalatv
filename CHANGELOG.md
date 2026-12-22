@@ -26,6 +26,9 @@ top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
   colour.
 - The TV app, the phone app and its widget look like the dashboard now. On the
   phone there is one bar on top instead of two, with This phone in it.
+- A film or episode left paused at its very end counts as finished a minute
+  later, instead of staying as what plays for half an hour (Prime Video does
+  that). If it goes on, it is still the same one.
 - "Can't reach MiSalaTV" no longer comes up when the phone wakes up, and away
   from home a link to misala.tv that died is noticed in some 20 seconds, not a
   minute.

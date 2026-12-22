@@ -216,6 +216,62 @@ func TestPauseTimeout(t *testing.T) {
 	}
 }
 
+// Prime stays "paused" on its last frame when a film ends: the dashboard
+// kept I Like Killing Flies (80 min, paused at 1:18:27) for 30 minutes more.
+func TestPausedAtTheEndIsFinished(t *testing.T) {
+	const prime = "com.amazon.amazonvideo.livingroom"
+	film := func(r *rig, id int64, minutes int, estimated bool) {
+		if _, err := r.st.DB().Exec("INSERT INTO items(session_id, kind, title, runtime_min, runtime_estimated) VALUES (?, 'movie', 'Film', ?, ?)", id, minutes, estimated); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, c := range []struct {
+		name      string
+		at        time.Duration
+		estimated bool
+		unsure    bool
+		over      bool
+	}{
+		{"at the end", 78*time.Minute + 27*time.Second, false, false, true},
+		{"past the listed length", 81 * time.Minute, false, false, true},
+		{"minutes before it", 75 * time.Minute, false, false, false},
+		{"a length that is a guess", 79 * time.Minute, true, false, false},
+		{"a place that is not sure", 79 * time.Minute, false, true, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			r := newRig(t, true)
+			s := r.play(0, 300, prime, pos(c.at))
+			film(r, s.ID, 80, c.estimated)
+			paused := func(o *model.Observation) { o.Position, o.PositionUnsure = &c.at, c.unsure }
+			if r.at(360, model.StatePaused, prime, paused) == nil {
+				t.Fatal("closed within the first minute")
+			}
+			if got := r.at(361, model.StatePaused, prime, paused) == nil; got != c.over {
+				t.Fatalf("closed = %v, want %v", got, c.over)
+			}
+			if !c.over {
+				return
+			}
+			if r.at(400, model.StatePaused, prime, paused) != nil {
+				t.Error("open again while still paused")
+			}
+			// it was a pause after all: the same session goes on
+			if got := r.at(420, model.StatePlaying, prime, pos(c.at)); got == nil || got.ID != s.ID {
+				t.Errorf("playing on opened %+v, want session %d", got, s.ID)
+			}
+		})
+	}
+	t.Run("another title after it", func(t *testing.T) {
+		r := newRig(t, true)
+		s := r.play(0, 300, prime, pos(79*time.Minute))
+		film(r, s.ID, 80, false)
+		r.at(361, model.StatePaused, prime, pos(79*time.Minute))
+		if got := r.at(400, model.StatePlaying, prime, pos(time.Second)); got == nil || got.ID == s.ID {
+			t.Errorf("the next title went into the finished one: %+v", got)
+		}
+	})
+}
+
 // Stopping (the player gone, the app still in front) ends the session in
 // minutes; the dashboard kept a stopped Prime episode "playing" for 30.
 func TestStopTimeout(t *testing.T) {

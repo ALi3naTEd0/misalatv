@@ -137,6 +137,11 @@ type Tracker struct {
 	hdrFor      int64     // the session it was seen in
 	sdr         bool      // the picture was read, with no range: SDR
 
+	// The last session closed as finished, and where it was paused: playing on
+	// from there is the same one (an app without titles says nothing else).
+	finished   int64
+	finishedAt time.Duration
+
 	// OnEvent, if set, is called for every session change.
 	OnEvent func(Event)
 
@@ -294,6 +299,19 @@ func (t *Tracker) observe(ctx context.Context, o model.Observation) (*model.Sess
 				t.emit(Event{Kind: Resumed, Session: sess.ID, Reason: "same title"})
 			}
 		}
+		if sess == nil && t.finished != 0 && o.Position != nil && (*o.Position-t.finishedAt).Abs() < time.Minute {
+			// Paused at the end and taken as finished, but it goes on. Not
+			// when it was hidden or deleted meanwhile.
+			if last, err := t.st.Session(ctx, t.finished); err == nil && last != nil && last.Hidden == model.Shown && last.App.ID == o.App.ID {
+				if sess, err = t.st.ReopenRecent(ctx, t.dev.ID, o.App.ID, last.MediaID, t.cfg.PauseTimeout, now); err != nil {
+					return nil, err
+				}
+				if sess != nil {
+					t.emit(Event{Kind: Resumed, Session: sess.ID, Reason: "went on after the end"})
+				}
+			}
+		}
+		t.finished = 0
 		if sess == nil {
 			if sess, err = t.st.StartSession(ctx, t.dev.ID, o.App, o.MediaID, now); err != nil {
 				return nil, err
@@ -429,6 +447,14 @@ func (t *Tracker) observe(ctx context.Context, o model.Observation) (*model.Sess
 		}
 	} else if now.Sub(sess.LastPlayAt) > t.cfg.PauseTimeout {
 		return nil, t.close(ctx, sess, "inactive")
+	} else if at, ok := t.atEnd(ctx, sess, o); ok && now.Sub(sess.LastPlayAt) > t.cfg.CloseGrace {
+		// Over, though the app says paused: Prime sits on its last frame, or
+		// on what to watch next, for as long as nobody touches the remote.
+		if err := t.close(ctx, sess, "finished"); err != nil {
+			return nil, err
+		}
+		t.finished, t.finishedAt = sess.ID, at
+		return nil, nil
 	} else if o.State == model.StateIdle && now.Sub(sess.LastPlayAt) > t.cfg.StopTimeout {
 		// Stopped, not paused: the app took its player down (Prime's state 0,
 		// no metadata) and sits in its menus. Paused keeps the long timeout.
@@ -438,6 +464,34 @@ func (t *Tracker) observe(ctx context.Context, o model.Observation) (*model.Sess
 	}
 	t.prevPlaying = playing
 	return t.st.Session(ctx, sess.ID)
+}
+
+// endMargin is how little may be left when a pause is the end: lengths are
+// whole minutes, and apps stop before the last of the credits.
+const endMargin = 2 * time.Minute
+
+// atEnd tells a title paused at its very end, and where. Only with a length
+// that is known: the app's own, or the identified title's.
+func (t *Tracker) atEnd(ctx context.Context, sess *model.Session, o model.Observation) (time.Duration, bool) {
+	if o.State != model.StatePaused || o.PositionUnsure || o.Ad {
+		return 0, false
+	}
+	pos := o.Position
+	if pos == nil {
+		pos = sess.LivePosition
+	}
+	if pos == nil {
+		return 0, false
+	}
+	var total time.Duration
+	if o.Duration != nil && *o.Duration >= time.Minute {
+		total = *o.Duration
+	} else if items, err := t.st.Items(ctx, sess.ID); err == nil && len(items) > 0 {
+		if it := items[len(items)-1]; !it.RuntimeEstimated && !it.Guessed {
+			total = time.Duration(it.RuntimeMinutes) * time.Minute
+		}
+	}
+	return *pos, total > 0 && total-*pos <= min(endMargin, total/10)
 }
 
 // unknownRuntimeMin is how much of an episode with no known length must be
