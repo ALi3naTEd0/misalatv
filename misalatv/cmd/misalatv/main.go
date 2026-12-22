@@ -2,6 +2,7 @@
 //
 //	misalatv init --from-tvpresence [config.toml]   settings from tvpresence's (same TV, box, keys)
 //	misalatv server [-config path]                  listen to the TVs, import Plex
+//	misalatv app [-background]                      open the dashboard, running MiSalaTV first (Microsoft Store)
 //	misalatv allow                                  let in the devices waiting, without the dashboard (Docker)
 //	misalatv compare [-since 24h] [-diff]           Go vs tvpresence, session by session
 //	misalatv connect netflix                        sign in to Netflix in MiSalaTV's own window
@@ -34,6 +35,9 @@ func main() {
 }
 
 func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
+	if len(args) == 0 && packaged != "" {
+		args = []string{packaged}
+	}
 	if len(args) == 0 {
 		return errors.New("usage: misalatv init | server | allow | compare | connect netflix|trakt|simkl | check | probe samsung | replay | import | version")
 	}
@@ -54,6 +58,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 		return allowCmd(ctx, args[1:], stdout, stderr)
 	case "server":
 		return serverCmd(ctx, args[1:], stderr)
+	case "app":
+		return appCmd(ctx, args[1:], stderr)
 	case "compare":
 		return compareCmd(ctx, args[1:], stdout, stderr)
 	case "connect":
