@@ -554,6 +554,11 @@ func (r *reader) dropStale(o *model.Observation, now float64) {
 	active := (o.State == model.StatePlaying || o.State == model.StatePaused) && o.App.ID == r.playApp
 	if o.State == model.StatePlaying && !active {
 		r.playApp, r.playSince = o.App.ID, now
+		if o.Elapsed != nil {
+			// noticed late (silent.go): what the driver logged when it
+			// really began is this video's
+			r.playSince -= o.Elapsed.Seconds()
+		}
 		if !r.looked {
 			r.playSince = 0
 		}

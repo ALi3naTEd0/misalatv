@@ -112,3 +112,36 @@ func TestLocalTakesSilentPlaybackFromADB(t *testing.T) {
 		t.Errorf("a minute-old look: %+v", o)
 	}
 }
+
+// The driver logs the picture's size once, when the video starts. Noticed
+// 18 minutes later, that line is still this video's (1080p, 2026-12-22).
+func TestSilentPlaybackKeepsThePictureLoggedWhenItBegan(t *testing.T) {
+	for _, before := range []int{0, 1} { // MiSalaTV just started, or already looking
+		l := NewLocal(1)
+		ctx, cancel := context.WithCancel(context.Background())
+		got := make(chan model.Observation, 8)
+		go l.Run(ctx, func(o model.Observation) { got <- o })
+		next := func(s Snapshot) model.Observation { l.Report(s); return <-got }
+		began := float64(time.Now().Add(-1115 * time.Second).Unix())
+		if before == 1 {
+			next(Snapshot{Awake: true})
+		} else {
+			began -= 600 // it was also paused for 10 minutes
+		}
+		l.noteKernel(kernelPic{width: 1920, height: 1080, resAt: began})
+		snap := Snapshot{Awake: true, Sessions: []Session{{Package: prime, Actions: -1}}}
+		next(snap)
+		l.noteSilent(silFront+silSound+silFilm, prime, time.Now())
+		if o := next(snap); o.Video == nil || o.Video.Width != 1920 || o.Video.Codec != "AV1" {
+			t.Errorf("case %d: %+v", before, o.Video)
+		}
+		// a size from the video before stays out
+		if before == 1 {
+			l.noteKernel(kernelPic{width: 3840, height: 2160, resAt: began - 60})
+			if o := next(snap); o.Video != nil && o.Video.Width != 0 {
+				t.Errorf("the video before: %+v", o.Video)
+			}
+		}
+		cancel()
+	}
+}

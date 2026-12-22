@@ -256,10 +256,15 @@ func (l *Local) Run(ctx context.Context, emit func(model.Observation)) error {
 			}
 			o := model.Observation{DeviceID: l.DeviceID, At: at}
 			r.rebase(&o, applySnapshot(s, &o))
-			if p, ok := l.silentNow(s, at); ok {
+			p, seen := l.silentNow(s, at)
+			if seen {
 				p.apply(&o)
 			}
-			r.dropStale(&o, float64(at.UnixNano())/1e9)
+			// just started, with an app ADB has yet to look at: not a first
+			// look yet, or what plays since before would seem to start now
+			if r.looked || seen || silentApp(s) == "" {
+				r.dropStale(&o, float64(at.UnixNano())/1e9)
+			}
 			if len(s.Shell) > 0 {
 				// the same reads as over ADB (the app sends them once
 				// every 10 s or so; the kernel log is not the app's),
