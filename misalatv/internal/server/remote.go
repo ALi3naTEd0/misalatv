@@ -240,7 +240,7 @@ func (rm *remote) saveLocked() {
 func (rm *remote) gate(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p := r.URL.Path
-		if !strings.HasPrefix(p, "/api/") || p == "/api/v1/pair" || p == browserEventsPath || p == browserPrimePath || p == browserPairPath || strings.HasPrefix(p, browserPairPath+"/") || p == tvReportPath || p == tvCertPath || p == tvPairPath || strings.HasPrefix(p, tvPairPath+"/") || strings.HasPrefix(p, "/api/v1/pair/") || rm.allowed(r) || (rm.tvReads != nil && rm.tvReads(r)) {
+		if !strings.HasPrefix(p, "/api/") || p == "/api/v1/pair" || p == browserEventsPath || p == browserPairPath || strings.HasPrefix(p, browserPairPath+"/") || p == tvReportPath || p == tvCertPath || p == tvPairPath || strings.HasPrefix(p, tvPairPath+"/") || strings.HasPrefix(p, "/api/v1/pair/") || rm.allowed(r) || (rm.tvReads != nil && rm.tvReads(r)) {
 			next.ServeHTTP(w, r)
 			return
 		}

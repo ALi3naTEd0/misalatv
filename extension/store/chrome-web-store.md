@@ -45,10 +45,6 @@ Adds what the user watches on streaming sites to their own MiSalaTV watch histor
   ```
   Keeps the address of the user's MiSalaTV (127.0.0.1 by default), the token created when the user links the extension, and the last thing sent, to show in the extension's menu.
   ```
-- `alarms`:
-  ```
-  With the optional "Prime Video on the TV" setting on, asks the user's own MiSalaTV once a minute whether a title is missing. Unused while it is off.
-  ```
 - Host permissions (`http://127.0.0.1/*`, `http://localhost/*`):
   ```
   The only place the extension sends data: MiSalaTV, running on the user's own computer. It also lets the MiSalaTV dashboard page see that the extension is installed and hand it the link token.
@@ -65,7 +61,7 @@ Adds what the user watches on streaming sites to their own MiSalaTV watch histor
 
 **Data usage** — tick:
 
-- **Web history** (the streaming pages where something plays and, only if the user turns it on, their Prime Video watch history list)
+- **Web history** (the streaming pages where something plays)
 - **Website content** (the title of what plays and the video's position)
 
 Then tick all three certifications:

@@ -47,7 +47,7 @@
     const check = () => api.prime().then(p => {
       if (gone) return
       primeConnecting = p.connecting
-      if (!p.connecting) primeOut = p.saved && !p.works || p.browser ? (p.error ?? '') : ''
+      if (!p.connecting) primeOut = p.saved && !p.works ? (p.error ?? '') : ''
     }).catch(() => {}).finally(() => {
       // the status may ask Amazon (paced): not often, but while the window is open
       if (!gone) t = setTimeout(check, primeConnecting ? 3000 : 120000)

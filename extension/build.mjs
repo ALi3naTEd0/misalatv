@@ -6,7 +6,7 @@
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 
-const files = ['background.js', 'link.js', 'page.js', 'popup.html', 'popup.js', 'prime-history.js', 'watch.js', 'icons']
+const files = ['background.js', 'link.js', 'page.js', 'popup.html', 'popup.js', 'watch.js', 'icons']
 const base = JSON.parse(readFileSync('manifest.json', 'utf8'))
 
 const targets = {

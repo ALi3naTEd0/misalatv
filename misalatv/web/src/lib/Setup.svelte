@@ -501,16 +501,12 @@
   </details>
 
   <details class="step" id="s-prime" open={first}>
-    <summary><h2><Logo slug="prime" size={22} /> Prime Video {#if prime?.works || (prime?.browser && !prime.error)}<span class="pill on">Connected</span>{:else if prime?.error}<span class="pill warn">{prime.error.includes('refusing') ? 'Waiting for Amazon' : 'Needs you'}</span>{/if}</h2></summary>
+    <summary><h2><Logo slug="prime" size={22} /> Prime Video {#if prime?.works}<span class="pill on">Connected</span>{:else if prime?.error}<span class="pill warn">{prime.error.includes('refusing') ? 'Waiting for Amazon' : 'Needs you'}</span>{/if}</h2></summary>
     <div class="body">
       <p class="tip">Prime Video on a TV does not say what is playing either. MiSalaTV reads your account's watch history instead, with a window it opens to sign in. Your password never reaches MiSalaTV.</p>
       {#if prime}
         {#if prime.connecting}
           <p class="tip">{prime.message || 'Opening Prime Video…'}</p>
-        {:else if prime.browser}
-          {#if prime.error}<p class="warn">{prime.error}.</p>
-          {:else}<p class="ok">✓ Read by your browser ({prime.browser}){#if prime.reading} · history of <b>{prime.reading}</b>{/if}</p>{/if}
-          <p class="tip">When something on the TV has no title yet, that browser opens your watch history in a background tab for a few seconds. It reads the Prime profile chosen there.</p>
         {:else if prime.saved}
           {#if prime.works}<p class="ok">✓ Connected{#if pvProfile} · reads the history of <b>{pvProfile}</b>{/if}</p>
           {:else if prime.error}<p class="warn">{prime.error}</p>{/if}
@@ -531,7 +527,6 @@
           <p class="warn">{prime.error}</p>
           {#if /signed|no longer works/i.test(prime.error)}<p class="tip">Amazon often signs sessions out when the TV's VPN changes country (US one moment, Canada the next): keep one country for Prime, and switch only with Prime closed.</p>{/if}
         {/if}
-        {#if !prime.browser}<p class="tip">Amazon ends this connection after a while. To not connect again, turn on “Prime Video on the TV” in the menu of the <a href="#/browser">MiSalaTV extension</a>: your own browser, where you are signed in, then reads it.</p>{/if}
         <div class="row">
           {#if !prime.saved}
             <button class="primary" onclick={() => connectPrime()} disabled={prime.connecting}>Connect Prime Video</button>
