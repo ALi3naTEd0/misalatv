@@ -188,7 +188,7 @@
   .mark img { max-width: min(400px, 72vw); max-height: 170px; object-fit: contain; object-position: left bottom; }
   .ep { font-size: 20px; font-weight: 500; letter-spacing: -0.01em; }
   .place { color: var(--text-2); }
-  .quality { margin-top: 8px; color: var(--text-2); font-size: 14px; }
+  .quality { margin-top: 14px; color: var(--text-2); }
   .wait { max-width: 68ch; margin-top: 20px; }
   .wait b { font-weight: 600; }
   .wait span { margin-left: 6px; color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; }
