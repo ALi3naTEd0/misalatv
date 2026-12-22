@@ -24,6 +24,9 @@ top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
   each service costs you by the hour, and Settings as a short list that opens
   where you touch it. IMDb, TMDB, Trakt and Simkl keep their links, in one
   colour.
+- The TV app, the phone app and its widget look like the dashboard now. On the
+  phone there is one bar on top instead of two, with This phone in it.
+- Phone app: leaving This phone before Up next had loaded closed the app.
 - A title Trakt or Simkl does not list yet no longer counts as something for you
   to review: MiSalaTV asks again every day, and says so in the panel.
 - A browser can have the name you want (Work, Laptop, Home): Settings → Your

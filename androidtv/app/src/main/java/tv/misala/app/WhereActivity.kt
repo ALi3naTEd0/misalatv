@@ -41,14 +41,15 @@ class WhereActivity : Stage() {
         box = EditText(this).apply {
             hint = "A movie or show…"
             setHintTextColor(DIM)
-            setTextColor(Color.WHITE)
+            setTextColor(INK)
+            typeface = Inter.regular(context)
             textSize = 17f
             isSingleLine = true
             imeOptions = EditorInfo.IME_ACTION_SEARCH
             setPadding(dp(46), 0, dp(20), 0)
             background = StateListDrawable().apply {
-                addState(intArrayOf(android.R.attr.state_focused), GradientDrawable().apply { setColor(CARD); setStroke(dp(2) + 1, Color.WHITE); cornerRadius = dp(24).toFloat() })
-                addState(intArrayOf(), GradientDrawable().apply { setColor(CARD); cornerRadius = dp(24).toFloat() })
+                addState(intArrayOf(android.R.attr.state_focused), GradientDrawable().apply { setColor(CARD); setStroke(dp(2) + 1, INK); cornerRadius = dp(24).toFloat() })
+                addState(intArrayOf(), GradientDrawable().apply { setColor(FILL); cornerRadius = dp(24).toFloat() })
             }
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
@@ -70,7 +71,7 @@ class WhereActivity : Stage() {
         }
         results.head.visibility = View.GONE
         results.view.setPadding(0, dp(10), 0, dp(12)) // room for the ring
-        above.addView(text(26f, Color.WHITE).apply { text = "Where to watch"; typeface = titles; letterSpacing = -0.02f })
+        above.addView(text(28f, INK).apply { text = "Where to watch"; typeface = titles; letterSpacing = -0.035f })
         above.addView(FrameLayout(this).apply {
             addView(box, FrameLayout.LayoutParams(MATCH, MATCH))
             addView(ImageView(context).apply { setImageResource(R.drawable.ic_search); setColorFilter(DIM) }, FrameLayout.LayoutParams(dp(18), dp(18), Gravity.CENTER_VERTICAL).apply { marginStart = dp(18) })
@@ -143,7 +144,7 @@ class WhereActivity : Stage() {
     private fun result(r: JSONObject): View {
         val (img, name) = picture(r.optString("title"), r.optString("poster"))
         val under = column().apply {
-            addView(line(12.5f, Color.WHITE, r.optString("title")).apply { typeface = MEDIUM })
+            addView(line(12.5f, INK, r.optString("title")).apply { typeface = medium })
             addView(line(11.5f, DIM, listOf(if (r.optInt("year") > 0) r.optInt("year").toString() else "", if (kindOf(r) == "show") "Series" else "Film")
                 .filter { it.isNotEmpty() }.joinToString("  ·  ")).apply { setPadding(0, dp(3), 0, 0) })
         }
@@ -195,7 +196,7 @@ class WhereActivity : Stage() {
     private fun say(t: String) {
         said = t
         strip.removeAllViews()
-        strip.addView(text(13f, Color.WHITE).apply { text = t.ifEmpty { "Looking it up…" }; minLines = 2; maxLines = 2; setLineSpacing(0f, 1.15f) })
+        strip.addView(text(13f, SOFT).apply { text = t.ifEmpty { "Looking it up…" }; minLines = 2; maxLines = 2; setLineSpacing(0f, 1.15f) })
     }
 
     private fun services(w: JSONObject) {
@@ -217,25 +218,25 @@ class WhereActivity : Stage() {
         isClickable = true
         if (android.os.Build.VERSION.SDK_INT >= 26) defaultFocusHighlightEnabled = false
         setPadding(dp(12), 0, dp(16), 0)
-        val label = line(14f, Color.WHITE, s.name).apply { typeface = MEDIUM }
+        val label = line(14f, INK, s.name).apply { typeface = medium }
         val many = if (s.countries.size == 1) name(s.countries[0]) else "${s.countries.size} countries"
         val (sub, color) = when {
-            s.here -> "In ${name(region)}" to GREEN
-            s.group == Service.YOURS && vpn -> "VPN  ·  $many" to ACCENT
-            s.group == Service.YOURS -> "Not in ${name(region)}  ·  $many" to AMBER
+            s.here -> "In ${name(region)}" to INK
+            s.group == Service.YOURS && vpn -> "VPN  ·  $many" to SOFT
+            s.group == Service.YOURS -> "Not in ${name(region)}  ·  $many" to WARN
             else -> many to DIM
         }
         val more: TextView = line(11.5f, color, sub).apply { setPadding(0, dp(4), 0, 0) }
         addView(badge(s.logo, 42), LinearLayout.LayoutParams(dp(42), dp(42)).apply { marginEnd = dp(12) })
         addView(column().apply { addView(label); addView(more) }, LinearLayout.LayoutParams(0, WRAP, 1f))
         background = StateListDrawable().apply {
-            addState(intArrayOf(android.R.attr.state_focused), GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = dp(14).toFloat() })
-            addState(intArrayOf(), GradientDrawable().apply { setColor(CARD); cornerRadius = dp(14).toFloat() })
+            addState(intArrayOf(android.R.attr.state_focused), GradientDrawable().apply { setColor(INK); cornerRadius = dp(12).toFloat() })
+            addState(intArrayOf(), GradientDrawable().apply { setColor(0x14FFFFFF); cornerRadius = dp(12).toFloat() })
         }
         layoutParams = LinearLayout.LayoutParams(dp(214), dp(66)).apply { marginStart = dp(RING); marginEnd = dp(9); topMargin = dp(4); bottomMargin = dp(6) }
         setOnFocusChangeListener { v, f ->
-            label.setTextColor(if (f) BG else Color.WHITE)
-            more.setTextColor(if (f) 0xFF4B5160.toInt() else color)
+            label.setTextColor(if (f) ON_INK else INK)
+            more.setTextColor(if (f) 0xFF55544F.toInt() else color)
             v.animate().scaleX(if (f) 1.04f else 1f).scaleY(if (f) 1.04f else 1f).setDuration(160).start()
         }
         setOnClickListener {

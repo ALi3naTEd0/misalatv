@@ -36,7 +36,7 @@ import java.util.concurrent.RejectedExecutionException
 import org.json.JSONObject
 
 /**
- * What the app's screens share: a picture that fills the right of the
+ * What the app's screens share: a picture that fills the top of the
  * screen and melts into the dark, a header over it for the title in focus
  * (its logo, its facts, where to watch it), and rows of cards under it.
  *
@@ -64,11 +64,9 @@ abstract class Stage : Activity() {
     /** How titles look, by "kind/tmdb?season=&episode=" (the server caches TMDB too). */
     private val art = ConcurrentHashMap<String, JSONObject>()
 
-    protected val titles: Typeface by lazy { font("fonts/SpaceGrotesk-Bold.otf", Typeface.BOLD) }
-    private val displayMedium: Typeface by lazy { font("fonts/SpaceGrotesk-Medium.otf", Typeface.NORMAL) }
-
-    private fun font(path: String, style: Int) =
-        runCatching { Typeface.createFromAsset(assets, path) }.getOrNull() ?: Typeface.create("sans-serif", style)
+    protected val titles: Typeface by lazy { Inter.semibold(this) }
+    protected val medium: Typeface by lazy { Inter.medium(this) }
+    private val plain: Typeface by lazy { Inter.regular(this) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -76,10 +74,10 @@ abstract class Stage : Activity() {
         pictures = Array(2) { ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP; alpha = 0f } }
         val stage = FrameLayout(this).apply {
             for (p in pictures) addView(p, FrameLayout.LayoutParams(MATCH, MATCH))
-            addView(View(context).apply { background = fade(GradientDrawable.Orientation.LEFT_RIGHT) }, FrameLayout.LayoutParams(dp(PICTURE_W * 62 / 100), MATCH, Gravity.START))
-            addView(View(context).apply { background = fade(GradientDrawable.Orientation.BOTTOM_TOP) }, FrameLayout.LayoutParams(MATCH, dp(PICTURE_H * 58 / 100), Gravity.BOTTOM))
+            addView(View(context).apply { background = fade(GradientDrawable.Orientation.LEFT_RIGHT, 0.3f, 0.94f) }, FrameLayout.LayoutParams(dp(PICTURE_W * 80 / 100), MATCH, Gravity.START))
+            addView(View(context).apply { background = fade(GradientDrawable.Orientation.BOTTOM_TOP) }, FrameLayout.LayoutParams(MATCH, dp(PICTURE_H * 70 / 100), Gravity.BOTTOM))
             // the clock stays readable over a bright sky
-            addView(View(context).apply { background = fade(GradientDrawable.Orientation.TOP_BOTTOM); alpha = 0.8f }, FrameLayout.LayoutParams(MATCH, dp(90), Gravity.TOP))
+            addView(View(context).apply { background = fade(GradientDrawable.Orientation.TOP_BOTTOM); alpha = 0.9f }, FrameLayout.LayoutParams(MATCH, dp(120), Gravity.TOP))
         }
         above = column()
         hero = column().apply { gravity = Gravity.BOTTOM; setPadding(dp(EDGE), 0, 0, dp(14)) }
@@ -164,7 +162,7 @@ abstract class Stage : Activity() {
 
     /** One row: its name and its cards. */
     inner class Row(title: String) {
-        val head = text(15f, Color.WHITE).apply { text = title; typeface = displayMedium; setPadding(dp(EDGE), dp(4), 0, dp(9)) }
+        val head = text(15f, INK).apply { text = title; typeface = titles; letterSpacing = -0.015f; setPadding(dp(EDGE), dp(4), 0, dp(9)) }
         val strip = LinearLayout(this@Stage).apply {
             orientation = LinearLayout.HORIZONTAL
             clipChildren = false
@@ -274,7 +272,7 @@ abstract class Stage : Activity() {
             setPadding(dp(RING), dp(RING), dp(RING), dp(RING))
             isDuplicateParentStateEnabled = true
             foreground = StateListDrawable().apply {
-                addState(intArrayOf(android.R.attr.state_focused), GradientDrawable().apply { setColor(Color.TRANSPARENT); setStroke(dp(2) + 1, Color.WHITE); cornerRadius = dp(13).toFloat() })
+                addState(intArrayOf(android.R.attr.state_focused), GradientDrawable().apply { setColor(Color.TRANSPARENT); setStroke(dp(2) + 1, INK); cornerRadius = dp(10).toFloat() })
             }
             addView(img, FrameLayout.LayoutParams(dp(w), dp(h)))
             over?.let { addView(it, FrameLayout.LayoutParams(dp(w), dp(h))) }
@@ -303,12 +301,12 @@ abstract class Stage : Activity() {
     protected fun picture(title: String, url: String, size: Float = 13f): Pair<ImageView, TextView> {
         val img = ImageView(this).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
-            background = GradientDrawable().apply { setColor(CARD); cornerRadius = dp(9).toFloat() }
+            background = GradientDrawable().apply { setColor(CARD); cornerRadius = dp(6).toFloat() }
             clipToOutline = true
         }
         val name = text(size, DIM).apply {
             text = title
-            typeface = displayMedium
+            typeface = medium
             gravity = Gravity.CENTER
             maxLines = 4
             ellipsize = TextUtils.TruncateAt.END
@@ -390,14 +388,16 @@ abstract class Stage : Activity() {
     protected data class Header(
         val title: String,
         val eyebrow: String = "", // why it is here
-        val live: Boolean = false, // it plays right now
+        val aside: String = "", // the device, quieter
+        val now: Boolean = false, // it is on a screen: a dot before the eyebrow
+        val live: Boolean = false, // and it plays: the dot is lit
         val logo: String = "",
         val lead: String = "", // the episode
         val facts: String = "",
         val overview: String = "",
         val progress: Double = -1.0,
         val time: String = "",
-        val chips: List<String> = emptyList(),
+        val quality: String = "", // picture and sound, on one line
     )
 
     private var drawn: Header? = null
@@ -426,8 +426,9 @@ abstract class Stage : Activity() {
         val ink = logo?.let { ink(it) }
         if (h.eyebrow.isNotEmpty()) hero.addView(LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
-            if (h.live) addView(View(context).apply { background = oval(GREEN) }, LinearLayout.LayoutParams(dp(7), dp(7)).apply { marginEnd = dp(7) })
-            addView(line(12.5f, if (h.live) GREEN else ACCENT, h.eyebrow).apply { typeface = MEDIUM })
+            if (h.now) addView(View(context).apply { background = oval(if (h.live) LIVE else DIM) }, LinearLayout.LayoutParams(dp(6), dp(6)).apply { marginEnd = dp(8) })
+            addView(line(12.5f, if (h.now) INK else SOFT, h.eyebrow).apply { typeface = medium })
+            if (h.aside.isNotEmpty()) addView(line(12.5f, SOFT, h.aside).apply { setPadding(dp(9), 0, 0, 0) })
         }, gap(0))
         if (logo != null && ink != Ink.USELESS) {
             val k = minOf(dp(300).toFloat() / logo.width, dp(if (h.progress >= 0) 56 else if (h.lead.isNotEmpty()) 62 else 78).toFloat() / logo.height)
@@ -437,30 +438,30 @@ abstract class Stage : Activity() {
                 contentDescription = h.title
                 if (ink == Ink.WHITEN) setColorFilter(Color.WHITE)
             }, LinearLayout.LayoutParams((logo.width * k).toInt(), (logo.height * k).toInt()).apply { topMargin = dp(8); bottomMargin = dp(4) })
-        } else hero.addView(text(if (h.title.length > 26) 27f else 35f, Color.WHITE).apply {
+        } else hero.addView(text(if (h.title.length > 26) 28f else 37f, INK).apply {
             text = h.title
             typeface = titles
-            letterSpacing = -0.02f
+            letterSpacing = -0.04f
             maxLines = 2
             ellipsize = TextUtils.TruncateAt.END
             setLineSpacing(0f, 0.95f)
         }, gap(4))
-        if (h.lead.isNotEmpty()) hero.addView(line(15f, Color.WHITE, h.lead).apply { typeface = MEDIUM }, gap(5))
-        if (h.facts.isNotEmpty()) hero.addView(line(12.5f, DIM, h.facts), gap(4))
+        if (h.lead.isNotEmpty()) hero.addView(line(15f, INK, h.lead).apply { typeface = medium }, gap(5))
+        if (h.facts.isNotEmpty()) hero.addView(line(12.5f, SOFT, h.facts), gap(4))
         if (h.overview.isNotEmpty()) hero.addView(text(13f, SOFT).apply {
             text = h.overview
             maxLines = if (h.lead.isEmpty() && h.progress < 0) 3 else 2
             ellipsize = TextUtils.TruncateAt.END
             setLineSpacing(0f, 1.18f)
         }, gap(7))
+        if (h.quality.isNotEmpty()) hero.addView(line(12f, SOFT, h.quality), gap(8))
         if (h.progress >= 0) hero.addView(LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
-            addView(progressBar(h.progress), LinearLayout.LayoutParams(dp(240), dp(4)).apply { marginEnd = dp(12) })
-            addView(line(12.5f, SOFT, h.time))
-        }, gap(10))
-        strip = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(28) }
-        for (c in h.chips) strip.addView(chip(c))
-        hero.addView(strip, gap(10))
+            addView(progressBar(h.progress), LinearLayout.LayoutParams(dp(260), dp(3)).apply { marginEnd = dp(14) })
+            addView(line(12.5f, INK, h.time).apply { typeface = medium })
+        }, gap(12))
+        strip = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(if (h.now) 4 else 28) }
+        hero.addView(strip, gap(if (h.now) 0 else 12))
         if (fresh) {
             hero.alpha = 0f
             hero.animate().alpha(1f).setDuration(220).start()
@@ -510,25 +511,12 @@ abstract class Stage : Activity() {
         max = 1000
         progress = (p * 1000).toInt()
         progressDrawable = LayerDrawable(arrayOf(
-            GradientDrawable().apply { setColor(0x4DFFFFFF); cornerRadius = dp(2).toFloat() },
-            ClipDrawable(GradientDrawable().apply { setColor(ACCENT); cornerRadius = dp(2).toFloat() }, Gravity.START, ClipDrawable.HORIZONTAL),
+            GradientDrawable().apply { setColor(0x38FFFFFF); cornerRadius = dp(2).toFloat() },
+            ClipDrawable(GradientDrawable().apply { setColor(LIVE); cornerRadius = dp(2).toFloat() }, Gravity.START, ClipDrawable.HORIZONTAL),
         )).apply {
             setId(0, android.R.id.background)
             setId(1, android.R.id.progress)
         }
-    }
-
-    /** A label of the picture or the sound: white, with a quiet grey outline. */
-    protected fun chip(t: String) = line(10f, Color.WHITE, t).apply {
-        typeface = MEDIUM
-        letterSpacing = 0.04f
-        setPadding(dp(6), dp(3), dp(6), dp(3))
-        background = GradientDrawable().apply {
-            setColor(0x0FFFFFFF)
-            setStroke(dp(1), 0x40FFFFFF)
-            cornerRadius = dp(4).toFloat()
-        }
-        layoutParams = LinearLayout.LayoutParams(WRAP, WRAP).apply { marginEnd = dp(5) }
     }
 
     /** A service's logo, small and square. */
@@ -540,7 +528,7 @@ abstract class Stage : Activity() {
     }
 
     protected fun pill(resting: Int) = StateListDrawable().apply {
-        addState(intArrayOf(android.R.attr.state_focused), GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = dp(20).toFloat() })
+        addState(intArrayOf(android.R.attr.state_focused), GradientDrawable().apply { setColor(INK); cornerRadius = dp(20).toFloat() })
         addState(intArrayOf(), GradientDrawable().apply { setColor(resting); cornerRadius = dp(20).toFloat() })
     }
 
@@ -553,6 +541,7 @@ abstract class Stage : Activity() {
     protected fun text(size: Float, color: Int) = TextView(this).apply {
         textSize = size
         setTextColor(color)
+        typeface = plain
         includeFontPadding = false
     }
 
@@ -561,32 +550,34 @@ abstract class Stage : Activity() {
 
     protected fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
-    /** The background's color, whole at the start and gone at the end, with no visible line. */
-    private fun fade(o: GradientDrawable.Orientation) = GradientDrawable(o, IntArray(12) { i ->
-        val t = i / 11f
-        val a = 1f - t * t * (3f - 2f * t)
+    /** The background's color, whole at the start (for the first [hold] of the way) and gone at the end, with no visible line. */
+    private fun fade(o: GradientDrawable.Orientation, hold: Float = 0f, most: Float = 1f) = GradientDrawable(o, IntArray(16) { i ->
+        val t = ((i / 15f - hold) / (1f - hold)).coerceAtLeast(0f)
+        val a = most * (1f - t * t * (3f - 2f * t))
         (BG and 0xFFFFFF) or ((a * 255).toInt() shl 24)
     })
 
     companion object {
-        // the dashboard's palette (web/src/app.css)
-        val BG = Color.parseColor("#0b0c0f")
-        val CARD = Color.parseColor("#1c1f26")
-        val DIM = Color.parseColor("#9aa0aa")
-        val SOFT = Color.parseColor("#cfd3da")
-        val ACCENT = Color.parseColor("#2dd4bf")
-        val GREEN = Color.parseColor("#4ade80")
-        val RED = Color.parseColor("#f87171")
-        val AMBER = Color.parseColor("#fbbf24")
-        val MEDIUM: Typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        // the dashboard's palette (web/src/app.css): dark and quiet, what you
+        // watch brings the color; teal is only for what is happening now
+        val BG = Color.parseColor("#0a0a0b")
+        val CARD = Color.parseColor("#1e1e21")
+        val INK = Color.parseColor("#f5f4f1")
+        val ON_INK = Color.parseColor("#111112")
+        val SOFT = Color.parseColor("#b7b6b2")
+        val DIM = Color.parseColor("#8f8e8a")
+        val LIVE = Color.parseColor("#2dd4bf")
+        val WARN = Color.parseColor("#f5b95b")
+        val BAD = Color.parseColor("#ff9aa0")
+        const val FILL = 0x1CFFFFFF // a resting button
         const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
         const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
         /** The TV-safe margin: everything starts at it. */
         const val EDGE = 48
         /** Between a card's picture and its ring. */
         const val RING = 5
-        const val PICTURE_W = 720
-        const val PICTURE_H = 405
+        const val PICTURE_W = 960
+        const val PICTURE_H = 430
 
         fun facts(a: JSONObject?, year: Int, kind: String): String {
             val parts = mutableListOf<String>()

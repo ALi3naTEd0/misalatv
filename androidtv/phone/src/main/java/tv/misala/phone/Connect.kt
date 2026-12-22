@@ -4,7 +4,6 @@ import android.app.Activity
 import android.app.NotificationManager
 import android.content.ComponentName
 import android.content.Intent
-import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Build
 import android.os.Bundle
@@ -60,8 +59,8 @@ class Connect : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(24), dp(20), dp(32))
         }
-        col.addView(text(30f, Color.WHITE, bold = true).apply { text = "This phone"; letterSpacing = -0.01f })
-        col.addView(text(14f, GREY).apply { text = "Its link to MiSalaTV, what it records, and your accounts."; setPadding(0, dp(2), 0, 0) })
+        col.addView(text(34f, Ui.TEXT, bold = true).apply { text = "This phone"; letterSpacing = -0.035f })
+        col.addView(text(14f, GREY).apply { text = "Its link to MiSalaTV, what it records, and your accounts."; setPadding(0, dp(4), 0, 0) })
 
         val link = section("MiSalaTV").also { col.addView(it) }
         status = text(14f, Ui.TEXT_2).also { link.addView(it) }
@@ -70,7 +69,6 @@ class Connect : Activity() {
         val listen = section("What plays on this phone").also { col.addView(it) }
         listenBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }.also { listen.addView(it) }
 
-        col.addView(Ui.overline(this, "Accounts"))
         val accounts = section("Netflix and Prime Video").also { col.addView(it) }
         accounts.addView(text(14f, GREY).apply {
             text = "Netflix and Prime do not say what plays on a TV: MiSalaTV reads your account's viewing activity instead. Sign in here once."
@@ -79,9 +77,8 @@ class Connect : Activity() {
         primeBtn = button("Connect Prime Video") { signIn("prime") }.also { accounts.addView(it) }
         primeAsk = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }.also { accounts.addView(it) }
 
-        col.addView(Ui.overline(this, "On the TV"))
-        tvLine = text(14f, GREY).apply { setPadding(dp(4), dp(6), dp(4), 0) }.also { col.addView(it) }
         val next = section("Up next").also { col.addView(it) }
+        tvLine = text(14f, GREY).also { next.addView(it) }
         upNext = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }.also { next.addView(it) }
         val mine = section("For you").also { col.addView(it) }
         forYou = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }.also { mine.addView(it) }
@@ -107,8 +104,19 @@ class Connect : Activity() {
     }
 
     override fun onDestroy() {
+        main.removeCallbacksAndMessages(null)
         io.shutdownNow()
         super.onDestroy()
+    }
+
+    /** Off the main thread; nothing once the screen closed (an answer that
+     * comes after that still asks for its posters). */
+    private fun bg(job: () -> Unit) {
+        try {
+            io.execute(job)
+        } catch (e: java.util.concurrent.RejectedExecutionException) {
+            // closed
+        }
     }
 
     private var wasLinked: Boolean? = null
@@ -180,7 +188,7 @@ class Connect : Activity() {
             tvLine.text = "Link this phone first."
             return
         }
-        io.execute {
+        bg {
             val got = try {
                 home.obj("/api/v1/app/tvs").getJSONArray("tvs").let { a -> (0 until a.length()).map { a.getString(it) } }
             } catch (e: Exception) {
@@ -203,8 +211,8 @@ class Connect : Activity() {
 
     /** Netflix and Prime: "✓ Connected" once MiSalaTV has a working session. */
     private fun services() {
-        io.execute {
-            val st = try { home.obj("/api/v1/app/services") } catch (e: Exception) { null } ?: return@execute
+        bg {
+            val st = try { home.obj("/api/v1/app/services") } catch (e: Exception) { null } ?: return@bg
             main.post {
                 show(netflixBtn, "Netflix", st.optJSONObject("netflix"))
                 show(primeBtn, "Prime Video", st.optJSONObject("prime"))
@@ -236,7 +244,7 @@ class Connect : Activity() {
             text = "Prime keeps a history per profile, and MiSalaTV reads $who's. Is that the one you watch as?"
         })
         primeAsk.addView(button("Yes, $who is mine", small = true) {
-            io.execute {
+            bg {
                 val ok = try { home.post("/api/v1/app/prime/confirm", JSONObject()); true } catch (e: Exception) { false }
                 main.post {
                     if (ok) services() else toast("MiSalaTV did not answer: try again")
@@ -278,7 +286,7 @@ class Connect : Activity() {
     }
 
     private fun row(box: LinearLayout, path: String) {
-        io.execute {
+        bg {
             val items = try { home.arr(path) } catch (e: Exception) { JSONArray() }
             main.post {
                 box.removeAllViews()
@@ -309,17 +317,17 @@ class Connect : Activity() {
         val line = if (it.has("season")) {
             "S${it.optInt("season")} E${it.optInt("episode")}" + it.optString("episode_title").let { t -> if (t.isNotEmpty()) " · $t" else "" }
         } else it.optString("because").let { b -> if (b.isEmpty()) "" else "Because you watched $b" }
-        val poster = Ui.rounded(ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP }, 8) as ImageView
+        val poster = Ui.rounded(ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP }, 6) as ImageView
         it.optString("poster").takeIf { p -> p.isNotEmpty() }?.let { url ->
-            io.execute { Home.poster(url)?.let { b -> main.post { poster.setImageBitmap(b) } } }
+            bg { Home.poster(url)?.let { b -> main.post { poster.setImageBitmap(b) } } }
         }
         val info = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(14), dp(2), 0, 0)
-            addView(text(15f, Color.WHITE, bold = true).apply { text = title })
+            addView(text(15f, Ui.TEXT, bold = true).apply { text = title })
             if (line.isNotEmpty()) addView(text(13f, GREY).apply { text = line })
             svc?.optString("name")?.takeIf { n -> n.isNotEmpty() }?.let { n -> addView(text(13f, GREY).apply { text = n }) }
-            if (tvs.isNotEmpty()) addView(button(if (link != null) "Play on TV" else "Open on TV", small = true) {
+            if (tvs.isNotEmpty()) addView(button(if (link != null) "Play on TV" else "Open on TV", ghost = true, small = true) {
                 send(title, link, it.optString("app"), svc?.optString("key"))
             })
         }
@@ -336,7 +344,7 @@ class Connect : Activity() {
         link?.let { body.put("link", it) }
         app?.takeIf { it.isNotEmpty() }?.let { body.put("app", it) }
         service?.let { body.put("service", it) }
-        io.execute {
+        bg {
             val msg = try {
                 val r = home.post("/api/v1/app/open", body)
                 "Opening $title on ${r.optString("tv")}"
@@ -347,9 +355,9 @@ class Connect : Activity() {
         }
     }
 
-    /** A card with its title, as the dashboard's settings sections. */
-    private fun section(title: String) = Ui.card(this).apply {
-        addView(text(17f, Color.WHITE, bold = true).apply { text = title; setPadding(0, 0, 0, dp(6)) })
+    /** A section with its title, as in the dashboard. */
+    private fun section(title: String) = Ui.section(this).apply {
+        addView(text(20f, Ui.TEXT, bold = true).apply { text = title; setPadding(0, 0, 0, dp(6)) })
     }
 
     private fun text(size: Float, color: Int, bold: Boolean = false): TextView = Ui.text(this, size, color, bold)

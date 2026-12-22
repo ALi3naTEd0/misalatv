@@ -4,7 +4,6 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
-import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -48,6 +47,10 @@ class MainActivity : Activity() {
     private val prefs by lazy { getSharedPreferences("dashboard", Context.MODE_PRIVATE) }
     private lateinit var web: WebView
     private lateinit var panel: LinearLayout
+    /** The app's own bar: for its messages, and for a dashboard from before
+     * it had "This phone" in its own. */
+    private lateinit var bar: LinearLayout
+    private var pageHasBar = false
     /** The server the web view shows, once loaded. */
     private var shown: String? = null
 
@@ -103,6 +106,11 @@ class MainActivity : Activity() {
                     if (pin != null && der != null && ours && Secure.matches(der, pin)) handler.proceed() else handler.cancel()
                 }
 
+                override fun onPageFinished(view: WebView, url: String) {
+                    // the dashboard says so as it starts (ShareBridge.start)
+                    main.postDelayed({ if (shown != null && !pageHasBar) bar.visibility = View.VISIBLE }, 1500)
+                }
+
                 override fun onReceivedError(view: WebView, req: WebResourceRequest, err: WebResourceError) {
                     if (req.isForMainFrame) away()
                 }
@@ -115,14 +123,15 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             visibility = View.GONE
         }
-        val bar = LinearLayout(this).apply {
+        bar = LinearLayout(this).apply {
+            visibility = View.GONE
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(16), dp(8), dp(12), dp(8))
             setBackgroundColor(BG)
             addView(ImageView(this@MainActivity).apply { setImageResource(R.mipmap.ic_launcher) },
-                LinearLayout.LayoutParams(dp(32), dp(32)).apply { marginEnd = dp(10) })
-            addView(text(19f, Color.WHITE, bold = true).apply { text = "MiSalaTV"; letterSpacing = -0.01f }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                LinearLayout.LayoutParams(dp(28), dp(28)).apply { marginEnd = dp(10) })
+            addView(text(17f, Ui.TEXT, bold = true).apply { text = "MiSalaTV"; letterSpacing = -0.02f }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
             addView(button("This phone", ghost = true, small = true) { connect() }.apply {
                 (layoutParams as LinearLayout.LayoutParams).topMargin = 0 // level with the name
             })
@@ -136,7 +145,6 @@ class MainActivity : Activity() {
             setBackgroundColor(BG)
             fitsSystemWindows = true // Android 15 draws apps under the bars
             addView(bar)
-            addView(View(this@MainActivity).apply { setBackgroundColor(Ui.LINE) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1))
             addView(body, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
         })
 
@@ -178,6 +186,21 @@ class MainActivity : Activity() {
      * else to the share sheet. Only the linked MiSalaTV's page may call it.
      */
     inner class ShareBridge {
+        /** The dashboard has "This phone" in its own bar: ours goes. */
+        @android.webkit.JavascriptInterface
+        fun start() {
+            main.post {
+                if (!ours()) return@post
+                pageHasBar = true
+                bar.visibility = View.GONE
+            }
+        }
+
+        @android.webkit.JavascriptInterface
+        fun phone() {
+            main.post { if (ours()) connect() }
+        }
+
         @android.webkit.JavascriptInterface
         fun share(text: String) {
             main.post {
@@ -297,6 +320,7 @@ class MainActivity : Activity() {
                 }
                 panel.visibility = View.GONE
                 shown = base
+                pageHasBar = false
                 web.loadUrl("$base/")
             }
         }
@@ -349,7 +373,8 @@ class MainActivity : Activity() {
     private fun say(msg: String, retry: Boolean = false, connectFirst: Boolean = false) {
         panel.removeAllViews()
         panel.visibility = View.VISIBLE
-        // a centred card, the dashboard's empty state
+        if (retry || connectFirst) bar.visibility = View.VISIBLE
+        // centred, the dashboard's empty state
         panel.addView(ImageView(this).apply { setImageResource(R.mipmap.ic_launcher) }, LinearLayout.LayoutParams(dp(64), dp(64)).apply { bottomMargin = dp(18) })
         panel.addView(text(16f, Ui.TEXT_2).apply { text = msg; gravity = Gravity.CENTER })
         if (connectFirst) {

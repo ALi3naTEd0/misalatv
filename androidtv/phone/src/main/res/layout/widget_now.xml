@@ -36,16 +36,33 @@
         android:layout_weight="1"
         android:orientation="vertical">
 
-        <TextView
-            android:id="@+id/label"
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:maxLines="1"
-            android:fontFamily="sans-serif-medium"
-            android:text="MiSalaTV"
-            android:ellipsize="end"
-            android:textColor="@color/widget_accent"
-            android:textSize="11sp" />
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <!-- lit while it plays -->
+            <ImageView
+                android:id="@+id/dot"
+                android:layout_width="6dp"
+                android:layout_height="6dp"
+                android:layout_marginEnd="6dp"
+                android:contentDescription="@null"
+                android:src="@drawable/widget_dot"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/label"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:fontFamily="sans-serif-medium"
+                android:maxLines="1"
+                android:text="MiSalaTV"
+                android:textColor="@color/widget_text_2"
+                android:textSize="11sp" />
+        </LinearLayout>
 
         <TextView
             android:id="@+id/title"
@@ -54,7 +71,6 @@
             android:fontFamily="sans-serif-medium"
             android:maxLines="2"
             android:text="@string/widget_empty"
-            android:textStyle="bold"
             android:ellipsize="end"
             android:textColor="@color/widget_text"
             android:textSize="15sp" />
@@ -73,7 +89,7 @@
             android:id="@+id/progress"
             style="@android:style/Widget.ProgressBar.Horizontal"
             android:layout_width="match_parent"
-            android:layout_height="4dp"
+            android:layout_height="3dp"
             android:layout_marginTop="6dp"
             android:max="1000"
             android:progressDrawable="@drawable/widget_progress"

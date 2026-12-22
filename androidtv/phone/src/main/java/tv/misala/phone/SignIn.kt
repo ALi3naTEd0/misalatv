@@ -59,6 +59,7 @@ class SignIn : Activity() {
         note = TextView(this).apply {
             setPadding(32, 24, 32, 24)
             textSize = 14f
+            typeface = tv.misala.app.Inter.regular(context)
             setTextColor(Ui.TEXT_2)
             text = if (pick != null) "Sign in to $name, open its profile menu (top right), pick $pick, then tap Done. Your password stays with $name."
             else "Sign in to $name and pick your profile. Your password stays with $name."

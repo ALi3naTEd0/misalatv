@@ -53,7 +53,6 @@ class NowWidget : AppWidgetProvider() {
     companion object {
         private const val TALL_W = 250
         private const val TALL_H = 160
-        private val CHIPS = intArrayOf(R.id.chip1, R.id.chip2, R.id.chip3, R.id.chip4, R.id.chip5)
 
         private val io = Executors.newSingleThreadExecutor()
 
@@ -148,7 +147,7 @@ class NowWidget : AppWidgetProvider() {
                     } + (progress?.let { " · ${(it * 100).toInt()}%" } ?: "")
                     next = null // Up next may move on after this
                     return View0(if (s.optBoolean("paused")) "Paused at home" else "Playing at home",
-                        title, ep, progress, ends.removePrefix(" · "), it0?.optString("poster")?.takeIf { it.isNotEmpty() }, where, quality(s.optJSONObject("quality")), playing = true)
+                        title, ep, progress, ends.removePrefix(" · "), it0?.optString("poster")?.takeIf { it.isNotEmpty() }, where, quality(s.optJSONObject("quality")), playing = true, paused = s.optBoolean("paused"))
                 }
             }
             // Up next changes with the hours, not the seconds
@@ -214,6 +213,7 @@ class NowWidget : AppWidgetProvider() {
         private fun draw(context: Context, v: View0, poster: Bitmap?, tall: Boolean): RemoteViews {
             val rv = RemoteViews(context.packageName, if (tall) R.layout.widget_now_tall else R.layout.widget_now)
             rv.setTextViewText(R.id.label, v.label)
+            rv.setViewVisibility(R.id.dot, if (v.playing && !v.paused) View.VISIBLE else View.GONE)
             rv.setTextViewText(R.id.title, v.title)
             // the tall one has a line for the episode and one for the device and app
             val detail = if (tall) v.detail else listOf(v.detail, v.where).filter { it.isNotEmpty() }.joinToString(" · ")
@@ -222,15 +222,12 @@ class NowWidget : AppWidgetProvider() {
             if (tall) {
                 rv.setTextViewText(R.id.where, v.where)
                 rv.setViewVisibility(R.id.where, if (v.where.isEmpty()) View.GONE else View.VISIBLE)
-                rv.setViewVisibility(R.id.chips, if (v.chips.isEmpty()) View.GONE else View.VISIBLE)
-                for ((i, chip) in CHIPS.withIndex()) {
-                    rv.setTextViewText(chip, v.chips.getOrNull(i).orEmpty())
-                    rv.setViewVisibility(chip, if (i < v.chips.size) View.VISIBLE else View.GONE)
-                }
-                // an episode and the chips leave room for one line of title
+                rv.setTextViewText(R.id.quality, v.chips.joinToString(" · "))
+                rv.setViewVisibility(R.id.quality, if (v.chips.isEmpty()) View.GONE else View.VISIBLE)
+                // an episode and the quality leave room for one line of title
                 rv.setInt(R.id.title, "setMaxLines", if (detail.isNotEmpty() && v.chips.isNotEmpty()) 1 else 2)
             }
-            // the low one has no row for the chips: they follow the end time
+            // the low one has no row for the quality: it follows the end time
             val ends = if (tall) v.ends else (listOf(v.ends) + v.chips).filter { it.isNotEmpty() }.joinToString(" · ")
             rv.setTextViewText(R.id.ends, ends)
             rv.setViewVisibility(R.id.ends, if (ends.isEmpty()) View.GONE else View.VISIBLE)
@@ -252,7 +249,7 @@ class NowWidget : AppWidgetProvider() {
 
     /** What a widget shows. */
     data class View0(val label: String, val title: String, val detail: String, val progress: Double?, val ends: String, val poster: String?,
-        val where: String = "", val chips: List<String> = emptyList(), val playing: Boolean = false) {
+        val where: String = "", val chips: List<String> = emptyList(), val playing: Boolean = false, val paused: Boolean = false) {
         fun toJson(): JSONObject = JSONObject().put("label", label).put("title", title).put("detail", detail)
             .put("ends", ends).put("poster", poster ?: "").put("where", where).put("chips", JSONArray(chips)).also { o -> progress?.let { o.put("progress", it) } }
 

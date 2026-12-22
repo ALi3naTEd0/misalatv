@@ -3,7 +3,6 @@ package tv.misala.phone
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
-import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.view.Gravity
@@ -11,35 +10,35 @@ import android.view.View
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
+import tv.misala.app.Inter
 
-/** The phone app's look: the dashboard's palette, shapes and type (web/src/app.css). */
+/** The phone app's look: the dashboard's palette, shapes and type (web/src/app.css):
+ * dark and quiet, light buttons, thin lines instead of boxes. */
 object Ui {
-    val BG = Color.parseColor("#0B0C0F")
-    val SURFACE = Color.parseColor("#15171C")
-    val SURFACE_2 = Color.parseColor("#0F1014")
-    val LINE = Color.parseColor("#23262E")
-    val LINE_2 = Color.parseColor("#2E323B")
-    val TEXT = Color.parseColor("#F2F1EE")
-    val TEXT_2 = Color.parseColor("#C9CDD4")
-    val GREY = Color.parseColor("#9AA0AA")
-    val ACCENT = Color.parseColor("#2DD4BF")
-    val ON_ACCENT = Color.parseColor("#06231F")
+    val BG = Color.parseColor("#0A0A0B")
+    val SURFACE = Color.parseColor("#1E1E21")
+    const val LINE = 0x17FFFFFF
+    const val FILL = 0x1CFFFFFF // a quiet button
+    val TEXT = Color.parseColor("#F5F4F1")
+    val TEXT_2 = Color.parseColor("#B7B6B2")
+    val GREY = Color.parseColor("#8F8E8A")
+    val ON_TEXT = Color.parseColor("#111112")
 
     fun dp(c: Context, v: Int) = (v * c.resources.displayMetrics.density).toInt()
 
     fun text(c: Context, size: Float, color: Int, bold: Boolean = false) = TextView(c).apply {
         textSize = size
         setTextColor(color)
-        typeface = Typeface.create(if (bold) "sans-serif-medium" else "sans-serif", Typeface.NORMAL)
-        if (bold) setTypeface(typeface, Typeface.BOLD)
+        typeface = if (bold) Inter.semibold(c) else Inter.regular(c)
+        if (bold) letterSpacing = -0.015f
         setLineSpacing(0f, 1.15f)
     }
 
-    /** A rounded button: filled with the accent, or an outline (ghost). */
+    /** A pill: light with dark text, or a quiet one (ghost). */
     fun style(b: Button, ghost: Boolean = false, small: Boolean = false) = b.apply {
         isAllCaps = false
-        textSize = if (small) 13f else 15f
-        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        textSize = if (small) 13f else 14f
+        typeface = Inter.semibold(context)
         stateListAnimator = null
         gravity = Gravity.CENTER
         val h = dp(context, if (small) 36 else 44)
@@ -49,35 +48,27 @@ object Ui {
         recolor(this, ghost)
     }
 
-    /** Switches a styled button between filled and ghost. */
+    /** Switches a styled button between light and ghost. */
     fun recolor(b: Button, ghost: Boolean) {
-        val r = dp(b.context, 12).toFloat()
+        val r = dp(b.context, 24).toFloat()
         val shape = GradientDrawable().apply {
             cornerRadius = r
-            if (ghost) { setColor(Color.TRANSPARENT); setStroke(dp(b.context, 1), LINE_2) } else setColor(ACCENT)
+            setColor(if (ghost) FILL else TEXT)
         }
         val mask = GradientDrawable().apply { cornerRadius = r; setColor(Color.WHITE) }
         b.background = RippleDrawable(ColorStateList.valueOf(if (ghost) 0x22FFFFFF else 0x33000000), shape, mask)
-        b.setTextColor(if (ghost) TEXT_2 else ON_ACCENT)
+        b.setTextColor(if (ghost) TEXT else ON_TEXT)
     }
 
-    /** A card: the dashboard's panel, rounded, with a hairline border. */
-    fun card(c: Context) = LinearLayout(c).apply {
+    /** A section: a hairline over it and room around, no box. */
+    fun section(c: Context) = LinearLayout(c).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(dp(c, 18), dp(c, 16), dp(c, 18), dp(c, 18))
-        background = GradientDrawable().apply { setColor(SURFACE); setStroke(dp(c, 1), LINE); cornerRadius = dp(c, 16).toFloat() }
-        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(c, 14) }
-    }
-
-    /** A small label over a group of cards: "ON THE TV". */
-    fun overline(c: Context, s: String) = text(c, 11f, GREY, bold = true).apply {
-        text = s.uppercase()
-        letterSpacing = 0.1f
-        setPadding(dp(c, 4), dp(c, 22), 0, 0)
+        addView(View(c).apply { setBackgroundColor(LINE) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, maxOf(1, dp(c, 1))).apply { bottomMargin = dp(c, 20) })
+        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(c, 24) }
     }
 
     fun rounded(v: View, radius: Int) = v.apply {
-        background = GradientDrawable().apply { setColor(SURFACE_2); cornerRadius = dp(context, radius).toFloat() }
+        background = GradientDrawable().apply { setColor(SURFACE); cornerRadius = dp(context, radius).toFloat() }
         clipToOutline = true
     }
 }

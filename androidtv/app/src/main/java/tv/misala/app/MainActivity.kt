@@ -36,7 +36,7 @@ import org.json.JSONObject
 class MainActivity : Stage() {
     private val status by lazy { line(12f, SOFT, "").shaded() }
     private val dot by lazy { View(this) }
-    private val warning by lazy { notice(AMBER) }
+    private val warning by lazy { notice(WARN) }
     private val asks by lazy { column() }
     private val nowRow by lazy { Row("Playing now") }
     private val nextRow by lazy { Row("Up next") }
@@ -112,7 +112,7 @@ class MainActivity : Stage() {
     private fun topBar() = LinearLayout(this).apply {
         gravity = Gravity.CENTER_VERTICAL
         addView(ImageView(context).apply { setImageResource(applicationInfo.icon) }, LinearLayout.LayoutParams(dp(24), dp(24)).apply { marginEnd = dp(10) })
-        addView(text(18f, Color.WHITE).apply { text = "MiSalaTV"; typeface = titles; letterSpacing = -0.02f })
+        addView(text(17f, INK).apply { text = "MiSalaTV"; typeface = titles; letterSpacing = -0.02f })
         // the dashboard's Where to watch: any title, every service, every country
         addView(LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL
@@ -120,31 +120,31 @@ class MainActivity : Stage() {
             isClickable = true
             if (android.os.Build.VERSION.SDK_INT >= 26) defaultFocusHighlightEnabled = false
             setPadding(dp(12), 0, dp(15), 0)
-            background = pill(0x1FFFFFFF)
+            background = pill(FILL)
             val icon = ImageView(context).apply { setImageResource(R.drawable.ic_search) }
-            val label = line(13f, Color.WHITE, "Where to watch").apply { typeface = MEDIUM }
+            val label = line(13f, INK, "Where to watch").apply { typeface = medium }
             addView(icon, LinearLayout.LayoutParams(dp(15), dp(15)).apply { marginEnd = dp(7) })
             addView(label)
             setOnFocusChangeListener { _, f ->
-                label.setTextColor(if (f) BG else Color.WHITE)
-                icon.setColorFilter(if (f) BG else Color.WHITE)
+                label.setTextColor(if (f) ON_INK else INK)
+                icon.setColorFilter(if (f) ON_INK else INK)
             }
             setOnClickListener { startActivity(Intent(context, WhereActivity::class.java)) }
         }, LinearLayout.LayoutParams(WRAP, dp(32)).apply { marginStart = dp(24) })
         addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
-        addView(dot, LinearLayout.LayoutParams(dp(7), dp(7)).apply { marginEnd = dp(7) })
+        addView(dot, LinearLayout.LayoutParams(dp(6), dp(6)).apply { marginEnd = dp(8) })
         addView(status)
         addView(TextClock(context).apply {
             textSize = 15f
-            setTextColor(Color.WHITE)
-            typeface = MEDIUM
+            setTextColor(INK)
+            typeface = medium
             includeFontPadding = false
         }.shaded(), LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = dp(18) })
     }
 
     private fun notice(color: Int) = text(13f, color).apply {
         setPadding(dp(14), dp(8), dp(14), dp(8))
-        background = GradientDrawable().apply { setColor((color and 0xFFFFFF) or 0x24000000); cornerRadius = dp(10).toFloat() }
+        background = GradientDrawable().apply { setColor(CARD); cornerRadius = dp(8).toFloat() }
     }
 
     private var rowsAt = 0L
@@ -160,9 +160,9 @@ class MainActivity : Stage() {
             main.post {
                 // a code to type on the computer matters more than the state
                 val code = !home.linked && full.startsWith("Type ")
-                val color = if (code) AMBER else if (n != null) GREEN else RED
-                status.text = if (code) full else if (n != null) "Server connected" else "Server disconnected"
-                status.setTextColor(color)
+                val color = if (code) WARN else if (n != null) LIVE else BAD
+                status.text = if (code) full else if (n != null) "Connected" else "Not connected"
+                status.setTextColor(if (n != null && !code) SOFT else color)
                 dot.background = oval(color)
                 warning.visibility = if (allowed) View.GONE else View.VISIBLE
                 warning.text = "To record what plays here: Settings → Apps → Special app access → Notification access → MiSalaTV"
@@ -255,9 +255,9 @@ class MainActivity : Stage() {
             if (u.isEmpty()) fallback() else image(u, img) { hide() }
         } else fallback()
         if (p.now && p.json.has("progress")) over.addView(progressBar(p.json.optDouble("progress")).also { bars[p.key] = it },
-            FrameLayout.LayoutParams(MATCH, dp(4), Gravity.BOTTOM).apply { setMargins(dp(10), 0, dp(10), dp(10)) })
+            FrameLayout.LayoutParams(MATCH, dp(3), Gravity.BOTTOM).apply { setMargins(dp(10), 0, dp(10), dp(10)) })
         val under = column().apply {
-            addView(line(13f, Color.WHITE, p.title).apply { typeface = MEDIUM })
+            addView(line(13f, INK, p.title).apply { typeface = medium })
             val sub = p.line.ifEmpty { if (p.now) p.json.optJSONObject("device")?.optString("name").orEmpty() else "" }
             if (sub.isNotEmpty()) addView(line(11.5f, DIM, sub).apply { setPadding(0, dp(3), 0, 0) })
         }
@@ -269,10 +269,10 @@ class MainActivity : Stage() {
         val (img, name) = picture(p.title, p.poster)
         val over = FrameLayout(this).apply {
             addView(name)
-            if (p.json.optString("new_on").isNotEmpty()) addView(line(10f, BG, "NEW").apply {
+            if (p.json.optString("new_on").isNotEmpty()) addView(line(10f, ON_INK, "New").apply {
                 typeface = titles
                 setPadding(dp(6), dp(3), dp(6), dp(3))
-                background = GradientDrawable().apply { setColor(ACCENT); cornerRadius = dp(5).toFloat() }
+                background = GradientDrawable().apply { setColor(INK); cornerRadius = dp(4).toFloat() }
             }, FrameLayout.LayoutParams(WRAP, WRAP).apply { setMargins(dp(7), dp(7), 0, 0) })
         }
         return card(POSTER_W, POSTER_H, img, null, over).apply { contentDescription = p.title }
@@ -294,10 +294,10 @@ class MainActivity : Stage() {
         val a = artReady(p.kind, p.tmdb, p.season, p.episode)
         val j = p.json
         val paused = j.optBoolean("paused")
-        val on = listOf(j.optJSONObject("device")?.optString("name").orEmpty(), j.optJSONObject("app")?.optString("name").orEmpty())
-            .filter { it.isNotEmpty() }.distinct().joinToString("  ·  ")
+        val device = j.optJSONObject("device")?.optString("name").orEmpty()
+        val app = j.optJSONObject("app")?.optString("name").orEmpty()
         val eyebrow = when {
-            p.now -> (if (paused) "Paused on " else "Playing on ") + on
+            p.now -> (if (paused) "Paused on " else "Now on ") + app.ifEmpty { device }
             p.row === nextRow -> listOf(ago(j.optString("last_at")), j.optJSONObject("service")?.optString("name").orEmpty()).filter { it.isNotEmpty() }.joinToString("  ·  ")
             j.optString("new_on").isNotEmpty() -> "New on ${j.optString("new_on")}"
             j.optString("because").isNotEmpty() -> "Because you watched ${j.optString("because")}"
@@ -306,6 +306,8 @@ class MainActivity : Stage() {
         val h = Header(
             title = p.title,
             eyebrow = eyebrow,
+            aside = if (p.now && app.isNotEmpty() && device != app) device else "",
+            now = p.now,
             live = p.now && !paused,
             logo = a?.optString("logo").orEmpty(),
             lead = p.line,
@@ -313,7 +315,7 @@ class MainActivity : Stage() {
             overview = a?.optString("overview").orEmpty().ifEmpty { j.optString("overview") },
             progress = if (p.now && j.has("progress")) j.optDouble("progress") else -1.0,
             time = if (p.now) timeLine(j) else "",
-            chips = if (p.now) Home.badges(j.optJSONObject("quality")) else emptyList(),
+            quality = if (p.now) Home.badges(j.optJSONObject("quality")).joinToString("  ·  ") else "",
         )
         if (header(p.key, h)) last(p)
         if (a == null) {
@@ -337,9 +339,9 @@ class MainActivity : Stage() {
         into.addView(LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(10), 0, dp(13), 0)
-            background = GradientDrawable().apply { setColor(0x2EFFFFFF); cornerRadius = dp(14).toFloat() }
+            background = GradientDrawable().apply { setColor(FILL); cornerRadius = dp(14).toFloat() }
             addView(ImageView(context).apply { setImageResource(R.drawable.ic_play) }, LinearLayout.LayoutParams(dp(14), dp(14)).apply { marginEnd = dp(5) })
-            addView(line(12.5f, Color.WHITE, if (name.isEmpty()) "Where to watch" else if (link != null) "Watch on $name" else "Open $name").apply { typeface = MEDIUM })
+            addView(line(12.5f, INK, if (name.isEmpty()) "Where to watch" else if (link != null) "Watch on $name" else "Open $name").apply { typeface = medium })
         }, LinearLayout.LayoutParams(WRAP, dp(28)).apply { marginEnd = dp(14) })
         if (p.tmdb <= 0) return
         val key = "${p.kind}/${p.tmdb}"
@@ -356,7 +358,7 @@ class MainActivity : Stage() {
         val spots = Service.of(w).filter { it.group != Service.BUY && it.name != opens && !it.resold && (it.here || it.group == Service.YOURS) }
             .sortedBy { it.group }.take(6)
         if (spots.isNotEmpty()) {
-            into.addView(line(12f, DIM, if (opens.isEmpty()) "On" else "Also on").apply { setPadding(0, 0, dp(8), 0) })
+            into.addView(line(12f, SOFT, if (opens.isEmpty()) "On" else "Also on").apply { setPadding(0, 0, dp(8), 0) })
             for (s in spots) into.addView(badge(s.logo, 24).apply { contentDescription = s.name }, LinearLayout.LayoutParams(dp(24), dp(24)).apply { marginEnd = dp(6) })
         }
     }
@@ -467,7 +469,7 @@ class MainActivity : Stage() {
                 background = GradientDrawable().apply { setColor(CARD); cornerRadius = dp(14).toFloat() }
                 val typed = p.optBoolean("typed")
                 addView(column().apply {
-                    addView(line(14f, Color.WHITE, p.optString("name") + if (typed) " wants to link" else " wants to open MiSalaTV").apply { typeface = MEDIUM })
+                    addView(line(14f, INK, p.optString("name") + if (typed) " wants to link" else " wants to open MiSalaTV").apply { typeface = medium })
                     addView(line(12f, DIM, if (typed) "Type the code it shows  ·  ${p.optString("ip")}" else "It should show the code ${p.optString("code")}  ·  ${p.optString("ip")}").apply { setPadding(0, dp(3), 0, 0) })
                 }, LinearLayout.LayoutParams(0, WRAP, 1f))
                 // a device that shows its own code: you type it, so a press
@@ -476,7 +478,8 @@ class MainActivity : Stage() {
                     inputType = android.text.InputType.TYPE_CLASS_NUMBER
                     filters = arrayOf(android.text.InputFilter.LengthFilter(6))
                     hint = "000000"
-                    setTextColor(Color.WHITE)
+                    setTextColor(INK)
+                    typeface = medium
                     setHintTextColor(DIM)
                     textSize = 18f
                     minEms = 4
@@ -496,13 +499,13 @@ class MainActivity : Stage() {
         text = label
         isAllCaps = false
         textSize = 13f
-        typeface = MEDIUM
+        typeface = medium
         stateListAnimator = null
         minHeight = 0
         minimumHeight = 0
         setPadding(dp(18), 0, dp(18), 0)
-        setTextColor(android.content.res.ColorStateList(arrayOf(intArrayOf(android.R.attr.state_focused), intArrayOf()), intArrayOf(BG, Color.WHITE)))
-        background = pill(0x26FFFFFF)
+        setTextColor(android.content.res.ColorStateList(arrayOf(intArrayOf(android.R.attr.state_focused), intArrayOf()), intArrayOf(ON_INK, INK)))
+        background = pill(FILL)
         layoutParams = LinearLayout.LayoutParams(WRAP, dp(34)).apply { marginStart = dp(10) }
         setOnClickListener { onClick() }
     }

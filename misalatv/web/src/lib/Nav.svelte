@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount } from 'svelte'
   import { app, needsYou, type Route } from './store.svelte'
   import Panel from './Panel.svelte'
   import Search from './Search.svelte'
@@ -18,8 +19,11 @@
 
   const count = $derived(needsYou(app.history).length)
   const asking = $derived(app.status?.devices.some(d => d.state?.state === 'waiting') ?? false)
-  // inside MiSalaTV's phone app, whose own bar already shows the icon and name
-  const inApp = navigator.userAgent.includes('MiSalaTV-App')
+  // inside MiSalaTV's phone app: its own screen ("This phone") opens from
+  // here, and its bar goes. An app from before that keeps its bar, with the mark
+  const phone = (window as unknown as { MiSalaTVApp?: { start?(): void; phone?(): void } }).MiSalaTVApp
+  const oldApp = navigator.userAgent.includes('MiSalaTV-App') && !phone?.phone
+  onMount(() => phone?.start?.())
   let y = $state(0)
   let panel = $state(false)
   let search = $state(false)
@@ -37,7 +41,7 @@
 {#snippet icon(d: string)}<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path {d} /></svg>{/snippet}
 
 <header class:solid={y > 30} class:over={app.route === 'home' || app.route === 'where'}>
-  {#if !inApp}<a class="mark" href="#/" aria-label="MiSalaTV home"><img src="favicon.svg" alt="" width="28" height="28" /></a>{/if}
+  {#if !oldApp}<a class="mark" href="#/" aria-label="MiSalaTV home"><img src="favicon.svg" alt="" width="28" height="28" /></a>{/if}
   <nav class="places" aria-label="Main">
     {#each places as p (p.r)}<a href={href(p.r)} class:on={at === p.r} aria-current={app.route === p.r ? 'page' : undefined}>{p.label}</a>{/each}
   </nav>
@@ -49,6 +53,7 @@
       aria-label={count ? `${count} to review` : asking ? 'A TV waits for you to accept' : 'All good: devices and connections'}>
       <i class="dot" class:warn={count || asking}></i><span class="w">{count ? `${count} to review` : asking ? 'Accept on the TV' : 'All good'}</span>{#if count}<span class="n">{count}</span>{/if}
     </button>
+    {#if phone?.phone}<button onclick={() => phone?.phone?.()} aria-label="This phone" title="This phone">{@render icon('M8 3h8a1.5 1.5 0 0 1 1.5 1.5v15A1.5 1.5 0 0 1 16 21H8a1.5 1.5 0 0 1-1.5-1.5v-15A1.5 1.5 0 0 1 8 3zM11 18h2')}</button>{/if}
     <a class="gear" class:on={at === 'setup'} href="#/setup" aria-label="Settings" title="Settings">{@render icon(GEAR)}</a>
   </div>
 </header>
