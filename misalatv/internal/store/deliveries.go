@@ -177,19 +177,27 @@ func splitCols(cols string) []string {
 // same show and episode, by external ID) already reached a destination:
 // watching it again that soon is usually the same viewing, so it waits for
 // you to confirm it. A start that was never sent does not count.
-func (s *Store) SeenShortlyBefore(ctx context.Context, w Watch, window time.Duration) (*model.Session, error) {
+//
+// It counts when sink has that viewing, or when another destination has it
+// and enough of it was played there (ratio of the length): a start of a few
+// seconds, found on Simkl next to the real viewing, is not a viewing and
+// held the real one back from Trakt (2026-12-14).
+func (s *Store) SeenShortlyBefore(ctx context.Context, w Watch, sink string, window time.Duration, ratio float64) (*model.Session, error) {
 	for _, it := range w.Items {
 		if it.TMDB == 0 && it.IMDb == "" {
 			continue
 		}
 		var id int64
 		err := s.db.QueryRowContext(ctx, `SELECT s.id FROM items i JOIN sessions s ON s.id = i.session_id
+			JOIN devices v ON v.id = s.device_id
 			WHERE s.id <> ? AND s.user_id = ? AND s.hidden <> 'ignored' AND i.replaced_at IS NULL AND i.kind = ?
-			AND EXISTS (SELECT 1 FROM deliveries d WHERE d.item_id = i.id AND d.status = 'added')
+			AND EXISTS (SELECT 1 FROM deliveries d WHERE d.item_id = i.id AND d.status = 'added' AND (d.sink = ?
+				OR v.kind IN ('plex', 'jellyfin', 'emby') OR COALESCE(i.runtime_min, 0) = 0
+				OR MAX(s.played_ms, COALESCE(s.position_ms, 0)) >= ? * i.runtime_min * 60000))
 			AND COALESCE(i.season, -1) = ? AND COALESCE(i.episode, -1) = ?
 			AND ((i.tmdb IS NOT NULL AND i.tmdb = ?) OR (i.imdb <> '' AND i.imdb = ?))
 			AND s.ended_at <= ? AND s.ended_at >= ? ORDER BY s.ended_at DESC LIMIT 1`,
-			w.Session.ID, w.Session.UserID, string(it.Kind), seasonOrNone(it), episodeOrNone(it), it.TMDB, it.IMDb,
+			w.Session.ID, w.Session.UserID, string(it.Kind), sink, ratio, seasonOrNone(it), episodeOrNone(it), it.TMDB, it.IMDb,
 			ms(w.Session.StartedAt.Add(time.Minute)), ms(w.Session.StartedAt.Add(-window))).Scan(&id)
 		if err == sql.ErrNoRows {
 			continue
@@ -259,6 +267,31 @@ func (s *Store) Parts(ctx context.Context, w Watch, window time.Duration) ([]Par
 		out = append(out, p)
 	}
 	return out, rows.Err()
+}
+
+// PartOfSent is the later session, begun within window, whose viewing sink
+// already has and which this partial one was the start of (nil = none).
+func (s *Store) PartOfSent(ctx context.Context, w Watch, sink string, window time.Duration) (*model.Session, error) {
+	if len(w.Items) != 1 || (w.Items[0].TMDB == 0 && w.Items[0].IMDb == "") {
+		return nil, nil
+	}
+	it := w.Items[0]
+	var id int64
+	err := s.db.QueryRowContext(ctx, `SELECT s.id FROM items i JOIN sessions s ON s.id = i.session_id
+		JOIN deliveries d ON d.item_id = i.id AND d.sink = ? AND d.status = 'added'
+		WHERE s.id <> ? AND s.user_id = ? AND s.app_id = ? AND s.hidden <> 'ignored' AND i.replaced_at IS NULL
+		AND s.started_at > ? AND s.started_at < ? AND i.kind = ? AND COALESCE(i.season, -1) = ? AND COALESCE(i.episode, -1) = ?
+		AND ((i.tmdb IS NOT NULL AND i.tmdb = ?) OR (i.imdb <> '' AND i.imdb = ?))
+		ORDER BY s.started_at LIMIT 1`,
+		sink, w.Session.ID, w.Session.UserID, w.Session.App.ID, ms(w.Session.StartedAt), ms(w.Session.StartedAt.Add(window)),
+		string(it.Kind), seasonOrNone(it), episodeOrNone(it), it.TMDB, it.IMDb).Scan(&id)
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("store: %w", err)
+	}
+	return s.Session(ctx, id)
 }
 
 // EnsureDeliveries gives every current item of the sessions started after

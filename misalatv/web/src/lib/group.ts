@@ -1,7 +1,7 @@
 // Sessions put together by title: five episodes of a show in a day are one
 // line that opens, not five.
 import type { Session } from './api'
-import { current, titleOf } from './format'
+import { current, deliveryWord, titleOf } from './format'
 
 export interface Title {
   key: string
@@ -31,6 +31,28 @@ export function byTitle(list: Session[]): Title[] {
     t.poster ??= it?.poster
   }
   return [...out.values()]
+}
+
+/** Whether what you watched of a title is on a service: each film or episode
+ * once (its sittings are one viewing), and what is missing in a few words. */
+export function sentOf(t: Title, sink: string): { word: string; ok: boolean; bad: boolean } | undefined {
+  const by = new Map<string, { ok: boolean; status: string; why?: string }>()
+  for (const s of t.sessions) {
+    if (s.hidden || s.open) continue
+    for (const it of s.items) {
+      const d = it.deliveries[sink]
+      if (!d) continue
+      const key = `${it.season ?? ''}.${it.episode ?? ''}`
+      if (!by.get(key)?.ok) by.set(key, { ok: d.status === 'added' || d.status === 'skipped', status: d.status, why: d.error })
+    }
+  }
+  const out = [...by.values()].filter(d => !d.ok)
+  if (!by.size) return
+  if (!out.length) return { word: '✓', ok: true, bad: false }
+  const rank = ['error', 'not_found', 'pending']
+  const d = out.sort((a, b) => rank.indexOf(a.status) - rank.indexOf(b.status))[0]
+  const same = out.filter(x => x.status === d.status).length
+  return { word: `${by.size > 1 ? `${same} ` : ''}${deliveryWord(d.status, d.why)}`, ok: false, bad: d.status !== 'pending' || !!d.why?.startsWith('Played ') }
 }
 
 /** "Season 1, episodes 1 to 5", "Film · 2026" */

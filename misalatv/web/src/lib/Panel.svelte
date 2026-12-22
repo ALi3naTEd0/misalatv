@@ -1,10 +1,10 @@
 <script lang="ts">
   // What waits for you, and under it how every device and connection is: in
   // one place, out of the way while all is well.
-  import { autoBusy, autoIdentify, confirmGuess, identify, notMine, setHidden } from './actions.svelte'
+  import { autoBusy, autoIdentify, confirmGuess, identify, markFinished, notMine, setHidden } from './actions.svelte'
   import type { Session } from './api'
   import { current, howLong, shortDate, sinkName, time, titleOf, versionText } from './format'
-  import { app, needsYou, notListed } from './store.svelte'
+  import { app, maybeFinished, needsYou, notListed } from './store.svelte'
 
   let { onclose }: { onclose: () => void } = $props()
   let dialog: HTMLDialogElement
@@ -16,6 +16,7 @@
   const st = $derived(app.status)
   const needs = $derived(needsYou(app.history))
   const later = $derived(notListed(app.history))
+  const maybe = $derived(maybeFinished(app.history))
   const screens = $derived(st?.devices.filter(d => !LIBRARIES[d.kind] && d.kind !== 'kodi') ?? [])
   const libraries = $derived(st?.devices.filter(d => LIBRARIES[d.kind]) ?? [])
   const playing = (id: number) => app.now.some(s => s.device.id === id)
@@ -49,7 +50,7 @@
       <h1 id="panel-h">{needs.length ? `${needs.length} to review` : 'All good'}</h1>
       <button class="close" onclick={() => dialog.close()}>Close</button>
     </header>
-    {#if !needs.length}<p class="none">{later.length ? 'Nothing needs you.' : 'Everything you watched is identified and sent.'}</p>{/if}
+    {#if !needs.length}<p class="none">{later.length || maybe.length ? 'Nothing needs you.' : 'Everything you watched is identified and sent.'}</p>{/if}
     {#each needs as s (s.id)}
       <section class="need">
         <b>{titleOf(s)}</b>
@@ -77,6 +78,16 @@
         <p>MiSalaTV asks again every day and sends {later.length === 1 ? 'it' : 'them'} by itself.</p>
         {#each later as s (s.id)}
           <div class="wait"><span>{titleOf(s)}<small>{which(s)}</small></span><button onclick={() => pick(s)}>Change title</button></div>
+        {/each}
+      </details>
+    {/if}
+
+    {#if maybe.length}
+      <details class="later">
+        <summary>{maybe.length} not sent: did you finish {maybe.length === 1 ? 'it' : 'them'}?</summary>
+        <p>Played for the whole length, but the app did not say it got to the end.</p>
+        {#each maybe as s (s.id)}
+          <div class="wait"><span>{titleOf(s)}<small>{which(s)}</small></span><button onclick={() => markFinished(s)}>I finished it</button></div>
         {/each}
       </details>
     {/if}

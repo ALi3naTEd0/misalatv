@@ -217,15 +217,37 @@ func (d *Deliverer) Eligible(w store.Watch) (bool, string) {
 			watched += p.Played
 		}
 	}
-	min := d.MinRatio
-	if min == 0 {
-		min = 0.8
-	}
+	min := d.ratio()
 	ratio := float64(watched) / float64(expected)
 	if ratio < min {
+		// Played for its whole length, but the position says less: some
+		// apps publish one that stands still or starts over.
+		if played := d.playedOf(w); len(w.Items) == 1 && float64(played) >= min*float64(expected) {
+			if w.FollowedByNext && w.Items[0].Kind == model.KindEpisode && float64(w.Session.Played) >= min*float64(expected) {
+				return true, "" // and it went on to the next episode by itself
+			}
+			return false, fmt.Sprintf("Played %d of %d min, but the app only said %d%%: send it if you finished it",
+				int(played.Minutes()), int(expected.Minutes()), int(ratio*100))
+		}
 		return false, fmt.Sprintf("Watched %d%% of the runtime (< %d%%): not sent automatically", int(ratio*100), int(min*100))
 	}
 	return true, ""
+}
+
+func (d *Deliverer) ratio() float64 {
+	if d.MinRatio == 0 {
+		return 0.8
+	}
+	return d.MinRatio
+}
+
+// playedOf is how long a title was played, over all its parts.
+func (d *Deliverer) playedOf(w store.Watch) time.Duration {
+	played := w.Session.Played
+	for _, p := range d.parts(w) {
+		played += p.Played
+	}
+	return played
 }
 
 // PartsWindow is how long after an earlier session a title picked up again
@@ -240,15 +262,18 @@ func (d *Deliverer) parts(w store.Watch) []store.Part {
 	return ps
 }
 
+func partNote(whole *model.Session) string {
+	return "Part of the viewing sent with the session at " + whole.StartedAt.Local().Format("15:04")
+}
+
 // absorbParts marks the earlier partial sessions of a title just sent as
 // part of that viewing, never sent on their own.
 func (d *Deliverer) absorbParts(ctx context.Context, w store.Watch, sinkName string) {
 	if w.Session == nil {
 		return
 	}
-	note := "Part of the viewing sent with the session at " + w.Session.StartedAt.Local().Format("15:04")
 	for _, p := range d.parts(w) {
-		d.Store.SetDelivery(ctx, p.ItemID, sinkName, model.Skipped, note, d.now())
+		d.Store.SetDelivery(ctx, p.ItemID, sinkName, model.Skipped, partNote(w.Session), d.now())
 	}
 }
 
@@ -332,7 +357,7 @@ func (d *Deliverer) sendDue(ctx context.Context, sk sink.Sink, watches []store.W
 		}
 		ok, note := d.Eligible(w)
 		if ok {
-			prev, err := d.Store.SeenShortlyBefore(ctx, w, rewatch)
+			prev, err := d.Store.SeenShortlyBefore(ctx, w, name, rewatch, d.ratio())
 			if err != nil {
 				return err
 			}
@@ -360,6 +385,18 @@ func (d *Deliverer) sendDue(ctx context.Context, sk sink.Sink, watches []store.W
 				}
 			default:
 				continue
+			}
+			if !ok && !it.Guessed {
+				// the start of a viewing that is there by now, whoever sent it
+				// (the live stop, or this)
+				whole, err := d.Store.PartOfSent(ctx, w, name, PartsWindow)
+				if err != nil {
+					return err
+				}
+				if whole != nil {
+					d.Store.SetDelivery(ctx, it.ID, name, model.Skipped, partNote(whole), now)
+					continue
+				}
 			}
 			if !ok {
 				d.Store.SetDeliveryNote(ctx, it.ID, name, note, now)

@@ -87,7 +87,9 @@ export function dayLabel(ms: number, nowMs: number) {
 export const shortDate = (iso: string) => dateText(new Date(iso), { month: 'short', day: 'numeric' })
 
 /** A delivery status in a few words. */
-export function deliveryWord(status: string) {
+export function deliveryWord(status: string, why = '') {
+  if (status === 'pending' && why.startsWith('Watched ')) return 'not finished'
+  if (status === 'pending' && why.startsWith('Played ')) return 'did you finish it?'
   switch (status) {
     case 'added': case 'skipped': return '✓'
     case 'not_found': return 'not listed'

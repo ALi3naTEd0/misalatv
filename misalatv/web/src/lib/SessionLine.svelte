@@ -5,7 +5,7 @@
   import { current, deliveryWord, howLong, sinkName, time } from './format'
   import Menu from './Menu.svelte'
   import QualityChips from './QualityChips.svelte'
-  import { app, linked } from './store.svelte'
+  import { app, linked, maybeFinished } from './store.svelte'
 
   let { s }: { s: Session } = $props()
   const it = $derived(current(s))
@@ -34,11 +34,12 @@
   }
   const n = $derived(note())
   const sends = $derived(s.items.length ? (app.status?.sinks ?? []).map(k => {
-    const st = s.items.map(i => i.deliveries[k]?.status).filter(Boolean)
-    const worst = st.find(x => x !== 'added' && x !== 'skipped') ?? st[0]
-    return { k, word: s.open ? '…' : worst ? deliveryWord(worst) : '—', bad: worst === 'error' || worst === 'not_found' }
+    const all = s.items.map(i => i.deliveries[k]).filter(Boolean)
+    const d = all.find(x => x.status !== 'added' && x.status !== 'skipped') ?? all[0]
+    return { k, word: s.open ? '…' : d ? deliveryWord(d.status, d.error) : '—', bad: d?.status === 'error' || d?.status === 'not_found' }
   }) : [])
-  const unfinished = $derived(!!it && !s.hidden && !s.open && Object.values(it.deliveries ?? {}).some(d => d.status === 'pending' && /Watched \d+%/.test(d.error ?? '')))
+  const unfinished = $derived(!!it && !s.hidden && !s.open && Object.values(it.deliveries ?? {}).some(d => d.status === 'pending' && /^(Watched|Played) \d+/.test(d.error ?? '')))
+  const maybe = $derived(maybeFinished([s]).length > 0)
 </script>
 
 <div class="line">
@@ -47,6 +48,7 @@
     <span class="nm">{name}</span>
     <span class="m">{s.app.name}{s.device.name !== s.app.name ? ` on ${s.device.name}` : ''}{#if s.quality?.label}&ensp;<QualityChips q={s.quality} small />{/if}{#each sends as d (d.k)}&ensp;<span class:bad={d.bad}>{sinkName(d.k)} {d.word}</span>{/each}</span>
     {#if n}<span class="m" class:bad={n.warn}>{n.text}</span>{/if}
+    {#if maybe}<span class="acts"><button class="ghost" onclick={() => markFinished(s)}>I finished it</button></span>{/if}
     {#if !s.hidden && !s.open && app.status?.identify}
       {#if guess}<span class="acts"><button class="ghost" onclick={() => confirmGuess(s)}>Yes, send it</button><button class="ghost" onclick={() => identify(s)}>Change</button></span>
       {:else if s.not_in_profile}<span class="acts"><button class="ghost" onclick={() => notMine(s)}>Not mine</button><button class="ghost" onclick={() => identify(s)}>It was me</button></span>
