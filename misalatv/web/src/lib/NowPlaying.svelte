@@ -113,7 +113,7 @@
     <div class="left">
       {#if session.progress !== undefined && pos !== undefined && total}
         <b>{Math.round((left ?? 0) / 60)} min left{#if session.ends_at}, ends at {time(session.ends_at)}{/if}</b>
-        <span>{clockTime(pos)} / {it?.runtime_estimated && !session.duration_secs ? '~' : ''}{clockTime(total)} · {pct}%</span>
+        <span>{clockTime(pos)} / {it?.runtime_estimated && !session.duration_secs ? '~' : ''}{clockTime(total)}</span>
       {:else if it && session.open && pos !== undefined && pos > 0}
         <b>{clockTime(pos)} watched</b><span>No one lists how long this is yet</span>
       {/if}
@@ -137,7 +137,10 @@
   {/if}
 
   {#if session.progress !== undefined && pos !== undefined && total}
-    <div class="bar" role="progressbar" aria-label="Watched" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><i style:width="{((frac ?? 0) * 100).toFixed(1)}%"></i></div>
+    <div class="track">
+      <div class="bar" role="progressbar" aria-label="Watched" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><i style:width="{((frac ?? 0) * 100).toFixed(1)}%"></i></div>
+      <span aria-hidden="true">{pct}%</span>
+    </div>
   {:else}<div class="gap"></div>{/if}
   <div class="row">
     <div class="on"><i class="dot" class:still={session.paused || session.ad}></i>{session.ad ? 'Ad break on' : session.paused ? 'Paused on' : session.open ? 'Now on' : 'Just ended on'} {session.app.name}{#if session.device.name !== session.app.name}<span>{session.device.name}</span>{/if}</div>
@@ -197,7 +200,9 @@
   .wait b { font-weight: 600; }
   .wait span { margin-left: 6px; color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; }
   .wait p { margin: 6px 0 0; color: var(--text-2); }
-  .bar { height: 3px; margin: 20px 0 14px; border-radius: 3px; background: rgba(255, 255, 255, 0.22); }
+  .track { display: flex; align-items: center; gap: 18px; margin: 20px 0 16px; }
+  .track span { color: var(--text); font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; }
+  .bar { flex: 1; height: 3px; border-radius: 3px; background: rgba(255, 255, 255, 0.22); }
   .bar i { display: block; height: 100%; border-radius: 3px; background: var(--live); transition: width 1s linear; }
   .gap { height: 24px; }
   .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 28px; }
