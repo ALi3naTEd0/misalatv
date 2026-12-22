@@ -38,8 +38,26 @@ func TestAnAutoplayedPeekIsNotInUpNext(t *testing.T) {
 	if up, seen := watch(10 * time.Second); len(up) != 0 || seen {
 		t.Errorf("after 10 seconds: up next %+v, watched %v", up, seen)
 	}
+	marked := func() bool {
+		t.Helper()
+		var h Sessions
+		json.Unmarshal(do(a, "GET", "/api/v1/history", "").Body.Bytes(), &h)
+		for _, s := range h.Sessions {
+			if s.ID == peek.ID && len(s.Items) == 1 {
+				return s.Items[0].Peek
+			}
+		}
+		t.Fatalf("not in the history: %+v", h)
+		return false
+	}
+	if !marked() {
+		t.Error("the history does not mark it as a peek")
+	}
 	// you do watch it: it counts
 	if up, seen := watch(20 * time.Minute); len(up) != 1 || !seen {
 		t.Errorf("after 20 minutes: up next %+v, watched %v", up, seen)
+	}
+	if marked() {
+		t.Error("still a peek after 20 minutes")
 	}
 }

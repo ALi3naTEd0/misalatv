@@ -411,6 +411,10 @@ func (a *API) sessionsView(ctx context.Context, list []*model.Session, onlyShown
 	if err != nil {
 		return out, err
 	}
+	peeks, err := a.Store.Glimpses(ctx, store.LocalUserID)
+	if err != nil {
+		return out, err
+	}
 	for _, s := range list {
 		if onlyShown && s.Hidden != model.Shown {
 			continue
@@ -418,6 +422,9 @@ func (a *API) sessionsView(ctx context.Context, list []*model.Session, onlyShown
 		v, err := a.view(ctx, s, devs)
 		if err != nil {
 			return out, err
+		}
+		for i := range v.Items {
+			v.Items[i].Peek = peeks[v.Items[i].ID]
 		}
 		out.Sessions = append(out.Sessions, v)
 	}

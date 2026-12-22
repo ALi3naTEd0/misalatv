@@ -18,6 +18,7 @@ export interface Link { site: 'imdb' | 'tmdb' | 'trakt' | 'simkl'; name: string;
 export interface Delivery { status: string; error?: string; updated_at: string }
 
 export interface Item {
+  peek?: boolean // it barely showed: not what you watched last
   id: number
   kind: 'movie' | 'episode'
   title: string
