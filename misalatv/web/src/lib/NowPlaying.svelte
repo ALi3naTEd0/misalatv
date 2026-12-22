@@ -113,7 +113,7 @@
     <div class="left">
       {#if session.progress !== undefined && pos !== undefined && total}
         <b>{Math.round((left ?? 0) / 60)} min left{#if session.ends_at}, ends at {time(session.ends_at)}{/if}</b>
-        <span>{clockTime(pos)} / {it?.runtime_estimated && !session.duration_secs ? '~' : ''}{clockTime(total)}</span>
+        <span>{clockTime(pos)} / {it?.runtime_estimated && !session.duration_secs ? '~' : ''}{clockTime(total)} · {pct}%</span>
       {:else if it && session.open && pos !== undefined && pos > 0}
         <b>{clockTime(pos)} watched</b><span>No one lists how long this is yet</span>
       {/if}
