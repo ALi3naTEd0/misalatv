@@ -62,11 +62,23 @@ MiSalaTV keeps the history of what you watch, by itself. It sees what your TV pl
 • Shows what you are watching on Discord, if you turn it on
 • An optional free account opens your dashboard away from home
 
-It runs in the background and opens its dashboard in your browser. No ads and no tracking. Free and open source.
+It starts when you sign in to Windows (turn that off in Settings → Apps → Startup), runs in the background and opens its dashboard in your browser. No ads and no tracking. Free and open source.
 
 Good to know: Windows deletes an app's data when you uninstall it, and your history goes with it. Save a copy first in Settings → Backup.
 
 Not affiliated with any streaming service, Trakt, Simkl, TMDB or TheTVDB.
+```
+
+**Search terms** (policy 10.1.3: at most seven, and no other product's name)
+
+```
+watch history
+tv tracker
+episode tracker
+movie log
+scrobbler
+media center
+what i watched
 ```
 
 **Why `runFullTrust`** (Submission options → Restricted capabilities)
