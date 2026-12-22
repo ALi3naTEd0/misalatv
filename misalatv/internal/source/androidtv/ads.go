@@ -172,12 +172,13 @@ func (r *reader) takeOutAds(o *model.Observation, l adLook, s *posSample) {
 		from, base = c.since, 0 // gone on to by itself, on the old state (reanchor)
 	}
 	ads, inAd := adsSince(l.blips, from, s.at)
+	o.Ad = inAd
 	place := base + max(0, s.at-from-ads)*l.speed
 	if s.length > 0 && place > s.length+clockSlack {
 		return // that state was of the title before
 	}
 	d := time.Duration(place) * time.Millisecond
-	o.Position, o.HeldAt, o.Ad = &d, nil, inAd
+	o.Position, o.HeldAt = &d, nil
 }
 
 // readAds looks at a spliced app over ADB, with no MiSalaTV app on the box.

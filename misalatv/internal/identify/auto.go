@@ -1050,6 +1050,12 @@ func (id *Identifier) numberOrName(ctx context.Context, show, season, episode in
 	if len(hits) == 1 {
 		return season, hits[0], true, nil
 	}
+	// An app may give part of the name: Tubi's S4E5 "Jason" is "Jason & Joy"
+	// (2026-12-22). The number and part of the name together are enough.
+	near := partlyNamed(eps, want, episode)
+	if slices.Contains(near, episode) {
+		return season, episode, true, nil
+	}
 	s, e, found, placeholders, err := id.byName(ctx, show, epName)
 	switch {
 	case err != nil:
@@ -1058,9 +1064,45 @@ func (id *Identifier) numberOrName(ctx context.Context, show, season, episode in
 		return s, e, true, nil
 	case placeholders && !needName:
 		return season, episode, true, nil
+	case len(near) == 1: // the only one, by a number that is off by one or two
+		return season, near[0], true, nil
 	}
 	return 0, 0, false, nil
 }
+
+// partlyNamed are the episodes numbered within two of number that have one
+// whole name inside the other ("Jason" / "Jason & Joy").
+func partlyNamed(eps []Episode, want string, number int) (out []int) {
+	for _, e := range eps {
+		if e.Number < number-2 || e.Number > number+2 {
+			continue
+		}
+		if slices.ContainsFunc(e.names(), func(n string) bool {
+			return !isPlaceholder(n) && partOfName(want, store.NormalizeTitle(n))
+		}) {
+			out = append(out, e.Number)
+		}
+	}
+	return out
+}
+
+// partOfName says one normalized name's words are all in the other's, with
+// one at least that tells it apart.
+func partOfName(a, b string) bool {
+	wa, wb := strings.Fields(a), strings.Fields(b)
+	if len(wa) > len(wb) {
+		wa, wb = wb, wa
+	}
+	telling := slices.ContainsFunc(wa, func(w string) bool {
+		_, err := strconv.Atoi(w)
+		return err != nil && len([]rune(w)) >= 3 && !commonWords[w]
+	})
+	return telling && subsetWords(wa, wb)
+}
+
+var commonWords = map[string]bool{"the": true, "and": true, "for": true, "with": true, "part": true, "episode": true,
+	"season": true, "special": true, "follow": true, "finale": true, "pilot": true, "los": true, "las": true, "del": true, "una": true,
+	"con": true, "por": true, "que": true, "parte": true, "episodio": true, "temporada": true, "especial": true}
 
 // byName finds the one episode of a show called name: exactly, or clearly
 // closest when apps and TMDB word it differently ("In Your Own Time" / "In

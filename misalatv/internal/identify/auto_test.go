@@ -251,6 +251,23 @@ func TestAutoTubiContinuesTheShow(t *testing.T) {
 	if it, _, _ := id.Auto(ctx, store.LocalUserID, tubi("S03:E01 - Ryan")); it == nil || it.Season != 3 || it.Episode != 1 {
 		t.Errorf("Ryan: %+v", it)
 	}
+	// Tubi gives part of the name ("Jason" is "Jason & Joy", 2026-12-22).
+	id.Catalog.(*fakeCatalog).seasons["1435:3"] = append(id.Catalog.(*fakeCatalog).seasons["1435:3"],
+		Episode{Number: 4, Name: "Follow Up: Ryan & Hubert"}, Episode{Number: 5, Name: "Jason & Joy"}, Episode{Number: 6, Name: "Ben & Josh"}, Episode{Number: 7, Name: "The Jason & Ben Special"})
+	for title, want := range map[string]int{
+		"S03:E05 - Jason": 5, "S03:E06 - Ben": 6, "S03:E05 - Josh": 6, "S03:E07 - Ben": 7,
+		"S03:E05 - The": 0, "S03:E05 - Joyce": 0, "S03:E20 - Joy": 0,
+	} {
+		it, _, _ := id.Auto(ctx, store.LocalUserID, tubi(title))
+		if got := 0; it != nil {
+			got = it.Episode
+			if got != want {
+				t.Errorf("%s: E%d, want E%d", title, got, want)
+			}
+		} else if want != 0 {
+			t.Errorf("%s: not identified, want E%d", title, want)
+		}
+	}
 	// The name must match: a different show's episode is left alone.
 	if it, _, _ := id.Auto(ctx, store.LocalUserID, tubi("S02:E21 - Somebody Else")); it != nil {
 		t.Errorf("name mismatch identified %+v", it)
