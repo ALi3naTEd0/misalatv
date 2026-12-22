@@ -145,7 +145,7 @@
   <div class="row">
     <div class="on"><i class="dot" class:still={session.paused || session.ad}></i>{session.ad ? 'Ad break on' : session.paused ? 'Paused on' : session.open ? 'Now on' : 'Just ended on'} {session.app.name}{#if session.device.name !== session.app.name}<span>{session.device.name}</span>{/if}</div>
     <div class="acts">
-      {#if it}<SiteLinks links={it.links} size={24} />{/if}
+      {#if it}<SiteLinks links={it.links} size={28} />{/if}
       {#if !session.live && !it}
         {#if waitKind === 'primeout' && /signed/i.test(primeOut)}<button class="primary" disabled={primeConnecting} onclick={connectPrime}>{primeConnecting ? 'Connecting…' : 'Connect Prime Video'}</button>{/if}
         <button class={waitKind === 'primeout' ? 'ghost' : 'primary'} onclick={() => session && identify(session)}>Identify</button>
