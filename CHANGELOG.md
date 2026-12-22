@@ -26,6 +26,10 @@ top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
   colour.
 - The TV app, the phone app and its widget look like the dashboard now. On the
   phone there is one bar on top instead of two, with This phone in it.
+- Prime Video stays connected: when Amazon closes the session, MiSalaTV opens it
+  again by itself as soon as something you watch needs its title. A window shows
+  on the computer for a few seconds; it asks you only if Amazon wants the
+  password.
 - A film or episode left paused at its very end counts as finished a minute
   later, instead of staying as what plays for half an hour (Prime Video does
   that). If it goes on, it is still the same one.

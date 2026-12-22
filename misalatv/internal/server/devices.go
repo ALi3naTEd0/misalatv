@@ -518,6 +518,8 @@ func (s *Server) PrimeStatus(ctx context.Context) api.PrimeStatus {
 	switch {
 	case s.pv.err == nil:
 		st.Works = !s.pv.checked.IsZero()
+	case errors.Is(s.pv.err, prime.ErrSignedOut) && time.Now().After(s.pv.reopenAfter):
+		st.Resting = true // nothing for you to do (reopenPrime)
 	case st.Error == "":
 		st.Error = friendlyPrime(s.pv.err)
 	}

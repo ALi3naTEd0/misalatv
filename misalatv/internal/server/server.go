@@ -930,6 +930,8 @@ type primeState struct {
 	confirmed    bool          // the profile read is the TV's (you said so, or the only one)
 	kick         chan struct{} // wakes primeLoop (a connect, the Auto button)
 	retried      bool          // took the session again from the browser after this sign-out
+	reopenedFor  int64         // the newest viewing the window was opened for by itself
+	reopenAfter  time.Time     // not by itself before this: Amazon asked to sign in
 }
 
 // forgetPlayback drops the progress Trakt (or another destination) keeps
@@ -1000,6 +1002,7 @@ func (s *Server) primeClient() *prime.Client {
 		// The wait after a refusal outlives a restart (connecting again saves
 		// a session without one).
 		s.pv.connected, s.pv.err, s.pv.checked, s.pv.retried = saved.ConnectedAt, nil, time.Time{}, false
+		s.pv.reopenAfter = time.Time{}
 		s.pv.waitUntil, s.pv.refusals = saved.WaitUntil, saved.Refusals
 		if saved.SignedOutAt.After(saved.ConnectedAt) {
 			s.pv.err = prime.ErrSignedOut // a restart does not ask with it again
@@ -1068,6 +1071,82 @@ func (s *Server) reconnectPrime(ctx context.Context) {
 	s.primeKick()
 }
 
+// primeOut says whether Amazon ended the session (and no window is open).
+func (s *Server) primeOut() bool {
+	s.primeConn.mu.Lock()
+	connecting := s.primeConn.running
+	s.primeConn.mu.Unlock()
+	s.pv.mu.Lock()
+	defer s.pv.mu.Unlock()
+	return !connecting && errors.Is(s.pv.err, prime.ErrSignedOut)
+}
+
+// primeAskedToSign is how long MiSalaTV leaves the window alone after Amazon
+// asked to sign in there and nobody did (Connect is always at hand).
+const primeAskedToSign = 24 * time.Hour
+
+// primeReopen says whether to get the session back now, by itself: Amazon
+// ended it and a viewing waits for its title. Once per viewing, and only
+// once it has played a minute (Prime lists it by then).
+func (s *Server) primeReopen(ctx context.Context, now time.Time) bool {
+	s.primeConn.mu.Lock()
+	connecting := s.primeConn.running
+	s.primeConn.mu.Unlock()
+	s.pv.mu.Lock()
+	out, last, after := errors.Is(s.pv.err, prime.ErrSignedOut), s.pv.reopenedFor, s.pv.reopenAfter
+	s.pv.mu.Unlock()
+	if connecting || !out || now.Before(after) {
+		return false
+	}
+	pending, err := s.Store.Unidentified(ctx, prime.Apps, now.AddDate(0, 0, -7))
+	if err != nil {
+		return false
+	}
+	var newest int64
+	for _, p := range pending {
+		if p.LastPlayAt.Sub(p.StartedAt) >= time.Minute {
+			newest = max(newest, p.ID)
+		}
+	}
+	if newest <= last {
+		return false
+	}
+	s.pv.mu.Lock()
+	s.pv.reopenedFor = newest
+	s.pv.mu.Unlock()
+	return true
+}
+
+// reopenPrime is Connect without you: a window on this computer that closes
+// by itself (prime.Reopen).
+func (s *Server) reopenPrime(ctx context.Context) {
+	c := &s.primeConn
+	c.mu.Lock()
+	if c.running {
+		c.mu.Unlock()
+		return
+	}
+	c.running, c.message, c.err, c.picking = true, "Getting your Prime Video session back: a window opens on the computer with MiSalaTV and closes by itself", "", false
+	c.mu.Unlock()
+	rctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
+	defer cancel()
+	err := prime.Reopen(rctx, filepath.Join(s.DataDir, "prime-browser"), prime.SessionPath(s.DataDir), s.Log.With("part", "prime").Info)
+	c.mu.Lock()
+	c.running, c.message = false, ""
+	c.mu.Unlock()
+	if err != nil {
+		s.pv.mu.Lock()
+		s.pv.reopenAfter = time.Now().Add(primeAskedToSign)
+		s.pv.mu.Unlock()
+		s.Log.Info("Prime Video: the session did not come back by itself; connect again", "err", err)
+		return
+	}
+	s.pv.mu.Lock()
+	s.pv.reopenAfter = time.Time{}
+	s.pv.mu.Unlock()
+	s.Log.Info("Prime Video: the session came back by itself", "amazon_sites", prime.SavedSites(prime.SessionPath(s.DataDir)))
+}
+
 // primeBlocked says why primeAllowed is false.
 func (s *Server) primeBlocked() string {
 	s.primeConn.mu.Lock()
@@ -1130,6 +1209,10 @@ func (s *Server) primeLoop(ctx context.Context) {
 		}
 		if c != nil && s.primeSignedOut() {
 			s.reconnectPrime(ctx) // once per sign-out, without a window
+		}
+		if c != nil && s.primeReopen(ctx, time.Now()) {
+			s.reopenPrime(ctx)
+			continue // reads at once if it is back
 		}
 		if why == "" {
 			n, asked, err := s.IdentifyPrime(ctx, c)

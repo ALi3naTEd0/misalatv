@@ -501,7 +501,7 @@
   </details>
 
   <details class="step" id="s-prime" open={first}>
-    <summary><h2><Logo slug="prime" size={22} /> Prime Video {#if prime?.works}<span class="pill on">Connected</span>{:else if prime?.error}<span class="pill warn">{prime.error.includes('refusing') ? 'Waiting for Amazon' : 'Needs you'}</span>{/if}</h2></summary>
+    <summary><h2><Logo slug="prime" size={22} /> Prime Video {#if prime?.works || prime?.resting}<span class="pill on">Connected</span>{:else if prime?.error}<span class="pill warn">{prime.error.includes('refusing') ? 'Waiting for Amazon' : 'Needs you'}</span>{/if}</h2></summary>
     <div class="body">
       <p class="tip">Prime Video on a TV does not say what is playing either. MiSalaTV reads your account's watch history instead, with a window it opens to sign in. Your password never reaches MiSalaTV.</p>
       {#if prime}
@@ -509,6 +509,8 @@
           <p class="tip">{prime.message || 'Opening Prime Video…'}</p>
         {:else if prime.saved}
           {#if prime.works}<p class="ok">✓ Connected{#if pvProfile} · reads the history of <b>{pvProfile}</b>{/if}</p>
+          {:else if prime.resting}<p class="ok">✓ Connected{#if pvProfile} · reads the history of <b>{pvProfile}</b>{/if}</p>
+            <p class="tip">Amazon closes the session after a while. MiSalaTV opens it again by itself when something you watch needs its title: a window shows on this computer for a few seconds.</p>
           {:else if prime.error}<p class="warn">{prime.error}</p>{/if}
           {#if pvMany && pvProfile && !prime.confirmed}
             <div class="ask">

@@ -247,6 +247,50 @@ func Connect(ctx context.Context, profileDir, sessionPath string, pick bool, sta
 	return err
 }
 
+// reopenLimit is how long Reopen leaves its window when Amazon asks to sign
+// in: enough to do it if you are there.
+const reopenLimit = 3 * time.Minute
+
+// Reopen gets back a session Amazon answered with its sign-in page, by
+// itself: the same ordinary window as Connect, with the session as it was
+// left, which closes once the history opens. Amazon asks for no password
+// there most times (on 2026-12-22, two hours after it ended the session, it
+// took 14 seconds). When it does ask, that is yours to do: the window waits
+// reopenLimit and closes, and the result is ErrSignedOut.
+func Reopen(ctx context.Context, profileDir, sessionPath string, log func(string, ...any)) error {
+	bin, err := chromium.Find()
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(profileDir, 0o700); err != nil {
+		return err
+	}
+	handBack(ctx, bin, profileDir, sessionPath)
+	start := time.Now()
+	win, err := chromium.Open(bin, profileDir, historyPage)
+	if err != nil {
+		return fmt.Errorf("prime: %w", err)
+	}
+	closed := make(chan struct{})
+	go func() { win.Wait(); close(closed) }()
+	limit := time.NewTimer(reopenLimit)
+	defer limit.Stop()
+	select {
+	case <-closed: // you closed it
+	case <-signedIn(ctx, profileDir, start, closed):
+		chromium.Close(win, closed)
+	case <-limit.C:
+		chromium.Close(win, closed)
+	case <-ctx.Done():
+		chromium.Close(win, closed)
+		return ctx.Err()
+	}
+	if !sawSignIn(profileDir, start) {
+		return ErrSignedOut // no read with a session that did not open
+	}
+	return takeSession(ctx, bin, profileDir, sessionPath, false, true, log)
+}
+
 var errNotSignedIn = errors.New("prime: not signed in")
 
 // Reconnect takes the session again from MiSalaTV's browser profile without
