@@ -17,6 +17,6 @@
 <style>
   i { font-style: normal; opacity: 0.5; }
   span span { white-space: nowrap; }
-  .q:not(.small) { display: flex; flex-wrap: wrap; gap: 8px; }
+  .q:not(.small) { color: var(--text-2); display: flex; flex-wrap: wrap; gap: 8px; }
   .q:not(.small) > span { padding: 3px 10px; border: 1px solid rgba(255, 255, 255, 0.24); border-radius: 7px; font-size: 13px; font-weight: 500; line-height: 1.4; }
 </style>

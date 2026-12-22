@@ -107,10 +107,17 @@
 <section class="hero" class:bare={!it} aria-label="Now playing">
   {@render picture()}
   {@render names()}
-  <!-- where it plays goes with the progress, not over the title's own logo -->
+  <!-- the time goes with its bar, and where it plays under it: nothing over the title's own logo -->
   <div class="meta">
     {#if session.quality}<QualityChips q={session.quality} />{/if}
-    <div class="on"><i class="dot" class:still={session.paused || session.ad}></i>{session.ad ? 'Ad break on' : session.paused ? 'Paused on' : session.open ? 'Now on' : 'Just ended on'} {session.app.name}{#if session.device.name !== session.app.name}<span>{session.device.name}</span>{/if}</div>
+    <div class="left">
+      {#if session.progress !== undefined && pos !== undefined && total}
+        <b>{Math.round((left ?? 0) / 60)} min left{#if session.ends_at}, ends at {time(session.ends_at)}{/if}</b>
+        <span>{clockTime(pos)} / {it?.runtime_estimated && !session.duration_secs ? '~' : ''}{clockTime(total)}</span>
+      {:else if it && session.open && pos !== undefined && pos > 0}
+        <b>{clockTime(pos)} watched</b><span>No one lists how long this is yet</span>
+      {/if}
+    </div>
   </div>
 
   {#if waiting}
@@ -133,14 +140,7 @@
     <div class="bar" role="progressbar" aria-label="Watched" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><i style:width="{((frac ?? 0) * 100).toFixed(1)}%"></i></div>
   {:else}<div class="gap"></div>{/if}
   <div class="row">
-    <div class="left">
-      {#if session.progress !== undefined && pos !== undefined && total}
-        <b>{Math.round((left ?? 0) / 60)} min left{#if session.ends_at}, ends at {time(session.ends_at)}{/if}</b>
-        <span>{clockTime(pos)} / {it?.runtime_estimated && !session.duration_secs ? '~' : ''}{clockTime(total)}</span>
-      {:else if it && session.open && pos !== undefined && pos > 0}
-        <b>{clockTime(pos)} watched</b><span>No one lists how long this is yet</span>
-      {/if}
-    </div>
+    <div class="on"><i class="dot" class:still={session.paused || session.ad}></i>{session.ad ? 'Ad break on' : session.paused ? 'Paused on' : session.open ? 'Now on' : 'Just ended on'} {session.app.name}{#if session.device.name !== session.app.name}<span>{session.device.name}</span>{/if}</div>
     <div class="acts">
       {#if it}<SiteLinks links={it.links} size={24} />{/if}
       {#if !session.live && !it}
@@ -191,8 +191,7 @@
   .mark img { max-width: min(400px, 72vw); max-height: 170px; object-fit: contain; object-position: left bottom; }
   .ep { font-size: 20px; font-weight: 500; letter-spacing: -0.01em; }
   .place { color: var(--text-2); }
-  .meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 28px; margin-top: 14px; color: var(--text-2); }
-  .meta .on { color: var(--text); }
+  .meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 28px; margin-top: 14px; }
   .under { margin-top: 14px; }
   .wait { max-width: 68ch; margin-top: 20px; }
   .wait b { font-weight: 600; }
