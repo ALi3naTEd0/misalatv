@@ -28,7 +28,7 @@
 
 <style>
   .still { display: grid; place-items: center; overflow: hidden; aspect-ratio: 16 / 9; border-radius: 6px; background: #1a1a1c; color: var(--muted); }
-  .still.fill { position: absolute; inset: 0 0 4px; aspect-ratio: auto; border-radius: 0; }
+  .still.fill { position: absolute; inset: 0 2px 4px 0; aspect-ratio: auto; border-radius: 0; }
   img { width: 100%; height: 100%; min-height: 0; object-fit: cover; display: block; }
   b { font-size: 20px; font-weight: 600; }
 </style>

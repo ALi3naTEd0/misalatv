@@ -174,7 +174,7 @@
   .hero.rest { min-height: min(62vh, 600px); }
   .rest .bg { opacity: 0.8; }
   .bg { position: absolute; inset: 0 0 1px; z-index: -1; overflow: hidden; }
-  .bg img { width: 100%; height: calc(100% - 4px); object-fit: cover; object-position: center 22%; display: block; animation: in 0.5s; }
+  .bg img { width: calc(100% - 2px); height: calc(100% - 4px); object-fit: cover; object-position: center 22%; display: block; animation: in 0.5s; }
   .bg .soft { filter: blur(60px) saturate(1.2); opacity: 0.5; transform: scale(1.2); }
   @keyframes in { from { opacity: 0; } }
   .bg::after { content: ''; position: absolute; inset: -2px; background: linear-gradient(0deg, var(--bg) 2%, rgba(10, 10, 11, 0.74) 32%, rgba(10, 10, 11, 0.06) 70%),
