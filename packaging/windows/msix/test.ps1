@@ -9,7 +9,7 @@ $tmp = Join-Path $env:RUNNER_TEMP "store-test"; New-Item -ItemType Directory $tm
 $copy = "$tmp\test.msix"; Copy-Item $Msix $copy -Force  # the package to upload stays unsigned
 $cert = New-SelfSignedCertificate -Type Custom -Subject "CN=MiSalaTV Test" -KeyUsage DigitalSignature -CertStoreLocation Cert:\CurrentUser\My `
   -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.3", "2.5.29.19={text}")
-Export-Certificate $cert -FilePath "$tmp\test.cer" | Out-Null
+Export-Certificate -Cert $cert -FilePath "$tmp\test.cer" | Out-Null
 Import-Certificate "$tmp\test.cer" -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
 & "$bin\signtool.exe" sign /fd SHA256 /sha1 $cert.Thumbprint $copy
 if ($LASTEXITCODE) { throw "signtool" }

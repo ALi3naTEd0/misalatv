@@ -49,12 +49,17 @@ try {
   $pri = Join-Path ([IO.Path]::GetTempPath()) "misalatv-pri-$PID.xml"
   & "$bin\makepri.exe" createconfig /cf $pri /dq en-US /o | Out-Null
   if ($LASTEXITCODE) { throw "makepri createconfig" }
+  # one package with every size, not one more package per screen
+  $cfg = [xml](Get-Content $pri -Raw)
+  $split = $cfg.resources.SelectSingleNode("packaging")
+  if ($split) { $cfg.resources.RemoveChild($split) | Out-Null; $cfg.Save($pri) }
   & "$bin\makepri.exe" new /pr $dir /cf $pri /mn "$dir\AppxManifest.xml" /of "$dir\resources.pri" /o | Out-Null
   if ($LASTEXITCODE) { throw "makepri new" }
   Remove-Item $pri
   New-Item -ItemType Directory $Out -Force | Out-Null
   $file = Join-Path (Resolve-Path $Out) "misalatv_${AppVersion}_store.msix"
-  & "$bin\makeappx.exe" pack /d $dir /p $file /o
+  $said = & "$bin\makeappx.exe" pack /d $dir /p $file /o
+  if ($LASTEXITCODE) { $said }
   if ($LASTEXITCODE) { throw "makeappx" }
   $file
 } finally { Remove-Item $dir -Recurse -Force }
