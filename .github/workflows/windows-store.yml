@@ -5,6 +5,8 @@ name: windows-store
 # upload to Partner Center is the run's artifact. See packaging/windows/msix.
 on:
   push:
+    branches: ["**"]
+    tags: ["v*"] # each release makes its package (paths do not count for tags)
     paths: ["packaging/windows/msix/**", ".github/workflows/windows-store.yml", "misalatv/cmd/misalatv/**", "misalatv/internal/chromium/**"]
   workflow_dispatch:
     inputs:
@@ -15,6 +17,10 @@ on:
 permissions:
   contents: read
 
+env:
+  # the release being packed; empty = just trying the current code
+  RELEASE: ${{ inputs.ref || (github.ref_type == 'tag' && github.ref_name) || '' }}
+
 jobs:
   msix:
     name: Store package (.msix)
@@ -23,7 +29,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ inputs.ref }}
+          ref: ${{ env.RELEASE }}
       - uses: actions/setup-go@v7
         with:
           go-version-file: misalatv/go.mod
@@ -34,7 +40,7 @@ jobs:
         env:
           CGO_ENABLED: "0"
           TMDB_KEY: ${{ secrets.TMDB_API_KEY }}
-          REF: ${{ inputs.ref }}
+          REF: ${{ env.RELEASE }}
         run: |
           if [ -z "$TMDB_KEY" ]; then echo "TMDB_API_KEY secret missing"; exit 1; fi
           ver="${REF#v}"; [ -n "$ver" ] || ver="0.0.0-dev.${GITHUB_SHA::7}"
@@ -52,7 +58,7 @@ jobs:
           packaging\windows\msix\test.ps1 -Msix (Get-ChildItem dist\test\*.msix).FullName -ChromiumTest "$PWD\dist\chromium.test.exe"
       # The identity Partner Center gives with the app's name (public, repository variables)
       - name: The package to upload
-        if: vars.STORE_NAME != '' && inputs.ref != ''
+        if: vars.STORE_NAME != '' && env.RELEASE != ''
         shell: pwsh
         env:
           NAME: ${{ vars.STORE_NAME }}
@@ -60,7 +66,7 @@ jobs:
           PUBLISHER_NAME: ${{ vars.STORE_PUBLISHER_NAME }}
         run: packaging\windows\msix\build.ps1 -Exe dist\misalatv.exe -AppVersion $env:VER -Out dist\store -Name $env:NAME -Publisher $env:PUBLISHER -PublisherName $env:PUBLISHER_NAME
       - uses: actions/upload-artifact@v7
-        if: vars.STORE_NAME != '' && inputs.ref != ''
+        if: vars.STORE_NAME != '' && env.RELEASE != ''
         with:
           name: Microsoft Store package
           path: dist/store/*.msix
