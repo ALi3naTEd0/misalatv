@@ -314,7 +314,7 @@ func (a *API) yourServices(ctx context.Context) ([]yourService, error) {
 		keys[k] = true
 	}
 	for appID := range devs {
-		if info := ServiceOf(appID, ""); info.Free == "ads" {
+		if info := ServiceOf(appID, ""); info.Free == "ads" && info.Plan == "" { // with a paid plan, not all of it is free
 			keys[info.Key] = true
 		}
 	}

@@ -10,6 +10,9 @@ type ServiceInfo struct {
 	// Free is how the service is paid for when it is not a subscription:
 	// "library" (Plex, your own files), "free", "ads"; "" = you pay for it.
 	Free string `json:"free,omitempty"`
+	// Plan is what a free service sells on top (Plex Pass, YouTube Premium):
+	// yours to say you pay for, never asked. "" = it sells nothing.
+	Plan string `json:"plan,omitempty"`
 }
 
 var known = []struct {
@@ -18,11 +21,11 @@ var known = []struct {
 }{
 	{[]string{"netflix"}, ServiceInfo{Key: "netflix", Name: "Netflix"}},
 	{[]string{"hbo", "wbd"}, ServiceInfo{Key: "hbomax", Name: "HBO Max"}},
-	{[]string{"plex", "plezy"}, ServiceInfo{Key: "plex", Name: "Plex", Free: "library"}},
+	{[]string{"plex", "plezy"}, ServiceInfo{Key: "plex", Name: "Plex", Free: "library", Plan: "Plex Pass"}},
 	{[]string{"jellyfin"}, ServiceInfo{Key: "jellyfin", Name: "Jellyfin", Free: "library"}},
 	{[]string{"kodi"}, ServiceInfo{Key: "kodi", Name: "Kodi", Free: "library"}},
-	{[]string{"emby"}, ServiceInfo{Key: "emby", Name: "Emby", Free: "library"}},
-	{[]string{"youtube"}, ServiceInfo{Key: "youtube", Name: "YouTube", Free: "free"}},
+	{[]string{"emby"}, ServiceInfo{Key: "emby", Name: "Emby", Free: "library", Plan: "Emby Premiere"}},
+	{[]string{"youtube"}, ServiceInfo{Key: "youtube", Name: "YouTube", Free: "free", Plan: "YouTube Premium"}},
 	{[]string{"tubi"}, ServiceInfo{Key: "tubi", Name: "Tubi", Free: "ads"}},
 	{[]string{"disney"}, ServiceInfo{Key: "disney", Name: "Disney+"}},
 	{[]string{"amazon", "primevideo", "prime video", "prime"}, ServiceInfo{Key: "prime", Name: "Prime Video"}},
@@ -33,12 +36,12 @@ var known = []struct {
 	{[]string{"paramount"}, ServiceInfo{Key: "paramount", Name: "Paramount+"}},
 	{[]string{"crunchyroll"}, ServiceInfo{Key: "crunchyroll", Name: "Crunchyroll"}},
 	{[]string{"pluto"}, ServiceInfo{Key: "pluto", Name: "Pluto TV", Free: "ads"}},
-	{[]string{"vix"}, ServiceInfo{Key: "vix", Name: "ViX"}},
+	{[]string{"vix"}, ServiceInfo{Key: "vix", Name: "ViX", Free: "ads", Plan: "ViX Premium"}},
 	{[]string{"mubi"}, ServiceInfo{Key: "mubi", Name: "MUBI"}},
 	{[]string{"usanetwork", "usatv"}, ServiceInfo{Key: "usanetwork", Name: "USA Network"}},
 	{[]string{"web.nrk", "nrk tv", "no.nrk"}, ServiceInfo{Key: "nrk", Name: "NRK TV", Free: "free"}},
-	{[]string{"channel4"}, ServiceInfo{Key: "channel4", Name: "Channel 4", Free: "ads"}},
-	{[]string{"cbc"}, ServiceInfo{Key: "cbcgem", Name: "CBC Gem", Free: "ads"}},
+	{[]string{"channel4"}, ServiceInfo{Key: "channel4", Name: "Channel 4", Free: "ads", Plan: "Channel 4+"}},
+	{[]string{"cbc"}, ServiceInfo{Key: "cbcgem", Name: "CBC Gem", Free: "ads", Plan: "CBC Gem Premium"}},
 }
 
 // notAService says whether an app is not one you watch on: JustWatch, the

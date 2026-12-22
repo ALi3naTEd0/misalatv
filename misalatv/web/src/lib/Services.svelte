@@ -88,7 +88,12 @@
     return h > 0 ? money((totals[0][1] * 30 / 30.4) / h, totals[0][0]) : undefined
   })
   const barely = $derived([...paid].sort((a, b) => a.hours - b.hours)[0])
-  const freeLabel = { library: 'Your library', free: 'Free', ads: 'Free with ads' } as Record<string, string>
+  // your own films and shows apart from what you stream
+  const groups = $derived([
+    { name: 'Streaming', rows: data?.services.filter(s => s.free !== 'library') ?? [] },
+    { name: 'Your libraries', rows: data?.services.filter(s => s.free === 'library') ?? [] },
+  ].filter((g, i) => !i || g.rows.length))
+  const freeLabel = { library: 'No cost', free: 'Free', ads: 'Free with ads' } as Record<string, string>
 </script>
 
 <div class="page">
@@ -125,11 +130,13 @@
       </div>
     </section>
 
-    <section class="table" aria-labelledby="subs-h">
+    <section class="table" aria-label="Your services">
+      {#each groups as g, i (g.name)}
+      <h2 class="gh">{g.name}</h2>
       <div class="th">
-        <span id="subs-h">Service</span><span>Price</span><span>Currency</span><span>Every</span><span>Watched</span><span>Per hour</span>
+        <span>{i ? 'App' : 'Service'}</span><span>Price</span><span>Currency</span><span>Every</span><span>Watched</span><span>Per hour</span>
       </div>
-      {#each data.services as s (s.key)}
+      {#each g.rows as s (s.key)}
         {@const d = drafts[s.key]}
         <div class="tr">
           <div class="svc">
@@ -138,7 +145,8 @@
               <div class="sn">{s.name}</div>
               <div class="sd">{s.devices.length ? `On ${s.devices.join(', ')}` : 'Added by you'}
                 {#if s.added && !s.devices.length}· <button class="link rm" onclick={() => remove(s)}>Remove</button>{/if}
-                {#if !s.free && !s.shared}· <button class="link" title="Someone else pays and you use it with your own profile" onclick={() => setShared(s, true)}>Shared with me</button>{/if}</div>
+                {#if !s.free && !s.shared}· <button class="link" title="Someone else pays and you use it with your own profile" onclick={() => setShared(s, true)}>Shared with me</button>{/if}
+                {#if s.plan && s.price}· {s.plan}{:else if s.plan && d?.open}· {s.plan}{s.free === 'library' ? ' (paid once, for life? Nothing to add)' : ''} · <button class="link" onclick={() => (d.open = false)}>I don't pay for it</button>{/if}</div>
               <label class="prof" title={s.profile_from === 'netflix' ? 'Read from your Netflix connection. Type another name to change it.' : 'Which profile you use on this service'}>
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
                 <input aria-label="{s.name} profile" placeholder="Your profile" bind:value={profiles[s.key]}
@@ -151,7 +159,7 @@
             <span class="free">Shared with you · no cost · <button class="link" onclick={() => setShared(s, false)}>I pay for it</button></span>
             <span></span><span></span>
           {:else if s.free && !s.price && !d?.open}
-            <span class="free">{freeLabel[s.free]}{#if s.free !== 'library'}{' · '}<button class="link" onclick={() => (d.open = true)}>I pay for it</button>{/if}</span>
+            <span class="free">{freeLabel[s.free]}{#if s.plan}{' · '}<button class="link" onclick={() => (d.open = true)}>I pay for {s.plan}</button>{/if}</span>
             <span></span><span></span>
           {:else if d}
             <input aria-label="{s.name} price" placeholder="0.00" inputmode="decimal" bind:value={d.price} onchange={() => save(s)} />
@@ -168,6 +176,7 @@
           </span>
         </div>
       {/each}
+      {#if !i}
       <div class="foot">
         <form onsubmit={(e) => { e.preventDefault(); add() }}>
           <input bind:value={adding} placeholder="Another service you pay for" aria-label="Service name" />
@@ -175,6 +184,8 @@
         </form>
         <span>Services show up here by themselves when MiSalaTV sees them on your TV.</span>
       </div>
+      {/if}
+      {/each}
     </section>
   {:else}
     <!-- loading: the page's shape, so it does not jump -->
@@ -194,6 +205,7 @@
   .table { container-type: inline-size; }
   .th, .tr { display: grid; grid-template-columns: minmax(0, 1.5fr) 120px 104px 112px 80px minmax(0, 0.7fr); gap: 14px; align-items: center; padding: 16px 0; border-bottom: 1px solid var(--line); }
   .th { padding: 0 0 10px; font-size: 13px; color: var(--muted); }
+  .gh { margin: 44px 0 18px; font-size: 20px; }
   .th span:last-child, .per { text-align: right; }
   .tr input, .tr select { width: 100%; }
   .svc { display: flex; align-items: center; gap: 18px; min-width: 0; }

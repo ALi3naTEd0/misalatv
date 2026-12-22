@@ -280,13 +280,23 @@
         <input class="short" bind:value={country} maxlength="2" placeholder="MX" aria-label="Country (two letters)" />
         <button class="primary" type="submit" disabled={saving === 'lang'}>{saving === 'lang' ? 'Saving…' : 'Save'}</button>
       </form>
-      <label class="live vpn" title="With a VPN you can watch your services' catalogs in other countries">
-        <input type="checkbox" role="switch" checked={setup.vpn} disabled={saving === 'vpn'}
-          onchange={(e) => save('vpn', { vpn: e.currentTarget.checked }, e.currentTarget.checked ? 'Other countries count: with your VPN' : 'Only your country counts')} />
-        <span>I use a VPN <small>· your list and Where to watch also count your services in other countries</small></span>
-      </label>
     </div>
   </details>
+
+  {#if !first}
+  <details class="step" id="s-vpn">
+    <summary><h2>Watching with a VPN {#if setup.vpn}<span class="pill on">On</span>{:else}<span class="pill">Off</span>{/if}</h2></summary>
+    <div class="body">
+      <p class="tip">Netflix, Prime Video and the rest have a different catalog in each country. If you use a VPN to watch what other countries have, turn this on: your List and Where to watch will also show what your services have there, and in which country.</p>
+      <label class="live">
+        <input type="checkbox" role="switch" checked={setup.vpn} disabled={saving === 'vpn'}
+          onchange={(e) => save('vpn', { vpn: e.currentTarget.checked }, e.currentTarget.checked ? 'Other countries count: with your VPN' : 'Only your country counts')} />
+        <span>I use a VPN to watch</span>
+      </label>
+      <p class="tip small">It only changes what MiSalaTV shows you: it has no VPN of its own and does not touch your connection.</p>
+    </div>
+  </details>
+  {/if}
 
   <!-- Looking titles up uses MiSalaTV's own TMDB key: the step shows only
        in a copy built without one, until a key is given. -->
@@ -414,7 +424,7 @@
   </details>
 
   {#if setup}
-  <h3 class="group">Sources</h3>
+  <h3 class="group">Your libraries</h3>
   <details class="step" id="s-plex" open={first}>
     <summary><h2><Logo slug="plex" size={22} /> Plex {#if setup.plex.on || setup.plex.account}<span class="pill on">Connected</span>{/if}</h2></summary>
     <div class="body">
@@ -478,6 +488,7 @@
     </div>
   </details>
 
+  <h3 class="group">Streaming</h3>
   <details class="step" id="s-netflix" open={first}>
     <summary><h2><Logo slug="netflix" size={22} /> Netflix {#if netflix?.profile}<span class="pill on">Connected</span>{:else if !setup.netflix}<span class="pill">Off</span>{/if}</h2></summary>
     <div class="body">
@@ -734,7 +745,6 @@
   .fa { display: flex; gap: 8px; }
   .fa input { width: 180px; }
   .added { font-size: 14px; color: var(--text-2); }
-  .vpn small { font-weight: 400; color: var(--muted); }
   code { font-size: 13px; }
   .url { font-size: 18px; font-weight: 600; }
   .pcode { letter-spacing: 0.12em; }

@@ -65,7 +65,9 @@ func review(in *Insights, lastUsed map[string]time.Time, now time.Time) []Review
 	var cheapest *ServiceHours
 	for i := range in.Services {
 		s := &in.Services[i]
-		if s.PerHour != nil && s.Hours >= reviewLittle && (cheapest == nil || *s.PerHour < *cheapest.PerHour) {
+		// a plan on top of something free (Plex Pass) is no yardstick: most of
+		// those hours are your own files
+		if s.Free == "" && s.PerHour != nil && s.Hours >= reviewLittle && (cheapest == nil || *s.PerHour < *cheapest.PerHour) {
 			cheapest = s
 		}
 	}
@@ -83,7 +85,7 @@ func review(in *Insights, lastUsed map[string]time.Time, now time.Time) []Review
 			r.Verdict = "unused"
 		case s.Hours < reviewLittle:
 			r.Verdict = "little"
-		case cheapest != nil && cheapest.Key != s.Key && s.PerHour != nil && *s.PerHour >= reviewPricey**cheapest.PerHour:
+		case s.Free == "" && cheapest != nil && cheapest.Key != s.Key && s.PerHour != nil && *s.PerHour >= reviewPricey**cheapest.PerHour:
 			r.Verdict = "pricey"
 			info := cheapest.ServiceInfo
 			r.Than, r.Times = &info, float64(int(*s.PerHour / *cheapest.PerHour * 10 + 0.5))/10

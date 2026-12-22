@@ -153,7 +153,7 @@ export interface SetupChange {
 export interface PrimeStatus { saved: boolean; saved_at?: string; works: boolean; profiles?: string[]; reading?: string; profile?: string; confirmed: boolean; unmatched: number; resting?: boolean; picking: boolean; connecting: boolean; message?: string; error?: string }
 export interface NetflixStatus { enabled: boolean; saved: boolean; saved_at?: string; profile?: string; connecting: boolean; message?: string; error?: string }
 
-export interface ServiceInfo { key: string; name: string; free?: 'library' | 'free' | 'ads' }
+export interface ServiceInfo { key: string; name: string; free?: 'library' | 'free' | 'ads'; plan?: string }
 export interface Price { amount: number; currency: string; period: 'month' | 'year'; monthly: number }
 export interface ServiceHours extends ServiceInfo { hours: number; price?: Price; per_hour?: number; shared?: boolean }
 

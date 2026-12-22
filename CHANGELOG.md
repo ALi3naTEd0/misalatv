@@ -32,6 +32,11 @@ top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
 - Away from home, a short drop in the connection no longer says your MiSalaTV
   is offline: what you were opening is asked for again, and if it really is
   off, the page waits and opens by itself when it is back.
+- Free services that also sell a plan (Plex Pass, Emby Premiere, YouTube
+  Premium, ViX Premium, CBC Gem Premium, Channel 4+) let you add what you pay.
+- Plex, Jellyfin, Emby and Kodi are Your libraries, apart from the streaming
+  services, in Settings and in What you pay.
+- Settings explains the VPN question, in a place of its own.
 - Prime Video stays connected: when Amazon closes the session, MiSalaTV opens it
   again by itself as soon as something you watch needs its title. A window shows
   on the computer for a few seconds; it asks you only if Amazon wants the

@@ -29,7 +29,7 @@
     return out
   })
   const GREY = ['#f5f4f1', '#bdbcb8', '#8b8a85', '#605f5d', '#454447', '#333336', '#262629']
-  const paid = $derived((data?.services.filter(s => s.price) ?? []).sort((a, b) => (a.per_hour ?? Infinity) - (b.per_hour ?? Infinity)))
+  const paid = $derived((data?.services.filter(s => s.price) ?? []).sort((a, b) => Number(a.free === 'library') - Number(b.free === 'library') || (a.per_hour ?? Infinity) - (b.per_hour ?? Infinity)))
   const topCost = $derived(Math.max(...paid.map(s => s.per_hour ?? 0), 0.01))
   const monthly = $derived.by(() => {
     const by: Record<string, number> = {}
@@ -96,7 +96,7 @@
           <div class="cost">
             <span class="logo" aria-hidden="true"><Logo slug={slugFor(s.key, s.name)} size={36} fallback={s.name} /></span>
             <div class="who">
-              <b>{s.name}</b>{#if r}<span class="tag" title={reviewLine(r)}>{VERDICT[r.verdict]}</span>{/if}
+              <b>{s.plan ?? s.name}</b>{#if r}<span class="tag" title={reviewLine(r)}>{VERDICT[r.verdict]}</span>{/if}
               {#if editing === s.key}
                 <form onsubmit={(e) => { e.preventDefault(); save(s) }}>
                   <input use:focus bind:value={draft} inputmode="decimal" placeholder="0.00" aria-label="{s.name}: price in {s.price?.currency ?? data.currency}"
