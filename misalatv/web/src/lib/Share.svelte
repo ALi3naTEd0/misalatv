@@ -121,8 +121,8 @@
   function say(t: string) { note = t; clearTimeout(saying); saying = setTimeout(() => (note = ''), 3500) }
 </script>
 
-<button class="btn" aria-haspopup="dialog" onclick={open}>
-  <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M16 6l-4-4-4 4M12 2v13" /></svg>
+<button class="ghost" aria-haspopup="dialog" onclick={open}>
+  <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M16 6l-4-4-4 4M12 2v13" /></svg>
   Share
 </button>
 
@@ -168,11 +168,7 @@
 </dialog>
 
 <style>
-  .btn { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 12px;
-    border: 1px solid rgba(255, 255, 255, 0.18); background: rgba(255, 255, 255, 0.06); color: var(--text);
-    font-weight: 700; font-size: 14px; }
-  .btn:hover { background: rgba(255, 255, 255, 0.12); }
-  dialog { padding: 0; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); color: var(--text);
+  dialog { padding: 0; border: 0; border-radius: 18px; background: var(--surface); color: var(--text);
     width: min(920px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: auto; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6); }
   dialog::backdrop { background: rgba(0, 0, 0, 0.7); }
   .sheet { display: grid; grid-template-columns: minmax(0, 1fr) 340px; }
@@ -190,22 +186,22 @@
   h2 { margin: 0; font-size: 22px; }
   .x { width: 40px; height: 40px; margin: -8px -8px -8px 0; border: 0; border-radius: 10px; background: none; color: var(--muted); font-size: 16px; }
   .x:hover { background: var(--surface-3); color: var(--text); }
-  .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; border-radius: 12px; background: var(--surface-2); }
-  .seg button { min-height: 38px; border: 0; border-radius: 9px; background: none; color: var(--muted); font-size: 14px; font-weight: 600; }
-  .seg button.on { background: var(--surface-3); color: var(--text); }
-  .words { display: grid; gap: 8px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); }
+  .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; border-radius: 999px; background: rgba(255, 255, 255, 0.07); }
+  .seg button { min-height: 38px; border: 0; border-radius: 999px; background: none; color: var(--muted); font-size: 14px; font-weight: 600; }
+  .seg button.on { background: var(--text); color: var(--on-text); }
+  .words { display: grid; gap: 8px; }
   .words p { margin: 0; font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
-  .words button { justify-self: start; min-height: 32px; padding: 0; border: 0; background: none; color: var(--accent); font-size: 13px; font-weight: 600; }
+  .words button { justify-self: start; min-height: 32px; padding: 0; border: 0; background: none; color: var(--text-2); font-size: 13px; font-weight: 600; }
   .main { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .main button { min-height: 46px; padding: 0 10px; }
   .main button:only-child { grid-column: 1 / -1; }
   .only { display: grid; gap: 8px; }
   .only span { font-size: 13px; color: var(--muted); }
   .only div { display: flex; flex-wrap: wrap; gap: 6px; }
-  .only a, .only button { display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line-2);
-    background: none; color: var(--text-2); font-size: 13px; font-weight: 600; text-decoration: none; }
+  .only a, .only button { display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px; border-radius: 999px; border: 0;
+    background: rgba(255, 255, 255, 0.08); color: var(--text); font-size: 13px; font-weight: 600; text-decoration: none; }
   .only a:hover, .only button:hover { background: var(--surface-3); color: var(--text); }
-  .note { margin: 0; min-height: 18px; font-size: 13px; color: var(--accent); }
+  .note { margin: 0; min-height: 18px; font-size: 13px; color: var(--text-2); }
   @media (max-width: 760px) {
     dialog { margin: auto auto 0; width: 100%; max-width: none; max-height: 94dvh; border-radius: 20px 20px 0 0; }
     .sheet { grid-template-columns: minmax(0, 1fr); }

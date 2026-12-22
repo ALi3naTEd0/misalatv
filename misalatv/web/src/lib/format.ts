@@ -39,6 +39,12 @@ export function minutes(secs: number) {
   return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`
 }
 
+/** "45 min", "2 h", "2 h 18 min" */
+export function howLong(secs: number) {
+  const m = Math.round(secs / 60), h = Math.floor(m / 60)
+  return m < 60 ? `${m} min` : `${h} h${m % 60 ? ` ${m % 60} min` : ''}`
+}
+
 /** The item playing: the last one (autoplay splits, multi-episode sessions). */
 export const current = (s: Session): Item | undefined => s.items[s.items.length - 1]
 

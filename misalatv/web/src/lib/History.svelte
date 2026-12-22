@@ -1,28 +1,22 @@
 <script lang="ts">
-  import QualityChips from './QualityChips.svelte'
-  import Stars from './Stars.svelte'
   import { onMount } from 'svelte'
   import type { Session } from './api'
-  import { autoIdentify, identify, markFinished, notMine, setHidden } from './actions.svelte'
   import { clock } from './clock.svelte'
-  import { current, dayLabel, deliveryWord, episodeLine, minutes, sinkName, time, titleOf } from './format'
-  import { slugFor } from './logos'
-  import Logo from './Logo.svelte'
-  import { app, guesses, linked, toIdentify } from './store.svelte'
+  import { dateText, howLong, titleOf } from './format'
+  import { byTitle } from './group'
+  import Menu from './Menu.svelte'
+  import TitleRow from './TitleRow.svelte'
+  import { app, guesses, toIdentify } from './store.svelte'
 
   type Tab = 'all' | 'identify' | 'unsent' | 'sent' | 'hidden' | 'test'
   let tab = $state<Tab>((sessionStorage.getItem('history-tab') as Tab) || 'all')
   let q = $state('')
-  let menu = $state<number>()
-  let exportOpen = $state(false)
 
   onMount(() => {
     sessionStorage.removeItem('history-tab')
     const pick = () => { tab = (sessionStorage.getItem('history-tab') as Tab) || tab; sessionStorage.removeItem('history-tab') }
-    const closeMenu = () => { menu = undefined; exportOpen = false }
     addEventListener('history-tab', pick)
-    addEventListener('click', closeMenu)
-    return () => { removeEventListener('history-tab', pick); removeEventListener('click', closeMenu) }
+    return () => removeEventListener('history-tab', pick)
   })
 
   const sent = (s: Session) => s.items.length > 0 && s.items.every(it => {
@@ -39,7 +33,7 @@
   }
   // devices in test mode: their sessions only here, apart from yours
   const testing = $derived(app.status?.devices.some(d => d.test) ?? false)
-  const labels = $derived<[Tab, string][]>([['all', 'All'], ['identify', 'To identify'], ['unsent', 'Not sent'], ['sent', 'Sent'], ['hidden', 'Hidden'],
+  const labels = $derived<[Tab, string][]>([['all', 'Everything'], ['identify', 'To identify'], ['unsent', 'Not sent'], ['sent', 'Sent'], ['hidden', 'Hidden'],
     ...(testing || app.testHistory.length ? [['test', 'Test devices'] as [Tab, string]] : [])])
   const from = (t: Tab) => (t === 'test' ? app.testHistory : app.history)
   const counts = $derived(Object.fromEntries(labels.map(([t]) => [t, from(t).filter(groups[t]).length])) as Record<Tab, number>)
@@ -50,200 +44,59 @@
       [titleOf(s), s.app.name, s.hint?.title, s.hint?.subtitle, ...s.items.map(i => i.episode_title)]
         .some(x => x?.toLowerCase().includes(needle)))
   })
+  const dayKey = (d: Date) => d.toDateString()
   const days = $derived.by(() => {
-    const out: { label: string; rows: Session[] }[] = []
-    for (const s of shown) {
-      const label = dayLabel(Date.parse(s.started_at), clock.now)
-      if (out.at(-1)?.label !== label) out.push({ label, rows: [] })
-      out.at(-1)!.rows.push(s)
-    }
-    return out
-  })
-  const devices = $derived(app.status?.devices.filter(d => !!d.test === (tab === 'test')).map(d => d.name).join(' · ') ?? '')
-
-  function note(s: Session): { text: string; tone: 'info' | 'warn' | 'muted' } | undefined {
-    if (s.hidden === 'short') return { text: 'Hidden: shorter than this app counts', tone: 'muted' }
-    if (s.hidden === 'ignored') return { text: 'Hidden by you', tone: 'muted' }
-    const g = s.items.find(i => i.guessed)
-    if (g && g.kind === 'movie') return { text: `Several films are called that: ${g.title}${g.year ? ` (${g.year})` : ''} is a guess, confirm it (menu → Change) to send it`, tone: 'warn' }
-    if (g) return { text: `Guessed from your progress: confirm S${g.season} E${g.episode} (menu → Change) to send it`, tone: 'warn' }
-    if (s.not_in_profile) return { text: `Not in your ${s.not_in_profile} profile: probably someone else's (menu → Not mine)`, tone: 'warn' }
-    if (!s.items.length && s.hint?.title) return { text: `The app said “${s.hint.title}”${s.hint.subtitle ? ` · ${s.hint.subtitle}` : ''}`, tone: 'warn' }
-    if (!s.items.length) return { text: 'The app did not say what it was', tone: 'warn' }
-    // why it was not sent, once per distinct reason ("Watched 46%…" is the same for Trakt and Simkl)
-    const why = new Map<string, string[]>()
-    for (const [k, d] of s.items.flatMap(it => Object.entries(it.deliveries))) {
-      if (!d.error || d.status === 'added' || d.status === 'skipped') continue
-      why.set(d.error, [...(why.get(d.error) ?? []), sinkName(k)])
-    }
-    if (why.size === 1) return { text: [...why.keys()][0], tone: 'muted' }
-    if (why.size > 1) return { text: [...why].map(([e, ks]) => `${ks.join(', ')}: ${e}`).join(' · '), tone: 'muted' }
-    if (s.items.length > 1) return { text: `${s.items.length} episodes in one sitting`, tone: 'info' }
-  }
-  function delivery(s: Session) {
-    const sinks = app.status?.sinks ?? []
-    return sinks.map(k => {
-      const st = s.items.map(it => it.deliveries[k]?.status).filter(Boolean)
-      const worst = st.find(x => x !== 'added' && x !== 'skipped') ?? st[0]
-      return { k, word: s.open ? '…' : worst ? deliveryWord(worst) : '—', ok: !!worst && (worst === 'added' || worst === 'skipped'), bad: worst === 'error' || worst === 'not_found' }
+    const now = new Date(clock.now), today = dayKey(now), yesterday = dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1))
+    const by = new Map<string, Session[]>()
+    for (const s of shown) { const k = dayKey(new Date(s.started_at)); by.set(k, [...(by.get(k) ?? []), s]) }
+    return [...by].map(([k, rows]) => {
+      const d = new Date(k), secs = rows.reduce((n, s) => n + s.played_secs, 0)
+      return { k, name: k === today ? 'Today' : k === yesterday ? 'Yesterday' : dateText(d, { weekday: 'long' }),
+        sub: `${dateText(d, { month: 'long', day: 'numeric' })} · ${howLong(secs)}`, titles: byTitle(rows) }
     })
-  }
+  })
 </script>
 
 <div class="page">
-  <header>
-    <div>
-      <h1>History</h1>
-      <div class="sub">Everything watched on every TV, box and Plex. {app.history.filter(s => !s.hidden).length} sessions in 30 days.</div>
+  <h1>History</h1>
+  <div class="bar">
+    <div class="tabs" role="group" aria-label="Show">
+      {#each labels as [t, label] (t)}
+        {#if t === 'all' || t === tab || counts[t]}<button aria-pressed={tab === t} class:on={tab === t} onclick={() => (tab = t)}>{label}{#if t !== 'all'} <span>{counts[t]}</span>{/if}</button>{/if}
+      {/each}
     </div>
-    <div class="hr">
-    <div class="exp">
-      <button aria-expanded={exportOpen} onclick={(e) => { e.stopPropagation(); exportOpen = !exportOpen }}>Export</button>
-      {#if exportOpen}
-        <div class="menu" role="menu">
-          <a role="menuitem" href="api/v1/export/letterboxd.csv" download>Movies for Letterboxd <span>CSV to import at letterboxd.com/import</span></a>
-          <a role="menuitem" href="api/v1/export/history.csv" download>Everything <span>every session, with IDs and send status</span></a>
-        </div>
-      {/if}
+    <div class="tools">
+      <input type="search" bind:value={q} placeholder="Find in your history" aria-label="Find in your history" />
+      <Menu text="Export">
+        <a href="api/v1/export/letterboxd.csv" download><span>Movies for Letterboxd<small>CSV to import at letterboxd.com/import</small></span></a>
+        <a href="api/v1/export/history.csv" download><span>Everything<small>Every session, with IDs and send status</small></span></a>
+      </Menu>
     </div>
-    <label class="search">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
-      <input bind:value={q} placeholder="Search your history…" aria-label="Search your history" />
-    </label>
-    </div>
-  </header>
-
-  <div class="tabs" role="group" aria-label="Show">
-    {#each labels as [t, label] (t)}
-      <button aria-pressed={tab === t} class:on={tab === t} onclick={() => (tab = t)}>{label} <span>{counts[t]}</span></button>
-    {/each}
-    <span class="grow"></span>
-    <span class="devs">{devices}</span>
   </div>
   {#if tab === 'test'}
-    <p class="testnote">What plays on devices in test mode stays here: it is not sent to Trakt or Simkl, not shown on Discord and not counted in your stats. Settings → Your devices takes a device out of test mode.</p>
+    <p class="lead">What plays on devices in test mode stays here: it is not sent to Trakt or Simkl, not shown on Discord and not counted in your stats. Settings → Your devices takes a device out of test mode.</p>
   {/if}
 
-  {#each days as day (day.label)}
+  {#each days as day (day.k)}
     <section>
-      <h2>{day.label}</h2>
-      {#each day.rows as s (s.id)}
-        {@const it = current(s)}
-        {@const n = note(s)}
-        <article class:dim={!!s.hidden} style:--bgp={it?.poster ? `url("${it.poster}")` : 'none'}>
-          <div class="thumb">{#if it?.poster}<img src={it.poster} alt="" loading="lazy" />{:else}<Logo slug={slugFor(s.app.id, s.app.name)} size={30} fallback={s.app.name} />{/if}</div>
-          <div class="text">
-            <div class="title">{titleOf(s)}</div>
-            <div class="line">
-              {#if it}{s.items.length > 1 ? s.items.map(i => `E${i.episode}`).join(' · ') : episodeLine(it) || 'Movie'}{#if it.kind === 'episode' && it.year}<span class="yr">{` · ${it.year}`}</span>{/if}{:else}Not identified{/if}
-            </div>
-            <div class="meta">
-              <Logo slug={slugFor(s.app.id, s.app.name)} size={16} fallback={s.app.name} />
-              {s.app.name}{s.device.name !== s.app.name ? ` on ${s.device.name}` : ""} · {time(s.started_at)} · {s.open ? 'playing' : minutes(s.played_secs)}
-            </div>
-            {#if n}<div class="note {n.tone}">{n.text}</div>{/if}
-            {#if it?.ids.tmdb && !it.guessed && !s.open}
-              <Stars kind={it.kind === 'movie' ? 'movie' : 'show'} tmdb={it.ids.tmdb} title={it.title} year={it.year} size={16} />
-            {/if}
-          </div>
-          <div class="right">
-            <div class="fmt"><QualityChips q={s.quality} small /></div>
-            {#if s.items.length}
-              <div class="del">
-                {#each delivery(s) as d (d.k)}
-                  <span class:ok={d.ok} class:bad={d.bad}>{sinkName(d.k)} {d.word}</span>
-                {/each}
-              </div>
-            {/if}
-          </div>
-          <div class="more">
-            <button aria-label="More actions" aria-expanded={menu === s.id}
-              onclick={(e) => { e.stopPropagation(); menu = menu === s.id ? undefined : s.id }}>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
-            </button>
-            {#if menu === s.id}
-              <div class="menu" role="menu">
-                {#if app.status?.identify}<button role="menuitem" onclick={() => identify(s)}>{it ? 'Change what it was' : 'Identify'}</button>{/if}
-                {#if app.status?.identify && !it}<button role="menuitem" onclick={() => autoIdentify(s)}>Identify automatically</button>{/if}
-                {#if it}{#each linked(it.links) as l (l.site)}<a role="menuitem" href={l.url} target="_blank" rel="noopener noreferrer">Open on {l.name}</a>{/each}{/if}
-                {#if it && !s.hidden && !s.open && Object.values(it.deliveries ?? {}).some(d => d.status === 'pending' && /Watched \d+%/.test(d.error ?? ''))}<button role="menuitem" onclick={() => markFinished(s)}>I finished it</button>{/if}
-                {#if s.hidden}
-                  <button role="menuitem" onclick={() => setHidden(s, false)}>Show in history</button>
-                {:else}
-                  <button role="menuitem" onclick={() => setHidden(s, true)}>Hide</button>
-                  <button role="menuitem" onclick={() => notMine(s)}>Not mine (someone else watched)</button>
-                {/if}
-              </div>
-            {/if}
-          </div>
-        </article>
-      {/each}
+      <div class="d"><h2>{day.name}</h2><span>{day.sub}</span></div>
+      <div>{#each day.titles as t (t.key)}<TitleRow {t} />{/each}</div>
     </section>
   {:else}
-    <p class="empty">{q ? 'Nothing matches.' : 'Nothing here.'}</p>
+    <p class="lead">{q ? 'Nothing matches.' : 'Nothing here.'}</p>
   {/each}
 </div>
 
 <style>
-  .page { padding: 32px 40px 56px; max-width: 1200px; width: 100%; margin: 0 auto; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px; }
-  header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; }
-  h1 { margin: 0; font-size: 34px; }
-  .sub { margin-top: 6px; font-size: 14px; color: var(--muted); }
-  .hr { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; flex: 0 1 460px; justify-content: flex-end; }
-  .exp { position: relative; }
-  .exp > button { min-height: 44px; padding: 0 16px; border-radius: 12px; border: 1px solid var(--line-2); background: transparent;
-    color: var(--text-2); font-weight: 600; font-size: 14px; }
-  .exp .menu { left: 0; right: auto; min-width: 280px; }
-  .exp .menu a { flex-direction: column; align-items: flex-start; justify-content: center; min-height: 52px; gap: 2px; }
-  .exp .menu span { font-size: 12px; color: var(--muted); }
-  .search { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 14px; border-radius: 12px; background: var(--panel);
-    border: 1px solid var(--line-2); color: var(--muted); flex: 0 1 320px; }
-  .search input { flex: 1; min-width: 0; background: none; border: 0; outline: none; color: var(--text); font: inherit; font-size: 14px; }
-  .tabs { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-  .tabs button { min-height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--line-2); background: transparent;
-    color: var(--text-2); font-size: 14px; font-weight: 600; }
-  .tabs button span { opacity: 0.65; }
-  .testnote { margin: 12px 0 0; color: var(--muted); font-size: 13px; line-height: 1.5; max-width: 720px; }
-  .tabs button.on { background: var(--text); color: var(--surface-2); border-color: var(--text); }
-  .grow { flex: 1; }
-  .devs { font-size: 13px; color: var(--muted); }
-  section { display: flex; flex-direction: column; gap: 10px; }
-  h2 { margin: 10px 0 0; font-family: var(--font); font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
-  article { position: relative; isolation: isolate; overflow: visible; display: flex; flex-wrap: wrap; align-items: center; gap: 22px;
-    padding: 16px 22px 16px 16px; border-radius: 20px; background: linear-gradient(100deg, #17191f 0%, #14161b 60%);
-    border: 1px solid var(--line); transition: border-color 0.15s, transform 0.15s, box-shadow 0.15s; }
-  article::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
-    background: var(--bgp) left center / 55% auto no-repeat; filter: blur(38px) saturate(1.3); opacity: 0.16; }
-  article:hover { border-color: #33373f; transform: translateY(-1px); box-shadow: 0 18px 40px -24px rgba(0, 0, 0, 0.8); }
-  article.dim { opacity: 0.55; }
-  article:has(.menu) { z-index: 3; }
-  .thumb { flex: 0 0 76px; height: 114px; border-radius: 12px; overflow: hidden; background: #22252c; display: flex; align-items: center; justify-content: center;
-    box-shadow: 0 10px 24px -10px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(255, 255, 255, 0.06); }
-  .thumb img { width: 100%; height: 100%; object-fit: cover; }
-  .text { flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
-  .title { font-family: var(--display); font-weight: 700; font-size: 20px; letter-spacing: -0.015em; line-height: 1.2; }
-  .line { font-size: 15px; color: var(--text-2); }
-  .yr { color: var(--muted); font-variant-numeric: tabular-nums; }
-  .meta { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--muted); flex-wrap: wrap; }
-  .note { margin-top: 3px; font-size: 13px; }
-  .note.info { color: var(--sent-fg); }
-  .note.warn { color: var(--accent); }
-  .note.muted { color: #7fa39d; }
-  .right { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
-  .fmt { display: flex; flex-wrap: wrap; gap: 6px; }
-  .del { display: flex; gap: 6px; }
-  .del span { padding: 5px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #1e2128; color: var(--muted); white-space: nowrap; }
-  .del span.ok { background: #16243a; color: var(--sent-fg); }
-  .del span.bad { background: #0f302b; color: var(--accent); }
-  .more { position: relative; }
-  .more > button { width: 44px; height: 44px; border-radius: 10px; border: 1px solid var(--line-2); background: none; color: var(--text-2);
-    display: flex; align-items: center; justify-content: center; }
-  .menu { position: absolute; right: 0; top: 50px; z-index: 10; min-width: 200px; padding: 6px; border-radius: 12px; background: #1b1d23;
-    border: 1px solid var(--line-2); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5); display: flex; flex-direction: column; }
-  .menu button, .menu a { min-height: 40px; padding: 0 12px; border-radius: 8px; border: 0; background: none; color: var(--text);
-    text-align: left; font-size: 14px; text-decoration: none; display: flex; align-items: center; }
-  .menu button:hover, .menu a:hover { background: #262932; }
-  .empty { color: var(--muted); }
-  @media (max-width: 760px) { .page { padding: 24px 16px 40px; } article { gap: 14px; flex-wrap: wrap; padding: 14px; } .thumb { flex-basis: 64px; height: 96px; }
-    .title { font-size: 18px; } .right { align-items: flex-start; } }
+  .bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 40px; margin-top: 26px; }
+  .tools { display: flex; align-items: center; gap: 10px; }
+  small { display: block; color: var(--muted); font-size: 13px; }
+  .tools a { padding-top: 8px; padding-bottom: 8px; }
+  section { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 32px; margin-top: 60px; }
+  .bar + section { margin-top: 40px; }
+  .d { position: sticky; top: calc(var(--head) + 18px); align-self: start; }
+  h2 { margin: 0; font-size: 30px; letter-spacing: -0.03em; line-height: 1.2; }
+  .d span { color: var(--text-2); }
+  @media (max-width: 860px) { section { grid-template-columns: minmax(0, 1fr); gap: 16px; margin-top: 44px; } .d { position: static; } }
+  @media (max-width: 760px) { .tools { width: 100%; } .tools input { flex: 1; } }
 </style>

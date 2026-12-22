@@ -50,7 +50,6 @@
 {#if err}<p class="err" role="alert">{err}</p>{/if}
 
 <style>
-  .err { color: #ff8a80; }
   .kodi { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
   .grow { flex: 1; }
 </style>

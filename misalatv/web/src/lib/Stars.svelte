@@ -46,7 +46,7 @@
 </div>
 
 <style>
-  .stars { display: inline-flex; align-items: center; gap: 1px; color: var(--accent); border-radius: 6px; }
+  .stars { display: inline-flex; align-items: center; gap: 1px; color: var(--text-2); border-radius: 6px; }
   .stars:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   button { padding: 0; margin: 0; border: 0; background: none; color: inherit; cursor: pointer; display: flex; min-height: 0; min-width: 0; }
 </style>

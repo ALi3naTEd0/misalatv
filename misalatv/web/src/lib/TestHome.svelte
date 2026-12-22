@@ -26,7 +26,7 @@
   const recent = $derived(past.filter(s => !s.open).slice(0, 30))
 </script>
 
-<div class="page">
+<div class="page read">
   <h1>Test</h1>
   <p class="lead">What {tests.map(d => d.name).join(', ') || 'your test devices'} play{tests.length === 1 ? 's' : ''}: kept apart from your history and stats, and never sent to Trakt, Simkl or Discord.</p>
 
@@ -50,15 +50,13 @@
 </div>
 
 <style>
-  .page { padding: 32px 40px 56px; max-width: 980px; width: 100%; margin: 0 auto; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px; }
-  h1 { margin: 0; font-size: 28px; }
-  h2 { margin: 0 0 6px; font-size: 18px; }
-  .lead { margin: 0; color: var(--text-2); font-size: 15px; line-height: 1.5; }
-  .card { padding: 20px 24px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); }
+  .card { padding: 26px 0; border-top: 1px solid var(--line); }
+  .lead + .card { margin-top: 34px; }
+  h2 { margin: 0 0 8px; font-size: 20px; }
   .empty { color: var(--text-2); }
   .row { display: flex; flex-direction: column; padding: 8px 0; border-top: 1px solid var(--line); }
   .row:first-of-type { border-top: 0; }
   .t { font-weight: 600; }
   .m { color: var(--text-2); font-size: 13px; margin: 0; }
-  @media (max-width: 640px) { .page { padding: 24px 16px 40px; } }
+  @media (max-width: 640px) { }
 </style>

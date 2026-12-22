@@ -9,7 +9,7 @@
 
 MiSalaTV and its TV and phone apps are released together and share one
 version. The browser extension has its own, because the browsers' stores
-publish it at their own pace. **About MiSalaTV**, at the foot of the menu,
+publish it at their own pace. **About MiSalaTV**, at the end of Settings,
 shows the version of each one you have linked.
 
 A build made from the code shows the release it comes from and what it has on
@@ -18,6 +18,14 @@ top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
 
 ## Next release
 
+- The dashboard has a new look: what plays fills the top of the page with its
+  own picture, and the menu, the lists and the numbers step back. One search
+  for everything (`/` opens it), your day as a timeline, history by title, what
+  each service costs you by the hour, and Settings as a short list that opens
+  where you touch it. IMDb, TMDB, Trakt and Simkl keep their links, in one
+  colour.
+- A title Trakt or Simkl does not list yet no longer counts as something for you
+  to review: MiSalaTV asks again every day, and says so in the panel.
 - A browser can have the name you want (Work, Laptop, Home): Settings → Your
   devices → Rename. What it already played shows the new name too.
 - Android TV: when an app goes on to the next episode by itself without saying

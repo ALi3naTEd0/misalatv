@@ -83,28 +83,24 @@
 </dialog>
 
 <style>
-  dialog { padding: 0; border: 1px solid var(--line, var(--track)); border-radius: 18px; background: #16131b; color: var(--text);
+  dialog { padding: 0; border: 0; border-radius: 18px; background: var(--surface); color: var(--text);
     width: min(440px, calc(100vw - 32px)); box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6); }
   dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
   .box { padding: 22px; display: flex; flex-direction: column; gap: 14px; }
   h2 { margin: 0; display: flex; align-items: center; gap: 10px; font-size: 20px; }
-  ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; color: #e3d6ea; font-size: 14px; line-height: 1.45; }
+  ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; color: var(--text-2); font-size: 14px; line-height: 1.45; }
   a { color: var(--accent); }
   .codes { display: flex; gap: 12px; align-items: center; }
   .codes .code { flex: 1; }
   .qr { border-radius: 10px; background: #000; padding: 6px; flex: none; } /* Plex draws it white on transparent */
-  .code { align-self: stretch; padding: 16px; border-radius: 14px; border: 1px dashed rgba(255, 255, 255, 0.25);
-    background: rgba(255, 255, 255, 0.05); color: var(--text); font: 700 34px/1 ui-monospace, monospace; letter-spacing: 0.18em;
+  .code { align-self: stretch; padding: 16px; border-radius: 10px; border: 0;
+    background: rgba(255, 255, 255, 0.05); color: var(--text); font: 600 34px/1 ui-monospace, monospace; letter-spacing: 0.18em;
     text-align: center; cursor: copy; }
-  .tip { margin: 0; color: #a995b6; font-size: 13px; }
+  .tip { margin: 0; color: var(--muted); font-size: 13px; }
   .small { text-align: center; margin-top: -6px; }
-  .warn { margin: 0; color: var(--accent); }
-  .wait { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 13px; color: #cdb9d8; }
+  .warn { margin: 0; color: var(--warn); }
+  .wait { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-2); }
   .dot { width: 8px; height: 8px; border-radius: 4px; background: var(--ok); animation: pulse 1.6s infinite; flex: none; }
   @keyframes pulse { 50% { opacity: 0.3; } }
   .row { display: flex; gap: 10px; flex-wrap: wrap; }
-  .primary, .ghost { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 18px;
-    border-radius: 12px; font-weight: 700; font-size: 14px; text-decoration: none; }
-  .primary { background: var(--text); color: #0b0c0f; border: 0; }
-  .ghost { background: transparent; color: var(--text); border: 1px solid rgba(255, 255, 255, 0.2); }
 </style>

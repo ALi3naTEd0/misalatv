@@ -38,7 +38,3 @@
   </form>
 {/if}
 {#if err}<p class="err" role="alert">{err}</p>{/if}
-
-<style>
-  .err { color: #ff8a80; }
-</style>

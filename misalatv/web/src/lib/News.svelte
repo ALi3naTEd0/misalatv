@@ -1,7 +1,7 @@
 <script lang="ts">
   import { dateText } from './format'
   import type { News } from './api'
-  import Logo from './Logo.svelte'
+  import Still from './Still.svelte'
   let { items }: { items: News[] } = $props()
 
   const when = (d: string) => {
@@ -17,26 +17,15 @@
 
 {#if items.length}
   <section aria-labelledby="news-h">
-    <div class="head">
-      <h2 id="news-h">New for you</h2>
-      <span>New episodes and seasons of the shows you watch</span>
-    </div>
-    <div class="row">
+    <div class="sh"><h2 id="news-h">New episodes</h2><span>Of the shows you watch</span></div>
+    <div class="grid">
       {#each items.slice(0, 6) as n (n.tmdb)}
         <article>
-          <div class="poster">
-            {#if n.poster}<img src={n.poster} alt="" loading="lazy" />{/if}
-          </div>
-          <div class="info">
-            <div class="t">{n.title}</div>
-            <div class="ep">
-              {#if n.upcoming}Season {n.season} starts {when(n.air_date)}
-              {:else}S{n.season} · E{n.episode}{n.episode_title ? ` · ${n.episode_title}` : ''}{/if}
-            </div>
-            <div class="where">
-              <Logo slug={n.service.key} size={16} fallback={n.service.name} />
-              {#if n.upcoming}on {n.service.name}{:else}Out {when(n.air_date)} · {n.service.name}{/if}
-            </div>
+          <Still kind="show" tmdb={n.tmdb} poster={n.poster} title={n.title} size="w300" />
+          <div>
+            <b>{n.title}</b>
+            <span>{n.upcoming ? `Season ${n.season} starts ${when(n.air_date)}` : `Season ${n.season}, episode ${n.episode}, out ${when(n.air_date)}`}</span>
+            <small>{n.service.name}</small>
           </div>
         </article>
       {/each}
@@ -45,17 +34,9 @@
 {/if}
 
 <style>
-  section { margin-bottom: 28px; }
-  .head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 14px; }
-  h2 { margin: 0; font-size: 24px; }
-  .head span { font-size: 13px; color: var(--muted); }
-  .row { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
-  article { display: flex; gap: 12px; align-items: center; padding: 10px; border-radius: 12px; background: rgba(255, 255, 255, 0.04);
-    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.05); min-width: 0; }
-  .poster { flex: none; width: 54px; aspect-ratio: 2 / 3; border-radius: 8px; overflow: hidden; background: var(--track); }
-  .poster img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  .info { min-width: 0; }
-  .t { font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .ep { font-size: 13px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .where { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); margin-top: 2px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 18px 32px; }
+  article { display: grid; grid-template-columns: 124px minmax(0, 1fr); gap: 18px; align-items: center; }
+  b { font-weight: 600; } b, span, small { display: block; }
+  span { color: var(--text-2); font-size: 14px; }
+  small { color: var(--muted); font-size: 13px; }
 </style>

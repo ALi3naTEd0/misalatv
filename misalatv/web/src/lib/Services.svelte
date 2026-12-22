@@ -94,8 +94,8 @@
 <div class="page">
   <header>
     <div>
-      <h1>Your services</h1>
-      <div class="sub">What you pay, so MiSalaTV can tell you what each hour really costs. It stays on this computer.</div>
+      <h1>What you pay</h1>
+      <p class="lead">So MiSalaTV can tell you what each hour really costs. It stays on this computer.</p>
     </div>
     {#if data}
       <label class="cur">New prices in
@@ -118,9 +118,9 @@
         <div class="kv">{avg ?? '—'}</div>
         <div class="ks">{totals.length > 1 ? 'prices in different currencies' : 'on paid services, last 30 days'}</div>
       </div>
-      <div class="k warn">
+      <div class="k">
         <div class="kl">Least used</div>
-        <div class="kv gold">{barely?.name ?? '—'}</div>
+        <div class="kv">{barely?.name ?? '—'}</div>
         <div class="ks">{barely ? `${hrs(barely.hours)} in 30 days` : 'set your prices to see it'}</div>
       </div>
     </section>
@@ -133,7 +133,7 @@
         {@const d = drafts[s.key]}
         <div class="tr">
           <div class="svc">
-            <Logo slug={s.key} size={40} fallback={s.name} />
+            <Logo slug={s.key} size={30} fallback={s.name} />
             <div class="si">
               <div class="sn">{s.name}</div>
               <div class="sd">{s.devices.length ? `On ${s.devices.join(', ')}` : 'Added by you'}
@@ -151,7 +151,7 @@
             <span class="free">Shared with you · no cost · <button class="link" onclick={() => setShared(s, false)}>I pay for it</button></span>
             <span></span><span></span>
           {:else if s.free && !s.price && !d?.open}
-            <span class="free">{freeLabel[s.free]}{#if s.free !== 'library'} · <button class="link" onclick={() => (d.open = true)}>I pay for it</button>{/if}</span>
+            <span class="free">{freeLabel[s.free]}{#if s.free !== 'library'}{' · '}<button class="link" onclick={() => (d.open = true)}>I pay for it</button>{/if}</span>
             <span></span><span></span>
           {:else if d}
             <input aria-label="{s.name} price" placeholder="0.00" inputmode="decimal" bind:value={d.price} onchange={() => save(s)} />
@@ -186,61 +186,43 @@
 </div>
 
 <style>
-  .page { padding: 32px 40px 56px; max-width: 1200px; width: 100%; margin: 0 auto; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px; }
-  header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; }
-  h1 { margin: 0; font-size: 34px; }
-  .sub { margin-top: 6px; font-size: 14px; color: var(--muted); }
-  .cur { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--text-2); }
-  select, input { min-height: 44px; padding: 0 12px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--line-2);
-    color: var(--text); font: inherit; font-size: 14px; width: 100%; min-width: 0; }
-  .cur select { width: auto; background: var(--surface); }
-  .sum { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-  .k { padding: 20px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); }
-  .k.warn { background: #0d1b19; border-color: #17403a; }
-  .kl { font-size: 13px; color: var(--muted); }
-  .kv { margin-top: 6px; font-family: var(--display); font-size: 30px; font-weight: 700; }
-  .kv.gold { color: var(--accent); }
-  .ks { margin-top: 4px; font-size: 13px; color: var(--text-2); }
-  .table { container-type: inline-size; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); overflow: hidden; }
-  .th, .tr { display: grid; grid-template-columns: minmax(0, 1.5fr) 130px 100px 110px 80px minmax(0, 0.8fr); gap: 14px; align-items: center; padding: 14px 20px; }
-  .th { font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--line); }
-  .tr { border-bottom: 1px solid #1f2229; }
-  .svc { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 20px; }
+  .cur { display: flex; align-items: center; gap: 12px; font-size: 14px; color: var(--text-2); }
+  .sum { display: flex; flex-wrap: wrap; gap: 28px 80px; margin: 48px 0 44px; }
+  .kl, .ks, .sd { font-size: 13px; color: var(--muted); }
+  .kv { font-size: 30px; font-weight: 600; letter-spacing: -0.03em; }
+  .table { container-type: inline-size; }
+  .th, .tr { display: grid; grid-template-columns: minmax(0, 1.5fr) 120px 104px 112px 80px minmax(0, 0.7fr); gap: 14px; align-items: center; padding: 16px 0; border-bottom: 1px solid var(--line); }
+  .th { padding: 0 0 10px; font-size: 13px; color: var(--muted); }
+  .th span:last-child, .per { text-align: right; }
+  .tr input, .tr select { width: 100%; }
+  .svc { display: flex; align-items: center; gap: 18px; min-width: 0; }
+  .svc > :global(:first-child) { flex: 0 0 40px; }
   .si { min-width: 0; flex: 1; }
-  .sn { font-weight: 600; font-size: 15px; }
-  .prof { display: flex; align-items: center; gap: 6px; margin-top: 6px; color: var(--muted); max-width: 240px; }
-  .prof input { min-height: 30px; height: 30px; padding: 0 8px; border-radius: 8px; font-size: 13px; background: transparent;
-    border: 1px dashed var(--line-2); }
-  .prof input:focus { border-style: solid; border-color: var(--accent); background: var(--surface-2); }
-  .prof .auto { font-size: 11px; color: var(--sent-fg); white-space: nowrap; }
-  .sd { font-size: 12px; color: var(--muted); }
-  .free { grid-column: span 1; font-size: 14px; color: var(--muted); white-space: nowrap; }
-  .rm { color: var(--muted); font-size: 12px; }
-  .rm:hover { color: #ff9aa0; }
-  .link { background: none; border: 0; padding: 0; color: var(--accent); font-size: 13px; }
-  .h { font-size: 14px; color: var(--text-2); }
-  .per { font-size: 15px; font-weight: 600; }
-  .per.muted { color: var(--muted); font-weight: 500; font-size: 14px; }
-  .foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px; }
+  .sn { font-weight: 600; }
+  .prof { display: flex; align-items: center; gap: 6px; max-width: 240px; color: var(--muted); }
+  .prof input { min-height: 30px; padding: 0 6px; border-radius: 6px; background: none; font-size: 13px; }
+  .prof input:hover, .prof input:focus { background: rgba(255, 255, 255, 0.08); }
+  .prof .auto { font-size: 13px; white-space: nowrap; }
+  .free { font-size: 14px; color: var(--muted); white-space: nowrap; }
+  .link { padding: 0; border: 0; background: none; color: var(--text-2); font-size: 13px; text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; }
+  .link:hover { color: var(--text); }
+  .h { font-size: 14px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+  .per { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .per.muted { color: var(--muted); font-weight: 400; font-size: 14px; }
+  .foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; padding: 22px 0; }
   .foot form { display: flex; gap: 8px; flex: 0 1 420px; }
-  .foot button { min-height: 44px; padding: 0 16px; border-radius: 12px; border: 1px dashed #3a3f4a; background: transparent; color: var(--text-2);
-    font-weight: 600; font-size: 14px; white-space: nowrap; }
+  .foot input { flex: 1; }
+  .foot button { min-height: 42px; padding: 0 18px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.11); color: var(--text); font-weight: 600; font-size: 14px; white-space: nowrap; }
   .foot span { font-size: 13px; color: var(--muted); }
-  @media (max-width: 860px) {
-    .page { padding: 24px 16px 40px; }
-    .sum { grid-template-columns: 1fr; }
-  }
   @container (max-width: 760px) {
     .th { display: none; }
     .tr { grid-template-columns: 1fr 1fr 1fr; }
     .svc { grid-column: 1 / -1; }
-    .h::before { content: 'Watched '; color: var(--muted); font-size: 12px; }
+    .h::before { content: 'Watched '; color: var(--muted); }
+    .per { grid-column: 2 / -1; }
   }
-  .skeleton { display: flex; flex-direction: column; gap: 10px; }
-  .sk-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 8px; }
-  .sk { height: 96px; border-radius: var(--radius); background: linear-gradient(90deg, var(--surface) 0%, var(--surface-3) 50%, var(--surface) 100%);
-    background-size: 200% 100%; animation: shimmer 1.4s ease-in-out infinite; }
-  .sk.row { height: 64px; border-radius: 12px; }
-  @keyframes shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
-  @media (max-width: 640px) { .sk-cards { grid-template-columns: 1fr; } }
+  .skeleton { display: grid; gap: 10px; margin-top: 48px; }
+  .sk-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 20px; }
+  .sk { height: 72px; border-radius: 8px; background: #141416; }
 </style>

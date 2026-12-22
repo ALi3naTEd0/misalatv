@@ -49,6 +49,5 @@
 {#if err}<p class="err" role="alert">{err}</p>{/if}
 
 <style>
-  .code { font-family: var(--display); font-size: 34px; font-weight: 700; letter-spacing: .12em; color: var(--accent); margin: 4px 0; user-select: all; }
-  .err { color: #ff8a80; }
+  .code { font-size: 34px; font-weight: 600; letter-spacing: .12em; margin: 4px 0; user-select: all; }
 </style>

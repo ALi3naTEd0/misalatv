@@ -57,6 +57,5 @@
   .tip { margin: 0; max-width: 360px; color: var(--text-2); font-size: 15px; line-height: 1.5; }
   .small { margin: 0; color: var(--muted); font-size: 13px; }
   .code { font-family: var(--display); font-size: 64px; font-weight: 700; letter-spacing: 0.18em; padding: 10px 24px 10px 34px;
-    border-radius: 18px; background: var(--accent-soft); color: var(--accent); font-variant-numeric: tabular-nums; }
-  .primary { min-height: 44px; padding: 0 20px; border-radius: 11px; border: 0; background: var(--accent); color: var(--surface-2); font-weight: 700; font-size: 15px; }
+     font-variant-numeric: tabular-nums; }
 </style>

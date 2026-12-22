@@ -44,7 +44,7 @@
   }
 </script>
 
-<div class="page">
+<div class="page read">
   <h1>Your browser</h1>
   <p class="lead">With the MiSalaTV extension, what you watch on Netflix, Prime Video, YouTube, HBO Max, Disney+ and other sites
     in this browser goes to your history like what you watch on TV. It reads only what plays on those sites.</p>
@@ -73,7 +73,7 @@
     {#if remote?.on && remote.urls?.length}
       <p>Install the extension in that computer's browser, open its menu and, under <b>Another computer</b>, type this address:</p>
       {#each remote.urls as u (u)}<p class="url">{u.replace(/\/$/, '')}</p>{/each}
-      <p>Its menu shows a 4-digit code; allow it on the notice that comes up here.{#if remote.browser_relay} Once linked, it keeps sending what it plays when it leaves the house, through misala.tv.{:else} It works while both computers are on the same network.{/if}</p>
+      <p>Its menu shows a 4-digit code; allow it on the notice that comes up here.{#if remote.browser_relay}{' '}Once linked, it keeps sending what it plays when it leaves the house, through misala.tv.{:else}{' '}It works while both computers are on the same network.{/if}</p>
     {:else if remote?.on}
       <p>This computer is not on a home network right now (no local address found).</p>
     {:else}
@@ -87,17 +87,14 @@
 </div>
 
 <style>
-  .page { padding: 32px 40px 56px; max-width: 820px; width: 100%; margin: 0 auto; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px; }
-  h1 { margin: 0; font-size: 28px; }
-  .lead { margin: 0; color: var(--text-2); font-size: 15px; line-height: 1.5; }
-  .card { padding: 22px 24px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
-  h2 { margin: 0; font-size: 18px; }
+  .card { padding: 26px 0; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
+  .lead { margin-top: 14px; }
+  .lead + .card { margin-top: 34px; }
+  h2 { margin: 0; font-size: 20px; }
   p { margin: 0; color: var(--text-2); line-height: 1.5; }
-  .primary { min-height: 44px; padding: 0 20px; border-radius: 11px; border: 0; background: var(--accent); color: var(--surface-2); font-weight: 700; font-size: 15px; cursor: pointer; }
-  .primary:disabled { opacity: .6; cursor: default; }
-  .err { color: #ff8a80; }
-  .url { font-family: var(--display); font-size: 18px; font-weight: 700; color: var(--accent); user-select: all; }
+  .err { color: var(--bad); }
+  .url { font-family: var(--display); font-size: 18px; font-weight: 700; user-select: all; }
   .url.small { font-size: 14px; word-break: break-all; }
-  a { color: var(--accent); }
-  @media (max-width: 640px) { .page { padding: 24px 16px 40px; } }
+  
+  @media (max-width: 640px) { }
 </style>

@@ -1,6 +1,6 @@
 // App-wide state: where you are, and the data every screen shares, polled
 // from the API. Screens load their own extra data (insights, services).
-import { api, type Link, NeedsPairing, type RatingView, type Session, type Status } from './api'
+import { api, type Link, NeedsPairing, type RatingView, type Result, type Session, type Status } from './api'
 import { syncClock } from './clock.svelte'
 
 export type Route = 'home' | 'history' | 'list' | 'where' | 'insights' | 'recap' | 'services' | 'about' | 'setup' | 'browser' | 'test'
@@ -21,10 +21,17 @@ export const app = $state({
   pairing: false, // this phone or tablet waits to be allowed in (remote access)
   identifying: undefined as Session | undefined, // the Identify dialog's session
   toast: '',
+  lookup: undefined as Result | undefined, // picked in the search: Where to watch opens on it
   ratings: {} as Record<string, RatingView>, // "movie:603": your rating, 1–10
 })
 
 addEventListener('hashchange', () => { app.route = parse(); scrollTo(0, 0) })
+
+/** Opens a title: where to watch it, your rating, your list. */
+export function openTitle(r: Result) { app.lookup = r; go('where') }
+/** A title of a shelf or your list, as the search gives it. */
+export const asResult = (t: { kind: 'movie' | 'show'; tmdb: number; title: string; year?: number; poster?: string; overview?: string }): Result =>
+  ({ kind: t.kind === 'show' ? 'tv' : 'movie', tmdb: t.tmdb, title: t.title, year: t.year, poster: t.poster, overview: t.overview })
 
 export function go(r: Route) { location.hash = r === 'home' ? '/' : `/${r}` }
 
@@ -89,15 +96,25 @@ export function toIdentify(list: Session[]) {
   return list.filter(s => !s.open && !s.hidden && !s.items.length && s.played_secs >= 300)
 }
 
+const sendIs = (status: string) => (s: Session) => !s.hidden && s.items.some(it => Object.values(it.deliveries).some(d => d.status === status))
+
 /** Items whose sending went wrong. */
-export function sendProblems(list: Session[]) {
-  return list.filter(s => !s.hidden && s.items.some(it =>
-    Object.values(it.deliveries).some(d => d.status === 'error' || d.status === 'not_found')))
+export const sendProblems = (list: Session[]) => list.filter(sendIs('error'))
+
+/** Items a service does not list yet: the server asks again by itself, so nothing here waits for you. */
+export const notListed = (list: Session[]) => {
+  const mine = new Set(needsYou(list))
+  return list.filter(s => sendIs('not_found')(s) && !mine.has(s))
 }
 
 /** Sessions whose episode is a guess from your progress, waiting for you to confirm it. */
 export function guesses(list: Session[]) {
   return list.filter(s => !s.hidden && s.items.some(it => it.guessed))
+}
+
+/** What waits for you, each session once: guesses to confirm, titles to pick, sends that failed. */
+export function needsYou(list: Session[]) {
+  return [...new Map([...guesses(list), ...toIdentify(list), ...sendProblems(list)].map(s => [s.id, s])).values()]
 }
 
 /** Your ratings, from MiSalaTV, imports, Trakt and Simkl. */

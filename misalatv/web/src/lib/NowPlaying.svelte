@@ -1,18 +1,18 @@
 <script lang="ts">
-  import { api, type Session } from './api'
+  import { api, type Art, type Session } from './api'
   import { clock } from './clock.svelte'
-  import { clockTime, current, episodeLine, moment, time, titleOf } from './format'
-  import { slugFor } from './logos'
-  import Logo from './Logo.svelte'
+  import { artOf, sized } from './art'
+  import { clockTime, current, time, titleOf } from './format'
+  import Menu from './Menu.svelte'
   import QualityChips from './QualityChips.svelte'
   import SiteLinks from './SiteLinks.svelte'
   import Share from './Share.svelte'
   import { autoBusy, autoIdentify, identify, notMine } from './actions.svelte'
 
-  let { session }: { session?: Session } = $props()
+  // last: what was watched last, shown while nothing plays
+  let { session, last }: { session?: Session; last?: Session } = $props()
 
-  const it = $derived(session && current(session))
-  const slug = $derived(session && slugFor(session.app.id, session.app.name))
+  const it = $derived(session ? current(session) : last && current(last))
   // the video's own length when the device says it (a browser), else TMDB's runtime
   const total = $derived(session?.duration_secs ?? (it?.runtime_min ? it.runtime_min * 60 : undefined))
   // The box is read every few seconds; between reads the clock keeps going
@@ -69,169 +69,151 @@
     primeCheck()
   }
   const waitKind = $derived(!waiting ? '' : netflix ? (waitedSecs < NETFLIX_SURE ? 'netflix' : 'netflixlong') : prime ? (primeOut ? 'primeout' : 'prime') : session?.hint?.title ? (waitedSecs < 90 ? 'lookup' : 'unsure') : 'silent')
+
+  // the title's wide picture and its own logo
+  let art = $state<Art>()
+  let logoFailed = $state(false)
+  const artKind = $derived(it?.ids.tmdb ? (it.kind === 'movie' ? 'movie' : 'show') : undefined)
+  const artId = $derived(it?.ids.tmdb)
+  $effect(() => {
+    const kind = artKind, id = artId
+    art = undefined
+    logoFailed = false
+    if (!kind || !id) return
+    let gone = false
+    artOf(kind, id).then(a => { if (!gone) art = a })
+    return () => { gone = true }
+  })
+  const title = $derived(session ? titleOf(session) : last ? titleOf(last) : '')
+  const place = $derived(!it ? (session?.hint?.subtitle ?? '') : it.kind === 'movie' ? (it.year ? String(it.year) : '')
+    : it.season !== undefined && it.episode ? (it.season === 0 ? `Special ${it.episode}` : `Season ${it.season}, episode ${it.episode}`) : '')
 </script>
 
-<section class="hero" aria-label="Now playing" style:--poster={it?.poster ? `url("${it.poster}")` : 'none'}>
-  <div class="veil"></div>
-  <div class="inner">
-  <header>
-    <div class="when">
-      {#if session}<span class="live" class:paused={session.paused || session.ad}><span class="dot"></span>{session.ad ? 'AD BREAK' : session.paused ? 'PAUSED' : 'NOW PLAYING'}</span>{/if}
-    </div>
-    <time class="clock">{moment(clock.now)}</time>
-  </header>
+{#snippet picture()}
+  <div class="bg">
+    {#if art?.backdrop}<img src={sized(art.backdrop, 'w1280')} srcset="{sized(art.backdrop, 'w780')} 780w, {sized(art.backdrop, 'w1280')} 1280w, {sized(art.backdrop, 'original')} 3840w" sizes="100vw" alt="" />
+    {:else if it?.poster}<img class="soft" src={it.poster} alt="" />{/if}
+  </div>
+{/snippet}
+{#snippet names()}
+  {#if art?.logo && !logoFailed}
+    <h1 class="mark"><img src={art.logo} alt={title} onerror={() => (logoFailed = true)} /></h1>
+  {:else}<h1>{title}</h1>{/if}
+  {#if it?.kind === 'episode' && it.episode_title}<div class="ep">{it.episode_title}</div>{/if}
+  {#if place}<div class="place">{place}</div>{/if}
+{/snippet}
 
-  {#if session}
-    <div class="body">
-      <div class="poster">
-        {#if it?.poster}
-          <img src={it.poster} alt="" />
-        {:else}
-          <span class="ptitle">{titleOf(session)}</span>
-        {/if}
-        <span class="plogo"><Logo {slug} size={32} fallback={session.app.name} /></span>
-      </div>
+{#if session}
+<section class="hero" class:bare={!it} aria-label="Now playing">
+  {@render picture()}
+  <div class="on"><i class="dot" class:still={session.paused || session.ad}></i>{session.ad ? 'Ad break on' : session.paused ? 'Paused on' : session.open ? 'Now on' : 'Just ended on'} {session.app.name}{#if session.device.name !== session.app.name}<span>{session.device.name}</span>{/if}</div>
+  {@render names()}
+  {#if session.quality}<div class="quality"><QualityChips q={session.quality} /></div>{/if}
 
-      <div class="info">
-        <QualityChips q={session.quality} />
-        <h1>{titleOf(session)}</h1>
-        {#if it}
-          {#if episodeLine(it)}<div class="ep">{episodeLine(it)}{#if it.kind === 'episode' && it.year}<span class="yr">{` · ${it.year}`}</span>{/if}</div>{/if}
-        {:else if session.hint?.subtitle}
-          <div class="ep">{session.hint.subtitle}</div>
-        {/if}
-        <div class="where">
-          <Logo {slug} size={22} fallback={session.app.name} />
-          {session.app.name}{session.device.name !== session.app.name ? ` on ${session.device.name}` : ""}
-        </div>
-        {#if waiting}
-          <div class="identifying" role="status">
-            <div class="ihead">
-              {#if waitKind === 'netflix' || waitKind === 'lookup'}<span class="spin" aria-hidden="true"></span><b>Identifying…</b>
-              {:else}<b>Not identified</b>{/if}
-              <span class="elapsed">{clockTime(waitedSecs)}</span>
-            </div>
-            {#if waitKind === 'netflix' || waitKind === 'lookup'}<div class="ibar"><span></span></div>{/if}
-            <p>
-              {#if waitKind === 'netflix'}Netflix does not say on the TV what plays: MiSalaTV reads it from your Netflix activity, which Netflix fills in a few minutes after you start (usually 2–6 min).
-              {:else if waitKind === 'netflixlong'}Netflix still does not list this in your activity. That happens when it plays on another Netflix profile, or through a VPN: Netflix leaves out what it does not carry in the country MiSalaTV reads from. Pick it and it goes as usual.
-              {:else if waitKind === 'primeout' && /signed/i.test(primeOut)}{#if primeConnecting}Opening Prime Video in a window on the computer with MiSalaTV. It closes by itself; sign in there only if it asks.{:else}Amazon signed MiSalaTV out of Prime Video, so it cannot read what plays. Connect it again: a window opens on the computer with MiSalaTV, and often closes by itself without asking for your password. This, and anything else from this week, gets identified then.{/if}
-              {:else if waitKind === 'primeout'}{primeOut}.
-              {:else if waitKind === 'prime'}Prime Video does not say on the TV what plays: MiSalaTV reads it from your Prime Video watch history, which Prime fills in a few minutes after you start. It reads one profile's history: if this never shows, check in Settings that it is the profile used on the TV.
-              {:else if waitKind === 'lookup'}Looking up “{session.hint?.title}”{session.hint?.subtitle ? ` · ${session.hint.subtitle}` : ''}.
-              {:else if waitKind === 'unsure'}MiSalaTV is not sure what “{session.hint?.title}” is: pick it and it goes as usual.
-              {:else}{session.app.name} does not say what plays: pick it and it goes as usual.{/if}
-            </p>
-          </div>
-        {/if}
-
-        {#if session.progress !== undefined && pos !== undefined && total}
-          <div class="progress">
-            <div class="track">
-              <div class="bar" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><span style:width="{((frac ?? 0) * 100).toFixed(1)}%"></span></div>
-              <span class="pct">{pct}%</span>
-            </div>
-            <div class="meta">
-              <span>{clockTime(pos)} / {it?.runtime_estimated && !session.duration_secs ? '~' : ''}{clockTime(total)}</span>
-              <span>
-                {#if session.ends_at}Ends at <strong>{time(session.ends_at)}</strong> · {/if}
-                {Math.round((left ?? 0) / 60)} min left
-              </span>
-            </div>
-          </div>
-        {:else if it && session.open && pos !== undefined && pos > 0}
-          <div class="progress">
-            <div class="meta">
-              <span>{clockTime(pos)} watched</span>
-              <span>No one lists how long this is yet</span>
-            </div>
-          </div>
-        {/if}
-
-        <div class="acts">
-          {#if !session.live}
-            {#if waitKind === 'primeout' && /signed/i.test(primeOut)}<button class="primary" disabled={primeConnecting} onclick={connectPrime}>{primeConnecting ? 'Connecting…' : 'Connect Prime Video'}</button>{/if}
-            <button class={waitKind === 'primeout' ? 'ghost' : 'primary'} onclick={() => session && identify(session)}>{it ? 'Not this? Change' : 'Identify'}</button>
-            {#if !it && session.id}<button class="ghost" title="Look it up again now: Netflix activity, Prime Video history or TMDB" disabled={autoBusy[session.id]} onclick={() => session && autoIdentify(session)}>{autoBusy[session.id] ? 'Asking…' : 'Auto identify'}</button>{/if}
-          {/if}
-          <Share {session} item={it} />
-          {#if session.id && !session.hidden}<button class="ghost" title="Someone else is watching: hide it and keep it out of Trakt and Simkl" onclick={() => session && notMine(session)}>Not mine</button>{/if}
-          {#if it}<SiteLinks links={it.links} size={32} />{/if}
-        </div>
-      </div>
-    </div>
-  {:else}
-    <div class="idle">
-      <h1>Nothing playing</h1>
-      <p>When the TV, the box or Plex plays something, it shows up here.</p>
+  {#if waiting}
+    <div class="wait" role="status">
+      <b>{waitKind === 'netflix' || waitKind === 'lookup' ? 'Identifying…' : 'Not identified'} <span>{clockTime(waitedSecs)}</span></b>
+      <p>
+        {#if waitKind === 'netflix'}Netflix does not say on the TV what plays: MiSalaTV reads it from your Netflix activity, which Netflix fills in a few minutes after you start (usually 2–6 min).
+        {:else if waitKind === 'netflixlong'}Netflix still does not list this in your activity. That happens when it plays on another Netflix profile, or through a VPN: Netflix leaves out what it does not carry in the country MiSalaTV reads from. Pick it and it goes as usual.
+        {:else if waitKind === 'primeout' && /signed/i.test(primeOut)}{#if primeConnecting}Opening Prime Video in a window on the computer with MiSalaTV. It closes by itself; sign in there only if it asks.{:else}Amazon signed MiSalaTV out of Prime Video, so it cannot read what plays. Connect it again: a window opens on the computer with MiSalaTV, and often closes by itself without asking for your password. This, and anything else from this week, gets identified then.{/if}
+        {:else if waitKind === 'primeout'}{primeOut}.
+        {:else if waitKind === 'prime'}Prime Video does not say on the TV what plays: MiSalaTV reads it from your Prime Video watch history, which Prime fills in a few minutes after you start. It reads one profile's history: if this never shows, check in Settings that it is the profile used on the TV.
+        {:else if waitKind === 'lookup'}Looking up “{session.hint?.title}”{session.hint?.subtitle ? ` · ${session.hint.subtitle}` : ''}.
+        {:else if waitKind === 'unsure'}MiSalaTV is not sure what “{session.hint?.title}” is: pick it and it goes as usual.
+        {:else}{session.app.name} does not say what plays: pick it and it goes as usual.{/if}
+      </p>
     </div>
   {/if}
+
+  {#if session.progress !== undefined && pos !== undefined && total}
+    <div class="bar" role="progressbar" aria-label="Watched" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><i style:width="{((frac ?? 0) * 100).toFixed(1)}%"></i></div>
+  {:else}<div class="gap"></div>{/if}
+  <div class="row">
+    <div class="left">
+      {#if session.progress !== undefined && pos !== undefined && total}
+        <b>{Math.round((left ?? 0) / 60)} min left{#if session.ends_at}, ends at {time(session.ends_at)}{/if}</b>
+        <span>{clockTime(pos)} / {it?.runtime_estimated && !session.duration_secs ? '~' : ''}{clockTime(total)}</span>
+      {:else if it && session.open && pos !== undefined && pos > 0}
+        <b>{clockTime(pos)} watched</b><span>No one lists how long this is yet</span>
+      {/if}
+    </div>
+    <div class="acts">
+      {#if it}<SiteLinks links={it.links} size={24} />{/if}
+      {#if !session.live && !it}
+        {#if waitKind === 'primeout' && /signed/i.test(primeOut)}<button class="primary" disabled={primeConnecting} onclick={connectPrime}>{primeConnecting ? 'Connecting…' : 'Connect Prime Video'}</button>{/if}
+        <button class={waitKind === 'primeout' ? 'ghost' : 'primary'} onclick={() => session && identify(session)}>Identify</button>
+        {#if session.id}<button class="ghost" title="Look it up again now: Netflix activity, Prime Video history or TMDB" disabled={autoBusy[session.id]} onclick={() => session && autoIdentify(session)}>{autoBusy[session.id] ? 'Asking…' : 'Try again'}</button>{/if}
+      {/if}
+      <Share {session} item={it} />
+      {#if !session.live && (it || (session.id && !session.hidden))}
+        <Menu up>
+          {#if it}<button onclick={() => session && identify(session)}>Not this title</button>{/if}
+          {#if session.id && !session.hidden}<button title="Someone else is watching: hide it and keep it out of Trakt and Simkl" onclick={() => session && notMine(session)}>Not mine, someone else is watching</button>{/if}
+        </Menu>
+      {/if}
+    </div>
   </div>
 </section>
+{:else if last && it}
+<section class="hero rest" aria-label="Last watched">
+  {@render picture()}
+  <div class="on">Nothing playing<span>Last watched on {last.app.name}, {time(last.ended_at ?? last.last_seen_at)}</span></div>
+  {@render names()}
+</section>
+{:else}
+<section class="idle">
+  <h1>Nothing playing</h1>
+  <p>When the TV, the box or Plex plays something, it shows up here.</p>
+</section>
+{/if}
 
 <style>
-  .hero { position: relative; overflow: hidden; background: #241a2c; border-bottom: 1px solid #2e2236;
-    padding: 28px 40px 40px; isolation: isolate; }
-  .inner { max-width: 1200px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px; }
-  .hero::before { content: ''; position: absolute; inset: -40px; z-index: -2; background: var(--poster) center / cover;
-    filter: blur(48px) saturate(1.3); opacity: 0.55; transform: scale(1.1); }
-  .veil { position: absolute; inset: 0; z-index: -1;
-    background: linear-gradient(90deg, rgba(20, 14, 26, 0.92) 0%, rgba(20, 14, 26, 0.7) 55%, rgba(20, 14, 26, 0.45) 100%),
-      linear-gradient(0deg, rgba(11, 12, 15, 0.9) 0%, transparent 45%); }
-  header { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-  .when { display: flex; align-items: center; gap: 10px; font-size: 14px; color: #cdb9d8; }
-  .live { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px;
-    background: rgba(74, 222, 128, 0.16); color: #86efac; font-size: 12px; font-weight: 700; }
-  .dot { width: 7px; height: 7px; border-radius: 4px; background: var(--ok); animation: pulse 2s infinite; }
-  .live.paused { background: rgba(251, 191, 36, 0.16); color: #fcd34d; }
-  .live.paused .dot { background: #fbbf24; animation: none; }
-  .clock { margin-left: auto; padding: 6px 12px; border-radius: 10px; background: rgba(0, 0, 0, 0.35);
-    color: #f4ecf8; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  @keyframes pulse { 50% { opacity: 0.35; } }
-  .body { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 36px; }
-  .poster { position: relative; flex: 0 0 240px; aspect-ratio: 2 / 3; border-radius: 16px; overflow: hidden;
-    background: #4a3458; box-shadow: 0 30px 70px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.06);
-    display: flex; align-items: flex-end; padding: 18px; }
-  .poster img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-  .plogo { position: absolute; top: 14px; left: 14px; filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.5)); }
-  .ptitle { font-family: var(--display); font-weight: 700; font-size: 26px; line-height: 1.05; }
-  .info { flex: 1 1 380px; min-width: 0; display: flex; flex-direction: column; gap: 14px; padding-bottom: 6px; }
-  h1 { margin: 0; font-size: clamp(34px, 5vw, 56px); line-height: 1; letter-spacing: -0.03em; }
-  .ep { font-size: 20px; color: #e3d6ea; }
-  .where { display: flex; align-items: center; gap: 10px; font-size: 14px; color: #cdb9d8; }
-  .progress { display: flex; flex-direction: column; gap: 8px; max-width: 640px; margin-top: 4px; }
-  .track { display: flex; align-items: center; gap: 12px; }
-  .pct { min-width: 3.5ch; text-align: right; font-size: 15px; font-weight: 700; color: var(--text);
-    font-variant-numeric: tabular-nums; }
-  .bar { flex: 1; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }
-  .bar span { display: block; height: 100%; background: var(--accent); border-radius: 3px; transition: width 1s linear; }
-  .meta { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; color: #cdb9d8;
-    font-variant-numeric: tabular-nums; }
-  .meta strong { color: var(--text); }
-  .identifying { display: flex; flex-direction: column; gap: 8px; max-width: 640px; padding: 12px 14px; border-radius: 12px;
-    background: rgba(0, 0, 0, 0.28); border: 1px solid rgba(255, 255, 255, 0.08); }
-  .ihead { display: flex; align-items: center; gap: 8px; font-size: 14px; }
-  .elapsed { margin-left: auto; font-size: 12px; color: #a995b6; font-variant-numeric: tabular-nums; }
-  .identifying p { margin: 0; font-size: 13px; line-height: 1.45; color: #cdb9d8; }
-  .spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.2); border-top-color: var(--accent);
-    animation: spin 0.9s linear infinite; flex: none; }
-  .ibar { height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.1); overflow: hidden; position: relative; }
-  .ibar span { position: absolute; top: 0; bottom: 0; width: 35%; border-radius: 2px; background: var(--accent); animation: slide 1.6s ease-in-out infinite; }
-  @keyframes spin { to { transform: rotate(360deg); } }
-  @keyframes slide { 0% { left: -35%; } 100% { left: 100%; } }
-  @media (prefers-reduced-motion: reduce) { .spin, .ibar span { animation: none; } .ibar span { left: 0; width: 100%; opacity: 0.4; } }
-  .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 6px; }
-  .primary { min-height: 44px; padding: 0 18px; border-radius: 12px; border: 0; background: var(--text); color: #0b0c0f;
-    font-weight: 700; font-size: 14px; }
-  .primary:hover { background: #fff; }
-  .ghost { min-height: 44px; padding: 0 16px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.18); background: transparent;
-    color: var(--text-2); font: inherit; font-weight: 600; cursor: pointer; }
-  .ghost:hover { color: var(--text); border-color: rgba(255, 255, 255, 0.35); }
-  .idle h1 { font-size: 40px; }
-  .idle p { color: #cdb9d8; margin: 8px 0 0; }
-  @media (max-width: 640px) {
-    .hero { padding: 20px 16px 28px; }
-    .poster { flex-basis: 150px; }
+  .hero { position: relative; isolation: isolate; display: flex; flex-direction: column; justify-content: flex-end; min-height: min(82vh, 780px); padding: 120px var(--side) 44px; }
+  .hero.bare { min-height: 0; padding-top: 150px; }
+  .hero.rest { min-height: min(62vh, 600px); }
+  .rest .bg { opacity: 0.8; }
+  .bg { position: absolute; inset: 0 0 1px; z-index: -1; overflow: hidden; }
+  .bg img { width: 100%; height: calc(100% - 4px); object-fit: cover; object-position: center 22%; display: block; animation: in 0.5s; }
+  .bg .soft { filter: blur(60px) saturate(1.2); opacity: 0.5; transform: scale(1.2); }
+  @keyframes in { from { opacity: 0; } }
+  .bg::after { content: ''; position: absolute; inset: -2px; background: linear-gradient(0deg, var(--bg) 2%, rgba(10, 10, 11, 0.74) 32%, rgba(10, 10, 11, 0.06) 70%),
+    linear-gradient(90deg, rgba(10, 10, 11, 0.72), transparent 58%), linear-gradient(180deg, rgba(10, 10, 11, 0.76), transparent 190px); }
+  .on { display: flex; align-items: center; gap: 10px; font-weight: 500; }
+  .on span { color: var(--text-2); font-weight: 400; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--live); }
+  .dot.still { background: var(--text-2); }
+  h1 { margin: 18px 0 16px; max-width: 18ch; font-size: clamp(36px, 5.2vw, 64px); text-wrap: balance; }
+  .mark { max-width: none; line-height: 0; }
+  .mark img { max-width: min(400px, 72vw); max-height: 170px; object-fit: contain; object-position: left bottom; }
+  .ep { font-size: 20px; font-weight: 500; letter-spacing: -0.01em; }
+  .place { color: var(--text-2); }
+  .quality { margin-top: 8px; color: var(--text-2); font-size: 14px; }
+  .wait { max-width: 68ch; margin-top: 20px; }
+  .wait b { font-weight: 600; }
+  .wait span { margin-left: 6px; color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; }
+  .wait p { margin: 6px 0 0; color: var(--text-2); }
+  .bar { height: 3px; margin: 28px 0 14px; border-radius: 3px; background: rgba(255, 255, 255, 0.22); }
+  .bar i { display: block; height: 100%; border-radius: 3px; background: var(--live); transition: width 1s linear; }
+  .gap { height: 24px; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 28px; }
+  .left { display: flex; flex-wrap: wrap; gap: 0 14px; font-variant-numeric: tabular-nums; }
+  .left b { font-weight: 500; }
+  .left span { color: var(--text-2); }
+  .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .idle { padding: 150px var(--side) 30px; }
+  .idle h1 { margin: 0; }
+  .idle p { margin: 14px 0 0; color: var(--text-2); font-size: 16px; }
+  @media (max-width: 760px) {
+    .hero { min-height: 84vh; padding-bottom: 28px; }
+    .hero.rest { min-height: 58vh; }
+    .hero.bare, .idle { padding-top: 96px; }
+    .bg { bottom: 42%; }
+    .bg img { object-position: center; }
+    .bg::after { background: linear-gradient(0deg, var(--bg) 0, transparent 46%, transparent 70%, rgba(10, 10, 11, 0.72)); }
+    .mark img { max-width: 64vw; max-height: 96px; }
+    .bar { margin-top: 22px; }
+    .acts { width: 100%; }
+    .acts > :global(.links) { margin: 0 auto 0 -6px; }
   }
-  .yr { color: var(--muted); }
 </style>

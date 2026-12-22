@@ -123,7 +123,7 @@
         <div class="meta">{session.app.name} on {session.device.name} · {time(session.started_at)} · {minutes(session.played_secs)}</div>
         <h1 id="dlg-h">{cur ? 'Change what this was' : 'What was this?'}</h1>
         {#if hint?.title}
-          <div class="said">The app said: <b>“{hint.title}”</b>{#if hint.subtitle} · <b>{hint.subtitle}</b>{/if}</div>
+          <div class="said">The app said: <b>“{hint.title}”</b>{#if hint.subtitle}{' · '}<b>{hint.subtitle}</b>{/if}</div>
         {/if}
       </div>
       <button class="x" aria-label="Close" onclick={close}>
@@ -133,7 +133,7 @@
 
     <div class="search">
       <label>
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
         <!-- svelte-ignore a11y_autofocus -->
         <input bind:value={q} aria-label="Title, IMDb id or link" placeholder="Title, IMDb id or a TMDB / IMDb link" autofocus />
         {#if searching}<span class="hintx">Searching…</span>{/if}
@@ -214,7 +214,7 @@
       </div>
       <div class="fb">
         {#if !session.hidden}<button class="ghost" onclick={ignore}>Not a show · Hide</button>{/if}
-        <button class="save" disabled={!canSave} onclick={save}>{saving ? 'Saving…' : saveLabel}</button>
+        <button class="primary" disabled={!canSave} onclick={save}>{saving ? 'Saving…' : saveLabel}</button>
       </div>
     </footer>
   </div>
@@ -224,7 +224,7 @@
   dialog { padding: 0; border: 0; background: transparent; color: var(--text); width: min(980px, calc(100vw - 32px));
     max-height: calc(100vh - 48px); }
   dialog::backdrop { background: rgba(4, 5, 7, 0.75); backdrop-filter: blur(4px); }
-  .box { border-radius: 22px; background: var(--panel); border: 1px solid var(--track); box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
+  .box { border-radius: 18px; background: var(--surface); box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
     display: flex; flex-direction: column; max-height: calc(100vh - 48px); }
   header { display: flex; gap: 16px; padding: 22px 26px; border-bottom: 1px solid var(--line); }
   .hl { flex: 1; min-width: 0; }
@@ -232,58 +232,51 @@
   h1 { margin: 4px 0 0; font-size: 24px; }
   .said { margin-top: 4px; font-size: 14px; color: var(--text-2); }
   .said b { color: var(--text); font-weight: 500; }
-  .x { width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--line-2); background: none; color: var(--text-2);
+  .x { width: 44px; height: 44px; border-radius: 50%; border: 0; background: none; color: var(--text-2);
     display: flex; align-items: center; justify-content: center; flex: 0 0 auto; }
   .search { padding: 20px 26px 0; }
-  .search label { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 16px; border-radius: 14px;
-    background: var(--surface-2); border: 1px solid var(--accent); }
+  .search label { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 20px; border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08); }
   .search input { flex: 1; min-width: 0; background: transparent; border: 0; outline: none; color: var(--text); font: inherit; font-size: 16px; }
   .hintx { font-size: 12px; color: var(--muted); }
   .cols { display: flex; flex-wrap: wrap; gap: 24px; padding: 20px 26px; overflow-y: auto; }
-  .results { flex: 1 1 360px; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
-  .results button { display: flex; align-items: flex-start; gap: 14px; padding: 12px; border-radius: 14px; border: 1px solid var(--line);
-    background: var(--surface); color: inherit; text-align: left; }
-  .results button.on { background: #0d1b19; border-color: var(--accent); }
-  .th { flex: 0 0 46px; height: 69px; border-radius: 8px; overflow: hidden; background: var(--track); }
+  .results { flex: 1 1 360px; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+  .results button { display: flex; align-items: flex-start; gap: 14px; padding: 10px; border-radius: 10px; border: 0;
+    background: none; color: inherit; text-align: left; }
+  .results button:hover { background: rgba(255, 255, 255, 0.05); }
+  .results button.on { background: rgba(255, 255, 255, 0.1); }
+  .th { flex: 0 0 46px; height: 69px; border-radius: 4px; overflow: hidden; background: var(--track); }
   .th img { width: 100%; height: 100%; object-fit: cover; }
   .rt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
   .rn { font-weight: 600; font-size: 15px; }
   .rk { font-size: 13px; color: var(--muted); }
-  .ro { font-size: 12px; color: #7d838d; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  .err { color: #ff9aa0; font-size: 14px; }
+  .ro { font-size: 12px; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .err { color: var(--bad); font-size: 14px; }
   .none { color: var(--muted); font-size: 14px; }
-  .pane { flex: 1 1 360px; min-width: 0; display: flex; flex-direction: column; gap: 14px; padding: 18px; border-radius: 16px;
-    background: var(--surface-2); border: 1px solid var(--line); align-self: flex-start; }
-  .ptitle { font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+  .pane { flex: 1 1 360px; min-width: 0; display: flex; flex-direction: column; gap: 14px; align-self: flex-start; }
+  .ptitle { font-size: 16px; font-weight: 600; }
   .seasons { display: flex; flex-wrap: wrap; gap: 8px; }
-  .seasons button { min-height: 38px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--track); background: var(--surface);
-    color: var(--text); font-size: 14px; font-weight: 600; }
-  .seasons button.on { background: var(--text); color: var(--surface-2); border-color: var(--text); }
-  .season-select { min-height: 42px; padding: 0 12px; border-radius: 10px; background: var(--surface); border: 1px solid var(--track);
-    color: var(--text); font: inherit; font-size: 14px; font-weight: 600; }
+  .seasons button { min-height: 38px; padding: 0 14px; border-radius: 999px; border: 0; background: rgba(255, 255, 255, 0.08);
+    color: var(--text); font-size: 14px; font-weight: 500; }
+  .seasons button.on { background: var(--text); color: var(--on-text); }
   .eps { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; max-height: 300px; overflow-y: auto; }
-  .eps button { min-height: 64px; padding: 6px; border-radius: 12px; border: 1px solid var(--track); background: var(--surface); color: var(--text);
+  .eps button { min-height: 64px; padding: 6px; border-radius: 8px; border: 0; background: rgba(255, 255, 255, 0.07); color: var(--text);
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
-  .eps button.seen { border-color: #23395a; }
-  .eps button.on { background: var(--accent); color: var(--surface-2); border-color: var(--accent); }
+  .eps button.seen { color: var(--muted); }
+  .eps button.on { background: var(--text); color: var(--on-text); }
   .en { font-family: var(--display); font-size: 18px; font-weight: 700; }
-  .enm { font-size: 11px; opacity: 0.8; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .enm { font-size: 12px; opacity: 0.8; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .tip { font-size: 13px; color: var(--muted); }
-  .tip.gold { color: var(--accent); }
+  .tip.gold { color: var(--text); }
   .movie { font-size: 18px; font-weight: 600; }
   .ov { margin: 0; font-size: 13px; color: var(--text-2); }
-  .remember { display: flex; gap: 12px; padding: 12px; border-radius: 12px; background: var(--surface); cursor: pointer; font-size: 13px; color: var(--muted); }
+  .remember { display: flex; gap: 12px; padding: 6px 0; cursor: pointer; font-size: 13px; color: var(--muted); }
   .remember b { color: var(--text); font-size: 14px; }
   .remember input { width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--accent); flex: 0 0 auto; }
   footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 26px;
     border-top: 1px solid var(--line); }
   .fn { font-size: 13px; color: var(--muted); flex: 1 1 280px; }
   .fb { display: flex; gap: 10px; }
-  .ghost { min-height: 44px; padding: 0 18px; border-radius: 12px; border: 1px solid var(--line-2); background: none; color: var(--text-2);
-    font-weight: 600; font-size: 14px; }
-  .save { min-height: 44px; padding: 0 20px; border-radius: 12px; border: 0; background: var(--accent); color: var(--surface-2);
-    font-weight: 700; font-size: 14px; }
-  .save:disabled { opacity: 0.45; cursor: default; }
   @media (max-width: 640px) {
     header, .search, .cols, footer { padding-left: 16px; padding-right: 16px; }
   }

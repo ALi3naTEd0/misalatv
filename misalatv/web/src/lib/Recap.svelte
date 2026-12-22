@@ -1,6 +1,5 @@
 <script lang="ts">
   import { api, type Recap } from './api'
-  import { serviceColor } from './colors'
   import { dateText, hrs } from './format'
   import Logo from './Logo.svelte'
   import Share from './Share.svelte'
@@ -27,10 +26,10 @@
   <header>
     <div>
       <h1>Your {year}</h1>
-      <div class="sub">
+      <p class="lead">
         Everything you watched on TV this year, in a few numbers.
         {#if partial && data?.from}Counted since {dateText(new Date(data.from), { month: 'long', day: 'numeric' })}, when MiSalaTV started recording.{/if}
-      </div>
+      </p>
     </div>
     <div class="tools">
       <div class="seg" role="group" aria-label="Year">
@@ -99,12 +98,12 @@
     {/if}
 
     {#if data.services.length}
-      <section aria-labelledby="svc-h" class="card">
+      <section aria-labelledby="svc-h" class="where">
         <h2 id="svc-h">Where you watched</h2>
         {#each data.services as s (s.key)}
           <div class="svc">
-            <div class="sn"><Logo slug={s.key} size={24} fallback={s.name} />{s.name}</div>
-            <div class="track"><div style:width="{(s.hours / top) * 100}%" style:background={serviceColor(s.key)}></div></div>
+            <div class="sn"><Logo slug={s.key} size={22} fallback={s.name} />{s.name}</div>
+            <div class="track"><div style:width="{(s.hours / top) * 100}%"></div></div>
             <div class="sh">{hrs(s.hours)}</div>
           </div>
         {/each}
@@ -114,44 +113,37 @@
 </div>
 
 <style>
-  .page { display: grid; gap: 28px; padding: 28px 32px 48px; max-width: 1100px; }
-  header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; }
-  h1 { margin: 0; font-size: 34px; }
-  h2 { margin: 0 0 14px; font-size: 22px; }
-  .sub { color: var(--muted); font-size: 14px; max-width: 60ch; }
-  .tools { display: flex; align-items: center; gap: 10px; }
-  .seg { display: flex; align-items: center; gap: 4px; padding: 4px; border-radius: 10px; background: rgba(255, 255, 255, 0.05); }
-  .seg button { border: 0; background: none; color: inherit; font-size: 18px; width: 32px; height: 30px; border-radius: 8px; cursor: pointer; }
+  .page { display: grid; gap: 64px; }
+  header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 20px; }
+  h2 { margin: 0 0 20px; font-size: 20px; }
+  .tools, .seg { display: flex; align-items: center; gap: 10px; }
+  .seg { gap: 2px; }
+  .seg button { width: 42px; height: 42px; border: 0; border-radius: 50%; background: none; color: inherit; font-size: 20px; }
   .seg button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.08); }
-  .seg button:disabled { opacity: 0.3; cursor: default; }
-  .y { font-variant-numeric: tabular-nums; font-weight: 600; padding: 0 6px; }
-  .err { color: #ff8a80; }
-  .empty { color: var(--muted); }
-  .big { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
-  .big div { padding: 18px; border-radius: 14px; background: rgba(255, 255, 255, 0.04); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.05); display: grid; gap: 4px; }
-  .big b { font-family: var(--display); font-size: 38px; line-height: 1.05; font-variant-numeric: tabular-nums; }
-  .big span { color: var(--muted); font-size: 13px; }
-  .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
-  .facts div { padding: 14px 16px; border-left: 3px solid var(--accent, #7c9cff); display: grid; gap: 2px; }
-  .facts span { font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
-  .facts b { font-size: 18px; }
-  .facts em { font-style: normal; color: var(--text-2); font-size: 13px; }
-  .posters { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; }
-  .poster { position: relative; aspect-ratio: 2 / 3; border-radius: 12px; overflow: hidden; background: var(--track); box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4); }
+  .seg button:disabled { opacity: 0.3; }
+  .y { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .err, .empty { margin: 0; color: var(--text-2); }
+  .big, .facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 32px 24px; }
+  .big div, .facts div { display: grid; align-content: start; }
+  .big b { font-size: clamp(34px, 4.6vw, 60px); font-weight: 600; letter-spacing: -0.04em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .big span { color: var(--text-2); }
+  .facts span, .facts em { color: var(--muted); font-size: 13px; font-style: normal; }
+  .facts b { font-size: 18px; font-weight: 600; letter-spacing: -0.01em; }
+  .posters { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 20px; }
+  .poster { aspect-ratio: 2 / 3; border-radius: 8px; overflow: hidden; background: #1a1a1c; }
   .poster img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  .rank { position: absolute; left: 8px; bottom: 6px; font-family: var(--display); font-weight: 700; font-size: 34px; color: #fff; text-shadow: 0 2px 10px rgba(0, 0, 0, 0.8); }
-  .t { margin-top: 8px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rank { display: none; }
+  .t { margin-top: 12px; font-weight: 500; line-height: 1.35; }
   .m { font-size: 13px; color: var(--muted); }
-  .card { padding: 18px; border-radius: 14px; background: rgba(255, 255, 255, 0.03); }
-  .svc { display: grid; grid-template-columns: 160px 1fr 60px; align-items: center; gap: 12px; padding: 6px 0; }
-  .sn { display: flex; align-items: center; gap: 8px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .track { height: 10px; border-radius: 5px; background: rgba(255, 255, 255, 0.06); overflow: hidden; }
-  .track div { height: 100%; border-radius: 5px; }
-  .sh { text-align: right; font-variant-numeric: tabular-nums; color: var(--text-2); }
+  .svc { display: grid; grid-template-columns: 170px minmax(0, 1fr) 60px; align-items: center; gap: 18px; padding: 13px 0; border-top: 1px solid var(--line); }
+  .sn { display: flex; align-items: center; gap: 12px; min-width: 0; white-space: nowrap; }
+  .sn > :global(:first-child) { flex: 0 0 30px; }
+  .track div { height: 3px; border-radius: 3px; background: var(--text); }
+  .svc .sh { display: block; margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
   @media (max-width: 760px) {
-    .page { padding: 20px 16px 40px; }
-    .big { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .posters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    .svc { grid-template-columns: 110px 1fr 50px; }
+    .page { gap: 48px; }
+    .big, .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .posters { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px 12px; }
+    .svc { grid-template-columns: 130px minmax(0, 1fr) 50px; }
   }
 </style>

@@ -1,14 +1,17 @@
 <script lang="ts">
+  import { untrack } from 'svelte'
   import Stars from './Stars.svelte'
   import { api, type Result, type WhereTo, type WhereRow } from './api'
-  import { toast } from './store.svelte'
+  import { app, toast } from './store.svelte'
+  import PosterCard from './PosterCard.svelte'
+  import Still from './Still.svelte'
 
   // Where a title streams, in every country at once: with a VPN, any
   // country's catalog of a service you have is yours to watch.
   let q = $state('')
   let box: HTMLInputElement | undefined = $state()
-  // ready to type as soon as the page opens, without a click
-  $effect(() => { if (box) requestAnimationFrame(() => box?.focus({ preventScroll: true })) })
+  // ready to type as soon as the page opens, unless it opens on a title
+  $effect(() => { if (box && !untrack(() => app.lookup ?? picked)) requestAnimationFrame(() => box?.focus({ preventScroll: true })) })
   let results = $state<Result[]>([])
   let searching = $state(false)
   let searchError = $state('')
@@ -41,6 +44,11 @@
     picked = r; where = undefined; error = ''; open = {}
     try { where = await api.where(kindOf(r), r.tmdb) } catch (e) { error = (e as Error).message }
   }
+  // a title picked in the search, a shelf or your list
+  $effect(() => {
+    const r = app.lookup
+    if (r) untrack(() => { app.lookup = undefined; q = ''; results = []; pick(r) })
+  })
   async function add() {
     if (!picked) return
     try { await api.addToList(kindOf(picked), picked.tmdb); toast(`On your list: ${picked.title}`) } catch (e) { toast(`Not added: ${(e as Error).message}`) }
@@ -88,46 +96,17 @@
 {/snippet}
 
 <div class="page">
-  <header>
-    <h1>Where to watch</h1>
-    <div class="sub">Every country at once{where && !where.vpn ? '' : ': if it streams elsewhere, a VPN gets you there'}. Data from TMDB and JustWatch.</div>
-  </header>
-
-  <label class="search">
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
-    <input bind:this={box} bind:value={q} placeholder="A movie or show, an IMDb id or a TMDB link…" aria-label="Search a movie or show" />
-    {#if searching}<span class="spin" aria-hidden="true"></span>{/if}
-  </label>
-
-  {#if results.length}
-    <div class="results">
-      {#each results as r (r.kind + r.tmdb)}
-        <button class:on={picked?.tmdb === r.tmdb && picked?.kind === r.kind} onclick={() => pick(r)}>
-          {#if r.poster}<img src={r.poster} alt="" loading="lazy" />{:else}<span class="ph">{r.title}</span>{/if}
-          <span class="rt">{r.title}<small>{r.year ?? ''} · {r.kind === 'tv' ? 'Series' : 'Movie'}</small></span>
-        </button>
-      {/each}
-    </div>
-  {:else if searchError && /tmdb key/i.test(searchError)}
-    <p class="empty">Searching needs a TMDB key: add one in <a href="#/setup">Settings</a> (it is free).</p>
-  {:else if searchError && q.trim().length >= 2}
-    <p class="empty">Could not search: {searchError}</p>
-  {:else if q.trim().length >= 2 && !searching}
-    <p class="empty">Nothing found.</p>
-  {/if}
-
   {#if picked}
-    <section class="detail">
-      <div class="head">
-        {#if picked.poster}<img class="poster" src={picked.poster} alt="" />{/if}
-        <div>
-          <h2>{picked.title}{picked.year ? ` (${picked.year})` : ''}</h2>
-          {#if picked.original_title && picked.original_title !== picked.title}<div class="orig">{picked.original_title}</div>{/if}
-          {#if picked.overview}<p class="ov">{picked.overview}</p>{/if}
-          <div class="acts"><button class="btn" onclick={add}>+ Your list</button>
-            <Stars kind={picked.kind === 'movie' ? 'movie' : 'show'} tmdb={picked.tmdb} title={picked.title} year={picked.year} size={22} /></div>
-        </div>
-      </div>
+    <div class="head">
+      <div class="pic"><Still kind={kindOf(picked)} tmdb={picked.tmdb} poster={picked.poster} title={picked.title} size="w1280" fill /></div>
+      <h1>{picked.title}</h1>
+      <div class="orig">{picked.kind === 'tv' ? 'Series' : 'Movie'}{picked.year ? ` · ${picked.year}` : ''}{picked.original_title && picked.original_title !== picked.title ? ` · ${picked.original_title}` : ''}</div>
+      {#if picked.overview}<p class="ov">{picked.overview}</p>{/if}
+      <div class="acts"><button class="primary" onclick={add}>Add to your list</button>
+        <a class="ghost" href="https://www.themoviedb.org/{picked.kind}/{picked.tmdb}" target="_blank" rel="noopener noreferrer">TMDB</a>
+        <Stars kind={kindOf(picked)} tmdb={picked.tmdb} title={picked.title} year={picked.year} size={22} /></div>
+    </div>
+    <section class="detail" aria-label="Where to watch it">
       {#if error}
         <p class="empty">Could not look it up: {error}</p>
       {:else if !where}
@@ -147,61 +126,64 @@
         {/if}
       {/if}
     </section>
+  {:else}
+    <h1>Where to watch</h1>
+    <p class="lead">Every country at once: if it streams elsewhere, a VPN gets you there. Data from TMDB and JustWatch.</p>
+  {/if}
+
+  <div class="find">
+    <input type="search" bind:this={box} bind:value={q} placeholder={picked ? 'Look up another title' : 'A movie or show, an IMDb id or a TMDB link'} aria-label="Search a movie or show" />
+    {#if searching}<span>Searching…</span>{/if}
+  </div>
+  {#if results.length}
+    <div class="wall">
+      {#each results as r (r.kind + r.tmdb)}<PosterCard t={r} line={`${r.kind === 'tv' ? 'Series' : 'Movie'}${r.year ? ` · ${r.year}` : ''}`} />{/each}
+    </div>
+  {:else if searchError && /tmdb key/i.test(searchError)}
+    <p class="empty">Searching needs a TMDB key: add one in <a href="#/setup">Settings</a> (it is free).</p>
+  {:else if searchError && q.trim().length >= 2}
+    <p class="empty">Could not search: {searchError}</p>
+  {:else if q.trim().length >= 2 && !searching}
+    <p class="empty">Nothing found.</p>
   {/if}
 </div>
 
 <style>
-  .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
-  .page { padding: 32px 40px 56px; max-width: 1100px; width: 100%; margin: 0 auto; box-sizing: border-box; display: flex; flex-direction: column; gap: 18px; }
-  h1 { margin: 0; font-size: 38px; }
-  .sub { margin-top: 6px; font-size: 15px; color: var(--muted); }
-  .search { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 0 20px; border-radius: 16px; background: var(--panel);
-    border: 1px solid var(--line-2); color: var(--muted); }
-  .search input { flex: 1; min-width: 0; background: none; border: 0; outline: none; color: var(--text); font: inherit; font-size: 18px; }
-  .spin { width: 16px; height: 16px; border-radius: 50%; border: 2px solid #3a3f4a; border-top-color: var(--text); animation: s 0.8s linear infinite; }
-  @keyframes s { to { transform: rotate(360deg); } }
-  .results { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 18px 16px; }
-  .results button { display: flex; flex-direction: column; gap: 10px; padding: 0; border: 0; border-radius: 12px; background: none;
-    color: var(--text); font: inherit; text-align: left; cursor: pointer; min-width: 0; }
-  .results button:hover img, .results button:hover .ph { transform: translateY(-4px); box-shadow: 0 16px 30px rgba(0, 0, 0, 0.55); }
-  .results button.on img, .results button.on .ph { outline: 3px solid var(--accent); outline-offset: 2px; }
-  .results img, .results .ph { width: 100%; aspect-ratio: 2 / 3; border-radius: 12px; object-fit: cover; background: #1d2027; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
-    transition: transform 0.15s, box-shadow 0.15s; }
-  .results .ph { display: grid; place-items: center; padding: 12px; box-sizing: border-box; text-align: center; color: var(--muted); font-size: 14px; }
-  .rt { display: flex; flex-direction: column; gap: 2px; font-size: 16px; font-weight: 600; line-height: 1.3; min-width: 0; }
-  .rt small { font-weight: 400; color: var(--muted); font-size: 13px; }
-  .empty { color: var(--muted); font-size: 15px; }
-  .detail { display: flex; flex-direction: column; gap: 12px; margin-top: 10px; }
-  .head { display: flex; gap: 26px; align-items: flex-start; }
-  .head .poster { width: 170px; border-radius: 14px; flex: none; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5); }
-  h2 { margin: 0; font-size: 32px; line-height: 1.15; }
-  .orig { color: var(--muted); font-size: 15px; margin-top: 4px; }
-  .ov { font-size: 16px; line-height: 1.6; color: var(--text-2); max-width: 720px; margin: 12px 0 16px; }
-  .btn { min-height: 38px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line-2); background: transparent; color: var(--text); font: inherit; font-size: 14px; cursor: pointer; }
-  .btn:hover { background: rgba(255, 255, 255, 0.06); }
-  h3 { margin: 18px 0 2px; font-size: 14px; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; }
-  .row { display: grid; grid-template-columns: 250px 1fr; gap: 20px; padding: 18px 20px; border-radius: 16px; background: var(--panel); }
-  .row.yours { box-shadow: inset 0 0 0 1px #2fbf71; }
-  .who { display: flex; align-items: center; gap: 14px; min-width: 0; }
-  .who img, .who .ph { width: 54px; height: 54px; border-radius: 12px; flex: none; background: var(--track); }
-  .name { font-weight: 700; font-size: 18px; }
-  .tag { display: inline-block; margin-top: 5px; padding: 3px 9px; border-radius: 999px; background: #2fbf71; color: #06130b; font-size: 12px; font-weight: 700; }
-  .tag.far { background: #3a3e48; color: var(--text-2); }
-  .hows { display: flex; flex-direction: column; gap: 10px; min-width: 0; justify-content: center; }
-  .how { display: flex; gap: 10px; align-items: baseline; }
-  .lbl { flex: none; width: 130px; font-size: 14px; color: var(--muted); }
+  .head { position: relative; isolation: isolate; margin: 0 calc(-1 * var(--side)); padding: 190px var(--side) 30px; margin-top: -56px; }
+  .pic { position: absolute; inset: 0 0 1px; z-index: -1; }
+  .pic::after { content: ''; position: absolute; inset: -2px; background: linear-gradient(0deg, var(--bg) 2%, rgba(10, 10, 11, 0.62) 60%, rgba(10, 10, 11, 0.55)), linear-gradient(90deg, rgba(10, 10, 11, 0.8), rgba(10, 10, 11, 0.2) 70%); }
+  .head h1 { margin: 0; max-width: 18ch; font-size: clamp(34px, 4.4vw, 56px); text-wrap: balance; }
+  .orig { margin-top: 12px; color: var(--text-2); }
+  .ov { max-width: 68ch; margin: 14px 0 0; font-size: 16px; }
+  .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 26px; }
+  .acts > :global(.stars) { margin-left: 8px; }
+  .page > h1 { margin-top: var(--head); }
+  .empty { color: var(--text-2); }
+  h3 { margin: 40px 0 10px; font-size: 20px; }
+  .detail h3:first-child { margin-top: 24px; }
+  .row { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 24px; padding: 18px 0; border-top: 1px solid var(--line); }
+  .who { display: flex; align-items: center; gap: 16px; min-width: 0; }
+  .who img, .who .ph { width: 44px; height: 44px; border-radius: 10px; flex: none; background: var(--track); filter: grayscale(1); }
+  .yours .who img { filter: none; }
+  .name { font-weight: 600; }
+  .tag { display: flex; align-items: center; gap: 8px; color: var(--text-2); font-size: 13px; }
+  .tag::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
+  .tag.far::before { background: #6b6a6e; }
+  .hows { display: grid; align-content: center; gap: 10px; min-width: 0; }
+  .how { display: flex; gap: 14px; align-items: baseline; }
+  .lbl { flex: none; width: 124px; font-size: 14px; color: var(--muted); }
   .lbl small { opacity: 0.7; }
-  .chips { display: flex; flex-wrap: wrap; gap: 7px; }
-  .chip { padding: 5px 11px; border-radius: 999px; background: #23262d; color: var(--text-2); font-size: 14px; text-decoration: none; border: 0; font-family: inherit; cursor: pointer; }
-  .chip:hover { background: var(--line-2); color: var(--text); }
-  .chip.mine { background: var(--text); color: var(--surface-2); font-weight: 700; }
-  .chip.more { color: var(--muted); }
+  .chips { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+  .chip { padding: 2px 0; border: 0; background: none; color: var(--text-2); font-size: 14px; text-decoration: none; }
+  .chip:hover { color: var(--text); text-decoration: underline; }
+  .chip.mine { color: var(--text); font-weight: 600; }
+  .find { display: flex; align-items: center; gap: 16px; margin: 40px 0 30px; color: var(--muted); }
+  .find input { width: min(520px, 100%); min-height: 50px; font-size: 16px; }
   @media (max-width: 760px) {
-    .page { padding: 20px 16px 40px; }
-    .row { grid-template-columns: 1fr; padding: 14px; }
-    .results { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 14px 12px; }
-    .head .poster { width: 110px; }
-    h2 { font-size: 24px; }
-    .how { flex-direction: column; gap: 4px; }
+    .head { margin-top: -28px; padding-top: 240px; }
+    .pic { bottom: 38%; }
+    .pic::after { background: linear-gradient(0deg, var(--bg) 0, transparent 55%, rgba(10, 10, 11, 0.6)); }
+    .row { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+    .how { flex-direction: column; gap: 2px; }
   }
 </style>
