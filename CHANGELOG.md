@@ -2,9 +2,9 @@
 
 | Part | Latest release | Where it comes from |
 | --- | --- | --- |
-| MiSalaTV (Windows, macOS, Linux, Docker) | 0.1.0-beta.4 | a `v…` tag |
-| Android TV app | 0.1.0-beta.4 | the same `v…` tag |
-| Phone app | 0.1.0-beta.4 | the same `v…` tag |
+| MiSalaTV (Windows, macOS, Linux, Docker) | 0.1.0-beta.5 | a `v…` tag |
+| Android TV app | 0.1.0-beta.5 | the same `v…` tag |
+| Phone app | 0.1.0-beta.5 | the same `v…` tag |
 | Browser extension | 0.1.19 | [`extension/manifest.json`](extension/manifest.json), released as `extension-v…` |
 
 MiSalaTV and its TV and phone apps are released together and share one
@@ -16,7 +16,7 @@ A build made from the code shows the release it comes from and what it has on
 top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
 ([`packaging/version.sh`](packaging/version.sh)).
 
-## Next release
+## 0.1.0-beta.5 (2026-12-22)
 
 ### Highlights
 - **A new look**, the same in the dashboard, the TV app, the phone app and its
