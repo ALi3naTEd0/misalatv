@@ -106,13 +106,13 @@ class Home(private val context: Context) {
 
         /**
          * The picture and sound as labels, each thing on its own: 4K, UHD,
-         * HDR, HEVC, Dolby Digital+ 5.1.
+         * HDR, Dolby Digital+ 5.1.
          */
         fun badges(q: JSONObject?): List<String> {
             if (q == null) return emptyList()
             // a MiSalaTV from before the grade says only whether it is 4K
             val grade = q.optString("grade").ifEmpty { if (q.optBoolean("uhd")) "UHD" else "" }
-            return listOf(q.optString("resolution"), grade, q.optString("hdr"), q.optString("codec"), q.optString("audio").substringBefore(" · "))
+            return listOf(q.optString("resolution"), grade, q.optString("hdr"), q.optString("audio").substringBefore(" · "))
                 .filter { it.isNotEmpty() }
         }
 
