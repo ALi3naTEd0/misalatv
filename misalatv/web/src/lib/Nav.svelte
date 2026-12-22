@@ -51,7 +51,7 @@
     </button>
     <button onclick={() => (panel = true)} title="What needs you, your devices and connections"
       aria-label={count ? `${count} to review` : asking ? 'A TV waits for you to accept' : 'All good: devices and connections'}>
-      <i class="dot" class:warn={count || asking}></i><span class="w">{count ? `${count} to review` : asking ? 'Accept on the TV' : 'All good'}</span>{#if count}<span class="n">{count}</span>{/if}
+      <i class="dot" class:warn={count || asking}></i><span>{#if count}{count} to review{:else if asking}Accept<span class="w"> on the TV</span>{:else}All good{/if}</span>
     </button>
     {#if phone?.phone}<button onclick={() => phone?.phone?.()} aria-label="This phone" title="This phone">{@render icon('M8 3h8a1.5 1.5 0 0 1 1.5 1.5v15A1.5 1.5 0 0 1 16 21H8a1.5 1.5 0 0 1-1.5-1.5v-15A1.5 1.5 0 0 1 8 3zM11 18h2')}</button>{/if}
     <a class="gear" class:on={at === 'setup'} href="#/setup" aria-label="Settings" title="Settings">{@render icon(GEAR)}</a>
@@ -85,16 +85,17 @@
   .over:not(.solid) .places a:not(.on, :hover) { opacity: 0.78; }
   .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
   .dot.warn { background: var(--warn); }
-  .n, .tabs-bar { display: none; }
+  .tabs-bar { display: none; }
   @media (max-width: 760px) {
     header { justify-content: space-between; gap: 0; }
     .places, .w, .gear { display: none; }
-    .tools { margin-left: auto; gap: 14px; }
-    .tools button { min-width: 44px; justify-content: center; }
-    .n { display: inline; font-size: 14px; font-variant-numeric: tabular-nums; }
+    .tools { margin-left: auto; gap: 8px; }
+    .tools button { min-width: 44px; justify-content: center; gap: 7px; font-size: 14px; white-space: nowrap; }
     .tabs-bar { position: fixed; inset: auto 0 0; z-index: 10; display: flex; padding: 8px 4px calc(8px + env(safe-area-inset-bottom));
       background: var(--bg); border-top: 1px solid var(--line); }
     .tabs-bar a { flex: 1; display: grid; justify-items: center; gap: 4px; padding: 5px 0; color: var(--muted); font-size: 12px; }
     .tabs-bar a.on { color: var(--text); }
   }
+  /* the narrowest: the mark without its name, to leave the state its words */
+  @media (max-width: 350px) { .mark { gap: 0; font-size: 0; } }
 </style>
