@@ -55,6 +55,7 @@ MiSalaTV listens to your **Android TV / Google TV** (a box, or a TV that runs it
 - **Your list.** One list from your Trakt, Simkl and Plex watchlists plus MiSalaTV's own, telling you what is on your services now and what **just arrived** on one.
 - **For you.** Suggestions from what you finished (and what you gave up on), only from services you have.
 - **What it costs.** Hours per service and what each hour really costs you, with services shared with you counted as yours at no cost, and plans of free ones (Plex Pass, YouTube Premium…) only if you pay for them, or marked as yours for life.
+- **Bring your history** from Letterboxd, IMDb, TV Time or a spreadsheet (Settings → Data). It counts as seen and shapes For you; it is never sent to Trakt or Simkl.
 - **Now playing** with real quality from the box (4K, HDR / Dolby Vision, Atmos), an "ends at" clock, up next, insights, CSV and Letterboxd export, and your **Discord** status showing what you watch.
 
 | Source | How | What it knows | Tested |
