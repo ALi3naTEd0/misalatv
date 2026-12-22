@@ -26,7 +26,8 @@ top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
   picture's quality.)
 - **It has a progress bar too.** With no place given by the app, MiSalaTV goes
   by where you left the title and what has played since, and says "About". It
-  is only shown: it never marks something as watched.
+  is only shown: it never marks something as watched. Prime's ads do not move
+  it on, and it goes away rather than say the title is over while it plays.
 - **A show an app started by itself no longer shows in Up next**,
   nor as what you watched last. A title you
   left within its first minutes stays in your history, and no longer counts as

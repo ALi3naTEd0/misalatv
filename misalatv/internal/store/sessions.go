@@ -240,6 +240,11 @@ func (s *Store) SetLivePosition(ctx context.Context, id int64, pos time.Duration
 	return s.exec(ctx, `UPDATE sessions SET live_position_ms = ? WHERE id = ? AND state = 'open'`, pos.Milliseconds(), id)
 }
 
+// ClearLivePosition forgets the last sample: the place is not known.
+func (s *Store) ClearLivePosition(ctx context.Context, id int64) error {
+	return s.exec(ctx, `UPDATE sessions SET live_position_ms = NULL WHERE id = ? AND state = 'open'`, id)
+}
+
 // SetVideo records the decoded format, keeping the widest seen (the highest
 // resolution: a low-resolution start of an adaptive stream does not win). A
 // reading without the codec (the first after a restart) keeps the known one.

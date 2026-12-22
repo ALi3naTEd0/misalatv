@@ -2,6 +2,8 @@ package androidtv
 
 import (
 	"context"
+	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -143,5 +145,78 @@ func TestSilentPlaybackKeepsThePictureLoggedWhenItBegan(t *testing.T) {
 			}
 		}
 		cancel()
+	}
+}
+
+// The break of five ads in An Honest Liar, as the box logged it (2026-12-22).
+const silAds = `         1797934090.029 20180  7332 W MML     : [MML:MPBInstance] _av_mpb_v3_instance_get_property(playbackSpeed): property not recognized
+         1797934090.137 20180  6477 W SCRIPT  : [SCRIPT:MegablastLog] [SosClient#updateSOSUrlFromPauseBehavior] fallback to : https://example.com
+         1797934090.169 20180  6477 W SCRIPT  : [SCRIPT:MegablastLog] [SosClient#updateSOSUrlFromPauseBehavior] fallback to : https://example.com
+         1797934141.394 20180  7332 W MML     : [MML:MPBInstance] _av_mpb_v3_instance_get_property(playbackSpeed): property not recognized
+         1797934141.899 20180  7332 W MML     : [MML:MPBInstance] _av_mpb_v3_instance_get_property(playbackSpeed): property not recognized
+         1797934174.138 20180  7332 W MML     : [MML:MPBInstance] _av_mpb_v3_instance_get_property(playbackSpeed): property not recognized
+         1797934190.174 20180  7332 W MML     : [MML:MPBInstance] _av_mpb_v3_instance_get_property(playbackSpeed): property not recognized
+         1797934206.172 20180  7332 W MML     : [MML:MPBInstance] _av_mpb_v3_instance_get_property(playbackSpeed): property not recognized
+         1797934238.380 20180  7332 W MML     : [MML:MPBInstance] _av_mpb_v3_instance_get_property(playbackSpeed): property not recognized
+         1797934238.744 20180  6477 W SCRIPT  : [SCRIPT:MegablastLog] [SosClient#updateSOSUrlFromPauseBehavior] fallback to : https://example.com
+`
+
+func TestSilentPlaybackTellsItsAds(t *testing.T) {
+	lines := strings.SplitAfter(silAds, "\n")
+	at := func(now, n int) string { // the first n lines, at that time
+		return silFront + strings.TrimSuffix(silSound, "@@\n") + fmt.Sprintf("adnow %d\n", now) + strings.Join(lines[:n], "") + "@@\n" + silFilm
+	}
+	idle := silentPlay{state: model.StateIdle}
+	look := func(out string, was silentPlay) (silentPlay, model.Observation) {
+		p := parseSilent(out, prime, was.state)
+		p.addAds(out, was)
+		o := model.Observation{State: model.StateIdle}
+		p.apply(&o)
+		return p, o
+	}
+	for name, c := range map[string]struct {
+		now, n int
+		ad     bool
+		time   time.Duration
+	}{
+		"the film before":           {1797934080, 0, false, 0},
+		"in the first ad":           {1797934100, 3, true, 10 * time.Second},
+		"in the last ad":            {1797934230, 8, true, 140 * time.Second},
+		"the film again":            {1797934300, 10, false, 148 * time.Second},
+		"its end was not logged":    {1797934500, 8, false, 116 * time.Second},
+		"a lone edge, long ago":     {1797934500, 3, false, 0},
+		"a break before this track": {1797936000, 10, false, 0},
+	} {
+		if _, o := look(at(c.now, c.n), idle); o.Ad != c.ad || (o.AdTime-c.time).Abs() > time.Second {
+			t.Errorf("%s: ad %v, %v of ads; want %v, %v", name, o.Ad, o.AdTime, c.ad, c.time)
+		}
+	}
+	// the box forgets its log: a break seen stays, once
+	p, _ := look(at(1797934230, 8), idle)
+	p, _ = look(at(1797934300, 10), p)
+	p, o := look(at(1797934900, 0), p)
+	if o.Ad || (o.AdTime-148*time.Second).Abs() > time.Second {
+		t.Errorf("after the log went: %v of ads, in one %v", o.AdTime, o.Ad)
+	}
+	// or forgets it bit by bit, its beginning first
+	q, _ := look(at(1797934300, 10), idle)
+	for n := 3; n <= 8; n++ {
+		out := strings.Replace(at(1797934310+n, 10), strings.Join(lines[:n], ""), "", 1)
+		if q, o = look(out, q); o.Ad || (o.AdTime-148*time.Second).Abs() > time.Second {
+			t.Errorf("without its first %d lines: ad %v, %v of ads", n, o.Ad, o.AdTime)
+		}
+	}
+	// noticed with its beginning gone: what is left of it counts
+	if _, o = look(strings.Replace(at(1797934300, 10), strings.Join(lines[:3], ""), "", 1), idle); o.Ad || (o.AdTime-97*time.Second).Abs() > time.Second {
+		t.Errorf("first seen without its beginning: ad %v, %v of ads", o.Ad, o.AdTime)
+	}
+	// a pause keeps it; a new track starts from none
+	paused := silFront + "@@\n" + silFilm
+	if p, _ = look(paused, p); len(p.ads) != 1 {
+		t.Errorf("paused: %+v", p.ads)
+	}
+	p.elapsed = 2000 * time.Second
+	if _, o = look(at(1797934900, 0), p); o.AdTime != 0 {
+		t.Errorf("a new track: %v of ads", o.AdTime)
 	}
 }

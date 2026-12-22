@@ -444,12 +444,27 @@ func (t *Tracker) observe(ctx context.Context, o model.Observation) (*model.Sess
 		// while it plays without one, the last sample moves on with it, so
 		// "now playing" does not sit at that sample (2026-12-10)
 		if o.Position == nil && add > 0 && sess.LivePosition != nil {
-			if err := t.st.SetLivePosition(ctx, sess.ID, *sess.LivePosition+add); err != nil {
+			next := *sess.LivePosition + add
+			over := false
+			if o.Elapsed != nil && sess.Position == nil {
+				// an estimate past the title's length was wrong (it was
+				// started over, or ads went unseen): no place, then
+				_, total, _, ok, err := t.st.LeftAt(ctx, sess.ID, sess.StartedAt)
+				if err != nil {
+					return nil, err
+				}
+				over = ok && next >= total
+			}
+			if over {
+				if err := t.st.ClearLivePosition(ctx, sess.ID); err != nil {
+					return nil, err
+				}
+			} else if err := t.st.SetLivePosition(ctx, sess.ID, next); err != nil {
 				return nil, err
 			}
 		}
 		if o.Elapsed != nil && o.Position == nil && sess.LivePosition == nil {
-			if err := t.estimate(ctx, sess, *o.Elapsed, now); err != nil {
+			if err := t.estimate(ctx, sess, *o.Elapsed, o.AdTime, now); err != nil {
 				return nil, err
 			}
 		}
@@ -489,8 +504,9 @@ const endMargin = 2 * time.Minute
 // estimate gives a session of an app that says no place in the title a
 // likely one, once it is identified: where you left it the last time, plus
 // what has played since. Only a live position: shown as an estimate, moved on
-// as it plays, and never the furthest point the sends count.
-func (t *Tracker) estimate(ctx context.Context, sess *model.Session, elapsed time.Duration, now time.Time) error {
+// as it plays, and never the furthest point the sends count. ads is how much
+// of the sound going was ads.
+func (t *Tracker) estimate(ctx context.Context, sess *model.Session, elapsed, ads time.Duration, now time.Time) error {
 	// The sound began before MiSalaTV noticed: that counts too, unless it
 	// goes back into another viewing or past this title's length.
 	if elapsed > sess.Played {
@@ -499,8 +515,11 @@ func (t *Tracker) estimate(ctx context.Context, sess *model.Session, elapsed tim
 		if err != nil || !ok {
 			return err
 		}
-		if !began.Before(other) && left+elapsed < total {
-			return t.st.SetLivePosition(ctx, sess.ID, left+elapsed)
+		if place := left + elapsed - ads; !began.Before(other) {
+			if place < total {
+				return t.st.SetLivePosition(ctx, sess.ID, place)
+			}
+			return nil
 		}
 	}
 	left, total, _, ok, err := t.st.LeftAt(ctx, sess.ID, sess.StartedAt)

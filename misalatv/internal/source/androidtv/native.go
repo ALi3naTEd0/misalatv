@@ -147,11 +147,12 @@ func (l *Local) silentApp() string {
 func (l *Local) noteSilent(out, app string, now time.Time) {
 	l.kmu.Lock()
 	defer l.kmu.Unlock()
-	was := model.StateIdle
-	if l.silent.app == app && now.Sub(l.silent.at) < staleAfter {
-		was = l.silent.state
+	was := l.silent
+	if was.app != app || now.Sub(was.at) >= staleAfter {
+		was = silentPlay{state: model.StateIdle}
 	}
-	l.silent = parseSilent(out, app, was)
+	l.silent = parseSilent(out, app, was.state)
+	l.silent.addAds(out, was)
 	l.silent.at = now
 }
 

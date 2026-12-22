@@ -36,7 +36,7 @@ func silentApp(s Snapshot) string {
 func silentCmd(app string) string {
 	return "dumpsys activity activities | grep -m1 ResumedActivity; echo @@; " +
 		"dumpsys audio | grep 'state:started'; " +
-		"dumpsys media.audio_flinger | grep -E '^ .*[0-9]+ +yes +[0-9]+ '; echo @@; " + CodecCmd(app)
+		"dumpsys media.audio_flinger | grep -E '^ .*[0-9]+ +yes +[0-9]+ '; " + adLogCmd[app] + "echo @@; " + CodecCmd(app)
 }
 
 // ADB looks at a silent app this often, and a look stands for this long.
@@ -52,6 +52,115 @@ type silentPlay struct {
 	codec, audio string
 	elapsed      time.Duration // sound played by its track, pauses out; 0 unknown
 	at           time.Time
+	ads          []adBreak // since its track began; the last may be going
+	inAd         bool
+}
+
+// Prime's player logs a line as each piece of a stream starts, an ad or the
+// title going on; the one that enters or leaves a break comes with a line of
+// the pause screen's too. Seen on a break of five ads (2026-12-22). Sound
+// and picture say nothing: the ads play in the same track and decoder.
+var adLogCmd = map[string]string{
+	"com.amazon.amazonvideo.livingroom": `echo "adnow $(date +%s)"; logcat -d -v epoch -s MML SCRIPT | grep -E 'playbackSpeed|updateSOSUrlFromPauseBehavior'; `,
+}
+
+var (
+	reAdNow  = regexp.MustCompile(`(?m)^adnow (\d+)`)
+	reAdLine = regexp.MustCompile(`(?m)^\s*(\d+\.\d+)\s+(\d+)\s.*(playbackSpeed|updateSOSUrlFromPauseBehavior)`)
+)
+
+const (
+	adPair = 2.0   // the two lines of a break's edge come this close (seconds)
+	adMax  = 150.0 // no single ad is longer: past it, the break ended before
+)
+
+// adBreak is a stretch of ads, in seconds of the box's clock.
+type adBreak struct{ from, to float64 }
+
+// readAds finds the breaks in the log of the app's processes, and whether one
+// is going on. now is the box's clock, 0 when it was not asked.
+func readAds(out string, pids []string) (ads []adBreak, inAd bool, now float64) {
+	m := reAdNow.FindStringSubmatch(out)
+	if m == nil {
+		return nil, false, 0
+	}
+	now, _ = strconv.ParseFloat(m[1], 64)
+	var starts, edges []float64
+	for _, l := range reAdLine.FindAllStringSubmatch(out, -1) {
+		if !slices.Contains(pids, l[2]) {
+			continue
+		}
+		at, _ := strconv.ParseFloat(l[1], 64)
+		if l[3] != "playbackSpeed" {
+			edges = append(edges, at)
+		} else if len(starts) == 0 || at-starts[len(starts)-1] > adPair {
+			starts = append(starts, at)
+		}
+	}
+	var from, last float64 // the break going on, and its last piece
+	for _, at := range starts {
+		if from > 0 && at-last > adMax { // its end was not logged
+			if last > from {
+				ads = append(ads, adBreak{from, last})
+			}
+			from = 0
+		}
+		edge := slices.ContainsFunc(edges, func(e float64) bool { return e-at < adPair && at-e < adPair })
+		switch {
+		case from == 0: // or inside a break whose beginning the box forgot
+			from = at
+		case from > 0 && edge:
+			ads = append(ads, adBreak{from, at})
+			from = 0
+		}
+		last = at
+	}
+	if from > 0 {
+		if now-last <= adMax {
+			return append(ads, adBreak{from, max(now, from)}), true, now
+		}
+		if last > from {
+			ads = append(ads, adBreak{from, last})
+		}
+	}
+	return ads, false, now
+}
+
+// addAds joins the breaks the log says now with those seen before of the same
+// track: the box keeps only minutes of its log.
+func (p *silentPlay) addAds(out string, was silentPlay) {
+	if p.state != model.StatePlaying {
+		if p.state == model.StatePaused {
+			p.ads = was.ads
+		}
+		return
+	}
+	parts := strings.SplitN(out, "@@", 3)
+	pids, _, _ := strings.Cut(parts[2], "@@")
+	ads, inAd, now := readAds(parts[1], strings.Fields(pids))
+	if now == 0 {
+		return
+	}
+	p.inAd = inAd
+	began := now - p.elapsed.Seconds() - adPair
+	if was.app == p.app && was.elapsed <= p.elapsed {
+		p.ads = slices.Clone(was.ads)
+		if was.inAd && len(ads) == 0 && len(p.ads) > 0 {
+			p.ads = p.ads[:len(p.ads)-1] // it was no break
+		}
+	}
+	for _, a := range ads {
+		i := slices.IndexFunc(p.ads, func(b adBreak) bool { return a.from < b.to+adPair && b.from < a.to+adPair })
+		switch {
+		case i < 0 && a.from >= began:
+			p.ads = append(p.ads, a)
+		case i < 0:
+		case !was.inAd && a.from > p.ads[i].to-adPair:
+			p.inAd = false // the end of that one, all that is left of it in the log
+		default:
+			p.ads[i] = adBreak{min(a.from, p.ads[i].from), a.to}
+		}
+	}
 }
 
 var reTrack = regexp.MustCompile(`u/pid:\d+/(\d+) state:started .*usage=USAGE_(?:MEDIA|UNKNOWN)\b`)
@@ -123,7 +232,10 @@ func (p silentPlay) apply(o *model.Observation) {
 	}
 	o.State, o.App = p.state, model.App{ID: p.app, Name: KnownApps[p.app]}
 	elapsed := p.elapsed
-	o.Elapsed = &elapsed
+	o.Elapsed, o.Ad = &elapsed, p.inAd
+	for _, a := range p.ads {
+		o.AdTime += time.Duration((a.to - a.from) * float64(time.Second))
+	}
 	if p.codec != "" || p.audio != "" {
 		o.Video = &model.Video{Codec: p.codec, Audio: p.audio}
 	}
@@ -142,11 +254,12 @@ func (r *reader) readSilent(c shell, snap Snapshot, o *model.Observation) {
 		if err != nil {
 			return
 		}
-		was := model.StateIdle
-		if r.silent.app == app {
-			was = r.silent.state
+		was := r.silent
+		if was.app != app {
+			was = silentPlay{state: model.StateIdle}
 		}
-		r.silent = parseSilent(out, app, was)
+		r.silent = parseSilent(out, app, was.state)
+		r.silent.addAds(out, was)
 		r.silent.at = now
 	}
 	r.silent.apply(o)

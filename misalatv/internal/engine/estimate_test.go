@@ -86,6 +86,34 @@ func TestSamePlaybackGoesOnAfterItWasLost(t *testing.T) {
 	}
 }
 
+// Ads play in the film's own sound: they do not move the place on, and an
+// estimate that runs past the film's length is dropped (2026-12-22).
+func TestEstimateLeavesOutAds(t *testing.T) {
+	r := newRig(t, false)
+	film := model.Item{Identity: model.Identity{Kind: model.KindMovie, Title: "An Honest Liar", TMDB: 262481}, RuntimeMinutes: 90}
+	ads := func(total time.Duration, now bool) obsOpt {
+		return func(o *model.Observation) { o.AdTime, o.Ad = total, now }
+	}
+	s := r.play(0, 60, netflix, elapsed(30*time.Minute))
+	r.film(s.ID, film)
+	s = r.play(65, 70, netflix, elapsed(30*time.Minute), ads(4*time.Minute, false))
+	if s.LivePosition == nil || (*s.LivePosition-26*time.Minute).Abs() > 15*time.Second {
+		t.Fatalf("live %v, want about 26 min", s.LivePosition)
+	}
+	was := *s.LivePosition
+	s = r.play(75, 200, netflix, elapsed(32*time.Minute), ads(6*time.Minute, true))
+	if s.LivePosition == nil || (*s.LivePosition-was).Abs() > 10*time.Second {
+		t.Errorf("live %v after ads, want it still at %v", s.LivePosition, was)
+	}
+	s = r.play(205, 205+65*60, netflix, elapsed(97*time.Minute), ads(6*time.Minute, false))
+	if s.LivePosition != nil {
+		t.Errorf("live %v past the film's length", *s.LivePosition)
+	}
+	if s.Position != nil {
+		t.Errorf("an estimate counted: %v", *s.Position)
+	}
+}
+
 func (r *rig) film(id int64, it model.Item) {
 	r.t.Helper()
 	if err := r.st.Identify(r.ctx, id, []model.Item{it}, nil, t0); err != nil {

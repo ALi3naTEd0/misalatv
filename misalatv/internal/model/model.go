@@ -91,6 +91,8 @@ type Observation struct {
 	// been going this long (0: not known how long). The place is then
 	// estimated, shown as such and never counted (Tracker.estimate).
 	Elapsed *time.Duration
+	// AdTime is how much of Elapsed was ads, as far as is known.
+	AdTime time.Duration
 	// Ad: the app is in an ad break (Prime: "playing" at speed 0 with
 	// seeking turned off). Not counted as watched.
 	Ad       bool
