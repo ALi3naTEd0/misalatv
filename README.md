@@ -13,7 +13,6 @@ Your history stays at home. Trakt and Simkl get it by ID. Your phone opens it fr
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Last commit](https://img.shields.io/github/last-commit/ALi3naTEd0/misalatv)](https://github.com/ALi3naTEd0/misalatv/commits/main)
 [![Stars](https://img.shields.io/github/stars/ALi3naTEd0/misalatv?style=flat)](https://github.com/ALi3naTEd0/misalatv/stargazers)
-[![Sponsor](https://img.shields.io/badge/sponsor-%E2%9D%A4-db61a2?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/ALi3naTEd0)
 
 [**Website**](https://misalatv-api.edfortuny-66a.workers.dev) · [**Download**](#install) · [**Create an account**](https://misalatv-api.edfortuny-66a.workers.dev/#account) · [**How it works**](docs/architecture.md) · [**Sponsor**](https://github.com/sponsors/ALi3naTEd0)
 
