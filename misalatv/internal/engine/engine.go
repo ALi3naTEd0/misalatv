@@ -39,6 +39,7 @@ var Defaults = Config{
 	MinPlayed: 120 * time.Second,
 	MinPlayedByApp: map[string]time.Duration{
 		"com.google.android.youtube.tv": 20 * time.Minute,
+		"com.amazon.firetv.youtube":     20 * time.Minute,
 		"youtube.leanback.v4":           20 * time.Minute,
 		"web.youtube":                   20 * time.Minute,
 	},

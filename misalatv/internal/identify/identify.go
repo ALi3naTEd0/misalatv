@@ -38,6 +38,7 @@ type Aliases interface {
 // (YouTube video names): only an alias identifies them automatically.
 var DefaultNoGuessApps = map[string]bool{
 	"com.google.android.youtube.tv": true,
+	"com.amazon.firetv.youtube":     true,
 	"youtube.leanback.v4":           true,
 	"web.youtube":                   true,
 }

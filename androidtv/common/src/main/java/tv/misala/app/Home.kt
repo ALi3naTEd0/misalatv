@@ -137,10 +137,10 @@ class Home(private val context: Context) {
         /** The Android TV app of each service MiSalaTV knows. */
         private val apps = mapOf(
             "netflix" to listOf("com.netflix.ninja"),
-            "prime" to listOf("com.amazon.amazonvideo.livingroom"),
+            "prime" to listOf("com.amazon.amazonvideo.livingroom", "com.amazon.firebat", "com.amazon.avod"),
             "hbomax" to listOf("com.wbd.stream", "com.hbo.hbonow"),
             "disney" to listOf("com.disney.disneyplus"),
-            "youtube" to listOf("com.google.android.youtube.tv"),
+            "youtube" to listOf("com.google.android.youtube.tv", "com.amazon.firetv.youtube"),
             "tubi" to listOf("com.tubitv"),
             "plex" to listOf("com.plexapp.android"),
             "jellyfin" to listOf("org.jellyfin.androidtv"),
@@ -148,11 +148,11 @@ class Home(private val context: Context) {
             "kodi" to listOf("org.xbmc.kodi"),
             "pluto" to listOf("tv.pluto.android"),
             "vix" to listOf("com.univision.prendetv"),
-            "appletv" to listOf("com.apple.atve.androidtv.appletv"),
+            "appletv" to listOf("com.apple.atve.androidtv.appletv", "com.apple.atve.amazon.appletv"),
             "paramount" to listOf("com.cbs.ott"),
             "crunchyroll" to listOf("com.crunchyroll.crunchyroid"),
             "mubi" to listOf("com.mubi"),
-            "hulu" to listOf("com.hulu.livingroomplus"),
+            "hulu" to listOf("com.hulu.livingroomplus", "com.hulu.plus"),
             "peacock" to listOf("com.peacocktv.peacockandroid"),
         )
 

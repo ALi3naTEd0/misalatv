@@ -11,6 +11,9 @@ android {
     defaultConfig {
         minSdk = 24
     }
+    lint {
+        fatal += "NewApi" // as in the apps, which check this code too
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

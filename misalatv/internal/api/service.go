@@ -28,11 +28,11 @@ var known = []struct {
 	{[]string{"youtube"}, ServiceInfo{Key: "youtube", Name: "YouTube", Free: "free", Plan: "YouTube Premium"}},
 	{[]string{"tubi"}, ServiceInfo{Key: "tubi", Name: "Tubi", Free: "ads"}},
 	{[]string{"disney"}, ServiceInfo{Key: "disney", Name: "Disney+"}},
+	{[]string{"appletv", "apple tv", "apple"}, ServiceInfo{Key: "appletv", Name: "Apple TV+"}}, // before Amazon: com.apple.atve.amazon.appletv
 	{[]string{"amazon", "primevideo", "prime video", "prime"}, ServiceInfo{Key: "prime", Name: "Prime Video"}},
 	{[]string{"hulu"}, ServiceInfo{Key: "hulu", Name: "Hulu"}},
 	{[]string{"peacock"}, ServiceInfo{Key: "peacock", Name: "Peacock"}},
 	{[]string{"starz"}, ServiceInfo{Key: "starz", Name: "STARZ"}},
-	{[]string{"appletv", "apple tv", "apple"}, ServiceInfo{Key: "appletv", Name: "Apple TV+"}},
 	{[]string{"paramount"}, ServiceInfo{Key: "paramount", Name: "Paramount+"}},
 	{[]string{"crunchyroll"}, ServiceInfo{Key: "crunchyroll", Name: "Crunchyroll"}},
 	{[]string{"pluto"}, ServiceInfo{Key: "pluto", Name: "Pluto TV", Free: "ads"}},

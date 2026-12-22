@@ -16,6 +16,16 @@ A build made from the code shows the release it comes from and what it has on
 top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
 ([`packaging/version.sh`](packaging/version.sh)).
 
+## Next release
+
+- **The TV and phone apps no longer close on Android 10 or older** as soon as
+  something plays: they asked Android for something only 11 has. A release is
+  no longer built with a call like that in it.
+- Fire TV's own versions of Prime Video, YouTube, Apple TV and Hulu are told
+  apart (Apple TV read as Prime Video), and what Amazon's home screen plays by
+  itself is not recorded. Tried on an emulator with stand-in apps, not yet on
+  a Fire TV.
+
 ## 0.1.0-beta.6 (2026-12-22)
 
 ### Fixed

@@ -60,6 +60,11 @@ android {
             if (keystore != null) signingConfig = signingConfigs.getByName("release")
         }
     }
+    lint {
+        // a call an older Android lacks ends the app there: no release with one
+        checkDependencies = true
+        fatal += "NewApi"
+    }
     buildFeatures {
         resValues = true // the Firebase values above
     }

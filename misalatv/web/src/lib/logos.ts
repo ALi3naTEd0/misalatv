@@ -105,8 +105,8 @@ export function slugFor(appId: string, appName = ''): string | undefined {
   if (s.includes('youtube')) return 'youtube'
   if (s.includes('tubi')) return 'tubi'
   if (s.includes('disney')) return 'disney'
+  if (s.includes('appletv') || s.includes('apple tv')) return 'appletv' // before Amazon: com.apple.atve.amazon.appletv
   if (s.includes('amazon') || s.includes('prime')) return 'prime'
-  if (s.includes('appletv') || s.includes('apple tv')) return 'appletv'
   if (s.includes('paramount')) return 'paramount'
   if (s.includes('crunchyroll')) return 'crunchyroll'
   if (s.includes('pluto')) return 'pluto'

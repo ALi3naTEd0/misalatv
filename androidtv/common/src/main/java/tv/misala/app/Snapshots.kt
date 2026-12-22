@@ -6,6 +6,7 @@ import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
+import android.os.Build
 import android.os.PowerManager
 import android.os.SystemClock
 import org.json.JSONArray
@@ -47,7 +48,9 @@ object Snapshots {
 
     private fun session(c: MediaController): JSONObject {
         val o = JSONObject().put("package", c.packageName)
-        c.tag?.takeIf { it.isNotEmpty() }?.let { o.put("tag", it) } // Prime's phone player: one per playback
+        if (Build.VERSION.SDK_INT >= 30) { // Android 11: asking before it (Fire OS 7) ends the app
+            c.tag.takeIf { it.isNotEmpty() }?.let { o.put("tag", it) } // Prime's phone player: one per playback
+        }
         val st: PlaybackState? = c.playbackState
         if (st == null) {
             return o.put("state", 0).put("position", -1.0).put("actions", -1)

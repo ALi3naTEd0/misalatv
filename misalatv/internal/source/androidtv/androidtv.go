@@ -51,6 +51,12 @@ var KnownApps = map[string]string{
 	"tv.pluto.android":                           "Pluto TV",
 	"com.spotify.tv.android":                     "Spotify",
 	"tv.mirada.iris.android.inspire.izzitv.byod": "izzi tv",
+	// Fire TV's own versions
+	"com.amazon.firebat":            "Prime Video",
+	"com.amazon.avod":               "Prime Video",
+	"com.amazon.firetv.youtube":     "YouTube",
+	"com.apple.atve.amazon.appletv": "Apple TV",
+	"com.hulu.plus":                 "Hulu", // the phone app too
 	// the same services' phone apps (MiSalaTV's phone app)
 	"com.netflix.mediaclient":          "Netflix",
 	"com.amazon.avod.thirdpartyclient": "Prime Video",
@@ -920,6 +926,11 @@ func (r *reader) reanchor(o *model.Observation, s *posSample) {
 }
 
 func isSystem(pkg string) bool {
+	// Amazon's own on a Fire TV (the home screen with its trailers, the
+	// store, Alexa, Music), but its video apps and the channels it wraps
+	if strings.HasPrefix(pkg, "com.amazon.") && KnownApps[pkg] == "" && !strings.HasPrefix(pkg, "com.amazon.webapps.") {
+		return true
+	}
 	for _, p := range systemPackages {
 		if strings.HasPrefix(pkg, p) {
 			return true
