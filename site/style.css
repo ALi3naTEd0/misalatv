@@ -114,7 +114,9 @@ section { padding: 0 var(--edge); }
 .works ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 .works li { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 18px; border-radius: 99px; background: var(--panel); color: var(--text); font-size: 15px; font-weight: 500; white-space: nowrap; }
 .works .ic { width: 18px; height: 18px; flex: none; }
-.works .ic.word { width: 30px; height: 30px; margin: -6px 0; }
+/* a logo that is the name says it alone; each at the height its letters need */
+.works .word { height: 13px; width: auto; }
+.works .word[aria-label="Plex"] { height: 19px; margin-top: 4px; }
 .wrow-w { max-width: 1000px; margin: 0 auto 30px; }
 .wrow-w .wh { display: block; margin-bottom: 14px; font-size: 14px; color: var(--muted); }
 .works .wnote { max-width: 640px; margin: 0 auto; color: var(--muted); font-size: 13px; text-wrap: balance; }
