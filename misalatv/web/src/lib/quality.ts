@@ -4,7 +4,7 @@ import type { Quality } from './api'
 export interface Badge { text: string; what: string }
 
 /** The picture and sound as labels, each thing on its own: 4K · UHD · HDR · Dolby Digital+ 5.1.
- * What only some look for (codec, exact size, bitrate) is in details. */
+ * What only some look for (codec, exact size, bitrate) is in chips. */
 export function badges(q?: Quality, sound = true): Badge[] {
   if (!q) return []
   return [
@@ -15,20 +15,28 @@ export function badges(q?: Quality, sound = true): Badge[] {
   ].filter((b): b is Badge => !!b.text)
 }
 
-/** The same with the channels on their own: Dolby Digital+ · 5.1. Many apps do not say them: then there is none. */
-export function chips(q?: Quality): Badge[] {
-  return badges(q).flatMap(b => {
-    const m = b.what === 'Audio' ? /^(.+) (mono|stereo|\d+\.\d)$/.exec(b.text) : null
-    return m ? [{ ...b, text: m[1] }, { text: m[2][0].toUpperCase() + m[2].slice(1), what: 'Audio channels' }] : [b]
-  })
-}
+/** One label, and whether only who opens the details sees it. */
+export interface Chip extends Badge { more?: boolean }
 
-/** The rest of what is known, for who wants it all: HEVC · 3840×2160 · 640 kbps. */
-export function details(q?: Quality): Badge[] {
-  if (!q) return []
-  return [
-    { text: q.codec, what: 'Video codec' },
-    { text: q.width && q.height ? `${q.width}×${q.height}` : undefined, what: 'Exact size, as decoded by the device' },
-    { text: q.audio?.split(' · ')[1], what: 'Audio bitrate' },
-  ].filter((b): b is Badge => !!b.text)
+/** All that is known, in order: the picture (4K · UHD · 3840×2160 · HDR · HEVC),
+ * then the sound (Dolby Digital+ · 5.1 · 640 kbps). Each only when it is known:
+ * many apps say no channels, and few a bitrate. */
+export function chips(q?: Quality): { picture: Chip[]; sound: Chip[] } {
+  const known = (l: { text?: string; what: string; more?: boolean }[]) => l.filter((c): c is Chip => !!c.text)
+  const [audio = '', rate] = q?.audio?.split(' · ') ?? []
+  const [, name, ch] = /^(.+) (mono|stereo|\d+\.\d)$/.exec(audio) ?? [, audio, '']
+  return {
+    picture: known([
+      { text: q?.resolution, what: 'Resolution' },
+      { text: q?.grade, what: q?.grade === 'UHD' ? 'Ultra high definition' : 'High definition' },
+      { text: q?.width && q.height ? `${q.width}×${q.height}` : '', what: 'Exact size, as decoded by the device', more: true },
+      { text: q?.hdr, what: 'Dynamic range' },
+      { text: q?.codec, what: 'Video codec', more: true },
+    ]),
+    sound: known([
+      { text: name, what: 'Audio' },
+      { text: ch && ch[0].toUpperCase() + ch.slice(1), what: 'Audio channels' },
+      { text: rate, what: 'Audio bitrate', more: true },
+    ]),
+  }
 }
