@@ -36,6 +36,7 @@ top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
 - MiSalaTV can be packed for the Microsoft Store and is tried on Windows by
   itself ([how](packaging/windows/msix/README.md)). It is not in the Store yet.
 - [What MiSalaTV reads, keeps and sends](PRIVACY.md), in one page.
+- The misala.tv account has a **Delete account** button.
 
 ## 0.1.0-beta.5 (2026-12-22)
 

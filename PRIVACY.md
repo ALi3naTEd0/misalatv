@@ -70,9 +70,9 @@ The account is optional. It lets you open your MiSalaTV away from home.
 
 - Hide or correct any viewing, and disconnect any service, in MiSalaTV.
 - Save a copy of everything, or restore one, in **Settings → Backup**.
-- Unlink a computer from misala.tv at any time. There is no button
-  to delete the account yet: ask at the address below, without posting your
-  email there, and we arrange it privately.
+- Unlink a computer from misala.tv at any time, or delete the account with
+  **Delete account** on its page: your email, passkeys and linked computers
+  are erased from its database at once. Your history stays on your computer.
 - Uninstall MiSalaTV to stop everything. The Microsoft Store version deletes
   your history with it; the other versions leave it in the data folder, for
   you to keep or delete.
