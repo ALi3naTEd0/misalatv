@@ -44,7 +44,7 @@
 
 <!-- HERO -->
 <section class="hero" id="top">
-  <div class="hero-pic" aria-hidden="true"></div>
+  <div class="hero-pic" aria-hidden="true"><i class="on"></i></div>
   <div class="hero-copy">
     <h1>All your streaming,<br>in one place.</h1>
     <p class="lead">Netflix, Prime Video, HBO Max, Plex, YouTube… on the TV or in the browser. Everything you watch lands in one tidy history, on its own.</p>
@@ -55,12 +55,13 @@
     <p class="fine">Free and open source. It lives on your computer, not in a cloud.</p>
   </div>
   <div class="hero-now" role="group" aria-label="Demo: a show plays on the TV and MiSalaTV records it">
-    <div class="on"><span class="dot live"></span><b>Now on Netflix</b><span>Living room TV</span></div>
-    <div class="t">Stranger Things</div>
-    <div class="e">Season 2, episode 4, “Will the Wise”</div>
-    <div class="q">4K · HDR10 · Dolby Digital+ 5.1</div>
+    <div class="on"><span class="dot live"></span><b id="hero-app">Now on Netflix</b><span id="hero-tv">Living room TV</span></div>
+    <div class="t" id="hero-title">Stranger Things</div>
+    <div class="e" id="hero-ep">Season 2, episode 4, “Will the Wise”</div>
+    <div class="q" id="hero-q">4K · HDR10 · Dolby Digital+ 5.1</div>
     <div class="progress"><div id="hero-progress"></div></div>
     <div class="row-between"><span><b id="hero-left">15 min left</b><span class="muted" id="hero-time">31:12 / 46:00</span></span><span class="sent" id="hero-sent">Sent to Trakt and Simkl</span></div>
+    <div class="hero-dots" id="hero-dots" hidden></div>
   </div>
 </section>
 
@@ -74,12 +75,12 @@
   </div>
 </section>
 
-<section class="works" aria-label="Works with">
-  <p>Works with</p>
-  <div class="wrow-w"><span class="wh">On the TV</span><ul><li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><use href="#lg-googletv"/></svg>Google TV · Android TV</li><li>Sony</li><li>TCL</li><li>Hisense</li><li>Philips</li><li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><use href="#lg-xiaomi"/></svg>Xiaomi Mi Box</li><li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><use href="#lg-nvidia"/></svg>NVIDIA Shield</li><li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><use href="#lg-chromecast"/></svg>Chromecast with Google TV</li></ul></div>
-  <div class="wrow-w"><span class="wh">In the browser</span><ul><li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><use href="#lg-chrome"/></svg>Chrome</li><li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><use href="#lg-edge"/></svg>Edge</li><li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><use href="#lg-brave"/></svg>Brave</li><li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><use href="#lg-opera"/></svg>Opera</li><li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><use href="#lg-vivaldi"/></svg>Vivaldi</li><li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><use href="#lg-firefox"/></svg>Firefox</li><li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><use href="#lg-zen"/></svg>Zen</li><li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><use href="#lg-librewolf"/></svg>LibreWolf</li></ul></div>
-  <div class="wrow-w"><span class="wh">The apps</span><ul><li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><use href="#lg-netflix"/></svg>Netflix</li><li>Prime Video</li><li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><use href="#lg-hbomax"/></svg>HBO Max</li><li>Disney+</li><li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><use href="#lg-appletv"/></svg>Apple TV+</li><li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><use href="#lg-youtube"/></svg>YouTube</li><li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><use href="#lg-tubi"/></svg>Tubi</li><li>Pluto TV</li><li>ViX</li><li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><use href="#lg-crunchyroll"/></svg>Crunchyroll</li><li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><use href="#lg-plex"/></svg>Plex</li><li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><use href="#lg-jellyfin"/></svg>Jellyfin</li><li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><use href="#lg-emby"/></svg>Emby</li><li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><use href="#lg-kodi"/></svg>Kodi</li></ul></div>
-  <div class="wrow-w"><span class="wh">Sends to</span><ul><li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><use href="#lg-trakt"/></svg>Trakt</li><li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><use href="#lg-simkl"/></svg>Simkl</li><li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><use href="#lg-discord"/></svg>Discord</li></ul></div>
+<section class="works" aria-label="Works with what you have">
+  <h2>Works with what you have.</h2>
+  <div class="wrow-w"><span class="wh">On the TV</span><ul><li>Google TV</li><li>Android TV</li><li>Sony</li><li>TCL</li><li>Hisense</li><li>Philips</li><li>Xiaomi Mi Box</li><li>NVIDIA Shield</li><li>Chromecast with Google TV</li></ul></div>
+  <div class="wrow-w"><span class="wh">In the browser</span><ul><li>Chrome</li><li>Edge</li><li>Brave</li><li>Opera</li><li>Vivaldi</li><li>Firefox</li><li>Zen</li><li>LibreWolf</li></ul></div>
+  <div class="wrow-w"><span class="wh">The apps</span><ul><li>Netflix</li><li>Prime Video</li><li>HBO Max</li><li>Disney+</li><li>Apple TV+</li><li>YouTube</li><li>Tubi</li><li>Pluto TV</li><li>ViX</li><li>Crunchyroll</li><li>Plex</li><li>Jellyfin</li><li>Emby</li><li>Kodi</li></ul></div>
+  <div class="wrow-w"><span class="wh">Sends to</span><ul><li>Trakt</li><li>Simkl</li><li>Discord</li></ul></div>
   <p class="wnote">Sony, TCL, Hisense and Philips: their TVs with Google TV or Android TV work like the box; tested every day on a Xiaomi Mi Box.</p>
 </section>
 

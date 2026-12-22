@@ -12,23 +12,92 @@ const io = new IntersectionObserver((entries) => {
 }, { threshold: 0.18 })
 document.querySelectorAll('.reveal').forEach((el) => io.observe(el))
 
-// the hero: 31:12 of 46:00, ticking; past 80 % it is sent
-const total = 46 * 60
-let at = 31 * 60 + 12
-const bar = document.getElementById('hero-progress')
-const clock = document.getElementById('hero-time')
-const left = document.getElementById('hero-left')
-const sent = document.getElementById('hero-sent')
-const fmt = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
-function tick() {
-  at = at >= total ? 31 * 60 + 12 : at + (still ? 0 : 9)
-  bar.style.width = `${(at / total) * 100}%`
-  clock.textContent = `${fmt(at)} / ${fmt(total)}`
-  left.textContent = `${Math.ceil((total - at) / 60)} min left`
-  sent.classList.toggle('on', at / total >= 0.8 || still)
+// the hero: what plays, one title after another. Each plays from 76 %, and
+// past 80 % it is sent. The page itself carries the first one.
+const plays = [
+  { pic: '', app: 'Netflix', tv: 'Living room TV', title: 'Stranger Things', ep: 'Season 2, episode 4, “Will the Wise”', q: '4K · HDR10 · Dolby Digital+ 5.1', min: 46 },
+  { pic: '24Ov8wnusgnzXwjV1eDm0Lzo5da', app: 'Plex', tv: 'Living room TV', title: 'Dune: Part Two', ep: '2024, movie', q: '4K · Dolby Vision · Dolby Atmos', min: 167 },
+  { pic: 'coaPCIqQBPUZsOnJcWZxhaORcDT', app: 'Prime Video', tv: 'Bedroom TV', title: 'Fallout', ep: 'Season 1, episode 1, “The End”', q: '4K · HDR10 · Dolby Digital+ 5.1', min: 74 },
+  { pic: 'lY2DhbA7Hy44fAKddr06UrXWWaQ', app: 'HBO Max', tv: 'Living room TV', title: 'The Last of Us', ep: 'Season 1, episode 3, “Long, Long Time”', q: '4K · Dolby Vision · Dolby Atmos', min: 76 },
+]
+const hero = (id) => document.getElementById(`hero-${id}`)
+const now = document.querySelector('.hero-now')
+const pics = document.querySelector('.hero-pic')
+const two = (n) => String(n).padStart(2, '0')
+const fmt = (s) => (s >= 3600 ? `${Math.floor(s / 3600)}:${two(Math.floor(s / 60) % 60)}` : Math.floor(s / 60)) + `:${two(s % 60)}`
+let playing = 0
+let secs = 0
+let stopped = still
+function draw() {
+  const p = plays[playing]
+  const total = p.min * 60
+  const at = Math.round(total * (0.76 + secs * 0.01))
+  hero('progress').style.width = `${(at / total) * 100}%`
+  hero('time').textContent = `${fmt(at)} / ${fmt(total)}`
+  hero('left').textContent = `${Math.ceil((total - at) / 60)} min left`
+  hero('sent').classList.toggle('on', at / total >= 0.8 || still)
 }
-tick()
-if (!still) setInterval(tick, 1000)
+let turn = 0
+async function show(n) {
+  const mine = ++turn
+  const p = plays[n]
+  dots.forEach((b, i) => b.setAttribute('aria-current', String(i === n)))
+  const pic = pics.children[n]
+  if (!pic.dataset.ready && p.pic) {
+    // the picture comes only when its turn does, and is whole before it shows
+    const img = new Image()
+    img.src = `https://image.tmdb.org/t/p/${innerWidth > 1280 ? 'w1920_and_h1080_multi_faces' : 'w1280'}/${p.pic}.jpg`
+    try { await img.decode() } catch { if (mine === turn) dots.forEach((b, i) => b.setAttribute('aria-current', String(i === playing))); return }
+    pic.style.backgroundImage = `url(${img.src})`
+    pic.dataset.ready = '1'
+  }
+  if (mine !== turn) return
+  ;[...pics.children].forEach((el, i) => el.classList.toggle('on', i === n))
+  now.classList.add('swap')
+  setTimeout(() => {
+    if (mine !== turn) return
+    playing = n
+    secs = 0
+    hero('app').textContent = `Now on ${p.app}`
+    hero('tv').textContent = p.tv
+    hero('title').textContent = p.title
+    hero('ep').textContent = p.ep
+    hero('q').textContent = p.q
+    draw()
+    now.classList.remove('swap')
+  }, still ? 0 : 350)
+}
+const dots = plays.map((p, i) => {
+  if (i) pics.append(document.createElement('i'))
+  const b = document.createElement('button')
+  b.type = 'button'
+  b.setAttribute('aria-label', p.title)
+  b.setAttribute('aria-current', String(i === 0))
+  b.addEventListener('click', () => show(i))
+  hero('dots').append(b)
+  return b
+})
+if (!still) {
+  // what moves by itself can be stopped
+  const stop = document.createElement('button')
+  stop.type = 'button'
+  stop.className = 'stop'
+  stop.setAttribute('aria-label', 'Pause')
+  stop.addEventListener('click', () => {
+    stopped = !stopped
+    stop.setAttribute('aria-pressed', String(stopped))
+    stop.setAttribute('aria-label', stopped ? 'Play' : 'Pause')
+  })
+  hero('dots').append(stop)
+  setInterval(() => {
+    if (stopped || document.hidden) return
+    secs++
+    if (secs % 9 === 0) show((playing + 1) % plays.length)
+    else draw()
+  }, 1000)
+}
+hero('dots').hidden = false
+draw()
 
 function type(el) {
   const text = el.dataset.text || ''
