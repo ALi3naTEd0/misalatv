@@ -45,6 +45,11 @@ What MiSalaTV records today, and what is left to try. Updated 2026-12-13.
 (✅, few viewings so far), each through its own API: see
 [Devices](../README.md#devices).
 
+**Free, with a paid plan:** Plex (Plex Pass), Emby (Emby Premiere), YouTube
+(YouTube Premium), ViX (ViX Premium), CBC Gem (CBC Gem Premium) and Channel 4
+(Channel 4+). MiSalaTV counts them as free and never asks; **What you pay** lets
+you add the price, or say your Plex Pass or Emby Premiere is for life.
+
 ## To test
 
 A service moves up once a real viewing is recorded with the right title,

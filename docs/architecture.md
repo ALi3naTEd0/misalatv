@@ -94,7 +94,7 @@ The code you type lasts 10 minutes, and its alphabet leaves out characters that 
 ![The relay: your phone asks misala.tv, misala.tv checks it's you and passes the request to your computer](img/relay.svg)
 
 - **The socket is opened from home.** MiSalaTV dials out to the relay, so there are no ports to open on the router and no VPN.
-  - It pings every 15 seconds. When a ping goes unanswered, it reconnects, waiting from 2 seconds up to 2 minutes between tries.
+  - It pings every 15 seconds. When a ping goes unanswered, it reconnects: at once if the connection had been up a while, and from 2 seconds up to 2 minutes apart if it keeps failing.
   - Cloudflare's hibernation keeps the idle socket free.
 - **The Worker checks the request is yours.**
   - Not signed in: you go to `/account`.
@@ -102,6 +102,8 @@ The code you type lasts 10 minutes, and its alphabet leaves out characters that 
   - Cookies never go down to your computer, and only a short list of safe headers does.
 - **Your computer answers with its own dashboard**, the same one you use at home. The answer can be up to 64 MB, and what you send up to 8 MB.
   - If the connection has just dropped, the relay waits 10 seconds for MiSalaTV to come back.
+  - If the connection drops with a request on it, the Worker asks once more on the new one, with a new pass. Only for what reads: a change may already have been made, so it is never sent twice.
+  - While it stays away, opening the dashboard shows a page that tries again every 4 seconds and opens by itself.
   - No answer within 25 seconds: misala.tv says your MiSalaTV is offline, because the computer is off, asleep or without internet.
 - **Some files are public.** Browsers fetch the app's manifest and icons without cookies when you install it, so those few files are served for any linked computer.
 - **One build serves both places.** The dashboard uses relative paths, so it works at `/` at home and at `/c/<home>/` through misala.tv.
