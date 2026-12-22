@@ -1064,7 +1064,7 @@ func (s *Server) reconnectPrime(ctx context.Context) {
 	rctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
 	if err := prime.Reconnect(rctx, filepath.Join(s.DataDir, "prime-browser"), prime.SessionPath(s.DataDir), s.Log.With("part", "prime").Info); err != nil {
-		s.Log.Info("Prime Video: taking the session again from the browser did not work; connect again", "err", err)
+		s.Log.Info("Prime Video: no newer sign-in in the browser; a window gets the session back when a viewing needs its title", "err", err)
 		return
 	}
 	s.Log.Info("Prime Video: session taken again from the browser", "amazon_sites", prime.SavedSites(prime.SessionPath(s.DataDir)))

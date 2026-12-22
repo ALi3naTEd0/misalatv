@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -68,5 +69,28 @@ func TestPrimeDoesNotReopenForNothing(t *testing.T) {
 	s.primeNote(prime.ErrSignedOut)
 	if s.primeReopen(context.Background(), time.Now()) {
 		t.Error("opens with nothing waiting")
+	}
+}
+
+// Looking at Settings after a restart does not ask Amazon: the session's
+// history opened when it was connected.
+func TestPrimeStatusDoesNotRead(t *testing.T) {
+	s, dir := setupServer(t)
+	s.DataDir = dir
+	now := time.Now().Add(-time.Hour)
+	if err := (&prime.Saved{Cookies: map[string]string{"at-main-av": "x"}, SavedAt: now, ConnectedAt: now, LastRead: now,
+		Profile: "Ana", Profiles: []string{"Ana"}}).Save(prime.SessionPath(dir)); err != nil {
+		t.Fatal(err)
+	}
+	s.primeClient().Cookies = func() (map[string]string, error) {
+		t.Error("Settings read Prime Video")
+		return nil, errors.New("not in a test")
+	}
+	if st := s.PrimeStatus(context.Background()); !st.Works || st.Error != "" || st.Reading != "Ana" {
+		t.Errorf("%+v", st)
+	}
+	s.primeNote(prime.ErrSignedOut)
+	if st := s.PrimeStatus(context.Background()); st.Works || !st.Resting {
+		t.Errorf("signed out: %+v", st)
 	}
 }

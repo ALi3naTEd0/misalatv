@@ -478,8 +478,9 @@ func (s *Server) ConnectPrime(pick bool) error {
 }
 
 // PrimeStatus says whether Prime Video is connected and how a connect goes,
-// from what the identify loop last read: it asks Amazon itself only when
-// nothing was read yet, and never right after another request.
+// from what the identify loop last read, or what the connect saw. It asks
+// Amazon itself only for a session whose history never opened: looking at
+// Settings after a restart asked each time, for nothing.
 func (s *Server) PrimeStatus(ctx context.Context) api.PrimeStatus {
 	c := &s.primeConn
 	c.mu.Lock()
@@ -495,8 +496,9 @@ func (s *Server) PrimeStatus(ctx context.Context) api.PrimeStatus {
 		return st
 	}
 	active, profiles, lastRead, read := pc.Last()
-	if !read && s.primeAllowed() {
-		// never read yet (just started or connected): once, paced
+	opened := saved.Profile != "" // its history opened when connecting
+	if !read && !opened && s.primeAllowed() {
+		// never read yet: once, paced
 		pctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 		_, err := pc.HistoryPaced(pctx)
 		cancel()
@@ -517,7 +519,7 @@ func (s *Server) PrimeStatus(ctx context.Context) api.PrimeStatus {
 	st.Profiles, st.Reading = s.pv.profiles, s.pv.active
 	switch {
 	case s.pv.err == nil:
-		st.Works = !s.pv.checked.IsZero()
+		st.Works = opened || !s.pv.checked.IsZero()
 	case errors.Is(s.pv.err, prime.ErrSignedOut) && time.Now().After(s.pv.reopenAfter):
 		st.Resting = true // nothing for you to do (reopenPrime)
 	case st.Error == "":
