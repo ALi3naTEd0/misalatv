@@ -46,6 +46,7 @@ jobs:
         shell: pwsh
         run: packaging\windows\msix\build.ps1 -Exe dist\misalatv.exe -AppVersion $env:VER -Out dist\test
       - name: Install it and check it works
+        timeout-minutes: 4
         shell: powershell # the Appx commands are Windows PowerShell's
         run: |
           packaging\windows\msix\test.ps1 -Msix (Get-ChildItem dist\test\*.msix).FullName -ChromiumTest "$PWD\dist\chromium.test.exe"

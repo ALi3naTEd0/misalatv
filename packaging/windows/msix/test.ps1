@@ -20,6 +20,14 @@ function WaitFor([scriptblock]$ok, [string]$what) {
   throw "timed out: $what"
 }
 
+# Runs a program with the package's identity, without waiting for it: the
+# Windows command does not come back while the program runs.
+function InPackage([string]$exe, [string]$arguments) {
+  Start-Job -ArgumentList $pkg.PackageFamilyName, $exe, $arguments {
+    Invoke-CommandInDesktopPackage -PackageFamilyName $args[0] -AppId MiSalaTV -Command $args[1] -Args $args[2]
+  } | Out-Null
+}
+
 Add-AppxPackage $copy
 $pkg = Get-AppxPackage MiSalaTV.Test
 "installed $($pkg.PackageFullName), status $($pkg.Status)"
@@ -49,7 +57,7 @@ try {
 
   # sign-in: what the startup task runs, and that Windows has the task
   Stop-Process -Name misalatv -Force; WaitFor { -not (Answers) } "stopping"
-  Invoke-CommandInDesktopPackage -PackageFamilyName $pkg.PackageFamilyName -AppId MiSalaTV -Command misalatv.exe -Args "app -background"
+  InPackage "$($pkg.InstallLocation)\misalatv.exe" "app -background"
   WaitFor { Answers } "the dashboard after sign-in"
   "background start: answers"
   $task = (Get-AppxPackageManifest $pkg).Package.Applications.Application.Extensions.Extension
@@ -60,17 +68,19 @@ try {
   # package, with its profile in the package's AppData
   if ($ChromiumTest) {
     $out = "$tmp\chromium.txt"
-    Set-Content "$tmp\chromium.cmd" "@echo off`r`nmkdir `"%APPDATA%\misalatv\t`" 2>nul`r`nset TMP=%APPDATA%\misalatv\t`r`nset TEMP=%TMP%`r`n`"$ChromiumTest`" -test.v -test.timeout 90s > `"$out`" 2>&1`r`necho exit %ERRORLEVEL%>> `"$out`""
-    Invoke-CommandInDesktopPackage -PackageFamilyName $pkg.PackageFamilyName -AppId MiSalaTV -Command cmd.exe -Args "/c `"$tmp\chromium.cmd`""
-    foreach ($i in 1..100) { if ((Test-Path $out) -and (Select-String -Quiet '^exit' $out)) { break }; Start-Sleep 1 }
+    Set-Content "$tmp\chromium.cmd" "@echo off`r`nmkdir `"%APPDATA%\misalatv\t`" 2>nul`r`nset TMP=%APPDATA%\misalatv\t`r`nset TEMP=%TMP%`r`n`"$ChromiumTest`" -test.v -test.timeout 50s > `"$out`" 2>&1`r`necho exit %ERRORLEVEL%>> `"$out`""
+    InPackage "$env:SystemRoot\System32\cmd.exe" "/c `"$tmp\chromium.cmd`""
+    foreach ($i in 1..60) { if ((Test-Path $out) -and (Select-String -Quiet '^exit' $out)) { break }; Start-Sleep 1 }
     Get-Content $out
     if (-not (Select-String -Quiet '^exit 0' $out) -or (Select-String -Quiet 'SKIP' $out)) { throw "the browser does not work from inside the package" }
   }
   Get-Content $log -ErrorAction SilentlyContinue | Select-Object -First 5
 } catch {
   Get-Content $log -ErrorAction SilentlyContinue | Select-Object -Last 40
+  "jobs:"; Get-Job | Format-Table State, HasMoreData | Out-String
   throw
 } finally {
+  Get-Job | Receive-Job -ErrorAction Continue
   Stop-Process -Name misalatv -Force -ErrorAction SilentlyContinue
   Remove-AppxPackage $pkg.PackageFullName
   Remove-Item "Cert:\LocalMachine\TrustedPeople\$($cert.Thumbprint)", "Cert:\CurrentUser\My\$($cert.Thumbprint)" -ErrorAction SilentlyContinue
