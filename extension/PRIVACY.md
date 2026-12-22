@@ -4,7 +4,15 @@
 YouTube, HBO Max, Disney+ and others), while a video plays: the site, the
 page's address, the title the page shows for the video (show, episode or
 channel), and the video's position, length and size. Nothing on other
-sites. No history, cookies, passwords, other tabs or anything you type.
+sites. No cookies, passwords, other tabs, browsing history or anything you
+type.
+
+**Your Prime Video watch history, only if you turn it on.** Prime Video on a
+TV does not say what plays. With "Prime Video on the TV" on in the
+extension's menu (it is off until you do), when something you watched on the
+TV has no title, the extension opens Prime Video's own watch history page in
+a background tab, reads its list (titles, episodes, when, and the name of
+the Prime profile) and closes it. It never signs in for you.
 
 **Where it goes.** Only to your own MiSalaTV, the program you installed,
 with the token you create when you link them:

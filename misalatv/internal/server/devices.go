@@ -481,6 +481,20 @@ func (s *Server) ConnectPrime(pick bool) error {
 // from what the identify loop last read: it asks Amazon itself only when
 // nothing was read yet, and never right after another request.
 func (s *Server) PrimeStatus(ctx context.Context) api.PrimeStatus {
+	st := s.primeStatus(ctx)
+	name, profile, why, _ := s.pvBrowser.status(time.Now())
+	if name == "" || st.Works || st.Connecting {
+		return st
+	}
+	// your browser reads it: nothing to connect
+	st.Browser, st.Error = name, why
+	if profile != "" {
+		st.Reading = profile
+	}
+	return st
+}
+
+func (s *Server) primeStatus(ctx context.Context) api.PrimeStatus {
 	c := &s.primeConn
 	c.mu.Lock()
 	st := api.PrimeStatus{Connecting: c.running, Picking: c.running && c.picking, Message: c.message, Error: c.err}

@@ -121,6 +121,16 @@ $('allow').onclick = async () => {
   showPerm()
 }
 
+// Reads Prime's watch history for what the TV plays: off until you turn it on
+async function showPrime() {
+  const { token, status, primeHistory } = await chrome.storage.local.get(['token', 'status', 'primeHistory'])
+  $('primeRow').hidden = !token || status === 'unlinked'
+  $('prime').checked = !!primeHistory
+}
+$('prime').onchange = () => chrome.storage.local.set({ primeHistory: $('prime').checked })
+
 chrome.storage.onChanged.addListener(show)
+chrome.storage.onChanged.addListener(showPrime)
+showPrime()
 show()
 showPerm()

@@ -81,6 +81,7 @@ type Server struct {
 	connect    connectState // Connect Netflix from the dashboard
 	primeConn  connectState // Connect Prime Video from the dashboard
 	pv         primeState   // the Prime Video session and what it last said
+	pvBrowser  primeBrowser // Prime Video's history read by your own browser
 	signIns    signIns      // Trakt / Simkl sign-ins from the dashboard
 	browserHub browser.Hub  // the browser extension's reports, to each browser's source
 	browserMu  sync.Mutex   // the browsers' tokens
@@ -1211,6 +1212,12 @@ func (s *Server) IdentifyPrime(ctx context.Context, c *prime.Client) (n int, ask
 	if err != nil {
 		return n, true, err
 	}
+	m, err := s.matchPrime(ctx, pending, viewed)
+	return n + m, true, err
+}
+
+// matchPrime identifies the sessions the history is sure about.
+func (s *Server) matchPrime(ctx context.Context, pending []*model.Session, viewed []prime.Viewed) (n int, err error) {
 	pairs := prime.Match(pending, viewed, time.Now())
 	if len(pairs) < len(pending) {
 		// some session found nothing: say what the history's newest entries
@@ -1244,14 +1251,14 @@ func (s *Server) IdentifyPrime(ctx context.Context, c *prime.Client) (n int, ask
 			continue
 		}
 		if err := s.Store.Identify(ctx, p.Session.ID, items, s.Config.Sinks, time.Now()); err != nil {
-			return n, true, err
+			return n, err
 		}
 		for _, it := range items {
 			s.Log.Info("identified", "session", p.Session.ID, "title", it.Title, "season", it.Season, "episode", it.Episode, "by", "prime", "profile", p.Viewed[0].Profile)
 		}
 		n++
 	}
-	return n, true, nil
+	return n, nil
 }
 
 // fillRuntimes gives the week's episodes with no known length or name the
@@ -1568,6 +1575,7 @@ func (s *Server) serveHTTP(ctx context.Context, wg *sync.WaitGroup, addr string)
 	mux := http.NewServeMux()
 	rm.routes(mux)
 	s.browserRoutes(mux)
+	s.primeBrowserRoutes(mux)
 	s.tvAppRoutes(mux)
 	s.phoneAppRoutes(mux)
 	s.pushRoutes(mux)

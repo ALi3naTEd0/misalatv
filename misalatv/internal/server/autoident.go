@@ -52,6 +52,10 @@ func (s *Server) AutoIdentifySession(ctx context.Context, id int64) (api.AutoRes
 		return api.AutoResult{Message: "Netflix does not list it for sure yet (it takes a few minutes); asked again every 2 minutes"}, nil
 	case slices.Contains(prime.Apps, sess.App.ID):
 		c := s.primeClient()
+		if name, _, _, _ := s.pvBrowser.status(time.Now()); name != "" && (c == nil || !s.primeAllowed() && !s.primeRefused()) {
+			s.pvBrowser.again(time.Now())
+			return api.AutoResult{Pending: true, Message: "Asking Prime Video through your browser (" + name + "): about a minute, with the browser open"}, nil
+		}
 		switch {
 		case c == nil:
 			return api.AutoResult{Message: "Prime Video is not connected: connect it in Settings, or pick the title by hand"}, nil

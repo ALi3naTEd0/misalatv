@@ -150,7 +150,7 @@ export interface SetupChange {
   vpn?: boolean
   done?: boolean
 }
-export interface PrimeStatus { saved: boolean; saved_at?: string; works: boolean; profiles?: string[]; reading?: string; profile?: string; confirmed: boolean; unmatched: number; picking: boolean; connecting: boolean; message?: string; error?: string }
+export interface PrimeStatus { saved: boolean; saved_at?: string; works: boolean; profiles?: string[]; reading?: string; profile?: string; confirmed: boolean; unmatched: number; browser?: string; picking: boolean; connecting: boolean; message?: string; error?: string }
 export interface NetflixStatus { enabled: boolean; saved: boolean; saved_at?: string; profile?: string; connecting: boolean; message?: string; error?: string }
 
 export interface ServiceInfo { key: string; name: string; free?: 'library' | 'free' | 'ads' }
