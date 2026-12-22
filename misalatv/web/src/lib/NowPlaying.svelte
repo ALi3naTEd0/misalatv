@@ -5,6 +5,7 @@
   import { clockTime, current, time, titleOf } from './format'
   import Menu from './Menu.svelte'
   import QualityChips from './QualityChips.svelte'
+  import AppName from './AppName.svelte'
   import SiteLinks from './SiteLinks.svelte'
   import Share from './Share.svelte'
   import { autoBusy, autoIdentify, identify, notMine } from './actions.svelte'
@@ -143,7 +144,7 @@
     </div>
   {:else}<div class="gap"></div>{/if}
   <div class="row">
-    <div class="on"><i class="dot" class:still={session.paused || session.ad}></i>{session.ad ? 'Ad break on' : session.paused ? 'Paused on' : session.open ? 'Now on' : 'Just ended on'} {session.app.name}{#if session.device.name !== session.app.name}<span>{session.device.name}</span>{/if}</div>
+    <div class="on"><i class="dot" class:still={session.paused || session.ad}></i>{session.ad ? 'Ad break on' : session.paused ? 'Paused on' : session.open ? 'Now on' : 'Just ended on'} <AppName app={session.app} />{#if session.device.name !== session.app.name}<span>{session.device.name}</span>{/if}</div>
     <div class="acts">
       {#if it}<SiteLinks links={it.links} size={28} />{/if}
       {#if !session.live && !it}
