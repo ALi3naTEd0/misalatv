@@ -145,11 +145,11 @@
         <button class={waitKind === 'primeout' ? 'ghost' : 'primary'} onclick={() => session && identify(session)}>Identify</button>
         {#if session.id}<button class="ghost" title="Look it up again now: Netflix activity, Prime Video history or TMDB" disabled={autoBusy[session.id]} onclick={() => session && autoIdentify(session)}>{autoBusy[session.id] ? 'Asking…' : 'Try again'}</button>{/if}
       {/if}
+      {#if !session.live && it}<button class="ghost" onclick={() => session && identify(session)}>Wrong title?</button>{/if}
       <Share {session} item={it} />
-      {#if !session.live && (it || (session.id && !session.hidden))}
+      {#if !session.live && session.id && !session.hidden}
         <Menu up>
-          {#if it}<button onclick={() => session && identify(session)}>Not this title</button>{/if}
-          {#if session.id && !session.hidden}<button title="Someone else is watching: hide it and keep it out of Trakt and Simkl" onclick={() => session && notMine(session)}>Not mine, someone else is watching</button>{/if}
+          <button title="Someone else is watching: hide it and keep it out of Trakt and Simkl" onclick={() => session && notMine(session)}>Not mine, someone else is watching</button>
         </Menu>
       {/if}
     </div>
