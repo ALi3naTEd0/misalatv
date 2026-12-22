@@ -202,6 +202,11 @@
   let plexToken = $state('')
   // the first run shows every step open; after that each is a row with its state
   const first = $derived(!!setup?.needed)
+  // Your devices opens by itself when there is something to do in it, once; after that it stays as
+  // you leave it (the status comes again every 3 seconds, and must not close it on you)
+  const devicesAsk = $derived(first || waiting.length > 0 || (!!app.status && !tvs.length))
+  let devicesOpen = $state(false)
+  $effect(() => { if (devicesAsk) devicesOpen = true })
   let plexAsk = $state(false) // detection could not read the token: ask for it
 
   function browserLang() {
@@ -301,7 +306,7 @@
   {/if}
 
   <h3 class="group">Devices</h3>
-  <details class="step" id="s-devices" open={first || waiting.length > 0 || (!!app.status && !tvs.length)}>
+  <details class="step" id="s-devices" bind:open={devicesOpen}>
     <summary><h2>Your devices {#if tvs.length}<span class="pill" class:plain={!waiting.length} class:warn={waiting.length}>{waiting.length ? 'Accept it on the TV' : `${tvs.length} device${tvs.length === 1 ? '' : 's'}`}</span>{/if}</h2></summary>
     <div class="body">
       <p class="tip">MiSalaTV listens to Android TV / Google TV boxes and TVs on your network (Sony, TCL, Hisense, Philips and others run Google TV). Nothing to install on them.</p>

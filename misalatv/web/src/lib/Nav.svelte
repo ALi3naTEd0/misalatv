@@ -41,7 +41,7 @@
 {#snippet icon(d: string)}<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path {d} /></svg>{/snippet}
 
 <header class:solid={y > 30} class:over={app.route === 'home' || app.route === 'where'}>
-  {#if !oldApp}<a class="mark" href="#/" aria-label="MiSalaTV home"><img src="favicon.svg" alt="" width="28" height="28" /></a>{/if}
+  {#if !oldApp}<a class="mark" href="#/" aria-label="MiSalaTV home"><img src="favicon.svg" alt="" width="28" height="28" />MiSalaTV</a>{/if}
   <nav class="places" aria-label="Main">
     {#each places as p (p.r)}<a href={href(p.r)} class:on={at === p.r} aria-current={app.route === p.r ? 'page' : undefined}>{p.label}</a>{/each}
   </nav>
@@ -73,9 +73,9 @@
     background: var(--bg); transition: background 0.25s; }
   header.over { margin-bottom: calc(-1 * var(--head)); background: transparent; }
   header.solid { background: rgba(10, 10, 11, 0.88); backdrop-filter: blur(18px); }
-  .mark, .mark img { display: block; }
   .places { flex: 1; display: flex; gap: 28px; }
   a, button { color: var(--text-2); font-weight: 500; text-decoration: none; }
+  .mark { display: flex; align-items: center; gap: 10px; min-height: 44px; color: var(--text); font-size: 17px; font-weight: 600; letter-spacing: -0.02em; }
   .places a { display: flex; align-items: center; min-height: 44px; }
   .tools { display: flex; align-items: center; gap: 24px; }
   .tools button, .gear { display: flex; align-items: center; gap: 9px; min-width: 24px; min-height: 44px; padding: 0; border: 0; background: none; }
