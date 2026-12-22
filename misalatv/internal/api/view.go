@@ -80,20 +80,23 @@ type Quality struct {
 
 // Item is what the session was.
 type Item struct {
-	ID           int64               `json:"id"`
-	Kind         string              `json:"kind"`
-	Title        string              `json:"title"`
-	Year         int                 `json:"year,omitempty"`
-	Season       int                 `json:"season,omitempty"`
-	Episode      int                 `json:"episode,omitempty"`
-	EpisodeTitle string              `json:"episode_title,omitempty"`
-	Poster       string              `json:"poster,omitempty"`
-	RuntimeMin   int                 `json:"runtime_min,omitempty"`
-	RuntimeEst   bool                `json:"runtime_estimated,omitempty"`
-	Guessed      bool                `json:"guessed,omitempty"` // a guess from your progress: confirm to send
-	IDs          IDs                 `json:"ids"`
-	Links        []Link              `json:"links"`
-	Deliveries   map[string]Delivery `json:"deliveries"`
+	ID           int64  `json:"id"`
+	Kind         string `json:"kind"`
+	Title        string `json:"title"`
+	Year         int    `json:"year,omitempty"`
+	Season       int    `json:"season,omitempty"`
+	Episode      int    `json:"episode,omitempty"`
+	EpisodeTitle string `json:"episode_title,omitempty"`
+	Poster       string `json:"poster,omitempty"`
+	RuntimeMin   int    `json:"runtime_min,omitempty"`
+	RuntimeEst   bool   `json:"runtime_estimated,omitempty"`
+	Guessed      bool   `json:"guessed,omitempty"` // a guess from your progress: confirm to send
+	IDs          IDs    `json:"ids"`
+	// Peek: it barely showed (an app went on to it by itself), so it is not
+	// what you watched last. Only in lists.
+	Peek       bool                `json:"peek,omitempty"`
+	Links      []Link              `json:"links"`
+	Deliveries map[string]Delivery `json:"deliveries"`
 }
 
 // IDs are the item's external IDs (of the show, for episodes).

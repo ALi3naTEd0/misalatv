@@ -51,7 +51,7 @@
   })
 </script>
 
-<NowPlaying session={playing} last={app.history.find(s => !s.open && !s.hidden && s.items.some(i => i.ids.tmdb) && Date.now() - Date.parse(s.started_at) < 2 * 86400_000)} />
+<NowPlaying session={playing} last={app.history.find(s => !s.open && !s.hidden && s.items.some(i => i.ids.tmdb && !i.peek) && Date.now() - Date.parse(s.started_at) < 2 * 86400_000)} />
 <div class="home">
   {#if app.status && !app.status.devices.some(d => d.kind !== 'plex')}
     <section class="setup">
