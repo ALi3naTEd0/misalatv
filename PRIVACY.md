@@ -52,6 +52,20 @@ The account is optional. It lets you open your MiSalaTV away from home.
 
 [How it works](docs/architecture.md) has the details.
 
+## How it is protected
+
+- What MiSalaTV exchanges with the services on the internet, misala.tv
+  included, goes over HTTPS. It asks your TV and media servers over your home
+  network, in the way each one offers.
+- The files with your sign-ins can be read only by your own user on the
+  computer; on Windows they are in your user's own folder. They are not
+  encrypted: anyone who can use your computer as you can read them.
+- The dashboard opens only on your computer. If you turn on **Remote access**,
+  each new device asks first and you allow it.
+- misala.tv has no passwords to steal: you sign in with a passkey or a link
+  sent to your email. It keeps only hashes of sign-in sessions, links and
+  phone tokens.
+
 ## Your choices
 
 - Hide or correct any viewing, and disconnect any service, in MiSalaTV.

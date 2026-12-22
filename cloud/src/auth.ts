@@ -25,6 +25,7 @@ export const routes: Record<string, Handler> = {
   'GET /auth/me': me,
   'POST /auth/logout': logout,
   'DELETE /auth/passkeys': removePasskey,
+  'DELETE /auth/account': removeAccount,
   'POST /auth/email': emailLink,
   'POST /auth/email/open': openLink,
 }
@@ -213,6 +214,28 @@ async function removePasskey(req: Request, env: Env) {
     await env.DB.prepare('DELETE FROM sessions WHERE user_id = ? AND hash <> ?').bind(u.id, m ? b64url(await sha256(m[1])) : '').run()
   }
   return Response.json({ ok: true })
+}
+
+/** Deletes your account and all that hangs from it here: passkeys, sessions,
+ * linked homes, their phones' tokens, codes and links under way. You write
+ * its email, so a stray tap deletes nothing. Each home's MiSalaTV finds out
+ * by itself that it is no longer linked, and keeps its history. */
+async function removeAccount(req: Request, env: Env) {
+  const u = await currentUser(req, env)
+  if (!u) return bad('not signed in', 401)
+  const b = await body<{ email?: string }>(req)
+  if (typeof b?.email !== 'string' || b.email.trim().toLowerCase() !== u.email) return bad('Write the email of this account to delete it')
+  const mine = 'SELECT id FROM connectors WHERE user_id = ?'
+  await env.DB.batch([
+    env.DB.prepare(`DELETE FROM push_tokens WHERE connector_id IN (${mine})`).bind(u.id),
+    env.DB.prepare(`DELETE FROM link_codes WHERE connector IN (${mine})`).bind(u.id),
+    ...['connectors', 'passkeys', 'sessions', 'challenges'].map(t => env.DB.prepare(`DELETE FROM ${t} WHERE user_id = ?`).bind(u.id)),
+    env.DB.prepare('DELETE FROM email_links WHERE email = ?').bind(u.email),
+    env.DB.prepare('DELETE FROM users WHERE id = ?').bind(u.id),
+  ])
+  const res = Response.json({ ok: true })
+  res.headers.append('Set-Cookie', `${COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`)
+  return res
 }
 
 /** Sends a one-time sign-in link: to get in on a new device or without a

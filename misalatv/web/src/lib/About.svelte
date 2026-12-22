@@ -30,7 +30,7 @@
       {/each}
     </dl>
     <p class="note">MiSalaTV and its TV and phone apps share one version. The browser extension has its own.
-      <a href="https://github.com/ALi3naTEd0/misalatv/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer">What changed</a></p>
+      <a href="https://github.com/ALi3naTEd0/misalatv/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer">What changed</a> · <a href="https://github.com/ALi3naTEd0/misalatv/blob/main/PRIVACY.md" target="_blank" rel="noopener noreferrer">Privacy</a></p>
   </section>
 
   <section class="card tmdb">

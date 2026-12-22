@@ -23,6 +23,10 @@ export const page = `<!doctype html>
   .primary:hover { background: #fff; }
   .ghost { background: rgba(255, 255, 255, 0.11); color: #f5f4f1; }
   .ghost:hover { background: rgba(255, 255, 255, 0.19); }
+  .quiet { background: none; color: var(--muted); font-weight: 400; }
+  .quiet:hover { color: #ff9aa0; }
+  .danger { background: #ff9aa0; color: #111112; }
+  .danger:disabled { background: rgba(255, 255, 255, 0.08); color: var(--muted); cursor: default; }
   :focus-visible { outline: 2px solid #f5f4f1; outline-offset: 3px; }
   .or { text-align: center; color: var(--muted); font-size: 13px; }
   .err { color: #ff9aa0; }
@@ -70,9 +74,16 @@ export const page = `<!doctype html>
     <button class="ghost" id="add">Add a passkey on this device</button>
     <button class="ghost" id="logout">Sign out</button>
     <button class="ghost" id="logoutall">Sign out everywhere</button>
+    <button class="quiet" id="del" aria-expanded="false" aria-controls="delbox">Delete account</button>
+    <div id="delbox" hidden style="display:flex;flex-direction:column;gap:10px">
+      <p style="font-size:13px">This deletes your email, passkeys and linked homes from misala.tv, and cannot be undone. Your history stays on your own computer. Write <b id="delwho"></b> to confirm.</p>
+      <input id="delmail" type="email" autocomplete="off" aria-label="Your account's email, to confirm">
+      <button class="danger" id="delgo" disabled>Delete my account</button>
+    </div>
   </section>
   <p id="msg"></p>
   <p class="err" id="err"></p>
+  <p style="font-size:13px"><a href="https://github.com/ALi3naTEd0/misalatv/blob/main/PRIVACY.md" style="color:#8f8e8a">Privacy</a></p>
 </main>
 <script>
 const $ = id => document.getElementById(id)
@@ -111,7 +122,7 @@ async function show() {
   if (!r.ok) { $('out').hidden = false; $('in').hidden = true; return }
   const me = await r.json()
   $('out').hidden = true; $('link').hidden = true; $('in').hidden = false
-  $('who').textContent = me.email
+  $('who').textContent = $('delwho').textContent = me.email
   $('unverified').textContent = me.email_verified ? '' : '(email not confirmed yet)'
   await checked
   $('nokey').hidden = !fromLink || !canPasskey
@@ -180,6 +191,15 @@ $('create').onclick = () => run(mailLink)
 $('add').onclick = () => run(async () => { await create(); fromLink = false })
 $('logout').onclick = () => run(() => post('/auth/logout'))
 $('logoutall').onclick = () => run(() => post('/auth/logout', { everywhere: true }))
+// deleting asks for the account's email first: nothing is deleted by a stray tap
+const delShow = on => { $('delbox').hidden = !on; $('del').setAttribute('aria-expanded', String(on)); $('delmail').value = ''; $('delgo').disabled = true; if (on) $('delmail').focus() }
+$('del').onclick = () => delShow($('delbox').hidden)
+$('delmail').oninput = () => { $('delgo').disabled = $('delmail').value.trim().toLowerCase() !== $('who').textContent }
+$('delgo').onclick = () => run(async () => {
+  await post('/auth/account', { email: $('delmail').value }, 'DELETE')
+  delShow(false)
+  $('msg').textContent = 'Your account was deleted. Your history is still on your own computer.'
+})
 if (!token) show()
 </script>
 </body></html>`
