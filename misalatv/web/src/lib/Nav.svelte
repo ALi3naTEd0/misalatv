@@ -41,9 +41,9 @@
 {#snippet icon(d: string)}<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path {d} /></svg>{/snippet}
 
 <header class:solid={y > 30} class:over={app.route === 'home' || app.route === 'where'}>
-  {#if !oldApp}<a class="mark" href="#/" aria-label="MiSalaTV home"><img src="favicon.svg" alt="" width="28" height="28" />MiSalaTV</a>{/if}
+  {#if !oldApp}<a class="mark" href="#/" aria-label="MiSalaTV home" title="Home" aria-current={app.route === 'home' ? 'page' : undefined}><img src="favicon.svg" alt="" width="28" height="28" />MiSalaTV</a>{/if}
   <nav class="places" aria-label="Main">
-    {#each places as p (p.r)}<a href={href(p.r)} class:on={at === p.r} aria-current={app.route === p.r ? 'page' : undefined}>{p.label}</a>{/each}
+    {#each places.filter(p => p.r !== 'home') as p (p.r)}<a href={href(p.r)} class:on={at === p.r} aria-current={app.route === p.r ? 'page' : undefined}>{p.label}</a>{/each}
   </nav>
   <div class="tools">
     <button onclick={() => (search = true)} title="Search any movie or show, and where to watch it ( / )">
