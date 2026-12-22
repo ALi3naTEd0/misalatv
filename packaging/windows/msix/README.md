@@ -24,10 +24,10 @@ and no certificate has to be bought.
 
 ## For each version
 
-1. Publish the release as always (a `v…` tag). Its Store package is made by
-   itself, by the workflow **windows-store**. To make one again: **Run
-   workflow** there, with the release in `ref` (like `v0.1.0-beta.6`; beta 5
-   and older do not have the package's code).
+1. Publish the release as always (a `v…` tag). The same **release** run makes
+   the Store package. To make one again: **Actions → windows-store → Run
+   workflow**, with the release in `ref` (like `v0.1.0-beta.6`; beta 5 and
+   older do not have the package's code).
 2. Download **Microsoft Store package** from that run (kept for 14 days), unzip it, and upload the
    `.msix` in Partner Center → **Packages**. It says "not signed": that is right.
 

@@ -16,6 +16,19 @@ permissions:
   contents: write
 
 jobs:
+  # The Microsoft Store's package: an artifact of this run, to upload by hand
+  # (unsigned, the Store signs it: it is of no use in the GitHub release). It
+  # holds nothing back if it fails.
+  store:
+    name: Microsoft Store
+    permissions:
+      contents: read
+    uses: ./.github/workflows/windows-store.yml
+    with:
+      ref: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+    secrets:
+      TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+
   build:
     name: Build ${{ matrix.goos }} ${{ matrix.goarch }}
     runs-on: ubuntu-latest
@@ -389,7 +402,8 @@ jobs:
           path: dist
           merge-multiple: true
       - name: Checksums
-        run: cd dist && sha256sum * > checksums.txt
+        # all the run's files came down: the Store's package is not for here
+        run: cd dist && rm -f -- *.msix && sha256sum * > checksums.txt
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}

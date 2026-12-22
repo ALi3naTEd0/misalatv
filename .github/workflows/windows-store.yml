@@ -5,9 +5,16 @@ name: windows-store
 # upload to Partner Center is the run's artifact. See packaging/windows/msix.
 on:
   push:
-    branches: ["**"]
-    tags: ["v*"] # each release makes its package (paths do not count for tags)
     paths: ["packaging/windows/msix/**", ".github/workflows/windows-store.yml", "misalatv/cmd/misalatv/**", "misalatv/internal/chromium/**"]
+  # each release runs it (release.yml)
+  workflow_call:
+    inputs:
+      ref:
+        type: string
+        default: ""
+    secrets:
+      TMDB_API_KEY:
+        required: true
   workflow_dispatch:
     inputs:
       ref:
@@ -18,8 +25,7 @@ permissions:
   contents: read
 
 env:
-  # the release being packed; empty = just trying the current code
-  RELEASE: ${{ inputs.ref || (github.ref_type == 'tag' && github.ref_name) || '' }}
+  RELEASE: ${{ inputs.ref }} # empty = just trying the current code
 
 jobs:
   msix:
