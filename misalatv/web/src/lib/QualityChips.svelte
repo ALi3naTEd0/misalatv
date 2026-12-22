@@ -22,7 +22,7 @@
     {#if open}{#each more as b (b.what)}<span class="more" title={b.what}>{b.text}</span>{/each}{/if}
     {#if more.length}
       <button class:open aria-expanded={open} aria-label="Technical details" title={open ? 'Fewer details' : 'All the details'} onclick={() => toggleFold(KEY)}>
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
       </button>
     {/if}
   </div>
