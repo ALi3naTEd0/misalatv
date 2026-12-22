@@ -125,7 +125,7 @@ func (s *Store) Deliveries(ctx context.Context, itemID int64) ([]model.Delivery,
 func (s *Store) WatchedEpisodes(ctx context.Context, userID int64, tmdb int) (map[[2]int]bool, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT i.season, i.episode FROM items i JOIN sessions s ON s.id = i.session_id
 		WHERE s.user_id = ? AND i.tmdb = ? AND i.kind = 'episode' AND i.replaced_at IS NULL
-		AND i.season IS NOT NULL AND i.episode IS NOT NULL`, userID, tmdb)
+		AND i.season IS NOT NULL AND i.episode IS NOT NULL AND NOT `+glimpse, userID, tmdb)
 	if err != nil {
 		return nil, fmt.Errorf("store: %w", err)
 	}
@@ -137,6 +137,35 @@ func (s *Store) WatchedEpisodes(ctx context.Context, userID int64, tmdb int) (ma
 			return nil, fmt.Errorf("store: %w", err)
 		}
 		out[[2]int{se, ep}] = true
+	}
+	return out, rows.Err()
+}
+
+// glimpse is SQL (sessions s, items i) for a title that barely showed: the app
+// went on to it by itself and you stopped it, or it was opened by mistake.
+// Under a tenth of its length, within 2 to 5 minutes, both played and in
+// position. Not one Trakt or Simkl took as watched, nor one the app went on
+// from to the next by itself (that one ended).
+const glimpse = `(MAX(s.played_ms, COALESCE(s.position_ms, 0)) < MIN(300000, MAX(120000, COALESCE(i.runtime_min, 0) * 6000))
+	AND NOT EXISTS (SELECT 1 FROM deliveries d WHERE d.item_id = i.id AND d.status = 'added')
+	AND NOT EXISTS (SELECT 1 FROM sessions n WHERE n.auto_next_from = s.id))`
+
+// Glimpses are the ids of the items that barely showed: they stay in your
+// history, but say nothing of what you watch.
+func (s *Store) Glimpses(ctx context.Context, userID int64) (map[int64]bool, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT i.id FROM items i JOIN sessions s ON s.id = i.session_id
+		WHERE s.user_id = ? AND i.replaced_at IS NULL AND `+glimpse, userID)
+	if err != nil {
+		return nil, fmt.Errorf("store: %w", err)
+	}
+	defer rows.Close()
+	out := map[int64]bool{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, fmt.Errorf("store: %w", err)
+		}
+		out[id] = true
 	}
 	return out, rows.Err()
 }

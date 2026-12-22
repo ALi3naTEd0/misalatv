@@ -1,0 +1,127 @@
+package androidtv
+
+import (
+	"regexp"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/ALi3naTEd0/misalatv/internal/model"
+)
+
+// Prime Video's TV app can lose its media session: after the trailer before a
+// film, the session stayed at "none" (0) while An Honest Liar played, sound
+// and picture (2026-12-22). What the box itself says then: the app is in
+// front, holds a decoder for protected video, and has a sound track going.
+// The previews apps play while you browse are not protected.
+
+// silentApp is the app that may be playing without saying so: a known one
+// whose session is at "none" while no other app plays or is paused.
+func silentApp(s Snapshot) string {
+	if !s.Awake || playingPackage(s.Sessions) != "" {
+		return ""
+	}
+	for _, se := range s.Sessions {
+		if se.State == 0 && KnownApps[se.Package] != "" && !isSystem(se.Package) && !noPosition[se.Package] &&
+			(s.Front == "" || s.Front == se.Package) {
+			return se.Package
+		}
+	}
+	return ""
+}
+
+// silentCmd asks the box about app: the app in front, the sound tracks going,
+// and the decoders app holds (CodecCmd).
+func silentCmd(app string) string {
+	return "dumpsys activity activities | grep -m1 ResumedActivity; echo @@; " +
+		"dumpsys audio | grep 'state:started'; echo @@; " + CodecCmd(app)
+}
+
+// ADB looks at a silent app this often, and a look stands for this long.
+const (
+	silentEvery = 5 * time.Second
+	silentFor   = 15 * time.Second
+)
+
+// silentPlay is what silentCmd said of an app.
+type silentPlay struct {
+	app          string
+	state        model.PlayState // idle, playing or paused
+	codec, audio string
+	at           time.Time
+}
+
+var reTrack = regexp.MustCompile(`u/pid:\d+/(\d+) state:started .*usage=USAGE_(?:MEDIA|UNKNOWN)\b`)
+
+// parseSilent reads silentCmd's output. A protected decoder with no sound is
+// a pause only when the app was already playing: a player may open it early.
+func parseSilent(out, app string, was model.PlayState) silentPlay {
+	p := silentPlay{app: app, state: model.StateIdle}
+	parts := strings.SplitN(out, "@@", 3)
+	if len(parts) < 3 || !strings.Contains(parts[0], " "+app+"/") || !protectedVideo(parts[2]) {
+		return p
+	}
+	p.codec, p.audio = parseLiveCodec(parts[2]), parseLiveAudio(parts[2])
+	pids, _, _ := strings.Cut(parts[2], "@@")
+	for _, m := range reTrack.FindAllStringSubmatch(parts[1], -1) {
+		if slices.Contains(strings.Fields(pids), m[1]) {
+			p.state = model.StatePlaying
+			return p
+		}
+	}
+	if was == model.StatePlaying || was == model.StatePaused {
+		p.state = model.StatePaused
+	}
+	return p
+}
+
+// protectedVideo says the app's processes hold a decoder for protected video
+// (CodecCmd's output).
+func protectedVideo(out string) bool {
+	head, tail, _ := strings.Cut(out, "@@")
+	pids, in := strings.Fields(head), false
+	for _, line := range strings.Split(tail, "\n") {
+		line = strings.TrimSpace(line)
+		if pid, ok := strings.CutPrefix(line, "Pid:"); ok {
+			in = slices.Contains(pids, strings.TrimSpace(pid))
+		} else if in && strings.HasPrefix(line, "secure-codec/video-codec") {
+			return true
+		}
+	}
+	return false
+}
+
+// apply makes an idle observation the app's playback. It has no position:
+// what counts is the time it plays.
+func (p silentPlay) apply(o *model.Observation) {
+	if o.State != model.StateIdle || (p.state != model.StatePlaying && p.state != model.StatePaused) {
+		return
+	}
+	o.State, o.App = p.state, model.App{ID: p.app, Name: KnownApps[p.app]}
+	if p.codec != "" || p.audio != "" {
+		o.Video = &model.Video{Codec: p.codec, Audio: p.audio}
+	}
+}
+
+// readSilent looks at an app that may play without saying so (over ADB, with
+// no MiSalaTV app on the box).
+func (r *reader) readSilent(c shell, snap Snapshot, o *model.Observation) {
+	app := silentApp(snap)
+	if app == "" || o.State != model.StateIdle {
+		r.silent = silentPlay{}
+		return
+	}
+	if now := time.Now(); r.silent.app != app || now.Sub(r.silent.at) >= silentEvery {
+		out, err := c.Shell(silentCmd(app), 20*time.Second)
+		if err != nil {
+			return
+		}
+		was := model.StateIdle
+		if r.silent.app == app {
+			was = r.silent.state
+		}
+		r.silent = parseSilent(out, app, was)
+		r.silent.at = now
+	}
+	r.silent.apply(o)
+}
