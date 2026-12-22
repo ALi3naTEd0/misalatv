@@ -184,7 +184,7 @@ export interface Insights {
   review?: Review[]
 }
 
-export interface ServiceRow extends ServiceHours { devices: string[]; profile?: string; profile_from?: 'you' | 'netflix'; added?: boolean; shared?: boolean }
+export interface ServiceRow extends ServiceHours { devices: string[]; profile?: string; profile_from?: 'you' | 'netflix'; added?: boolean; shared?: boolean; lifetime?: boolean }
 export interface Services { currency: string; services: ServiceRow[] }
 
 export interface UpNext {
@@ -329,6 +329,7 @@ export const api = {
   setHidden: (id: number, hidden: boolean, notMine = false) => call<Session>('POST', `/api/v1/sessions/${id}/hidden`, { hidden, not_mine: notMine }),
   setPrice: (key: string, price: number, currency: string, period: string) =>
     call<Services>('PUT', `/api/v1/services/${encodeURIComponent(key)}`, { price, currency, period }),
+  setLifetime: (key: string, lifetime: boolean) => call<Services>('PUT', `/api/v1/services/${encodeURIComponent(key)}`, { price: 0, lifetime }),
   setShared: (key: string, shared: boolean) => call<Services>('PUT', `/api/v1/services/${encodeURIComponent(key)}`, { price: 0, shared }),
   addService: (name: string) => call<Services>('POST', '/api/v1/services', { name }),
   removeService: (key: string) => call<Services>('DELETE', `/api/v1/services/${encodeURIComponent(key)}`),

@@ -380,8 +380,9 @@ type ServiceRow struct {
 	// "netflix"); other services do not say, so you type it ("you").
 	Profile     string `json:"profile,omitempty"`
 	ProfileFrom string `json:"profile_from,omitempty"`
-	Added       bool   `json:"added,omitempty"`  // you added it by hand: you can remove it
-	Shared      bool   `json:"shared,omitempty"` // someone else pays; yours at no cost
+	Added       bool   `json:"added,omitempty"`    // you added it by hand: you can remove it
+	Shared      bool   `json:"shared,omitempty"`   // someone else pays; yours at no cost
+	Lifetime    bool   `json:"lifetime,omitempty"` // its plan bought once, for life
 }
 
 // Services is the Services screen: every service seen plus every one with a price.
@@ -462,17 +463,25 @@ func (a *API) services(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, err)
 		return
 	}
-	for key := range shared { // shared with you but not watched yet
-		if _, ok := have[key]; ok {
-			continue
-		}
-		if info, ok := knownInfo(key); ok {
-			have[key] = len(out.Services)
-			out.Services = append(out.Services, ServiceRow{ServiceInfo: info, Devices: []string{}})
+	lifetime, err := a.Store.SettingsWithPrefix(r.Context(), store.LocalUserID, "lifetime:")
+	if err != nil {
+		a.fail(w, err)
+		return
+	}
+	for _, yours := range []map[string]string{shared, lifetime} {
+		for key := range yours { // yours but not watched yet
+			if _, ok := have[key]; ok {
+				continue
+			}
+			if info, ok := knownInfo(key); ok {
+				have[key] = len(out.Services)
+				out.Services = append(out.Services, ServiceRow{ServiceInfo: info, Devices: []string{}})
+			}
 		}
 	}
 	for i := range out.Services {
 		out.Services[i].Shared = shared[out.Services[i].Key] != "" && out.Services[i].Price == nil
+		out.Services[i].Lifetime = lifetime[out.Services[i].Key] != "" && out.Services[i].Price == nil
 	}
 	if err := a.fillProfiles(r.Context(), out.Services); err != nil {
 		a.fail(w, err)

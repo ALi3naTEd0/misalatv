@@ -33,7 +33,8 @@ top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
   is offline: what you were opening is asked for again, and if it really is
   off, the page waits and opens by itself when it is back.
 - Free services that also sell a plan (Plex Pass, Emby Premiere, YouTube
-  Premium, ViX Premium, CBC Gem Premium, Channel 4+) let you add what you pay.
+  Premium, ViX Premium, CBC Gem Premium, Channel 4+) let you add what you pay,
+  or that yours is for life.
 - Plex, Jellyfin, Emby and Kodi are Your libraries, apart from the streaming
   services, in Settings and in What you pay.
 - Settings explains the VPN question, in a place of its own.

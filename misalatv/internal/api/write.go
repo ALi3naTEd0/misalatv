@@ -400,6 +400,9 @@ type SubscriptionRequest struct {
 	// Shared: someone else pays and lets you use it (a relative's account
 	// with your profile). It counts as yours, at no cost.
 	Shared bool `json:"shared,omitempty"`
+	// Lifetime: you bought its plan once, for life (Plex Pass): yours, with
+	// nothing to pay any more.
+	Lifetime bool `json:"lifetime,omitempty"`
 }
 
 func (a *API) putService(w http.ResponseWriter, r *http.Request) {
@@ -413,19 +416,18 @@ func (a *API) putService(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var sub *store.Subscription
-	if req.Shared {
+	if req.Shared || req.Lifetime {
 		req.Price = 0
 	}
-	shared := "shared:" + key
-	if req.Shared {
-		err := a.Store.SetSetting(r.Context(), store.LocalUserID, shared, "1")
+	for name, on := range map[string]bool{"shared:" + key: req.Shared, "lifetime:" + key: req.Lifetime} {
+		err := a.Store.DeleteSetting(r.Context(), store.LocalUserID, name)
+		if on {
+			err = a.Store.SetSetting(r.Context(), store.LocalUserID, name, "1")
+		}
 		if err != nil {
 			a.fail(w, err)
 			return
 		}
-	} else if err := a.Store.DeleteSetting(r.Context(), store.LocalUserID, shared); err != nil {
-		a.fail(w, err)
-		return
 	}
 	a.fy.mu.Lock()
 	a.fy.out = nil // your services changed: suggestions and your list too

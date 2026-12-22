@@ -44,6 +44,14 @@
       toast(shared ? `${s.name}: shared with you, no cost` : `${s.name}: set what you pay`)
     } catch (e) { toast(`Not saved: ${(e as Error).message}`) }
   }
+  // a plan bought once (Plex Pass): yours, with nothing to pay any more
+  async function setLifetime(s: ServiceRow, lifetime: boolean) {
+    try {
+      apply(await api.setLifetime(s.key, lifetime))
+      drafts[s.key].open = !lifetime
+      toast(lifetime ? `${s.plan}: yours for life, no monthly cost` : `${s.plan}: set what you pay`)
+    } catch (e) { toast(`Not saved: ${(e as Error).message}`) }
+  }
   async function saveProfile(s: ServiceRow) {
     const v = (profiles[s.key] ?? '').trim()
     if (v === (s.profile ?? '')) return
@@ -146,7 +154,7 @@
               <div class="sd">{s.devices.length ? `On ${s.devices.join(', ')}` : 'Added by you'}
                 {#if s.added && !s.devices.length}· <button class="link rm" onclick={() => remove(s)}>Remove</button>{/if}
                 {#if !s.free && !s.shared}· <button class="link" title="Someone else pays and you use it with your own profile" onclick={() => setShared(s, true)}>Shared with me</button>{/if}
-                {#if s.plan && s.price}· {s.plan}{:else if s.plan && d?.open}· {s.plan}{s.free === 'library' ? ' (paid once, for life? Nothing to add)' : ''} · <button class="link" onclick={() => (d.open = false)}>I don't pay for it</button>{/if}</div>
+                {#if s.plan && s.price}· {s.plan}{:else if s.plan && d?.open}· {s.plan}{#if s.free === 'library'}{' · '}<button class="link" onclick={() => setLifetime(s, true)}>Mine is for life</button>{/if} · <button class="link" onclick={() => (d.open = false)}>I don't pay for it</button>{/if}</div>
               <label class="prof" title={s.profile_from === 'netflix' ? 'Read from your Netflix connection. Type another name to change it.' : 'Which profile you use on this service'}>
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
                 <input aria-label="{s.name} profile" placeholder="Your profile" bind:value={profiles[s.key]}
@@ -157,6 +165,9 @@
           </div>
           {#if s.shared && !d?.open}
             <span class="free">Shared with you · no cost · <button class="link" onclick={() => setShared(s, false)}>I pay for it</button></span>
+            <span></span><span></span>
+          {:else if s.lifetime && s.plan && !d?.open}
+            <span class="free"><b>{s.plan}</b> for life · no monthly cost · <button class="link" onclick={() => setLifetime(s, false)}>Change</button></span>
             <span></span><span></span>
           {:else if s.free && !s.price && !d?.open}
             <span class="free">{freeLabel[s.free]}{#if s.plan}{' · '}<button class="link" onclick={() => (d.open = true)}>I pay for {s.plan}</button>{/if}</span>
@@ -217,6 +228,7 @@
   .prof input:hover, .prof input:focus { background: rgba(255, 255, 255, 0.08); }
   .prof .auto { font-size: 13px; white-space: nowrap; }
   .free { font-size: 14px; color: var(--muted); white-space: nowrap; }
+  .free b { color: var(--text); font-weight: 600; }
   .link { padding: 0; border: 0; background: none; color: var(--text-2); font-size: 13px; text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; }
   .link:hover { color: var(--text); }
   .h { font-size: 14px; color: var(--text-2); font-variant-numeric: tabular-nums; }
