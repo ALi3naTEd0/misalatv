@@ -17,12 +17,14 @@ const total = 46 * 60
 let at = 31 * 60 + 12
 const bar = document.getElementById('hero-progress')
 const clock = document.getElementById('hero-time')
+const left = document.getElementById('hero-left')
 const sent = document.getElementById('hero-sent')
 const fmt = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 function tick() {
   at = at >= total ? 31 * 60 + 12 : at + (still ? 0 : 9)
   bar.style.width = `${(at / total) * 100}%`
   clock.textContent = `${fmt(at)} / ${fmt(total)}`
+  left.textContent = `${Math.ceil((total - at) / 60)} min left`
   sent.classList.toggle('on', at / total >= 0.8 || still)
 }
 tick()
@@ -83,9 +85,11 @@ fetch('https://api.github.com/repos/ALi3naTEd0/misalatv/releases?per_page=30')
 
 // the bar at the top: how far down the page you are
 const scrollbar = document.querySelector('.scrollbar')
+const nav = document.querySelector('.nav')
 const onScroll = () => {
   const max = document.documentElement.scrollHeight - innerHeight
   scrollbar.style.setProperty('--p', max > 0 ? scrollY / max : 0)
+  nav.classList.toggle('solid', scrollY > 30)
 }
 addEventListener('scroll', onScroll, { passive: true })
 onScroll()
@@ -173,7 +177,7 @@ document.querySelectorAll('.flowswitch button').forEach((btn) => {
 })
 
 // the shelf keeps going: a copy of each row closes the loop, and Pause stops
-// both it and the hero's wall (moving content must be stoppable)
+// it (moving content must be stoppable)
 document.querySelectorAll('.mq-track').forEach((t) => {
   for (const img of [...t.children]) {
     const c = img.cloneNode(true)
@@ -187,5 +191,5 @@ pause?.addEventListener('click', () => {
   const on = pause.getAttribute('aria-pressed') !== 'true'
   pause.setAttribute('aria-pressed', String(on))
   pause.querySelector('.txt').textContent = on ? 'Play' : 'Pause'
-  document.querySelectorAll('.mq, .wall').forEach((el) => el.classList.toggle('paused', on))
+  document.querySelectorAll('.mq').forEach((el) => el.classList.toggle('paused', on))
 })

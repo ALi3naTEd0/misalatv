@@ -5,22 +5,32 @@ export const page = `<!doctype html>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MiSalaTV account</title>
 <style>
-  :root { color-scheme: dark; --accent: #2dd4bf; }
-  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #0e0f12; color: #e8e8ea; font: 16px/1.5 system-ui, sans-serif; }
+  /* the dashboard's look (misalatv/web/src/app.css); the font is the landing's */
+  @font-face { font-family: 'Inter'; src: url(/fonts/inter.woff2) format('woff2'); font-weight: 100 900; font-display: swap; }
+  :root { color-scheme: dark; --accent: #f5f4f1; --line: rgba(255, 255, 255, 0.09); --muted: #8f8e8a; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 40px 0; background: #0a0a0b; color: #f5f4f1; font: 15px/1.5 'Inter', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
   main { width: min(420px, 100% - 40px); display: flex; flex-direction: column; gap: 14px; }
-  h1 { margin: 0; font-size: 28px; }
-  p { margin: 0; color: #a9abb3; }
-  input { min-height: 46px; padding: 0 14px; border-radius: 11px; border: 1px solid #2e323b; background: #16181d; color: inherit; font-size: 16px; }
-  button { min-height: 46px; border-radius: 11px; border: 0; font-weight: 700; font-size: 15px; cursor: pointer; }
-  .primary { background: var(--accent); color: #0e0f12; }
-  .ghost { background: none; border: 1px solid #2e323b; color: #c9cbd2; }
-  .or { text-align: center; color: #6c6f78; font-size: 13px; }
-  .err { color: #ff8a80; }
-  ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-  li { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 10px; background: #16181d; font-size: 14px; }
-  li span { flex: 1; } li small { color: #6c6f78; }
-  li button, li a.primary { min-height: 32px; padding: 0 10px; font-size: 13px; }
-  li a.primary { display: inline-flex; align-items: center; border-radius: 9px; font-weight: 700; text-decoration: none; }
+  h1 { margin: 0; font-size: 34px; font-weight: 600; letter-spacing: -0.035em; }
+  h2 { font-weight: 600; letter-spacing: -0.015em; }
+  p { margin: 0; color: #b7b6b2; }
+  b { color: #f5f4f1; font-weight: 600; }
+  input { min-height: 46px; padding: 0 18px; border-radius: 99px; border: 1px solid transparent; background: rgba(255, 255, 255, 0.08); color: inherit; font: inherit; font-size: 16px; min-width: 0; }
+  input::placeholder { color: var(--muted); }
+  input:focus-visible { outline: 0; border-color: #b7b6b2; }
+  button { min-height: 46px; border-radius: 99px; border: 0; font: inherit; font-weight: 600; font-size: 14px; cursor: pointer; }
+  .primary { background: var(--accent); color: #111112; }
+  .primary:hover { background: #fff; }
+  .ghost { background: rgba(255, 255, 255, 0.11); color: #f5f4f1; }
+  .ghost:hover { background: rgba(255, 255, 255, 0.19); }
+  :focus-visible { outline: 2px solid #f5f4f1; outline-offset: 3px; }
+  .or { text-align: center; color: var(--muted); font-size: 13px; }
+  .err { color: #ff9aa0; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li { display: flex; gap: 10px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); font-size: 14px; }
+  li span { flex: 1; } li small { color: var(--muted); }
+  li button, li a.primary { min-height: 36px; padding: 0 14px; font-size: 13px; }
+  li a.primary { display: inline-flex; align-items: center; border-radius: 99px; font-weight: 600; text-decoration: none; }
   [hidden] { display: none !important; }
 </style></head>
 <body><main>
@@ -34,7 +44,7 @@ export const page = `<!doctype html>
       <input id="email" type="email" autocomplete="username webauthn" placeholder="Your email">
       <button class="ghost" id="create">Create account</button>
       <p id="nopk" hidden style="font-size:13px">This browser cannot keep a passkey on this device (Firefox and Zen on Linux cannot). Once in, you can sign in again with a link by email; or open this page on your phone and add a passkey there.</p>
-      <p style="font-size:13px;color:#6c6f78">Create account sends a link to your email: open it and you are in. Then add a passkey to come back with your fingerprint or face.</p>
+      <p style="font-size:13px;color:#8f8e8a">Create account sends a link to your email: open it and you are in. Then add a passkey to come back with your fingerprint or face.</p>
       <div class="or">no passkey on this device?</div>
       <button class="ghost" id="mail">Email me a sign-in link</button>
     </div>
@@ -44,7 +54,7 @@ export const page = `<!doctype html>
     <button class="primary" id="uselink">Sign in</button>
   </section>
   <section id="in" hidden style="display:flex;flex-direction:column;gap:12px">
-    <p>Signed in as <b id="who"></b> <small id="unverified" style="color:#6c6f78"></small></p>
+    <p>Signed in as <b id="who"></b> <small id="unverified" style="color:#8f8e8a"></small></p>
     <p id="nokey" hidden style="color:var(--accent)">Add a passkey on this device to sign in here next time with your fingerprint or face.</p>
     <p style="font-size:13px">Your passkeys (each device you can sign in from):</p>
     <ul id="keys"></ul>
@@ -56,7 +66,7 @@ export const page = `<!doctype html>
       <input id="code" placeholder="Code from MiSalaTV" autocomplete="off" autocapitalize="characters" maxlength="8" style="flex:1;text-transform:uppercase;letter-spacing:0.15em">
       <button class="primary" id="claim" style="padding:0 18px">Link</button>
     </div>
-    <p style="font-size:13px;color:#6c6f78">Open shows your MiSalaTV from anywhere, mobile data too, while the computer running it is on.</p>
+    <p style="font-size:13px;color:#8f8e8a">Open shows your MiSalaTV from anywhere, mobile data too, while the computer running it is on.</p>
     <button class="ghost" id="add">Add a passkey on this device</button>
     <button class="ghost" id="logout">Sign out</button>
     <button class="ghost" id="logoutall">Sign out everywhere</button>
