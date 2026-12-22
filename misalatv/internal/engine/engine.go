@@ -311,6 +311,17 @@ func (t *Tracker) observe(ctx context.Context, o model.Observation) (*model.Sess
 				}
 			}
 		}
+		if sess == nil && o.Elapsed != nil && *o.Elapsed > sameSound {
+			// Its sound has not stopped since before the last session here
+			// ended: the same playback, lost for a moment (a restart that
+			// took over a minute cut An Honest Liar in two, 2026-12-22).
+			if sess, err = t.st.ReopenRecent(ctx, t.dev.ID, o.App.ID, o.MediaID, *o.Elapsed-sameSound, now); err != nil {
+				return nil, err
+			}
+			if sess != nil {
+				t.emit(Event{Kind: Resumed, Session: sess.ID, Reason: "same playback"})
+			}
+		}
 		t.finished = 0
 		if sess == nil {
 			if sess, err = t.st.StartSession(ctx, t.dev.ID, o.App, o.MediaID, now); err != nil {
@@ -480,20 +491,28 @@ const endMargin = 2 * time.Minute
 // what has played since. Only a live position: shown as an estimate, moved on
 // as it plays, and never the furthest point the sends count.
 func (t *Tracker) estimate(ctx context.Context, sess *model.Session, elapsed time.Duration, now time.Time) error {
-	left, total, prevEnd, ok, err := t.st.LeftAt(ctx, sess.ID)
-	if err != nil || !ok {
-		return err
-	}
 	// The sound began before MiSalaTV noticed: that counts too, unless it
 	// goes back into another viewing or past this title's length.
-	if elapsed < sess.Played || now.Add(-elapsed).Before(prevEnd) || left+elapsed >= total {
-		elapsed = sess.Played
+	if elapsed > sess.Played {
+		began := now.Add(-elapsed)
+		left, total, other, ok, err := t.st.LeftAt(ctx, sess.ID, began)
+		if err != nil || !ok {
+			return err
+		}
+		if !began.Before(other) && left+elapsed < total {
+			return t.st.SetLivePosition(ctx, sess.ID, left+elapsed)
+		}
 	}
-	if left+elapsed >= total {
-		return nil // it was started over, or jumped: no telling where it is
+	left, total, _, ok, err := t.st.LeftAt(ctx, sess.ID, sess.StartedAt)
+	if err != nil || !ok || left+sess.Played >= total {
+		return err // past its length it was started over, or jumped: no telling where it is
 	}
-	return t.st.SetLivePosition(ctx, sess.ID, left+elapsed)
+	return t.st.SetLivePosition(ctx, sess.ID, left+sess.Played)
 }
+
+// sameSound is how long before a session's end its sound must have begun to
+// be the one still going.
+const sameSound = 30 * time.Second
 
 // atEnd tells a title paused at its very end, and where. Only with a length
 // that is known: the app's own, or the identified title's.

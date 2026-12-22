@@ -55,6 +55,37 @@ func TestEstimateLeavesOutSoundFromBefore(t *testing.T) {
 	}
 }
 
+// A restart of over a minute closed the session; the film's sound never
+// stopped, so it goes on in the same one, with its title and its place.
+func TestSamePlaybackGoesOnAfterItWasLost(t *testing.T) {
+	r := newRig(t, false)
+	film := model.Item{Identity: model.Identity{Kind: model.KindMovie, Title: "An Honest Liar", TMDB: 262481}, RuntimeMinutes: 90}
+	s := r.play(1000, 1600, netflix, elapsed(20*time.Minute))
+	r.film(s.ID, film)
+	r.at(1605, model.StateOff, "")
+	r.at(1700, model.StateOff, "")
+	again := r.play(1705, 1715, netflix, elapsed(32*time.Minute))
+	if again.ID != s.ID {
+		t.Fatalf("opened %d, want %d to go on", again.ID, s.ID)
+	}
+	if again.LivePosition == nil || (*again.LivePosition-32*time.Minute).Abs() > 15*time.Second {
+		t.Errorf("live %v, want about 32 min", again.LivePosition)
+	}
+	r.at(1720, model.StateOff, "")
+	r.at(1900, model.StateOff, "")
+	// sound that began after it ended is a playback of its own, and picks the
+	// title up where the time played left it
+	next := r.play(1910, 1920, netflix, elapsed(100*time.Second))
+	if next.ID == s.ID {
+		t.Fatal("another playback went on in the old session")
+	}
+	r.film(next.ID, film)
+	next = r.play(1925, 1935, netflix, elapsed(110*time.Second))
+	if next.LivePosition == nil || (*next.LivePosition-12*time.Minute).Abs() > 30*time.Second {
+		t.Errorf("live %v, want about 12 min", next.LivePosition)
+	}
+}
+
 func (r *rig) film(id int64, it model.Item) {
 	r.t.Helper()
 	if err := r.st.Identify(r.ctx, id, []model.Item{it}, nil, t0); err != nil {

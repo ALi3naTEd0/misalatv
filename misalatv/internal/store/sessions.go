@@ -170,35 +170,68 @@ func (s *Store) ResetPosition(ctx context.Context, id int64, p time.Duration) er
 		p.Milliseconds(), p.Milliseconds(), id)
 }
 
-// LeftAt is where the title of a session was left the last time it played in
-// the same service, within a month (0: never, or it was finished), with its
-// length and when the viewing before this one on the device ended. ok is
-// false until the session has one title of known length.
-func (s *Store) LeftAt(ctx context.Context, id int64) (left, total time.Duration, prevEnd time.Time, ok bool, err error) {
-	var n int
-	var runtime, prev, at sql.NullInt64
-	err = s.db.QueryRowContext(ctx, `SELECT COUNT(*), MAX(i.runtime_min),
-		(SELECT MAX(p.ended_at) FROM sessions p WHERE p.device_id = s.device_id AND p.id <> s.id AND p.started_at < s.started_at),
-		(SELECT MAX(COALESCE(p.position_ms, 0), p.played_ms) FROM sessions p JOIN items j ON j.session_id = p.id AND j.replaced_at IS NULL
-			WHERE p.user_id = s.user_id AND p.app_name = s.app_name AND p.id <> s.id AND p.hidden <> 'ignored'
-			AND p.started_at < s.started_at AND p.started_at > s.started_at - 30 * 86400000
-			AND j.kind = i.kind AND COALESCE(j.season, -1) = COALESCE(i.season, -1) AND COALESCE(j.episode, -1) = COALESCE(i.episode, -1)
-			AND j.tmdb = i.tmdb ORDER BY p.started_at DESC LIMIT 1)
-		FROM sessions s JOIN items i ON i.session_id = s.id AND i.replaced_at IS NULL WHERE s.id = ?`, id).Scan(&n, &runtime, &prev, &at)
-	if err != nil {
+// LeftAt is where the title of a session had been left before began, over the
+// last month in the same service (0: never, or it was finished): the last
+// place the app gave, plus what played since in sessions with none. total is
+// its length, other when a viewing of something else last ended on the
+// device. ok is false until the session has one title of known length.
+func (s *Store) LeftAt(ctx context.Context, id int64, began time.Time) (left, total time.Duration, other time.Time, ok bool, err error) {
+	fail := func(err error) (time.Duration, time.Duration, time.Time, bool, error) {
 		return 0, 0, time.Time{}, false, fmt.Errorf("store: %w", err)
+	}
+	var n int
+	var runtime sql.NullInt64
+	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*), MAX(runtime_min) FROM items
+		WHERE session_id = ? AND replaced_at IS NULL`, id).Scan(&n, &runtime); err != nil {
+		return fail(err)
 	}
 	if n != 1 || runtime.Int64 <= 0 {
 		return 0, 0, time.Time{}, false, nil
 	}
-	if prev.Valid {
-		prevEnd = fromMS(prev.Int64)
+	rows, err := s.db.QueryContext(ctx, `SELECT p.device_id = s.device_id, p.app_name = s.app_name AND EXISTS (SELECT 1 FROM items j
+			WHERE j.session_id = p.id AND j.replaced_at IS NULL AND j.kind = i.kind AND j.tmdb = i.tmdb
+			AND COALESCE(j.season, -1) = COALESCE(i.season, -1) AND COALESCE(j.episode, -1) = COALESCE(i.episode, -1)),
+			p.started_at, COALESCE(p.ended_at, 0), p.position_ms, p.played_ms
+		FROM sessions s JOIN items i ON i.session_id = s.id AND i.replaced_at IS NULL
+		JOIN sessions p ON p.user_id = s.user_id AND p.id <> s.id AND p.hidden <> 'ignored'
+			AND p.started_at < s.started_at AND p.started_at > s.started_at - 30 * 86400000
+		WHERE s.id = ? ORDER BY p.started_at DESC`, id)
+	if err != nil {
+		return fail(err)
+	}
+	defer rows.Close()
+	placed := false
+	var at, otherEnd int64
+	for rows.Next() {
+		var here, same bool
+		var started, ended, played int64
+		var pos sql.NullInt64
+		if err := rows.Scan(&here, &same, &started, &ended, &pos, &played); err != nil {
+			return fail(err)
+		}
+		switch {
+		case !same:
+			if here {
+				otherEnd = max(otherEnd, ended)
+			}
+		case placed || started >= ms(began): // what the sound since then covers
+		case pos.Valid:
+			at, placed = at+pos.Int64, true
+		default:
+			at += played
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return fail(err)
+	}
+	if otherEnd > 0 {
+		other = fromMS(otherEnd)
 	}
 	total = time.Duration(runtime.Int64) * time.Minute
-	if left = time.Duration(at.Int64) * time.Millisecond; left > total*9/10 {
+	if left = time.Duration(at) * time.Millisecond; left > total*9/10 {
 		left = 0
 	}
-	return left, total, prevEnd, true, nil
+	return left, total, other, true, nil
 }
 
 // SetLivePosition records the last sample only, for a position that may
