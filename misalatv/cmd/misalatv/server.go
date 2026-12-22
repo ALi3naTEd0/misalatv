@@ -312,14 +312,15 @@ func openBrowser(url string) {
 }
 
 // openLog opens the log file for appending, starting it over once it
-// passes 10 MB so it never grows without end.
+// passes 10 MB so it never grows without end. It names what you watch: for
+// your account only.
 func openLog(path string) (*os.File, error) {
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return nil, err
 	}
 	flags := os.O_CREATE | os.O_WRONLY | os.O_APPEND
 	if fi, err := os.Stat(path); err == nil && fi.Size() > 10<<20 {
 		flags |= os.O_TRUNC
 	}
-	return os.OpenFile(path, flags, 0o644)
+	return os.OpenFile(path, flags, 0o600)
 }

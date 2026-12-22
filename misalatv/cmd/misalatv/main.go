@@ -2,6 +2,7 @@
 //
 //	misalatv init --from-tvpresence [config.toml]   settings from tvpresence's (same TV, box, keys)
 //	misalatv server [-config path]                  listen to the TVs, import Plex
+//	misalatv allow                                  let in the devices waiting, without the dashboard (Docker)
 //	misalatv compare [-since 24h] [-diff]           Go vs tvpresence, session by session
 //	misalatv connect netflix                        sign in to Netflix in MiSalaTV's own window
 //	misalatv check [-days 7]                        what Trakt and Simkl already have (read-only)

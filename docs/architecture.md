@@ -14,12 +14,14 @@ Your history lives only on the computer at home. misala.tv knows who you are and
 MiSalaTV is a single Go binary (`misalatv server`) that runs in the background on a computer that stays on.
 
 - **Sources** listen to each device on the home network:
-  - Android / Google TV over ADB
-  - Plex through its own API
+  - Android / Google TV, over ADB or through MiSalaTV's own app on the TV
+  - Plex, Jellyfin, Emby and Kodi, each through its own API
+  - your browser, through the extension
+  - your phone, through the phone app
 
   Each source reports what plays, and the engine turns those reports into sessions. See [go-design.md](go-design.md#sources).
 - **Identification** names each session: the exact movie or episode, by TMDB ID. When the app doesn't say what plays, it uses your own Netflix activity or Prime Video history, read with your sign-in.
-- **The store** is one SQLite file, `history.db`, in the data folder (`~/.config/misalatv` on Linux).
+- **The store** is one SQLite file, `misalatv.db`, in the data folder (`~/.config/misalatv` on Linux).
 - **Sinks** send what you finished to Trakt and Simkl by ID, and show it on Discord.
 
   These calls go straight from your computer to each service. misala.tv is never in between.
@@ -54,8 +56,10 @@ misala.tv is one Cloudflare Worker (`cloud/`) with three parts:
   - accounts, with their email, passkeys and sessions
   - link codes
   - which computer ("connector") belongs to which account
+  - a hash of each phone's notification token, with the computer it belongs to
+  - episode lengths and names from TheTVDB, the same for everyone, with no trace of who asked
 
-  It holds no titles and no history.
+  It holds no history, and nothing that ties a title to you.
 - **The relay** is a Durable Object, one per linked computer. MiSalaTV keeps a WebSocket open to it, and the relay passes each request from your phone down that socket and the answer back. It stores nothing.
 
 ### Accounts
@@ -80,6 +84,11 @@ Every call MiSalaTV makes after linking is signed with that key, over `misalatv:
 
 The code you type lasts 10 minutes, and its alphabet leaves out characters that look alike.
 
+### Two other things it does
+
+- **Notifications on the phone app.** MiSalaTV writes the notice (a device wants to come in, a new episode is out) and misala.tv passes it to Google's Firebase, which delivers it. The text goes through and is not kept.
+- **Episode lengths.** When TMDB doesn't know how long an episode is, MiSalaTV asks misala.tv, which asks TheTVDB with MiSalaTV's own key. The question is only a show's number, season and episode. It carries no account and works without one; like any website, Cloudflare sees the address it comes from.
+
 ### Opening your MiSalaTV from anywhere
 
 ![The relay: your phone asks misala.tv, misala.tv checks it's you and passes the request to your computer](img/relay.svg)
@@ -91,7 +100,8 @@ The code you type lasts 10 minutes, and its alphabet leaves out characters that 
   - Not signed in: you go to `/account`.
   - The computer isn't linked to your account: 404.
   - Cookies never go down to your computer, and only a short list of safe headers does.
-- **Your computer answers with its own dashboard**, the same one you use at home. The answer can be up to 8 MB.
+- **Your computer answers with its own dashboard**, the same one you use at home. The answer can be up to 64 MB, and what you send up to 8 MB.
+  - If the connection has just dropped, the relay waits 10 seconds for MiSalaTV to come back.
   - No answer within 25 seconds: misala.tv says your MiSalaTV is offline, because the computer is off, asleep or without internet.
 - **Some files are public.** Browsers fetch the app's manifest and icons without cookies when you install it, so those few files are served for any linked computer.
 - **One build serves both places.** The dashboard uses relative paths, so it works at `/` at home and at `/c/<home>/` through misala.tv.
@@ -100,7 +110,7 @@ The code you type lasts 10 minutes, and its alphabet leaves out characters that 
 
 | Knows | Doesn't know |
 |---|---|
-| Your email and your passkeys' public keys | Anything you watched |
+| Your email and your passkeys' public keys | Your history |
 | When you last signed in | Your Trakt, Simkl, Plex, Netflix or Prime accounts |
 | Which computers are linked to you, their name and version, when they last said hello | Your TVs, or your home network |
 

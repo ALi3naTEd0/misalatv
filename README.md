@@ -217,6 +217,7 @@ Building it: `node build.mjs` in [`extension/`](extension/) writes both builds a
 
 ```
 misalatv server [-listen addr]    listen to the TVs, import Plex, serve the dashboard
+misalatv allow [code]             let in a device waiting with a code (a server with no screen, Docker)
 misalatv version                  which MiSalaTV this is
 misalatv connect netflix          sign in to Netflix in MiSalaTV's own window
 misalatv connect trakt|simkl      sign in with a code, like Connect in Settings

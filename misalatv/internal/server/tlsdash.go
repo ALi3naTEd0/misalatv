@@ -18,6 +18,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -111,6 +112,7 @@ type sniffConn struct {
 	cfg   *tls.Config
 	once  sync.Once
 	inner net.Conn
+	known atomic.Bool // inner is set
 }
 
 func (c *sniffConn) decide() {
@@ -121,6 +123,7 @@ func (c *sniffConn) decide() {
 		if b, err := br.Peek(1); err == nil && b[0] == 0x16 { // a TLS handshake record
 			c.inner = tls.Server(p, c.cfg)
 		}
+		c.known.Store(true)
 	})
 }
 
@@ -134,8 +137,13 @@ func (c *sniffConn) Write(b []byte) (int, error) {
 	return c.inner.Write(b)
 }
 
+// Close never waits for the first byte: a connection that said nothing (a
+// browser opens some ahead of time) would hold up a restart until it does.
+// Closing it under decide ends its wait too.
 func (c *sniffConn) Close() error {
-	c.decide()
+	if !c.known.Load() {
+		return c.Conn.Close()
+	}
 	return c.inner.Close()
 }
 

@@ -560,6 +560,11 @@ func (rm *remote) setOn(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
 	}
+	if req.On && !rm.owner(r) {
+		// as the switch in Settings says: another device can only turn it off
+		http.Error(w, "turn on Remote access from the computer running MiSalaTV", http.StatusForbidden)
+		return
+	}
 	rm.mu.Lock()
 	fixed, rebind := rm.fixed, rm.rebind
 	rm.mu.Unlock()

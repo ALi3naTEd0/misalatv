@@ -123,6 +123,12 @@ top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
 - The browser extension is in Firefox Add-ons, for Firefox, Zen, LibreWolf and
   Floorp (140 or newer), and updates itself from there. Its next version needs
   142 or newer.
+- Restarting or updating MiSalaTV no longer waits several seconds for a
+  connection a browser opened and never used.
+- The settings are saved whole or not at all: a power cut while saving no
+  longer leaves them cut in half.
+- Remote access is turned on only from the computer running MiSalaTV, as the
+  switch says; the server now checks it too.
 
 ## 0.1.0-beta.4 (2026-12-11)
 

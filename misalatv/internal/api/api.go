@@ -425,7 +425,8 @@ func (a *API) sessionsView(ctx context.Context, list []*model.Session, onlyShown
 }
 
 func (a *API) fail(w http.ResponseWriter, err error) {
-	if a.Log != nil {
+	// canceled: the page went away before its answer (closed, or another tab)
+	if a.Log != nil && !errors.Is(err, context.Canceled) {
 		a.Log.Error("api", "err", err)
 	}
 	http.Error(w, "internal error", http.StatusInternalServerError)

@@ -6,6 +6,7 @@ package config
 
 import (
 	"bufio"
+	"bytes"
 	_ "embed"
 	"errors"
 	"fmt"
@@ -191,13 +192,37 @@ func (c *Config) Save(path string) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}
-	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
+	var b bytes.Buffer
+	fmt.Fprintln(&b, "# MiSalaTV settings. Secrets (TMDB key, Plex token) come from the environment or env_files.")
+	if err := toml.NewEncoder(&b).Encode(c); err != nil {
+		return err
+	}
+	return writeWhole(path, b.Bytes())
+}
+
+// writeWhole replaces the file at path in one step, for its owner only: a
+// power cut or a full disk halfway leaves the old settings, never half of
+// the new ones. A link (settings kept in a dotfiles folder) stays a link.
+func writeWhole(path string, b []byte) error {
+	if to, err := filepath.EvalSymlinks(path); err == nil {
+		path = to
+	}
+	f, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+"-*") // 0600
 	if err != nil {
 		return err
 	}
-	defer f.Close()
-	fmt.Fprintln(f, "# MiSalaTV settings. Secrets (TMDB key, Plex token) come from the environment or env_files.")
-	return toml.NewEncoder(f).Encode(c)
+	defer os.Remove(f.Name()) // gone already when all went well
+	_, err = f.Write(b)
+	if err == nil {
+		err = f.Sync()
+	}
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		return err
+	}
+	return os.Rename(f.Name(), path)
 }
 
 // Expand turns a leading ~ into the home folder.
@@ -406,7 +431,7 @@ func SetEnv(path, key, value string) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}
-	return os.WriteFile(path, []byte(strings.Join(lines, "\n")+"\n"), 0o600)
+	return writeWhole(path, []byte(strings.Join(lines, "\n")+"\n"))
 }
 
 var reEnvKey = regexp.MustCompile(`^[A-Z][A-Z0-9_]*$`)

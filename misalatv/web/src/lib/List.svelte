@@ -198,7 +198,6 @@
   .tabs button span { opacity: 0.65; }
   .tabs button.on { background: var(--text); color: var(--surface-2); border-color: var(--text); }
   .grow { flex: 1; }
-  select { min-height: 40px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--line-2); background: var(--panel); color: var(--text); font: inherit; font-size: 14px; }
   .empty { color: var(--muted); }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 18px; }
   article { position: relative; min-width: 0; }

@@ -6,10 +6,16 @@ page's address, the title the page shows for the video (show, episode or
 channel), and the video's position, length and size. Nothing on other
 sites. No history, cookies, passwords, other tabs or anything you type.
 
-**Where it goes.** Only to MiSalaTV, the program you installed on your own
-computer, at `http://127.0.0.1` or `http://localhost`, with the token you
-create when you link them. The extension sends nothing to its developer or
-to anyone else, and has no analytics.
+**Where it goes.** Only to your own MiSalaTV, the program you installed,
+with the token you create when you link them:
+
+- on the same computer, at `http://127.0.0.1` or `http://localhost`;
+- from another computer you linked with a code, at your MiSalaTV's address
+  on your home network;
+- away from home, only if you connected your MiSalaTV to misala.tv: through
+  misala.tv, which passes it to your MiSalaTV and does not keep it.
+
+It goes nowhere else, and the extension has no analytics.
 
 **What MiSalaTV does with it.** It adds what you watched to your history,
 kept on your computer. If you linked Trakt or Simkl in MiSalaTV, it sends
