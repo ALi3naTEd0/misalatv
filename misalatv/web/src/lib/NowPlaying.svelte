@@ -106,9 +106,12 @@
 {#if session}
 <section class="hero" class:bare={!it} aria-label="Now playing">
   {@render picture()}
-  <div class="on"><i class="dot" class:still={session.paused || session.ad}></i>{session.ad ? 'Ad break on' : session.paused ? 'Paused on' : session.open ? 'Now on' : 'Just ended on'} {session.app.name}{#if session.device.name !== session.app.name}<span>{session.device.name}</span>{/if}</div>
   {@render names()}
-  {#if session.quality}<div class="quality"><QualityChips q={session.quality} /></div>{/if}
+  <!-- where it plays goes with the progress, not over the title's own logo -->
+  <div class="meta">
+    {#if session.quality}<QualityChips q={session.quality} />{/if}
+    <div class="on"><i class="dot" class:still={session.paused || session.ad}></i>{session.ad ? 'Ad break on' : session.paused ? 'Paused on' : session.open ? 'Now on' : 'Just ended on'} {session.app.name}{#if session.device.name !== session.app.name}<span>{session.device.name}</span>{/if}</div>
+  </div>
 
   {#if waiting}
     <div class="wait" role="status">
@@ -158,8 +161,8 @@
 {:else if last && it}
 <section class="hero rest" aria-label="Last watched">
   {@render picture()}
-  <div class="on">Nothing playing<span>Last watched on {last.app.name}, {time(last.ended_at ?? last.last_seen_at)}</span></div>
   {@render names()}
+  <div class="on under">Nothing playing<span>Last watched on {last.app.name}, {time(last.ended_at ?? last.last_seen_at)}</span></div>
 </section>
 {:else}
 <section class="idle">
@@ -183,17 +186,19 @@
   .on span { color: var(--text-2); font-weight: 400; }
   .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--live); }
   .dot.still { background: var(--text-2); }
-  h1 { margin: 18px 0 16px; max-width: 18ch; font-size: clamp(36px, 5.2vw, 64px); text-wrap: balance; }
+  h1 { margin: 0 0 16px; max-width: 18ch; font-size: clamp(36px, 5.2vw, 64px); text-wrap: balance; }
   .mark { max-width: none; line-height: 0; }
   .mark img { max-width: min(400px, 72vw); max-height: 170px; object-fit: contain; object-position: left bottom; }
   .ep { font-size: 20px; font-weight: 500; letter-spacing: -0.01em; }
   .place { color: var(--text-2); }
-  .quality { margin-top: 14px; color: var(--text-2); }
+  .meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 28px; margin-top: 14px; color: var(--text-2); }
+  .meta .on { color: var(--text); }
+  .under { margin-top: 14px; }
   .wait { max-width: 68ch; margin-top: 20px; }
   .wait b { font-weight: 600; }
   .wait span { margin-left: 6px; color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; }
   .wait p { margin: 6px 0 0; color: var(--text-2); }
-  .bar { height: 3px; margin: 28px 0 14px; border-radius: 3px; background: rgba(255, 255, 255, 0.22); }
+  .bar { height: 3px; margin: 20px 0 14px; border-radius: 3px; background: rgba(255, 255, 255, 0.22); }
   .bar i { display: block; height: 100%; border-radius: 3px; background: var(--live); transition: width 1s linear; }
   .gap { height: 24px; }
   .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 28px; }
@@ -212,8 +217,7 @@
     .bg img { object-position: center; }
     .bg::after { background: linear-gradient(0deg, var(--bg) 0, transparent 46%, transparent 70%, rgba(10, 10, 11, 0.72)); }
     .mark img { max-width: 64vw; max-height: 96px; }
-    .bar { margin-top: 22px; }
     .acts { width: 100%; }
-    .acts > :global(.links) { margin: 0 auto 0 -6px; }
+    .acts > :global(.links) { flex-basis: 100%; margin: 0 0 0 -6px; }
   }
 </style>
