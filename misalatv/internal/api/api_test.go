@@ -95,7 +95,7 @@ func TestNowShowsWhenItEnds(t *testing.T) {
 	if err := st.Identify(ctx, sess.ID, []model.Item{it}, []string{"trakt"}, now); err != nil {
 		t.Fatal(err)
 	}
-	a := &API{Store: st, Version: "test", Now: func() time.Time { return now }}
+	a := &API{Store: st, Sinks: []string{"trakt"}, Version: "test", Now: func() time.Time { return now }}
 	rec := httptest.NewRecorder()
 	a.Handler().ServeHTTP(rec, httptest.NewRequest("GET", "/api/v1/now", nil))
 	if rec.Code != 200 {

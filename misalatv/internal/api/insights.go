@@ -284,7 +284,7 @@ func (a *API) computeInsights(ctx context.Context, days int) (*Insights, error) 
 					}
 				}
 			}
-			dels, err := a.Store.Deliveries(ctx, it.ID)
+			dels, err := a.deliveries(ctx, it.ID)
 			if err != nil {
 				return nil, err
 			}

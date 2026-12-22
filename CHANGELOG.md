@@ -38,7 +38,8 @@ top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
 - Plex, Jellyfin, Emby and Kodi are Your libraries, apart from the streaming
   services, in Settings and in What you pay.
 - History says under each title whether Trakt and Simkl have it, without opening
-  it. A start you came back to later is part of the viewing that was sent, a
+  it. Only the services you connected show: with one, that one; with none,
+  nothing, and no Sent or Not sent either. A start you came back to later is part of the viewing that was sent, a
   few seconds of a film no longer keep the whole viewing from Trakt, and an
   episode played whole while its app's position stood still is sent when the
   next one started by itself, or asks you.

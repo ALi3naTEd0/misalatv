@@ -278,3 +278,29 @@ func TestCorrectionForgetsTheWrongTitlesProgress(t *testing.T) {
 		t.Errorf("forgot %+v, want the film", forgot)
 	}
 }
+
+// Only the services you have on: one you disconnected leaves nothing behind.
+func TestOnlyConnectedServices(t *testing.T) {
+	a, _, _ := rig(t)
+	a.Sinks = []string{"trakt", "simkl"}
+	if rec := do(a, "POST", "/api/v1/sessions/1/identify", `{"kind":"tv","tmdb":277831,"season":1,"episodes":[4]}`); rec.Code != 200 {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	for _, on := range [][]string{{"trakt", "simkl"}, {"trakt"}, {}} {
+		a.Sinks = on
+		var v Session
+		json.Unmarshal(do(a, "GET", "/api/v1/sessions/1", "").Body.Bytes(), &v)
+		if len(v.Items) != 1 {
+			t.Fatalf("%v: %+v", on, v)
+		}
+		got := v.Items[0].Deliveries
+		if len(got) != len(on) {
+			t.Errorf("on %v: shows %v", on, got)
+		}
+		for _, k := range on {
+			if _, ok := got[k]; !ok {
+				t.Errorf("on %v: no %s in %v", on, k, got)
+			}
+		}
+	}
+}

@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -117,6 +118,13 @@ type Delivery struct {
 	UpdatedAt time.Time `json:"updated_at"`
 }
 
+// deliveries are an item's to the services you have on: what is left of one
+// you disconnected (still waiting, not listed there) is nobody's business now.
+func (a *API) deliveries(ctx context.Context, itemID int64) ([]model.Delivery, error) {
+	dels, err := a.Store.Deliveries(ctx, itemID)
+	return slices.DeleteFunc(dels, func(d model.Delivery) bool { return !slices.Contains(a.Sinks, d.Sink) }), err
+}
+
 func (a *API) view(ctx context.Context, s *model.Session, devs map[int64]store.Device) (Session, error) {
 	d := devs[s.DeviceID]
 	v := Session{
@@ -133,7 +141,7 @@ func (a *API) view(ctx context.Context, s *model.Session, devs map[int64]store.D
 		return v, err
 	}
 	for _, it := range items {
-		dels, err := a.Store.Deliveries(ctx, it.ID)
+		dels, err := a.deliveries(ctx, it.ID)
 		if err != nil {
 			return v, err
 		}

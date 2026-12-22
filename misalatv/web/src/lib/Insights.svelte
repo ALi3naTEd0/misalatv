@@ -1,11 +1,11 @@
 <script lang="ts">
   import { tick } from 'svelte'
   import { api, type Insights, type ServiceHours } from './api'
-  import { hrs, money, reviewLine, shortDate } from './format'
+  import { hrs, money, reviewLine, shortDate, sinkName } from './format'
   import Logo from './Logo.svelte'
   import { slugFor } from './logos'
   import Still from './Still.svelte'
-  import { openTitle, toast } from './store.svelte'
+  import { app, openTitle, toast } from './store.svelte'
 
   let days = $state(30)
   let data = $state<Insights>()
@@ -69,7 +69,7 @@
 
 <div class="page">
   <h1>{data ? `${data.hours < 10 ? data.hours.toFixed(1) : Math.round(data.hours)} hours ${span}` : 'Insights'}</h1>
-  {#if data}<p class="lead">{count(data.movies.n, 'film')} ({hrs(data.movies.hours)}) and {count(data.episodes.n, 'episode')} ({hrs(data.episodes.hours)}). {data.sent} sent everywhere by ID, nothing twice.</p>{/if}
+  {#if data}<p class="lead">{count(data.movies.n, 'film')} ({hrs(data.movies.hours)}) and {count(data.episodes.n, 'episode')} ({hrs(data.episodes.hours)}). {#if app.status?.sinks.length}{data.sent} sent to {app.status.sinks.map(sinkName).join(' and ')} by ID, nothing twice.{/if}</p>{/if}
   <div class="top">
     <div class="tabs" role="group" aria-label="Period">
       {#each periods as [d, label] (d)}<button aria-pressed={days === d} class:on={days === d} onclick={() => (days = d)}>{label}</button>{/each}

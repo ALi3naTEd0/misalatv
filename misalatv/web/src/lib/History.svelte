@@ -33,7 +33,9 @@
   }
   // devices in test mode: their sessions only here, apart from yours
   const testing = $derived(app.status?.devices.some(d => d.test) ?? false)
-  const labels = $derived<[Tab, string][]>([['all', 'Everything'], ['identify', 'To identify'], ['unsent', 'Not sent'], ['sent', 'Sent'], ['hidden', 'Hidden'],
+  const labels = $derived<[Tab, string][]>([['all', 'Everything'], ['identify', 'To identify'], 
+    // nothing to send to: nothing sent or left to send
+    ...(app.status?.sinks.length ? [['unsent', 'Not sent'], ['sent', 'Sent']] as [Tab, string][] : []), ['hidden', 'Hidden'],
     ...(testing || app.testHistory.length ? [['test', 'Test devices'] as [Tab, string]] : [])])
   const from = (t: Tab) => (t === 'test' ? app.testHistory : app.history)
   const counts = $derived(Object.fromEntries(labels.map(([t]) => [t, from(t).filter(groups[t]).length])) as Record<Tab, number>)
