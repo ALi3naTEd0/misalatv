@@ -39,12 +39,18 @@ export function go(r: Route) { location.hash = r === 'home' ? '/' : `/${r}` }
 // restart or the misala.tv relay reconnecting (a few seconds, often several
 // times an hour on some connections) is not worth the banner
 const OFFLINE_AFTER = 15_000
+// A page that slept (the phone locked, another tab in front) asked nothing
+// meanwhile: that time is not time without an answer. Awake it asks every 5 s.
+const ASLEEP = 20_000
 let failingSince = 0
+let lastFailure = 0
 async function poll(fn: () => Promise<void>) {
   try { await fn(); failingSince = 0; app.offline = false; app.pairing = false } catch (e) {
     if (e instanceof NeedsPairing) { app.pairing = true; return }
-    failingSince ||= Date.now()
-    if (Date.now() - failingSince >= OFFLINE_AFTER) app.offline = true
+    const now = Date.now()
+    if (!failingSince || now - lastFailure > ASLEEP) failingSince = now
+    lastFailure = now
+    if (now - failingSince >= OFFLINE_AFTER) app.offline = true
   }
 }
 // The history changed (a title identified, a session closed, a send done):
@@ -74,7 +80,7 @@ function reloadIfUpdated(ui?: string) {
 }
 
 // Coming back to the tab or the installed app checks at once.
-addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') loadStatus() })
+addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { loadNow(); loadStatus() } })
 
 /** Put a changed session back into the lists without waiting for the next poll. */
 export function replaceSession(s: Session) {

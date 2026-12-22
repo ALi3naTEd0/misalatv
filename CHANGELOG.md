@@ -26,6 +26,10 @@ top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
   colour.
 - The TV app, the phone app and its widget look like the dashboard now. On the
   phone there is one bar on top instead of two, with This phone in it.
+- "Can't reach MiSalaTV" no longer comes up when the phone wakes up, and away
+  from home a link to misala.tv that died is noticed in some 20 seconds, not a
+  minute.
+- Settings: Your devices closed by itself a few seconds after you opened it.
 - Phone app: leaving This phone before Up next had loaded closed the app.
 - A title Trakt or Simkl does not list yet no longer counts as something for you
   to review: MiSalaTV asks again every day, and says so in the panel.

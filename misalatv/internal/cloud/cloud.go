@@ -72,6 +72,8 @@ type Link struct {
 	err     string
 	// cutRelay closes the open relay connection, when there is one
 	cutRelay context.CancelFunc
+	// pingEvery, in tests: how often the relay asks whether it lives
+	pingEvery time.Duration
 }
 
 func (l *Link) base() string {

@@ -258,3 +258,55 @@ func TestBigAnswerInPieces(t *testing.T) {
 		t.Fatal("a small answer is one message")
 	}
 }
+
+// A connection that dies without a word is noticed and opened again; one
+// that answers late once, or answers at all, is left alone.
+func TestRelayNoticesADeadConnection(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		pong func(n int) bool // whether the nth ping is answered
+		cut  bool
+	}{
+		{"dead", func(int) bool { return false }, true},
+		{"alive", func(int) bool { return true }, false},
+		{"loses two of three", func(n int) bool { return n%3 == 0 }, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			closed := make(chan struct{})
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				ws, err := websocket.Accept(w, r, nil)
+				if err != nil {
+					return
+				}
+				defer ws.CloseNow()
+				defer close(closed)
+				for n := 1; ; n++ {
+					if _, _, err := ws.Read(ctx); err != nil {
+						return
+					}
+					if c.pong(n) {
+						ws.Write(ctx, websocket.MessageText, []byte("pong"))
+					}
+				}
+			}))
+			defer srv.Close()
+			link := &Link{URL: srv.URL, DataDir: t.TempDir(), Settings: &memSettings{m: map[string]string{keyConnector: "c1"}}, pingEvery: 50 * time.Millisecond}
+			done := make(chan struct{})
+			go func() { link.relayOnce(ctx, http.NotFoundHandler()); close(done) }()
+			select {
+			case <-closed:
+				if !c.cut {
+					t.Error("cut a connection that answers")
+				}
+			case <-time.After(time.Second):
+				if c.cut {
+					t.Error("a dead connection was not noticed")
+				}
+			}
+			cancel()
+			<-done
+		})
+	}
+}
