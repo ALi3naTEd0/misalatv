@@ -109,13 +109,15 @@ section { padding: 0 var(--edge); }
 
 /* works with */
 .works { padding-bottom: 40px; }
-.works h2 { margin-bottom: 40px; font-size: clamp(32px, 4.2vw, 52px); }
-.works p { margin: 0; color: var(--muted); }
-.works ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 32px; }
-.works li { color: var(--text); font-size: clamp(18px, 1.7vw, 23px); font-weight: 500; letter-spacing: -0.02em; line-height: 1.4; white-space: nowrap; }
-.wrow-w { display: grid; grid-template-columns: 200px 1fr; align-items: baseline; gap: 10px 24px; padding: 26px 0; border-top: 1px solid var(--line); text-align: left; }
-.wrow-w .wh { font-size: 15px; color: var(--muted); }
-.works .wnote { margin: 4px 0 0; padding-left: 224px; text-align: left; font-size: 13px; }
+.works { text-align: center; }
+.works h2 { margin-bottom: 44px; font-size: clamp(32px, 4.2vw, 52px); }
+.works ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.works li { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 18px; border-radius: 99px; background: var(--panel); color: var(--text); font-size: 15px; font-weight: 500; white-space: nowrap; }
+.works .ic { width: 18px; height: 18px; flex: none; }
+.works .ic.word { width: 30px; height: 30px; margin: -6px 0; }
+.wrow-w { max-width: 1000px; margin: 0 auto 30px; }
+.wrow-w .wh { display: block; margin-bottom: 14px; font-size: 14px; color: var(--muted); }
+.works .wnote { max-width: 640px; margin: 0 auto; color: var(--muted); font-size: 13px; text-wrap: balance; }
 .osh { display: flex; align-items: center; gap: 12px; }
 .osi { width: 26px; height: 26px; flex: none; }
 .minis { display: flex; gap: 12px; margin-top: 6px; color: var(--muted); }
@@ -527,12 +529,11 @@ details p { color: var(--text-2); margin: 0; padding: 0 0 28px; font-size: 16px;
 .final .muted { margin-top: 22px; }
 
 @media (max-width: 960px) {
-  .wrow-w { grid-template-columns: 1fr; padding: 20px 0; }
-  .works ul { gap: 6px 22px; }
+  .works ul { gap: 8px; }
+  .works li { min-height: 40px; padding: 0 14px; gap: 8px; font-size: 14px; }
   .hero-dots { position: static; margin: 14px 0 -20px -6px; }
   .hero { gap: 36px; padding-top: 100px; padding-bottom: 36px; }
   .hero-pic::after { background: linear-gradient(0deg, var(--bg) 3%, rgba(10,10,11,.78) 34%, rgba(10,10,11,.45) 75%, rgba(10,10,11,.6)); }
-  .works .wnote { padding-left: 0; }
 }
 @media (max-width: 560px) {
   .mq-pause { position: static; margin-top: 22px; }
