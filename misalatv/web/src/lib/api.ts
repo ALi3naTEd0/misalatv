@@ -155,7 +155,7 @@ export interface NetflixStatus { enabled: boolean; saved: boolean; saved_at?: st
 
 export interface ServiceInfo { key: string; name: string; free?: 'library' | 'free' | 'ads' }
 export interface Price { amount: number; currency: string; period: 'month' | 'year'; monthly: number }
-export interface ServiceHours extends ServiceInfo { hours: number; price?: Price; per_hour?: number }
+export interface ServiceHours extends ServiceInfo { hours: number; price?: Price; per_hour?: number; shared?: boolean }
 
 /** A service you pay for that the last 30 days say may not be worth it. */
 export interface Review extends ServiceInfo {

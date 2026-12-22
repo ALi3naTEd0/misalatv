@@ -26,6 +26,9 @@ top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
   colour.
 - The TV app, the phone app and its widget look like the dashboard now. On the
   phone there is one bar on top instead of two, with This phone in it.
+- Insights shows what you pay for each service beside what an hour of it costs
+  you, and you change a price right there. Plezy counts as Plex, with its own
+  logo while it plays.
 - Prime Video stays connected: when Amazon closes the session, MiSalaTV opens it
   again by itself as soon as something you watch needs its title. A window shows
   on the computer for a few seconds; it asks you only if Amazon wants the

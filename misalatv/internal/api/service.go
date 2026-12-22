@@ -18,7 +18,7 @@ var known = []struct {
 }{
 	{[]string{"netflix"}, ServiceInfo{Key: "netflix", Name: "Netflix"}},
 	{[]string{"hbo", "wbd"}, ServiceInfo{Key: "hbomax", Name: "HBO Max"}},
-	{[]string{"plex"}, ServiceInfo{Key: "plex", Name: "Plex", Free: "library"}},
+	{[]string{"plex", "plezy"}, ServiceInfo{Key: "plex", Name: "Plex", Free: "library"}},
 	{[]string{"jellyfin"}, ServiceInfo{Key: "jellyfin", Name: "Jellyfin", Free: "library"}},
 	{[]string{"kodi"}, ServiceInfo{Key: "kodi", Name: "Kodi", Free: "library"}},
 	{[]string{"emby"}, ServiceInfo{Key: "emby", Name: "Emby", Free: "library"}},

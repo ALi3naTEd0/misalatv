@@ -1,8 +1,11 @@
 <script lang="ts">
-  import { api, type Insights } from './api'
+  import { tick } from 'svelte'
+  import { api, type Insights, type ServiceHours } from './api'
   import { hrs, money, reviewLine, shortDate } from './format'
+  import Logo from './Logo.svelte'
+  import { slugFor } from './logos'
   import Still from './Still.svelte'
-  import { openTitle } from './store.svelte'
+  import { openTitle, toast } from './store.svelte'
 
   let days = $state(30)
   let data = $state<Insights>()
@@ -33,10 +36,34 @@
     for (const s of paid) by[s.price!.currency] = (by[s.price!.currency] ?? 0) + s.price!.monthly
     return Object.entries(by).map(([c, v]) => money(v, c)).join(' + ')
   })
-  const unpriced = $derived(data?.services.filter(s => !s.price && !s.free && s.hours > 0) ?? [])
+  const unpriced = $derived(data?.services.filter(s => !s.price && !s.free && !s.shared && s.hours > 0) ?? [])
   const span = $derived(days === 7 ? 'in the last week' : days === 30 ? 'in the last 30 days' : 'in the last year')
   const partialFirst = $derived(!!data?.first_seen && !!data.weeks.length && Date.parse(data.first_seen) > Date.parse(data.weeks[0].start))
   const count = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`
+  const review = $derived(Object.fromEntries((data?.review ?? []).map(r => [r.key, r])))
+
+  // a price, changed where it shows
+  let editing = $state('')
+  let draft = $state('')
+  let saving = false
+  function edit(s: ServiceHours) { editing = s.key; draft = s.price ? String(s.price.amount) : '' }
+  // once its value is in: what you type replaces it
+  function focus(n: HTMLInputElement) { tick().then(() => { n.focus(); n.select() }) }
+  async function save(s: ServiceHours) {
+    if (editing !== s.key || saving) return
+    const price = Number(draft.trim().replace(',', '.'))
+    if (!draft.trim() || price === s.price?.amount) { editing = ''; return }
+    if (!Number.isFinite(price) || price <= 0) { toast('Write the price as a number, like 299 or 9.99'); return }
+    const currency = s.price?.currency ?? data!.currency, period = s.price?.period ?? 'month'
+    saving = true
+    try {
+      await api.setPrice(s.key, price, currency, period)
+      editing = ''
+      const d = days, r = await api.insights(d)
+      if (d === days) data = r
+      toast(`Saved: ${s.name} ${money(price, currency)} a ${period}`)
+    } catch (e) { toast(`Not saved: ${(e as Error).message}`) } finally { saving = false }
+  }
   const VERDICT = { unused: 'Unused', little: 'Barely used', pricey: 'Costly' }
 </script>
 
@@ -60,19 +87,31 @@
 
     <div class="two">
       <section aria-labelledby="cost-h">
-        <h2 id="cost-h">What an hour costs you</h2>
+        <h2 id="cost-h">What you pay</h2>
         {#if paid.length}
-          <p class="q">You pay {monthly} a month for {count(paid.length, 'service')}.</p>
-          {#each paid as s (s.key)}
-            <div class="cost"><span>{s.name}</span><i style:width="{((s.per_hour ?? 0) / topCost) * 100}%"></i>
-              <span class="r" class:none={s.per_hour === undefined}>{s.per_hour !== undefined ? money(s.per_hour, s.price!.currency) : 'Not watched'}</span></div>
-          {/each}
-          {#each data.review ?? [] as r (r.key)}<p class="q rv"><b>{r.name}. {VERDICT[r.verdict]}.</b> {reviewLine(r)}</p>{/each}
-          {#if data.review?.length}<p class="s">Cancel or pause it at the service: MiSalaTV only tells you. Shared accounts don't count here.</p>{/if}
-        {/if}
-        {#if unpriced.length}<p class="q rv">Add what you pay for {unpriced.map(s => s.name).join(', ')} to see what each hour really costs.</p>
-        {:else if !paid.length}<p class="q">Add what you pay for each service to see it.</p>{/if}
-        <a class="ghost" href="#/services">{paid.length ? 'Edit prices' : 'Set prices'}</a>
+          <p class="sum"><b>{monthly}</b> a month for {count(paid.length, 'service')}</p>
+        {:else}<p class="q">Add what you pay for each service to see what an hour of it costs you.</p>{/if}
+        {#each [...paid, ...unpriced] as s (s.key)}
+          {@const r = review[s.key]}
+          <div class="cost">
+            <span class="logo" aria-hidden="true"><Logo slug={slugFor(s.key, s.name)} size={36} fallback={s.name} /></span>
+            <div class="who">
+              <b>{s.name}</b>{#if r}<span class="tag" title={reviewLine(r)}>{VERDICT[r.verdict]}</span>{/if}
+              {#if editing === s.key}
+                <form onsubmit={(e) => { e.preventDefault(); save(s) }}>
+                  <input use:focus bind:value={draft} inputmode="decimal" placeholder="0.00" aria-label="{s.name}: price in {s.price?.currency ?? data.currency}"
+                    onblur={() => save(s)} onkeydown={(e) => { if (e.key === 'Escape') editing = '' }} />
+                  {s.price?.currency ?? data.currency} a {s.price?.period ?? 'month'}
+                </form>
+              {:else}
+                <button class="price" onclick={() => edit(s)} aria-label={s.price ? `${s.name}: ${money(s.price.amount, s.price.currency)} a ${s.price.period}, change` : `${s.name}: set price`}>{s.price ? `${money(s.price.amount, s.price.currency)} a ${s.price.period}` : 'Set price'}</button>
+              {/if}
+            </div>
+            <i style:width="{((s.per_hour ?? 0) / topCost) * 100}%"></i>
+            <div class="r">{#if s.per_hour !== undefined}<b>{money(s.per_hour, s.price!.currency)}</b><span>an hour</span>{:else if s.price}<span class="none">Not watched</span>{:else}<span>{hrs(s.hours)}</span>{/if}</div>
+          </div>
+        {/each}
+        <a class="ghost" href="#/services">All services</a>
       </section>
 
       <section aria-labelledby="wk-h">
@@ -112,14 +151,23 @@
   .two { display: grid; grid-template-columns: 1.15fr 1fr; gap: clamp(40px, 7vw, 110px); margin-top: 80px; }
   h2 { margin: 0; font-size: 20px; }
   .q { margin: 6px 0 0; color: var(--text-2); }
-  .q b { color: var(--text); font-weight: 600; }
   .s, small { color: var(--muted); font-size: 13px; }
-  .cost { display: grid; grid-template-columns: 120px minmax(0, 1fr) 100px; align-items: center; gap: 18px; padding: 15px 0; border-top: 1px solid var(--line); }
+  .sum { margin: 10px 0 22px; color: var(--text-2); }
+  .sum b { margin-right: 4px; color: var(--text); font-size: 34px; font-weight: 600; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+  .cost { display: grid; grid-template-columns: 38px 168px minmax(0, 1fr) 92px; align-items: center; gap: 16px; min-height: 72px; border-top: 1px solid var(--line); }
   .q + .cost { margin-top: 22px; }
+  .logo { display: flex; justify-content: center; }
+  .who { min-width: 0; }
+  .who b, .r b { font-weight: 600; }
+  .tag { margin-left: 8px; padding: 1px 7px; border: 1px solid var(--line-2); border-radius: 5px; color: var(--warn); font-size: 12px; white-space: nowrap; }
+  .price { display: block; margin: 0 -6px; padding: 2px 6px; border: 0; border-radius: 6px; background: none; color: var(--text-2); font-size: 14px; text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 4px; }
+  .price:hover { background: rgba(255, 255, 255, 0.09); color: var(--text); }
+  form { display: flex; align-items: center; gap: 6px; margin-left: -6px; color: var(--text-2); font-size: 14px; white-space: nowrap; }
+  form input { width: 70px; min-width: 0; min-height: 0; padding: 2px 6px; font-size: 14px; }
   .cost i { height: 3px; border-radius: 3px; background: var(--text); }
-  .r { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
-  .r.none { color: var(--warn); font-weight: 500; }
-  .rv { margin-top: 16px; }
+  .r { text-align: right; font-variant-numeric: tabular-nums; }
+  .r span { display: block; color: var(--muted); font-size: 13px; }
+  .r .none { color: var(--warn); }
   .ghost { margin-top: 22px; }
   .weeks { display: flex; align-items: flex-end; gap: 12px; height: 212px; margin-top: 28px; }
   .weeks div { flex: 1; min-width: 0; text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -138,7 +186,10 @@
   }
   @media (max-width: 760px) {
     .two { grid-template-columns: minmax(0, 1fr); gap: 56px; margin-top: 56px; }
-    .cost { grid-template-columns: 96px minmax(0, 1fr) 92px; }
+    .cost { grid-template-columns: 38px minmax(0, 1fr) auto; gap: 14px; }
+    .cost i { display: none; }
+    .price { padding: 6px; }
+    form input { font-size: 16px; }
     .most { margin-top: 56px; }
     .five { display: flex; overflow-x: auto; margin-right: calc(-1 * var(--side)); }
     .five button { flex: 0 0 220px; }

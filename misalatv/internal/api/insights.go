@@ -114,6 +114,8 @@ type ServiceHours struct {
 	ServiceInfo
 	Hours float64 `json:"hours"`
 	Price *Price  `json:"price,omitempty"`
+	// Shared: someone else pays for it, so there is no price to ask for.
+	Shared bool `json:"shared,omitempty"`
 	// PerHour is what each hour cost in the period: the price over the
 	// period (a month's price × days/30.4) divided by the hours.
 	PerHour *float64 `json:"per_hour,omitempty"`
@@ -219,6 +221,10 @@ func (a *API) computeInsights(ctx context.Context, days int) (*Insights, error) 
 	if err != nil {
 		return nil, err
 	}
+	shared, err := a.Store.SettingsWithPrefix(ctx, store.LocalUserID, "shared:")
+	if err != nil {
+		return nil, err
+	}
 	in := &Insights{Days: days, From: from, Services: []ServiceHours{}, Weeks: []Week{}, TopShows: []ShowHours{}, Currency: cur}
 	if t, err := a.Store.FirstSession(ctx, store.LocalUserID); err == nil && t != nil {
 		in.FirstSeen = t
@@ -296,6 +302,7 @@ func (a *API) computeInsights(ctx context.Context, days int) (*Insights, error) 
 				s.PerHour = &per
 			}
 		}
+		s.Shared = s.Price == nil && shared[key] != ""
 		in.Services = append(in.Services, *s)
 	}
 	// services you pay for but did not watch in the period still show: that is the point
