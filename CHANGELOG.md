@@ -2,9 +2,9 @@
 
 | Part | Latest release | Where it comes from |
 | --- | --- | --- |
-| MiSalaTV (Windows, macOS, Linux, Docker) | 0.1.0-beta.5 | a `v…` tag |
-| Android TV app | 0.1.0-beta.5 | the same `v…` tag |
-| Phone app | 0.1.0-beta.5 | the same `v…` tag |
+| MiSalaTV (Windows, macOS, Linux, Docker) | 0.1.0-beta.6 | a `v…` tag |
+| Android TV app | 0.1.0-beta.6 | the same `v…` tag |
+| Phone app | 0.1.0-beta.6 | the same `v…` tag |
 | Browser extension | 0.1.19 | [`extension/manifest.json`](extension/manifest.json), released as `extension-v…` |
 
 MiSalaTV and its TV and phone apps are released together and share one
@@ -16,7 +16,7 @@ A build made from the code shows the release it comes from and what it has on
 top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
 ([`packaging/version.sh`](packaging/version.sh)).
 
-## Next release
+## 0.1.0-beta.6 (2026-12-22)
 
 ### Fixed
 - **Prime Video on Android TV is seen even when it says nothing.** After a
@@ -33,6 +33,8 @@ top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
   soon. MiSalaTV now takes the breaks out. (Needs USB debugging allowed.)
 - An episode is found when the app gives only part of its name with its number
   (Tubi's "Jason" is "Jason & Joy").
+- **Two browser tabs playing at once** no longer take turns as what is on: the
+  first one stays until it stops.
 - **A show an app started by itself no longer shows in Up next**,
   nor as what you watched last. A title you
   left within its first minutes stays in your history, and no longer counts as

@@ -95,3 +95,39 @@ func TestSourceOffWithoutReports(t *testing.T) {
 		t.Fatal("a browser that never reports never went off")
 	}
 }
+
+func TestTwoTabsAtOnceKeepToTheFirst(t *testing.T) {
+	start := time.Date(2026, 12, 22, 12, 46, 0, 0, time.UTC)
+	var tabs twoTabs
+	run := func(steps ...any) (kept string) { // second, id ("-x": paused), …
+		for i := 0; i < len(steps); i += 2 {
+			id, st := steps[i+1].(string), model.StatePlaying
+			if id[0] == '-' {
+				id, st = id[1:], model.StatePaused
+			}
+			if tabs.keep(model.Observation{At: start.Add(time.Duration(steps[i].(int)) * time.Second), State: st,
+				App: model.App{ID: "web.youtube"}, MediaID: id}) {
+				kept += id
+			}
+		}
+		return kept
+	}
+	// a and b take turns: one change at most, then a stays
+	if got := run(0, "a", 5, "a", 7, "b", 10, "a", 12, "b", 15, "a", 17, "b", 20, "a"); got != "aabaaa" {
+		t.Errorf("both playing: %q", got)
+	}
+	// a stops: b counts once a has been quiet
+	if got := run(22, "b", 27, "b", 32, "b", 37, "b"); got != "bb" {
+		t.Errorf("the first tab closed: %q", got)
+	}
+	// one title after another, at once
+	tabs = twoTabs{}
+	if got := run(0, "a", 5, "b", 10, "c", 15, "d"); got != "abcd" {
+		t.Errorf("next titles: %q", got)
+	}
+	// back to a title left a while ago, and a pause, change at once
+	tabs = twoTabs{}
+	if got := run(0, "a", 5, "b", 10, "b", 15, "b", 20, "a", 25, "-a", 26, "b"); got != "abbbaab" {
+		t.Errorf("going back: %q", got)
+	}
+}

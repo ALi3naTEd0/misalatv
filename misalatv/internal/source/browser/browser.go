@@ -225,17 +225,56 @@ func (s *Source) Run(ctx context.Context, emit func(model.Observation)) error {
 	// a session left open (MiSalaTV restarted while a tab played) closes
 	// too if the browser says nothing
 	last := time.Now()
+	var tabs twoTabs
 	for {
 		select {
 		case <-ctx.Done():
 			return nil
 		case o := <-ch:
 			last = time.Now()
-			emit(o)
+			if tabs.keep(o) {
+				emit(o)
+			}
 		case now := <-tick.C:
 			if now.Sub(last) > quiet {
 				emit(model.Observation{DeviceID: s.DeviceID, At: now, State: model.StateOff})
 			}
 		}
 	}
+}
+
+// bothPlay is how recently two titles must have been reported playing to be
+// two tabs at once: each tab reports every 5 s.
+const bothPlay = 12 * time.Second
+
+// twoTabs keeps to one of two tabs that play at the same time. The extension
+// sends whichever reported last, so they took turns every few seconds and
+// the session went from one to the other (2026-12-22).
+type twoTabs struct {
+	now, before string // the title followed, and the one before it
+	nowAt       time.Time
+	beforeAt    time.Time
+	other       string // the tab left out while now plays
+}
+
+// keep says whether a report counts.
+func (t *twoTabs) keep(o model.Observation) bool {
+	if o.State != model.StatePlaying {
+		*t = twoTabs{}
+		return true
+	}
+	id := o.App.ID + " " + o.MediaID
+	switch {
+	case id == t.now:
+	case id == t.other && o.At.Sub(t.nowAt) < bothPlay:
+		return false
+	case id == t.before && o.At.Sub(t.beforeAt) < bothPlay:
+		// back so soon: it never stopped, so both play. The first one stays.
+		t.now, t.other, t.before = id, t.now, ""
+	default:
+		t.before, t.beforeAt = t.now, t.nowAt
+		t.now, t.other = id, ""
+	}
+	t.nowAt = o.At
+	return true
 }
