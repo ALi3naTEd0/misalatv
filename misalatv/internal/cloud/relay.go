@@ -50,11 +50,11 @@ func (l *Link) Relay(ctx context.Context, h http.Handler) {
 			return
 		}
 		if time.Since(start) > time.Minute {
-			wait = 2 * time.Second // it was up a while: a blip, not a refusal
+			wait = 100 * time.Millisecond // it was up a while: a blip, not a refusal
 		}
 		l.log().Info("misala.tv relay closed; opening it again", "err", err, "in", wait)
 		sleep(ctx, wait)
-		wait = min(wait*2, 2*time.Minute)
+		wait = min(max(wait*2, 2*time.Second), 2*time.Minute)
 	}
 }
 

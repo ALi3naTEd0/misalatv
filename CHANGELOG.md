@@ -29,6 +29,9 @@ top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
 - Insights shows what you pay for each service beside what an hour of it costs
   you, and you change a price right there. Plezy counts as Plex, with its own
   logo while it plays.
+- Away from home, a short drop in the connection no longer says your MiSalaTV
+  is offline: what you were opening is asked for again, and if it really is
+  off, the page waits and opens by itself when it is back.
 - Prime Video stays connected: when Amazon closes the session, MiSalaTV opens it
   again by itself as soon as something you watch needs its title. A window shows
   on the computer for a few seconds; it asks you only if Amazon wants the

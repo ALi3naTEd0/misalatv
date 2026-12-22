@@ -3,6 +3,7 @@
 // signed in, and the connector learns it was linked by polling with a
 // secret only it knows. From then on it proves who it is by signing with
 // its own Ed25519 key, which never leaves the computer.
+import { RELAY_STATE } from './relay'
 import { b64url, fromB64url, random, sha256 } from './b64'
 import { currentUser } from './auth'
 import { allow, tooMany } from './limits'
@@ -127,13 +128,37 @@ export async function relayDashboard(req: Request, env: Env, url: URL): Promise<
   // the body is read here so the pass can carry its hash (the relay caps it at 8 MB too)
   const body = req.method === 'GET' || req.method === 'HEAD' ? new Uint8Array() : new Uint8Array(await req.arrayBuffer())
   if (body.length > 8 << 20) return new Response('too large', { status: 413 })
-  const pass = user ? await makePass(env, m[1], user, req.method, m[2] + url.search, body) : undefined
-  if (pass) headers.set('X-Relay-Pass', pass)
-  const res = await env.RELAY.get(env.RELAY.idFromName(m[1])).fetch(new Request(req.url, { method: req.method, headers, body: body.length ? body : undefined }))
+  const ask = async () => {
+    const pass = user ? await makePass(env, m[1], user, req.method, m[2] + url.search, body) : undefined
+    if (pass) headers.set('X-Relay-Pass', pass)
+    return env.RELAY.get(env.RELAY.idFromName(m[1])).fetch(new Request(req.url, { method: req.method, headers, body: body.length ? body : undefined }))
+  }
+  const reads = req.method === 'GET' || req.method === 'HEAD'
+  let res = await ask()
+  // MiSalaTV's connection dropped with this on it: it is back in seconds, so
+  // ask again (with a new pass: each works once). Only what reads: a write
+  // may have been done before the drop.
+  if (reads && res.headers.get(RELAY_STATE) === 'gone') res = await ask()
+  if (res.headers.has(RELAY_STATE)) {
+    if (user && reads && req.headers.get('Accept')?.includes('text/html')) return retryPage()
+    res = new Response(res.body, res)
+    res.headers.delete(RELAY_STATE)
+  }
   // anyone can open these of any MiSalaTV, so the MiSalaTV must not choose
   // what they are: a page or a script here would run on this site, with
   // the visitor's session
   return user ? res : inert(res, PUBLIC_TYPES[m[2].slice(m[2].lastIndexOf('.'))] ?? 'application/octet-stream')
+}
+
+/** What opening your MiSalaTV shows while it does not answer: it tries again
+ * by itself, so a restart or a drop on the way needs nothing from you. */
+function retryPage(): Response {
+  return new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>MiSalaTV</title><style>body{display:grid;place-content:center;min-height:90vh;margin:0;padding:0 28px;background:#0a0a0b;color:#f5f4f1;font:16px/1.5 Inter,system-ui,sans-serif}
+h1{margin:0;font-size:24px}p{max-width:42ch;margin:10px 0 0;color:#b7b6b2}</style>
+<h1>Reaching your MiSalaTV…</h1><p>It opens by itself as soon as it answers. If this stays, the computer running it is off, asleep or without internet.</p></html>`, {
+    status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', Refresh: '4' },
+  })
 }
 
 const PUBLIC_TYPES: Record<string, string> = {

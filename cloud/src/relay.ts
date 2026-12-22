@@ -58,7 +58,7 @@ export class Relay extends DurableObject<Env> {
    * its answer back. */
   private async forward(req: Request): Promise<Response> {
     const ws = this.connector() ?? await this.reconnected()
-    if (!ws) { console.log('relay: no connector socket'); return offline() }
+    if (!ws) { console.log('relay: no connector socket'); return offline('offline') }
     const url = new URL(req.url)
     const path = (req.headers.get('X-Relay-Path') ?? '/') + url.search
     const body = req.method === 'GET' || req.method === 'HEAD' ? new Uint8Array() : new Uint8Array(await req.arrayBuffer())
@@ -91,11 +91,11 @@ export class Relay extends DurableObject<Env> {
       console.log('relay: send failed', String(e), ws.readyState)
       this.pending.delete(id)
       this.sentOn.delete(id)
-      return offline()
+      return offline('gone')
     }
     const got = await answer
-    if (got === 'gone') return offline()
-    if (!got) return new Response('Your MiSalaTV did not answer in time', { status: 504 })
+    if (got === 'gone') return offline('gone')
+    if (!got) return new Response('Your MiSalaTV did not answer in time', { status: 504, headers: { [RELAY_STATE]: 'late' } })
     const { a, body: answerBody } = got
     if (a.status === 0) return new Response('That answer was too large to pass', { status: 502 })
     const out = new Headers()
@@ -164,8 +164,13 @@ export class Relay extends DurableObject<Env> {
   }
 }
 
-function offline() {
+/** Why an answer is the relay's own and not MiSalaTV's (whose headers pass
+ * by RES_HEADERS, so it cannot set this): offline, gone (its connection
+ * dropped with the request on it) or late. For relayDashboard only. */
+export const RELAY_STATE = 'X-Relay-State'
+
+function offline(state: 'offline' | 'gone') {
   return new Response('Your MiSalaTV is offline: the computer running it is off, asleep or without internet.', {
-    status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+    status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8', [RELAY_STATE]: state },
   })
 }
