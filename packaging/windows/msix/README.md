@@ -31,7 +31,7 @@ The app must already be in the Store (it is). Then, following
 [Microsoft's guide](https://learn.microsoft.com/en-us/windows/apps/publish/msstore-dev-cli/github-actions):
 
 1. Partner Center → **Account settings → Tenants**: create a Microsoft Entra ID
-   (free), or associate one you have.
+   (free), and check it is in the list there; if not, **Associate** it.
 2. https://entra.microsoft.com → **App registrations → New registration**, then
    **Certificates & secrets → New client secret**. The secret expires: note when.
 3. Partner Center → **User management → Microsoft Entra applications**: add that
@@ -43,7 +43,7 @@ The app must already be in the Store (it is). Then, following
    | `AZURE_AD_TENANT_ID` | Entra → Overview → Tenant ID |
    | `AZURE_AD_APPLICATION_CLIENT_ID` | the app's Application (client) ID |
    | `AZURE_AD_APPLICATION_SECRET` | the client secret's **Value** |
-   | `SELLER_ID` | Partner Center → Account settings → Identifiers |
+   | `SELLER_ID` | Partner Center → Account settings → Legal info → Developer |
 
 To try it: **Actions → windows-store → Run workflow** with the release in `ref`
 and `draft` in `publish`. It leaves the submission in Partner Center, not sent.
