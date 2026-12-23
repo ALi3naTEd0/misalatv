@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -72,6 +73,27 @@ func TestLinksFromIDs(t *testing.T) {
 	}
 	if got := urls(model.Identity{Kind: model.KindMovie, Title: "x"}, nil); got != "" {
 		t.Errorf("no ids: %s", got)
+	}
+}
+
+// The phone's widget shows the first one: the film on the TV, not the music
+// video that started later on the phone, and nothing paused before what plays.
+func TestNowPutsTheMainOneFirst(t *testing.T) {
+	known := []Item{{Title: "x"}}
+	list := []Session{
+		{ID: 1, Paused: true},
+		{ID: 2}, // the newest, without a title
+		{ID: 3, Paused: true, Items: known},
+		{ID: 4, Items: known},
+		{ID: 5, Items: known},
+	}
+	mainFirst(list)
+	var got []int64
+	for _, s := range list {
+		got = append(got, s.ID)
+	}
+	if want := []int64{4, 5, 2, 3, 1}; !slices.Equal(got, want) {
+		t.Errorf("order %v, want %v", got, want)
 	}
 }
 

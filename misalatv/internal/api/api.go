@@ -357,8 +357,27 @@ func (a *API) nowPlaying(w http.ResponseWriter, r *http.Request) {
 		}
 		out.Sessions = append(out.Sessions, extra...)
 	}
+	mainFirst(out.Sessions)
 	out.Rev, _ = a.Store.Revision(r.Context())
 	writeJSON(w, out)
+}
+
+// mainFirst puts first what the screens with room for one title show (the
+// phone's widget, the dashboard's top): playing before paused, then a title
+// that is known before one that is not (a music video on the phone does not
+// hide the film on the TV). The rest keeps its order, newest first.
+func mainFirst(list []Session) {
+	rank := func(s Session) int {
+		r := 0
+		if s.Paused {
+			r += 2
+		}
+		if len(s.Items) == 0 {
+			r++
+		}
+		return r
+	}
+	sort.SliceStable(list, func(i, j int) bool { return rank(list[i]) < rank(list[j]) })
 }
 
 func (a *API) history(w http.ResponseWriter, r *http.Request) {
