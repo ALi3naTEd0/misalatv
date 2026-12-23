@@ -25,6 +25,8 @@ top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
 - **On Windows, MiSalaTV has an icon beside the clock**: a click opens it, and
   the right button also offers to quit. An update or the uninstaller now asks
   it to close instead of stopping it by force.
+- **`checksums.txt` names the `.deb` and `.rpm` files as you download them**,
+  so `sha256sum -c` can check them.
 
 ## 0.1.0-beta.8 (2026-12-23)
 

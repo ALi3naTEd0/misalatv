@@ -19,6 +19,10 @@ description: |
 vendor: MiSalaTV
 homepage: https://github.com/ALi3naTEd0/misalatv
 license: MIT
+# opens the dashboard from the app menu; a server without a screen does without
+overrides:
+  deb: { recommends: [xdg-utils] }
+  rpm: { recommends: [xdg-utils] }
 contents:
   - src: build/misalatv
     dst: /usr/bin/misalatv

@@ -440,7 +440,12 @@ jobs:
           merge-multiple: true
       - name: Checksums
         # all the run's files came down: the Store's package is not for here
-        run: cd dist && rm -f -- *.msix && sha256sum * > checksums.txt
+        # GitHub turns the "~" of the .deb and .rpm names into a ".": done
+        # here first, so checksums.txt has the names people download
+        run: |
+          cd dist && rm -f -- *.msix
+          for f in *~*; do [ ! -e "$f" ] || mv -- "$f" "${f//\~/.}"; done
+          sha256sum * > checksums.txt
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
