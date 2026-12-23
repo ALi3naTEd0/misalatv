@@ -1,8 +1,9 @@
 name: windows-store
 
 # MiSalaTV for the Microsoft Store (.msix): built, installed with a throwaway
-# certificate and tried on Windows. It publishes nothing: the package to
-# upload to Partner Center is the run's artifact. See packaging/windows/msix.
+# certificate and tried on Windows. A release then sends it to the Store, once
+# the Store's four secrets exist; a push here only builds and tries it. The
+# package is also the run's artifact. See packaging/windows/msix.
 on:
   push:
     paths: ["packaging/windows/msix/**", ".github/workflows/windows-store.yml", "misalatv/cmd/misalatv/**", "misalatv/internal/chromium/**"]
@@ -12,14 +13,30 @@ on:
       ref:
         type: string
         default: ""
+      publish:
+        type: string
+        default: "no"
     secrets:
       TMDB_API_KEY:
         required: true
+      AZURE_AD_TENANT_ID:
+        required: false
+      AZURE_AD_APPLICATION_CLIENT_ID:
+        required: false
+      AZURE_AD_APPLICATION_SECRET:
+        required: false
+      SELLER_ID:
+        required: false
   workflow_dispatch:
     inputs:
       ref:
         description: "The release to pack (like v0.1.0-beta.5); empty = the current code, for trying"
         default: ""
+      publish:
+        description: "Send that release to the Store: draft = leave it in Partner Center without submitting"
+        type: choice
+        options: ["no", draft, submit]
+        default: "no"
 
 permissions:
   contents: read
@@ -77,3 +94,56 @@ jobs:
           name: Microsoft Store package
           path: dist/store/*.msix
           retention-days: 14
+
+  # The Store certifies each version again (hours to days) and publishes it by
+  # itself. The listing's texts and pictures stay as they are in Partner Center.
+  publish:
+    name: Send to the Store
+    needs: msix
+    if: inputs.ref != '' && (inputs.publish == 'draft' || inputs.publish == 'submit')
+    runs-on: windows-latest
+    timeout-minutes: 20
+    concurrency:
+      group: microsoft-store
+    env:
+      PRODUCT: 9N2NGKQZN9P2
+      TENANT: ${{ secrets.AZURE_AD_TENANT_ID }}
+      CLIENT: ${{ secrets.AZURE_AD_APPLICATION_CLIENT_ID }}
+      SECRET: ${{ secrets.AZURE_AD_APPLICATION_SECRET }}
+      SELLER: ${{ secrets.SELLER_ID }}
+    steps:
+      # Not set up yet: a release goes on without the Store, asking by hand fails
+      - name: Are the Store's secrets here?
+        id: have
+        shell: bash
+        run: |
+          if [ -n "$TENANT" ] && [ -n "$CLIENT" ] && [ -n "$SECRET" ] && [ -n "$SELLER" ]; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          elif [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            echo "::error::The Store's secrets are missing: see packaging/windows/msix/README.md"; exit 1
+          else
+            echo "::warning::Not sent to the Microsoft Store: its secrets are missing (packaging/windows/msix/README.md)"
+          fi
+      - uses: actions/download-artifact@v8
+        if: steps.have.outputs.ok
+        with:
+          name: Microsoft Store package
+          path: store
+      # by commit: it is given the Store's secrets
+      - uses: microsoft/microsoft-store-apppublisher@cc9910a8d59f2eb55cbb83df0a3800cf3b5300e0 # v1.4
+        if: steps.have.outputs.ok
+        with:
+          version: v0.4.5
+      - name: Send it
+        if: steps.have.outputs.ok
+        shell: pwsh
+        env:
+          MODE: ${{ inputs.publish }}
+        run: |
+          $msix = @(Get-ChildItem store\*.msix)
+          if ($msix.Count -ne 1) { throw "expected one .msix, found $($msix.Count)" }
+          msstore reconfigure --tenantId $env:TENANT --sellerId $env:SELLER --clientId $env:CLIENT --clientSecret $env:SECRET
+          if ($LASTEXITCODE) { throw "the Store did not accept the credentials" }
+          $more = if ($env:MODE -eq 'draft') { @('--noCommit') } else { @() }
+          msstore publish $msix[0].FullName -id $env:PRODUCT @more
+          if ($LASTEXITCODE) { throw "the Store did not take the package" }

@@ -2,7 +2,10 @@
 
 `build.ps1` packs MiSalaTV as an `.msix` and `test.ps1` tries it on Windows.
 The workflow [`windows-store.yml`](../../../.github/workflows/windows-store.yml)
-runs both, and **publishes nothing**: you upload the package by hand.
+runs both. A release also sends the package to the Store, once the four
+secrets below exist.
+
+In the Store: https://apps.microsoft.com/detail/9N2NGKQZN9P2
 
 The Store signs the package, so Windows shows no "unknown publisher" warning
 and no certificate has to be bought.
@@ -22,14 +25,40 @@ and no certificate has to be bought.
    | `STORE_PUBLISHER` | Package/Identity/Publisher (`CN=…`) |
    | `STORE_PUBLISHER_NAME` | Package/Properties/PublisherDisplayName |
 
+## Sending it from CI (once)
+
+The app must already be in the Store (it is). Then, following
+[Microsoft's guide](https://learn.microsoft.com/en-us/windows/apps/publish/msstore-dev-cli/github-actions):
+
+1. Partner Center → **Account settings → Tenants**: create a Microsoft Entra ID
+   (free), or associate one you have.
+2. https://entra.microsoft.com → **App registrations → New registration**, then
+   **Certificates & secrets → New client secret**. The secret expires: note when.
+3. Partner Center → **User management → Microsoft Entra applications**: add that
+   app with the **Manager** role.
+4. In the repository, **Settings → Secrets and variables → Actions → Secrets**:
+
+   | Secret | Where it is |
+   |---|---|
+   | `AZURE_AD_TENANT_ID` | Entra → Overview → Tenant ID |
+   | `AZURE_AD_APPLICATION_CLIENT_ID` | the app's Application (client) ID |
+   | `AZURE_AD_APPLICATION_SECRET` | the client secret's **Value** |
+   | `SELLER_ID` | Partner Center → Account settings → Identifiers |
+
+To try it: **Actions → windows-store → Run workflow** with the release in `ref`
+and `draft` in `publish`. It leaves the submission in Partner Center, not sent.
+
 ## For each version
 
-1. Publish the release as always (a `v…` tag). The same **release** run makes
-   the Store package. To make one again: **Actions → windows-store → Run
-   workflow**, with the release in `ref` (like `v0.1.0-beta.6`; beta 5 and
-   older do not have the package's code).
-2. Download **Microsoft Store package** from that run (kept for 14 days), unzip it, and upload the
-   `.msix` in Partner Center → **Packages**. It says "not signed": that is right.
+Publish the release as always (a `v…` tag). The same **release** run makes the
+package, tries it and submits it; Microsoft certifies it and it goes live by
+itself. Without the secrets the run only warns. While a version is still in
+certification the Store may refuse the next one: when it is done, run
+**windows-store** with that release and `submit`.
+
+By hand: download **Microsoft Store package** from the run (kept for 14 days),
+unzip it, and upload the `.msix` in Partner Center → **Packages**. It says "not
+signed": that is right. Beta 5 and older do not have the package's code.
 
 The Store wants versions like `1.1.6.0`; `build.ps1` works them out from the
 release (0.1.0-beta.6 → 1.1.6.0, 0.1.0 → 1.1.99.0).

@@ -16,9 +16,9 @@ permissions:
   contents: write
 
 jobs:
-  # The Microsoft Store's package: an artifact of this run, to upload by hand
-  # (unsigned, the Store signs it: it is of no use in the GitHub release). It
-  # holds nothing back if it fails.
+  # The Microsoft Store's package, sent to the Store by a tag (unsigned, the
+  # Store signs it: it is of no use in the GitHub release). It holds nothing
+  # back if it fails.
   store:
     name: Microsoft Store
     permissions:
@@ -26,8 +26,13 @@ jobs:
     uses: ./.github/workflows/windows-store.yml
     with:
       ref: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+      publish: ${{ github.ref_type == 'tag' && 'submit' || 'no' }}
     secrets:
       TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+      AZURE_AD_TENANT_ID: ${{ secrets.AZURE_AD_TENANT_ID }}
+      AZURE_AD_APPLICATION_CLIENT_ID: ${{ secrets.AZURE_AD_APPLICATION_CLIENT_ID }}
+      AZURE_AD_APPLICATION_SECRET: ${{ secrets.AZURE_AD_APPLICATION_SECRET }}
+      SELLER_ID: ${{ secrets.SELLER_ID }}
 
   build:
     name: Build ${{ matrix.goos }} ${{ matrix.goarch }}
