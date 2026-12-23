@@ -254,11 +254,19 @@ jobs:
           path: dist
           merge-multiple: true
       - name: Build the packages
+        env:
+          REPO_SIGNING_KEY: ${{ secrets.REPO_SIGNING_KEY }}
         run: |
           GOTOOLCHAIN=auto go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.1  # nfpm wants a newer Go than MiSalaTV
           ver="${GITHUB_REF_NAME#v}"
           case "$GITHUB_REF" in refs/tags/*) ;; *) ver="0.0.0-dryrun.${GITHUB_SHA::7}";; esac
           mkdir -p pkgs
+          # the .rpm carries the repository's signature; without the secret (a fork) it has none
+          if [ -n "$REPO_SIGNING_KEY" ]; then
+            RPM_KEY_FILE="$RUNNER_TEMP/repo-key.asc"; export RPM_KEY_FILE
+            (umask 077; printf '%s\n' "$REPO_SIGNING_KEY" > "$RPM_KEY_FILE")
+            trap 'rm -f "$RPM_KEY_FILE"' EXIT
+          fi
           for arch in amd64 arm64; do
             tar xzf "dist/misalatv_${ver}_linux_${arch}.tar.gz" -C dist
             mkdir -p build && cp "dist/misalatv_${ver}_linux_${arch}/misalatv" build/misalatv
@@ -325,6 +333,59 @@ jobs:
           kill "$(cat /tmp/misalatv.pid)" || true
           ${{ matrix.remove }}
           test ! -e /usr/bin/misalatv
+
+  # MiSalaTV's own apt and dnf repository (packaging/repo), with this run's
+  # packages. Every run makes it and installs from it; a release then puts it
+  # on GitHub Pages (linuxrepo-publish). It needs the REPO_SIGNING_KEY secret,
+  # whose public half is packaging/repo/misalatv.asc.
+  linuxrepo:
+    name: Linux repository (apt and dnf)
+    needs: linuxpkg
+    runs-on: ubuntu-latest
+    outputs:
+      made: ${{ steps.make.outputs.made }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: Linux packages (.deb .rpm Arch)
+          path: pkgs
+      - name: Make it
+        id: make
+        env:
+          REPO_SIGNING_KEY: ${{ secrets.REPO_SIGNING_KEY }}
+        run: |
+          if [ -z "$REPO_SIGNING_KEY" ]; then echo "::warning::No REPO_SIGNING_KEY secret: no Linux repository"; exit 0; fi
+          sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends apt-utils createrepo-c rpm
+          GNUPGHOME=$(mktemp -d); export GNUPGHOME; trap 'gpgconf --kill all; rm -rf "${GNUPGHOME:?}"' EXIT
+          printf '%s\n' "$REPO_SIGNING_KEY" | gpg --batch --quiet --import
+          packaging/repo/make.sh pkgs repo
+          # signed with the key the packages trust, not another
+          gpg --batch --yes --dearmor -o "$RUNNER_TEMP/pub.gpg" packaging/repo/misalatv.asc
+          gpgv --keyring "$RUNNER_TEMP/pub.gpg" repo/deb/dists/stable/InRelease
+          gpgv --keyring "$RUNNER_TEMP/pub.gpg" repo/rpm/repodata/repomd.xml.asc repo/rpm/repodata/repomd.xml
+          echo made=yes >> "$GITHUB_OUTPUT"
+      - name: Install from it, on Ubuntu and Fedora
+        if: steps.make.outputs.made == 'yes'
+        run: |
+          python3 -m http.server 8080 -d repo >/dev/null 2>&1 & web=$!
+          at="s|https://ali3nated0.github.io/misalatv|http://127.0.0.1:8080|"
+          mkdir t && sed "$at" repo/misalatv.sources > t/misalatv.sources && sed "$at" repo/misalatv.repo > t/misalatv.repo && cp repo/misalatv.asc t/
+          docker run --rm --network host -v "$PWD/t:/t:ro" ubuntu:24.04 sh -ec '
+            install -Dm644 /t/misalatv.asc /etc/apt/keyrings/misalatv.asc
+            cp /t/misalatv.sources /etc/apt/sources.list.d/
+            apt-get update -q; DEBIAN_FRONTEND=noninteractive apt-get install -yq -o Dpkg::Options::=--force-confold --no-install-recommends misalatv; misalatv version'
+          docker run --rm --network host -v "$PWD/t:/t:ro" fedora:latest sh -ec '
+            cp /t/misalatv.asc /etc/pki/rpm-gpg/RPM-GPG-KEY-misalatv
+            cp /t/misalatv.repo /etc/yum.repos.d/
+            dnf install -yq --setopt=install_weak_deps=False misalatv; misalatv version'
+          kill $web
+      - if: steps.make.outputs.made == 'yes'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: repo
+          include-hidden-files: true
+          retention-days: 3
 
   # Both AUR packages, built and installed on a clean Arch from this run's
   # own files (makepkg takes the ones beside the recipe instead of downloading
@@ -555,3 +616,19 @@ jobs:
       - name: Leave no key behind
         if: always()
         run: rm -f ~/.ssh/aur
+
+  # "apt upgrade" and "dnf upgrade" bring the new version from here on.
+  linuxrepo-publish:
+    name: Publish the Linux repository
+    needs: [release, linuxrepo]
+    if: startsWith(github.ref, 'refs/tags/') && needs.linuxrepo.outputs.made == 'yes'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v5

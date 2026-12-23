@@ -23,6 +23,10 @@ license: MIT
 overrides:
   deb: { recommends: [xdg-utils] }
   rpm: { recommends: [xdg-utils] }
+# signed with the repository's key; a build without it (a fork's) is not
+rpm:
+  signature:
+    key_file: ${RPM_KEY_FILE}
 contents:
   - src: build/misalatv
     dst: /usr/bin/misalatv
@@ -42,6 +46,23 @@ contents:
     dst: /usr/share/licenses/misalatv/LICENSE
   - src: misalatv/config.example.toml
     dst: /usr/share/doc/misalatv/config.example.toml
+  # MiSalaTV's own repository (packaging/repo): new versions come with the
+  # system's updates
+  - src: packaging/repo/misalatv.asc
+    dst: /etc/apt/keyrings/misalatv.asc
+    type: config # with the source below: "apt remove" leaves both, "purge" neither
+    packager: deb
+  - src: packaging/repo/misalatv.sources
+    dst: /etc/apt/sources.list.d/misalatv.sources
+    type: config
+    packager: deb
+  - src: packaging/repo/misalatv.asc
+    dst: /etc/pki/rpm-gpg/RPM-GPG-KEY-misalatv
+    packager: rpm
+  - src: packaging/repo/misalatv.repo
+    dst: /etc/yum.repos.d/misalatv.repo
+    type: config|noreplace
+    packager: rpm
 scripts:
   postinstall: packaging/linux/postinstall.sh
   preremove: packaging/linux/preremove.sh

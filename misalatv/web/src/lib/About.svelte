@@ -48,12 +48,13 @@
           {:else if up.latest}<b>{up.latest} is out</b>
             {#if up.error}<span class="err">{up.error}</span>
             {:else if up.how === 'docker'}<span>Pull the new image and start the container again: <code>docker pull ghcr.io/ali3nated0/misalatv</code></span>
+            {:else if up.how === 'system'}<span>It comes with your system's updates: apt, dnf, or yay on Arch.</span>
             {:else if up.how === 'package'}<span><a href="https://github.com/ALi3naTEd0/misalatv/releases/tag/v{up.latest}" target="_blank" rel="noopener noreferrer">Download it</a> and install it over this one. Your history stays.</span>
             {:else if up.auto}<span>It installs by itself when nothing is playing.</span>
             {:else}<span>Your history stays.</span>{/if}
           {:else if look === 'on'}<b>Looking for a new version…</b>
           {:else if look === 'failed'}<b>Could not look for a new version</b><span>MiSalaTV tries again by itself.</span>
-          {:else}<b>Up to date</b><span>{up.how === 'self' && up.auto ? 'New versions install by themselves when nothing is playing.' : 'New versions show here.'}</span>{/if}
+          {:else}<b>Up to date</b><span>{up.how === 'self' && up.auto ? 'New versions install by themselves when nothing is playing.' : up.how === 'system' ? "New versions come with your system's updates." : 'New versions show here.'}</span>{/if}
         </div>
         {#if up.how === 'self'}
           {#if up.latest && !up.working}<button class="primary" disabled={busy} onclick={() => act(api.updateNow)}>Update now</button>{/if}

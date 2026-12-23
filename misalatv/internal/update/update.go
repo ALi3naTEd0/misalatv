@@ -14,6 +14,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -25,6 +26,7 @@ const apiURL = "https://api.github.com/repos/ALi3naTEd0/misalatv/releases?per_pa
 const (
 	HowSelf    = "self"    // MiSalaTV puts it in place
 	HowPackage = "package" // installed for the whole computer: by its installer or package
+	HowSystem  = "system"  // with the system's updates: apt, dnf or the AUR
 	HowDocker  = "docker"  // a new image
 	HowStore   = "store"   // the Microsoft Store does it
 )
@@ -110,10 +112,21 @@ func howFor(goos, exe string, packaged bool) string {
 			return HowSelf
 		}
 		return HowPackage
+	case goos == "linux" && strings.HasPrefix(exe, "/usr/bin/") && slices.ContainsFunc(systemUpdates, exists):
+		return HowSystem
 	case strings.HasPrefix(exe, "/usr/"), !canWrite(filepath.Dir(exe)):
-		return HowPackage // a .deb, .rpm, Arch or macOS package
+		return HowPackage // a macOS package, or one from before the repository
 	}
 	return HowSelf
+}
+
+// systemUpdates are the signs that the system updates MiSalaTV: our apt or
+// dnf repository, which the .deb and the .rpm add, or Arch, where yay and
+// paru take it from the AUR.
+var systemUpdates = []string{
+	"/etc/apt/sources.list.d/misalatv.sources",
+	"/etc/yum.repos.d/misalatv.repo",
+	"/etc/arch-release",
 }
 
 func exists(p string) bool { _, err := os.Stat(p); return err == nil }

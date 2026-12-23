@@ -88,7 +88,7 @@ export interface Status {
   /** Linked to a misala.tv account. */
   cloud?: { state: 'off' | 'waiting' | 'linked'; account?: string; relay?: boolean; name?: string }
   /** How this copy gets new versions; absent on a hand build. */
-  update?: { how: 'self' | 'package' | 'docker' | 'store'; latest?: string; auto: boolean; working?: boolean; error?: string }
+  update?: { how: 'self' | 'package' | 'system' | 'docker' | 'store'; latest?: string; auto: boolean; working?: boolean; error?: string }
   ui?: string
 }
 

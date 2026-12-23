@@ -1,0 +1,8 @@
+# MiSalaTV's updates, with the rest of the system's. Added by its package;
+# "Enabled: no" turns it off.
+Types: deb
+URIs: https://ali3nated0.github.io/misalatv/deb
+Suites: stable
+Components: main
+Architectures: amd64 arm64
+Signed-By: /etc/apt/keyrings/misalatv.asc

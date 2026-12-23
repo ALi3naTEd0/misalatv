@@ -88,6 +88,13 @@ func TestHow(t *testing.T) {
 	}
 	dir := t.TempDir()
 	t.Setenv("LOCALAPPDATA", dir)
+	was := systemUpdates
+	defer func() { systemUpdates = was }()
+	systemUpdates = nil
+	if got := howFor("linux", "/usr/bin/misalatv", false); got != HowPackage {
+		t.Errorf("a package without the repository: %s", got)
+	}
+	systemUpdates = []string{filepath.Join(dir, "none"), dir}
 	for _, c := range []struct {
 		goos, exe string
 		packaged  bool
@@ -96,7 +103,7 @@ func TestHow(t *testing.T) {
 		{"windows", filepath.Join(dir, "Programs", "MiSalaTV", "misalatv.exe"), false, HowSelf},
 		{"windows", filepath.Join(dir, "Downloads", "misalatv.exe"), false, HowPackage},
 		{"windows", filepath.Join(dir, "misalatv.exe"), true, HowStore},
-		{"linux", "/usr/bin/misalatv", false, HowPackage},
+		{"linux", "/usr/bin/misalatv", false, HowSystem},
 		{"darwin", "/usr/local/bin/misalatv", false, HowPackage},
 		{"linux", filepath.Join(dir, "misalatv"), false, HowSelf},
 	} {

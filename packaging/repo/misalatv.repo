@@ -1,0 +1,9 @@
+# MiSalaTV's updates, with the rest of the system's. Added by its package;
+# enabled=0 turns it off.
+[misalatv]
+name=MiSalaTV
+baseurl=https://ali3nated0.github.io/misalatv/rpm
+enabled=1
+gpgcheck=1
+gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-misalatv
+metadata_expire=6h
