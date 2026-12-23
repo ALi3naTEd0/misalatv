@@ -1,7 +1,6 @@
 # Maintainer: ALi3naTEd0 <https://github.com/ALi3naTEd0>
-# Made by the release workflow from packaging/aur/PKGBUILD.in: copy it and
-# misalatv.install to the misalatv-bin AUR repository, then
-# makepkg --printsrcinfo > .SRCINFO, commit and push.
+# The program as MiSalaTV's release built it. Written by packaging/aur/make.sh
+# and sent to the AUR by the release workflow.
 pkgname=misalatv-bin
 pkgver=@PKGVER@
 pkgrel=1
@@ -9,11 +8,12 @@ pkgdesc="Your TV watch history, kept by itself: follows your TVs and sends what 
 arch=('x86_64' 'aarch64')
 url="https://github.com/ALi3naTEd0/misalatv"
 license=('MIT')
-depends=('glibc')
+depends=('sh' 'hicolor-icon-theme')
 optdepends=('xdg-utils: open the dashboard from the app menu'
             'chromium: sign in to Netflix and Prime Video (or Chrome, Edge, Brave)')
 provides=('misalatv')
 conflicts=('misalatv')
+options=('!strip' '!debug')
 install=misalatv.install
 _ver=@VERSION@
 source_x86_64=("$url/releases/download/v${_ver}/misalatv_${_ver}_linux_amd64.tar.gz")

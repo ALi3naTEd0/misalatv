@@ -72,7 +72,7 @@ jobs:
           cp ../LICENSE ../README.md config.example.toml "dist/$name/"
           if [ "$GOOS" = linux ]; then
             cp ../systemd/misalatv.service "dist/$name/"
-            # what the packages install system-wide (the AUR PKGBUILD takes them from here)
+            # what the packages install system-wide (the AUR's misalatv-bin takes them from here)
             mkdir "dist/$name/linux"
             cp ../packaging/linux/misalatv.service ../packaging/linux/misalatv.desktop ../packaging/linux/misalatv-open "dist/$name/linux/"
             cp web/public/icon-512.png "dist/$name/linux/misalatv.png"
@@ -236,7 +236,8 @@ jobs:
           retention-days: 3
 
   # The Linux packages: .deb, .rpm and Arch's .pkg.tar.zst for x86-64 and
-  # ARM, made with nfpm from the archives above, plus the AUR PKGBUILD.
+  # ARM, made with nfpm from the archives above, plus the AUR's
+  # recipes and the source one of them builds from.
   linuxpkg:
     name: Linux packages (.deb .rpm Arch)
     needs: build
@@ -266,17 +267,25 @@ jobs:
             done
           done
           ls -l pkgs
-      - name: The AUR PKGBUILD
+      - name: The source and the AUR packages
         run: |
           ver="${GITHUB_REF_NAME#v}"
           case "$GITHUB_REF" in refs/tags/*) ;; *) ver="0.0.0-dryrun.${GITHUB_SHA::7}";; esac
-          sha() { sha256sum "dist/misalatv_${ver}_linux_$1.tar.gz" | cut -d' ' -f1; }
-          sed -e "s/@PKGVER@/${ver//-/_}/" -e "s/@VERSION@/$ver/" -e "s/@SHA_AMD64@/$(sha amd64)/" -e "s/@SHA_ARM64@/$(sha arm64)/" \
-            packaging/aur/PKGBUILD.in > pkgs/PKGBUILD
-          cp packaging/aur/misalatv.install pkgs/
+          git archive --format=tar.gz --prefix="misalatv_${ver}_source/" -o "dist/misalatv_${ver}_source.tar.gz" HEAD LICENSE README.md misalatv packaging/linux
+          packaging/aur/make.sh "$ver" dist aur
       - uses: actions/upload-artifact@v7
         with:
-          name: Linux packages (.deb .rpm Arch PKGBUILD)
+          name: archive-source (tar.gz)
+          path: dist/*_source.tar.gz
+          retention-days: 3
+      - uses: actions/upload-artifact@v7
+        with:
+          name: aur-recipes
+          path: aur
+          retention-days: 3
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Linux packages (.deb .rpm Arch)
           path: pkgs/*
           retention-days: 3
 
@@ -296,7 +305,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v8
         with:
-          name: Linux packages (.deb .rpm Arch PKGBUILD)
+          name: Linux packages (.deb .rpm Arch)
           path: pkgs
       - name: Install, start, remove
         run: |
@@ -316,6 +325,51 @@ jobs:
           kill "$(cat /tmp/misalatv.pid)" || true
           ${{ matrix.remove }}
           test ! -e /usr/bin/misalatv
+
+  # Both AUR packages, built and installed on a clean Arch from this run's
+  # own files (makepkg takes the ones beside the recipe instead of downloading
+  # them). What passed is what the AUR gets, .SRCINFO included.
+  aurtest:
+    name: AUR package test (${{ matrix.pkg }})
+    needs: linuxpkg
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        pkg: [misalatv-bin, misalatv]
+    container: archlinux:latest
+    steps:
+      - run: pacman -Syu --noconfirm --needed base-devel go curl
+      - uses: actions/download-artifact@v8
+        with:
+          name: aur-recipes
+          path: aur
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: archive-{linux-*,source*}
+          path: dist
+          merge-multiple: true
+      - name: Build, install, start, remove
+        env:
+          PKG: ${{ matrix.pkg }}
+        run: |
+          useradd -m tester && echo "tester ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/tester
+          cp -r "aur/$PKG" /home/tester/pkg && cp dist/* /home/tester/pkg/ && chown -R tester /home/tester/pkg
+          su tester -c 'cd ~/pkg && makepkg -si --noconfirm && makepkg --printsrcinfo > .SRCINFO'
+          misalatv version
+          su tester -c 'misalatv server >/tmp/misalatv.log 2>&1 & echo $! >/tmp/misalatv.pid'
+          ok=""; for i in $(seq 1 30); do if su tester -c 'curl -fs http://127.0.0.1:7791/api/v1/status' >/dev/null; then ok=1; break; fi; sleep 1; done
+          if [ -z "$ok" ]; then cat /tmp/misalatv.log; exit 1; fi
+          kill "$(cat /tmp/misalatv.pid)" || true
+          pacman -R --noconfirm "$PKG"
+          test ! -e /usr/bin/misalatv
+          mkdir ready && cp /home/tester/pkg/PKGBUILD /home/tester/pkg/misalatv.install /home/tester/pkg/.SRCINFO ready/
+      - uses: actions/upload-artifact@v7
+        with:
+          name: aur-ready-${{ matrix.pkg }}
+          path: ready
+          include-hidden-files: true
+          retention-days: 3
 
   # The container image (amd64 + arm64) from the same Linux binaries, started
   # and checked here; a tag pushes it to ghcr.io as :<version> and :latest.
@@ -439,11 +493,13 @@ jobs:
           path: dist
           merge-multiple: true
       - name: Checksums
-        # all the run's files came down: the Store's package is not for here
+        # all the run's files came down: the Store's package and the AUR's
+        # recipes are not for here
         # GitHub turns the "~" of the .deb and .rpm names into a ".": done
         # here first, so checksums.txt has the names people download
         run: |
-          cd dist && rm -f -- *.msix
+          cd dist && rm -f -- *.msix PKGBUILD misalatv.install .SRCINFO
+          rm -rf -- misalatv misalatv-bin
           for f in *~*; do [ ! -e "$f" ] || mv -- "$f" "${f//\~/.}"; done
           sha256sum * > checksums.txt
       - name: Publish
@@ -458,3 +514,44 @@ jobs:
       - name: The changelog says the new version
         continue-on-error: true # the release is out already
         run: packaging/changelog-push.sh release "${GITHUB_REF_NAME#v}"
+
+  # The AUR gets both packages once the release is out: their recipes download
+  # from it. It needs the AUR_SSH_KEY secret, a key of its own in the account's
+  # "SSH Public Key"; without it nothing is sent.
+  aur:
+    name: AUR (${{ matrix.pkg }})
+    needs: [release, aurtest]
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        pkg: [misalatv-bin, misalatv]
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: aur-ready-${{ matrix.pkg }}
+          path: ready
+      - name: Send it
+        env:
+          AUR_SSH_KEY: ${{ secrets.AUR_SSH_KEY }}
+          PKG: ${{ matrix.pkg }}
+        run: |
+          if [ -z "$AUR_SSH_KEY" ]; then echo "::warning::No AUR_SSH_KEY secret: $PKG was not sent to the AUR"; exit 0; fi
+          umask 077; mkdir -p ~/.ssh
+          printf '%s\n' "$AUR_SSH_KEY" > ~/.ssh/aur
+          # the server's key, checked against the fingerprint on aur.archlinux.org
+          echo "aur.archlinux.org ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEuBKrPzbawxA/k2g6NcyV5jmqwJ2s+zpgZGZ7tpLIcN" > ~/.ssh/aur_hosts
+          export GIT_SSH_COMMAND="ssh -i ~/.ssh/aur -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=~/.ssh/aur_hosts"
+          git -c init.defaultBranch=master clone "ssh://aur@aur.archlinux.org/$PKG.git" repo
+          cp ready/PKGBUILD ready/misalatv.install ready/.SRCINFO repo/
+          cd repo
+          git add PKGBUILD misalatv.install .SRCINFO
+          if git diff --cached --quiet; then echo "$PKG is already there"; exit 0; fi
+          git -c user.name=ALi3naTEd0 -c user.email=ALi3naTEd0@users.noreply.github.com commit -m "${GITHUB_REF_NAME#v}"
+          git push origin HEAD:master
+      - name: Leave no key behind
+        if: always()
+        run: rm -f ~/.ssh/aur
