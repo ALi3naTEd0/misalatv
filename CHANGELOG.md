@@ -20,6 +20,8 @@ top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
 
 - **The phone's widget shows what the TV plays**, not a video without a known
   title that started later on another device (a music video on the phone).
+- **A video put aside while it loads is paused**, not playing for ever: its
+  app can go on saying it plays at a place that does not move.
 
 ## 0.1.0-beta.7 (2026-12-23)
 

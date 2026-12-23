@@ -407,6 +407,7 @@ func serialOf(c *adbConn) string {
 
 // reader keeps what it needs between polls.
 type reader struct {
+	stuck      stuckAt // a player that says it plays at a place that does not move
 	seenCodecs map[string]bool
 	codecsRead bool
 	video      *model.Video // last decoder format for the app in front
@@ -452,6 +453,7 @@ func (r *reader) read(c *adbConn, o *model.Observation) error {
 	snap := snapshotOf(out)
 	smp := applySnapshot(snap, o)
 	r.rebase(o, smp)
+	r.dropStuck(o, smp)
 	r.takeOutAds(o, r.readAds(c, snap), smp)
 	r.readSilent(c, snap, o)
 	r.dropStale(o, float64(time.Now().UnixNano())/1e9)
@@ -849,6 +851,32 @@ func (r *reader) rebase(o *model.Observation, s *posSample) {
 		o.Position = &d
 	}
 	r.reanchor(o, s)
+}
+
+// stuckAt is where an app's player stands still while it says it plays.
+type stuckAt struct {
+	app, title string
+	base, from float64 // the place, and the box uptime it was first read there
+}
+
+// stuckFor is how long a player may load at one place before it is paused.
+const stuckFor = 30_000
+
+// dropStuck: a player left loading, or "playing" at speed 0, is not playing.
+// YouTube on the phone, put aside 36 s into a video, went on saying so for
+// 14 min, all counted as watched (2026-12-22). Ads hold the place too, and
+// an app that gives no place (0, -1) says nothing by it.
+func (r *reader) dropStuck(o *model.Observation, s *posSample) {
+	if s == nil || o.State != model.StatePlaying || s.ad || s.base <= 0 || (s.playing && s.speed != 0) {
+		r.stuck = stuckAt{}
+		return
+	}
+	if k := r.stuck; k.app != o.App.ID || k.title != o.Hint.Title || k.base != s.base || s.at < k.from {
+		r.stuck = stuckAt{app: o.App.ID, title: o.Hint.Title, base: s.base, from: s.at}
+	}
+	if s.at-r.stuck.from >= stuckFor {
+		o.State = model.StatePaused
+	}
 }
 
 // titleClock follows one app's playing clock from read to read.

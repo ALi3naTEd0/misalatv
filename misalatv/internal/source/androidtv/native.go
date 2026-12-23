@@ -281,6 +281,7 @@ func (l *Local) Run(ctx context.Context, emit func(model.Observation)) error {
 			o := model.Observation{DeviceID: l.DeviceID, At: at}
 			smp := applySnapshot(s, &o)
 			r.rebase(&o, smp)
+			r.dropStuck(&o, smp)
 			r.takeOutAds(&o, l.adsNow(), smp)
 			p, seen := l.silentNow(s, at)
 			if seen {
