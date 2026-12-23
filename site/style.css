@@ -333,6 +333,7 @@ footer p { max-width: 820px; }
 .anywhere .list { margin-top: 18px; }
 .arch { display: block; width: 100%; height: auto; border-radius: 18px; }
 .os .dl { margin-top: auto; padding-top: 8px; font-weight: 600; font-size: 14px; }
+.os .dl.store { display: flex; align-items: center; gap: 8px; }
 .steps.after { margin-top: 36px; }
 .steps code { font-size: 13px; color: var(--text); }
 @media (max-width: 900px) { .anywhere { grid-template-columns: 1fr; gap: 28px; } }
