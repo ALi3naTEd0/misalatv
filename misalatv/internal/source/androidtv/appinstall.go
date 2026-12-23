@@ -2,21 +2,17 @@ package androidtv
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
-	"io"
 	"net"
 	"net/http"
 	"os"
-	"path/filepath"
 	"regexp"
 	"strings"
 	"sync"
 	"time"
 
-	"golang.org/x/mod/semver"
+	"github.com/ALi3naTEd0/misalatv/internal/update"
 )
 
 // AppRelease is MiSalaTV's app for TVs as published with this MiSalaTV's
@@ -33,26 +29,18 @@ type AppRelease struct {
 	mu sync.Mutex
 }
 
-const releasesURL = "https://github.com/ALi3naTEd0/misalatv/releases/download"
-
 func (a *AppRelease) name() string { return "misalatv-androidtv_" + a.Version + ".apk" }
 
 // Wants says whether the box should get this release's app, given the
 // version it has ("" = none).
 func (a *AppRelease) Wants(installed string) bool {
-	if a == nil || !released(a.Version) {
+	if a == nil || !update.Released(a.Version) {
 		return false
 	}
 	if installed == "" {
 		return true
 	}
-	return released(installed) && semver.Compare("v"+installed, "v"+a.Version) < 0
-}
-
-// released: a version a release carries (0.1.0, 0.1.0-beta.3), not a hand
-// build's (0.0.0-dev.abc1234) or a dry run's.
-func released(v string) bool {
-	return semver.IsValid("v"+v) && !strings.Contains(v, "dev") && !strings.Contains(v, "dryrun")
+	return update.Released(installed) && update.Newer(installed, a.Version)
 }
 
 // Fetch downloads the release's APK, checked against the release's
@@ -60,71 +48,7 @@ func released(v string) bool {
 func (a *AppRelease) Fetch(ctx context.Context) (string, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	path := filepath.Join(a.Dir, a.name())
-	if _, err := os.Stat(path); err == nil {
-		return path, nil
-	}
-	base := a.BaseURL
-	if base == "" {
-		base = releasesURL
-	}
-	base += "/v" + a.Version + "/"
-	hc := a.HTTP
-	if hc == nil {
-		hc = &http.Client{Timeout: 5 * time.Minute}
-	}
-	get := func(name string, limit int64, w io.Writer) error {
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+name, nil)
-		if err != nil {
-			return err
-		}
-		resp, err := hc.Do(req)
-		if err != nil {
-			return err
-		}
-		defer resp.Body.Close()
-		if resp.StatusCode != http.StatusOK {
-			return fmt.Errorf("%s: %s", name, resp.Status)
-		}
-		n, err := io.Copy(w, io.LimitReader(resp.Body, limit+1))
-		if err == nil && n > limit {
-			err = fmt.Errorf("%s: larger than %d bytes", name, limit)
-		}
-		return err
-	}
-	var sums strings.Builder
-	if err := get("checksums.txt", 64<<10, &sums); err != nil {
-		return "", err
-	}
-	want := ""
-	for _, line := range strings.Split(sums.String(), "\n") {
-		if f := strings.Fields(line); len(f) == 2 && strings.TrimPrefix(f[1], "*") == a.name() {
-			want = f[0]
-		}
-	}
-	if want == "" {
-		return "", fmt.Errorf("the release lists no %s", a.name())
-	}
-	if err := os.MkdirAll(a.Dir, 0o755); err != nil {
-		return "", err
-	}
-	tmp, err := os.CreateTemp(a.Dir, ".apk-*")
-	if err != nil {
-		return "", err
-	}
-	defer os.Remove(tmp.Name())
-	h := sha256.New()
-	err = get(a.name(), 200<<20, io.MultiWriter(tmp, h))
-	if cerr := tmp.Close(); err == nil {
-		err = cerr
-	}
-	if err != nil {
-		return "", err
-	}
-	if got := hex.EncodeToString(h.Sum(nil)); got != want {
-		return "", fmt.Errorf("%s does not match the release's checksum", a.name())
-	}
-	return path, os.Rename(tmp.Name(), path)
+	return update.Fetch(ctx, a.HTTP, a.BaseURL, a.Version, a.name(), a.Dir)
 }
 
 // appEvery: how often the box's app is looked at (a new MiSalaTV
@@ -137,7 +61,7 @@ const appEvery = 6 * time.Hour
 // lets it read other apps' media sessions; it reads no notifications) and
 // the quality it reads with DUMP. Once at a time.
 func (s *Source) checkApp(ctx context.Context, key *Key) {
-	if s.Release == nil || !released(s.Release.Version) { // a hand build: nothing to install
+	if s.Release == nil || !update.Released(s.Release.Version) { // a hand build: nothing to install
 		return
 	}
 	if !s.appBusy.CompareAndSwap(false, true) {

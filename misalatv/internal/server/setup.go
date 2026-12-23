@@ -244,6 +244,15 @@ func (s *Server) ApplySetup(ctx context.Context, ch api.SetupChange) (api.SetupS
 			return api.SetupState{}, err
 		}
 	}
+	if v := ch.AutoUpdate; v != nil { // read when it is time: no restart
+		val := ""
+		if !*v {
+			val = "off"
+		}
+		if err := s.Store.SetSetting(ctx, store.LocalUserID, settingAutoUpdate, val); err != nil {
+			return api.SetupState{}, err
+		}
+	}
 	if len(cfg.Sinks) > 0 {
 		cfg.ReadOnly = false
 	}

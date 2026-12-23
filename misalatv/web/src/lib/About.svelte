@@ -1,11 +1,19 @@
 <script lang="ts">
   import Logo from './Logo.svelte'
-  import { app } from './store.svelte'
+  import { api } from './api'
+  import { app, loadStatus, toast } from './store.svelte'
   import { sinkName, versionText } from './format'
 
   // MiSalaTV's apps and extensions linked to this copy, with their versions
   const APP: Record<string, string> = { browser: 'Browser extension', phoneapp: 'Phone app', androidtv: 'TV app', tvapp: 'TV app' }
   const linked = $derived((app.status?.devices ?? []).filter(d => APP[d.kind] && (d.kind === 'browser' || d.state?.app_linked)))
+
+  const up = $derived(app.status?.update)
+  let busy = $state(false)
+  async function act(fn: () => Promise<unknown>) {
+    busy = true
+    try { await fn() } catch (e) { toast((e as Error).message) } finally { await loadStatus(); busy = false }
+  }
 </script>
 
 <div class="page read">
@@ -29,6 +37,25 @@
         <dt>{APP[d.kind]} <small>{d.name}</small></dt><dd title={d.state?.app_version}>{versionText(d.state?.app_version)}</dd>
       {/each}
     </dl>
+    {#if up && up.how !== 'store'}
+      <div class="up">
+        <div>
+          {#if up.working}<b>Updating to {up.latest}…</b><span>MiSalaTV is back in a moment.</span>
+          {:else if up.latest}<b>{up.latest} is out</b>
+            {#if up.error}<span class="err">{up.error}</span>
+            {:else if up.how === 'docker'}<span>Pull the new image and start the container again: <code>docker pull ghcr.io/ali3nated0/misalatv</code></span>
+            {:else if up.how === 'package'}<span><a href="https://github.com/ALi3naTEd0/misalatv/releases/tag/v{up.latest}" target="_blank" rel="noopener noreferrer">Download it</a> and install it over this one. Your history stays.</span>
+            {:else if up.auto}<span>It installs by itself when nothing is playing.</span>
+            {:else}<span>Your history stays.</span>{/if}
+          {:else}<b>Up to date</b><span>{up.how === 'self' && up.auto ? 'New versions install by themselves when nothing is playing.' : 'New versions show here.'}</span>{/if}
+        </div>
+        {#if up.how === 'self'}
+          {#if up.latest && !up.working}<button class="primary" disabled={busy} onclick={() => act(api.updateNow)}>Update now</button>{/if}
+          <label class="live"><input type="checkbox" role="switch" checked={up.auto} disabled={busy}
+            onchange={(e) => { const on = e.currentTarget.checked; act(() => api.applySetup({ auto_update: on })) }} /><span>Automatic</span></label>
+        {/if}
+      </div>
+    {/if}
     <p class="note">MiSalaTV and its TV and phone apps share one version. The browser extension has its own.
       <a href="https://github.com/ALi3naTEd0/misalatv/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer">What changed</a> · <a href="https://github.com/ALi3naTEd0/misalatv/blob/main/PRIVACY.md" target="_blank" rel="noopener noreferrer">Privacy</a></p>
   </section>
@@ -66,6 +93,12 @@
   .versions { grid-template-columns: minmax(0, 1fr) auto; }
   .versions dt { color: var(--text-2); }
   .versions small { color: var(--muted); font-size: 13px; margin-left: 6px; }
+  .up { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+  .up > div { flex: 1 1 260px; display: flex; flex-direction: column; gap: 3px; font-size: 14px; }
+  .up b { font-weight: 500; }
+  .up span { color: var(--muted); font-size: 13px; line-height: 1.5; }
+  .up .err { color: #ffb4b8; }
+  .up code { overflow-wrap: anywhere; }
   .note { margin: 14px 0 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
   dt { color: var(--muted); }
   dd { margin: 0; }

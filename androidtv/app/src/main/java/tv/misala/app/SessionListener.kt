@@ -28,8 +28,22 @@ class SessionListener : NotificationListenerService() {
     private val tick = object : Runnable {
         override fun run() {
             report()
+            update()
             main.postDelayed(this, 5_000)
         }
+    }
+
+    private var updateAt = 0L // the next look for a newer app (uptime)
+    private var playing = false
+
+    /** A newer app, while nothing plays (Update looks at GitHub far less often). */
+    private fun update() {
+        val now = android.os.SystemClock.uptimeMillis()
+        if (updateAt == 0L) updateAt = now + 60_000
+        if (now < updateAt) return
+        updateAt = now + 5 * 60_000
+        val quiet = !playing
+        Thread { runCatching { Update(this, "androidtv").auto(!quiet) } }.start()
     }
 
     private val changed = MediaSessionManager.OnActiveSessionsChangedListener { list ->
@@ -105,6 +119,7 @@ class SessionListener : NotificationListenerService() {
 
     private fun report() {
         val snap = Snapshots.take(this, me)
+        playing = snap.optJSONArray("sessions")?.let { a -> (0 until a.length()).any { a.getJSONObject(it).optInt("state") in PLAYING } } == true
         // quality, for the computer when linked (the engine in the app
         // has no ADB reader to grant it)
         if (emitter?.linked == true) {
@@ -125,5 +140,6 @@ class SessionListener : NotificationListenerService() {
 
     companion object {
         const val TAG = "MiSalaTV"
+        private val PLAYING = setOf(PlaybackState.STATE_PLAYING, PlaybackState.STATE_PAUSED, PlaybackState.STATE_BUFFERING)
     }
 }

@@ -38,6 +38,7 @@ import (
 	"github.com/ALi3naTEd0/misalatv/internal/source/browser"
 	"github.com/ALi3naTEd0/misalatv/internal/source/plex"
 	"github.com/ALi3naTEd0/misalatv/internal/store"
+	"github.com/ALi3naTEd0/misalatv/internal/update"
 	"github.com/ALi3naTEd0/misalatv/internal/web"
 )
 
@@ -95,6 +96,13 @@ type Server struct {
 	// Restart makes Run return so the command starts again with the saved
 	// settings (the setup assistant); nil = changes wait for a restart.
 	Restart func()
+	// Packaged: the Microsoft Store's build, which the Store updates.
+	Packaged bool
+	// Reexec makes Run return so the command starts the program again, a
+	// new version now in its place (update.go); nil = MiSalaTV does not
+	// update itself.
+	Reexec  func()
+	updater *update.Updater
 	// Listen overrides the settings' dashboard address (-listen), unsaved.
 	Listen string
 
@@ -195,6 +203,7 @@ func (s *Server) Run(ctx context.Context) error {
 	if len(devices) > 0 {
 		go s.learnModels(ctx)
 	}
+	s.startUpdater(ctx, &wg)
 	for _, d := range devices {
 		if err := s.startDevice(ctx, &wg, d); err != nil {
 			return err
@@ -1629,6 +1638,9 @@ func (s *Server) serveHTTP(ctx context.Context, wg *sync.WaitGroup, addr string)
 		}
 	}
 	a.RemoteWaiting = rm.Waiting
+	if u := s.updater; u != nil {
+		a.Update, a.UpdateNow = u.State, u.Now
+	}
 	cl := s.cloudLink(ctx, wg)
 	rm.browserRelay = cl.BrowserRelay
 	rm.forgetApp = func(ctx context.Context, device string) {

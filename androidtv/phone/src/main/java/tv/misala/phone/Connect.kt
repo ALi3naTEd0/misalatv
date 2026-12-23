@@ -23,6 +23,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import tv.misala.app.Emitter
 import tv.misala.app.Home
+import tv.misala.app.Update
 
 /**
  * "This phone", the app's own screen (the dashboard is MainActivity): linking
@@ -41,6 +42,9 @@ class Connect : Activity() {
     private lateinit var netflixBtn: Button
     private lateinit var primeBtn: Button
     private lateinit var primeAsk: LinearLayout
+    private lateinit var updateBox: LinearLayout
+    private val update by lazy { Update(this, "phone") }
+    private var updating = ""
     private lateinit var upNext: LinearLayout
     private lateinit var forYou: LinearLayout
     private var tvs = listOf<String>()
@@ -77,28 +81,40 @@ class Connect : Activity() {
         primeBtn = button("Connect Prime Video") { signIn("prime") }.also { accounts.addView(it) }
         primeAsk = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }.also { accounts.addView(it) }
 
+        val version = section("This app").also { col.addView(it) }
+        updateBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }.also { version.addView(it) }
+
         val next = section("Up next").also { col.addView(it) }
         tvLine = text(14f, GREY).also { next.addView(it) }
         upNext = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }.also { next.addView(it) }
         val mine = section("For you").also { col.addView(it) }
         forYou = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }.also { mine.addView(it) }
 
-        setContentView(ScrollView(this).apply {
+        val scroll = ScrollView(this).apply {
             setBackgroundColor(BG)
             fitsSystemWindows = true // Android 15 draws apps under the bars
             addView(col)
-        })
-
+        }
+        setContentView(scroll)
+        // from the notice of a new version: straight to it
+        if (intent.getBooleanExtra(UPDATE, false)) main.postDelayed({ scroll.smoothScrollTo(0, version.top) }, 400)
     }
 
     override fun onResume() {
         super.onResume()
+        Update.front = true
         main.post(refresh)
         showListen()
+        showUpdate()
+        bg {
+            update.look()
+            main.post { showUpdate() }
+        }
         load()
     }
 
     override fun onPause() {
+        Update.front = false
         main.removeCallbacks(refresh)
         super.onPause()
     }
@@ -164,6 +180,42 @@ class Connect : Activity() {
             listenBox.addView(button("Open notification access") {
                 startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
             })
+        }
+    }
+
+    /** The app's version, a newer one, and letting it update by itself. */
+    private fun showUpdate() {
+        updateBox.removeAllViews()
+        val v = update.latest
+        updateBox.addView(text(14f, Ui.TEXT_2).apply {
+            text = when {
+                updating.isNotEmpty() -> updating
+                v != null -> "$v is out. You have ${update.version}."
+                else -> "Version ${update.version}"
+            }
+        })
+        if (!update.on) return
+        if (!update.allowed) {
+            updateBox.addView(text(14f, GREY).apply {
+                text = "Let MiSalaTV install its own updates: turn on \"Allow from this source\" once" +
+                    if (Build.VERSION.SDK_INT >= 31) ", and new versions install by themselves." else "."
+            })
+            updateBox.addView(button("Allow updates") { if (!update.allow(this)) toast("This phone has no setting for it") })
+        } else if (v != null && updating.isEmpty()) {
+            updateBox.addView(button("Update now") {
+                updating = "Downloading $v…"
+                showUpdate()
+                bg {
+                    val err = try { update.install(v); null } catch (e: Exception) { "Could not update: ${e.message}" }
+                    main.post {
+                        updating = ""
+                        showUpdate()
+                        err?.let { toast(it) }
+                    }
+                }
+            })
+        } else if (update.silent) {
+            updateBox.addView(text(14f, GREY).apply { text = "New versions install by themselves." })
         }
     }
 
@@ -375,6 +427,7 @@ class Connect : Activity() {
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
     companion object {
+        const val UPDATE = "update"
         private val BG = Ui.BG
         private val GREY = Ui.GREY
     }

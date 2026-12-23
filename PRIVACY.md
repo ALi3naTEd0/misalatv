@@ -33,7 +33,7 @@ or the app's own private folder if you installed it from the Microsoft Store.
 | Netflix, Prime Video | Requests for your own viewing history | Only if you connect them |
 | Plex, Jellyfin, Emby, Kodi | Requests for what is playing and your library | Only if you add them |
 | Discord | What you are watching, through the Discord app on your computer | Only if you turn it on |
-| GitHub | A request for the TV app's latest release | To install or update MiSalaTV on your TV |
+| GitHub | A request for the list of MiSalaTV's releases, and the download of a new one | Every few hours, to keep MiSalaTV and its TV and phone apps up to date (not in the Microsoft Store version) |
 
 Each of them sees your internet address, as any website does, and has its own
 privacy policy. MiSalaTV sells nothing and shares nothing with anyone else.

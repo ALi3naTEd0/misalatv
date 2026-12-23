@@ -84,6 +84,7 @@ class MainActivity : Stage() {
 
     override fun onResume() {
         super.onResume()
+        Update.front = true
         rowsAt = 0
         // Android starts the reader on its own at boot and after a crash,
         // but not after "Force stop": opening the app brings it back
@@ -93,6 +94,7 @@ class MainActivity : Stage() {
 
     override fun onPause() {
         super.onPause()
+        Update.front = false
         main.removeCallbacks(refresh)
     }
 
@@ -131,6 +133,18 @@ class MainActivity : Stage() {
             }
             setOnClickListener { startActivity(Intent(context, WhereActivity::class.java)) }
         }, LinearLayout.LayoutParams(WRAP, dp(32)).apply { marginStart = dp(24) })
+        addView(updateLabel.apply {
+            typeface = medium
+            gravity = Gravity.CENTER_VERTICAL
+            isFocusable = true
+            isClickable = true
+            if (android.os.Build.VERSION.SDK_INT >= 26) defaultFocusHighlightEnabled = false
+            setPadding(dp(15), 0, dp(15), 0)
+            background = pill(FILL)
+            visibility = View.GONE
+            setOnFocusChangeListener { _, f -> setTextColor(if (f) ON_INK else INK) }
+            setOnClickListener { updateNow() }
+        }, LinearLayout.LayoutParams(WRAP, dp(32)).apply { marginStart = dp(10) })
         addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
         addView(dot, LinearLayout.LayoutParams(dp(6), dp(6)).apply { marginEnd = dp(8) })
         addView(status)
@@ -147,6 +161,30 @@ class MainActivity : Stage() {
         background = GradientDrawable().apply { setColor(CARD); cornerRadius = dp(8).toFloat() }
     }
 
+    private val updateLabel by lazy { line(13f, INK, "") }
+    private val update by lazy { Update(this, "androidtv") }
+    private var updating = false
+
+    /** A newer app that needs you: allow it once, or press Update. */
+    private fun updateNow() {
+        val v = update.latest ?: return
+        if (updating) return
+        if (!update.allowed) {
+            Toast.makeText(this, "Turn on MiSalaTV here, then come back and press Update", Toast.LENGTH_LONG).show()
+            if (!update.allow(this)) Toast.makeText(this, "This TV has no setting for it", Toast.LENGTH_LONG).show()
+            return
+        }
+        updating = true
+        updateLabel.text = "Downloading…"
+        bg {
+            val err = try { update.install(v); null } catch (e: Exception) { "Could not update: ${e.message}" }
+            main.post {
+                updating = false
+                err?.let { Toast.makeText(this, it, Toast.LENGTH_LONG).show() }
+            }
+        }
+    }
+
     private var rowsAt = 0L
     private var address = "this TV" // where its own dashboard opens
 
@@ -154,6 +192,8 @@ class MainActivity : Stage() {
         val allowed = allowed()
         bg {
             val full = Emitter.status
+            update.look()
+            val newer = update.latest
             if (!home.linked) address = myAddress()
             val n = runCatching { home.obj("/api/v1/now") }.getOrNull()
             val pending = if (home.linked) null else runCatching { home.obj("/api/v1/remote").optJSONArray("pending") }.getOrNull()
@@ -167,6 +207,8 @@ class MainActivity : Stage() {
                 warning.visibility = if (allowed) View.GONE else View.VISIBLE
                 warning.text = "To record what plays here: Settings → Apps → Special app access → Notification access → MiSalaTV"
                 answering = n != null
+                updateLabel.visibility = if (newer == null) View.GONE else View.VISIBLE
+                if (!updating) updateLabel.text = "Update to $newer"
                 if (n != null) showNow(n)
                 idle()
                 if (pending.toString() != shownAsks) {

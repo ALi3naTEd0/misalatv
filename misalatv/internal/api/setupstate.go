@@ -93,7 +93,9 @@ type SetupChange struct {
 	LiveSimkl      *bool `json:"live_simkl"`
 	WatchedPercent *int  `json:"watched_percent"`
 	VPN            *bool `json:"vpn"`
-	Done           bool  `json:"done"` // the assistant was finished
+	// AutoUpdate: MiSalaTV updates by itself (shown in About).
+	AutoUpdate *bool `json:"auto_update"`
+	Done       bool  `json:"done"` // the assistant was finished
 }
 
 // ErrSetup is a change the assistant cannot use; the message says why.

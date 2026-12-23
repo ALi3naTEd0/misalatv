@@ -1,1 +1,13 @@
-<manifest />
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Updating itself (Update.kt): you allow it once, in Android's own
+         "Install unknown apps" for MiSalaTV. From Android 12 on, an app may
+         then update itself without asking each time. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+
+    <application>
+        <receiver android:name="tv.misala.app.UpdateResult" android:exported="false" />
+    </application>
+</manifest>

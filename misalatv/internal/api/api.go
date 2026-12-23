@@ -21,6 +21,7 @@ import (
 	"github.com/ALi3naTEd0/misalatv/internal/identify"
 	"github.com/ALi3naTEd0/misalatv/internal/model"
 	"github.com/ALi3naTEd0/misalatv/internal/store"
+	"github.com/ALi3naTEd0/misalatv/internal/update"
 )
 
 // API serves /api/v1.
@@ -70,6 +71,10 @@ type API struct {
 	RemoteWaiting func() int
 	// Backup downloads and restores the history; zero = not offered.
 	Backup BackupHooks
+	// Update says whether a newer MiSalaTV is out; UpdateNow puts it in
+	// place. nil on a hand build.
+	Update    func(ctx context.Context) update.State
+	UpdateNow func() error
 	// Cloud says whether this MiSalaTV is linked to a misala.tv account.
 	Cloud func(ctx context.Context) *CloudLink
 
@@ -175,6 +180,7 @@ func (a *API) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/export/letterboxd.csv", a.letterboxd)
 	mux.HandleFunc("GET /api/v1/export/history.csv", a.historyCSV)
 	mux.HandleFunc("GET /api/v1/backup", a.backup)
+	mux.HandleFunc("POST /api/v1/update", a.updateNow)
 	mux.HandleFunc("POST /api/v1/restore", a.restore)
 	return mux
 }
@@ -204,6 +210,9 @@ type Status struct {
 	DiscordLive bool     `json:"discord_live,omitempty"`
 	// RemoteWaiting: phones or tablets asking to come in (remote access).
 	RemoteWaiting int `json:"remote_waiting,omitempty"`
+	// Update is how this copy gets new versions, and whether one is out;
+	// absent on a hand build.
+	Update *update.State `json:"update,omitempty"`
 	// Cloud: linked to a misala.tv account (shown in the menu).
 	Cloud *CloudLink `json:"cloud,omitempty"`
 }
@@ -250,6 +259,10 @@ func (a *API) status(w http.ResponseWriter, r *http.Request) {
 	if a.RemoteWaiting != nil {
 		st.RemoteWaiting = a.RemoteWaiting()
 	}
+	if a.Update != nil {
+		u := a.Update(r.Context())
+		st.Update = &u
+	}
 	if a.Cloud != nil {
 		st.Cloud = a.Cloud(r.Context())
 	}
@@ -290,6 +303,18 @@ func (a *API) status(w http.ResponseWriter, r *http.Request) {
 	}
 	sort.Slice(st.Devices, func(i, j int) bool { return st.Devices[i].ID < st.Devices[j].ID })
 	writeJSON(w, st)
+}
+
+func (a *API) updateNow(w http.ResponseWriter, r *http.Request) {
+	if a.UpdateNow == nil {
+		badRequest(w, "nothing to update here")
+		return
+	}
+	if err := a.UpdateNow(); err != nil {
+		badRequest(w, err.Error())
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (a *API) nowPlaying(w http.ResponseWriter, r *http.Request) {

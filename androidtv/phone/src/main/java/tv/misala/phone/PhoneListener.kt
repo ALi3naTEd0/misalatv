@@ -29,7 +29,6 @@ class PhoneListener : NotificationListenerService() {
     private val main = Handler(Looper.getMainLooper())
     private val watched = mutableMapOf<MediaController, MediaController.Callback>()
     private var emitter: Emitter? = null
-    private var playing = false
     private val me by lazy { ComponentName(this, PhoneListener::class.java) }
 
     private val tick = object : Runnable {
@@ -81,6 +80,7 @@ class PhoneListener : NotificationListenerService() {
     override fun onListenerDisconnected() {
         emitter?.stop()
         emitter = null
+        playing = false
         getSystemService(MediaSessionManager::class.java).removeOnActiveSessionsChangedListener(changed)
         watch(emptyList())
         main.removeCallbacks(tick)
@@ -122,6 +122,11 @@ class PhoneListener : NotificationListenerService() {
     }
 
     companion object {
+        /** Something plays on the phone: its app does not update meanwhile. */
+        @Volatile
+        var playing = false
+            private set
+
         /** Playing, buffering, fast-forwarding…: what keeps the 5 s tick going; paused counts too. */
         private val ACTIVE = setOf(
             PlaybackState.STATE_PLAYING, PlaybackState.STATE_PAUSED, PlaybackState.STATE_BUFFERING,

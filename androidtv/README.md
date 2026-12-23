@@ -94,6 +94,18 @@ The phone talks to MiSalaTV over the home network only for now (over
 HTTPS with MiSalaTV's own certificate, as the TV app); away from home it keeps what plays for later, and
 the dashboard is on misala.tv in the browser.
 
+## Updates
+
+Both apps look at MiSalaTV's releases on GitHub every six hours
+(`common/.../Update.kt`) and update through Android's own installer, checked
+against the release's checksums; Android refuses an app signed with another
+key. You allow it once, in Android's "Install unknown apps" for MiSalaTV:
+**This phone → Allow updates** on the phone, the **Update** button on the TV.
+From Android 12 on it is then silent, while nothing plays and the app is not
+on screen, each version tried once; before 12 Android asks to confirm. A TV
+MiSalaTV reads over USB debugging also gets the app from the computer. Hand
+builds never look, and a build for Google Play must leave this out.
+
 ## Releases
 
 A `v*` tag builds `misalatv-androidtv_<version>.apk` and

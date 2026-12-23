@@ -28,6 +28,7 @@ import java.util.concurrent.Executors
 import org.json.JSONObject
 import tv.misala.app.Home
 import tv.misala.app.Secure
+import tv.misala.app.Update
 
 /**
  * The app opens on the dashboard of the MiSalaTV it is linked to, inside
@@ -156,6 +157,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        Update.front = true
         NowWidget.update(this)
         Push.register(this)
         if (!home.linked) {
@@ -165,6 +167,11 @@ class MainActivity : Activity() {
         } else if (shown != home.base) {
             open()
         }
+    }
+
+    override fun onPause() {
+        Update.front = false
+        super.onPause()
     }
 
     override fun onDestroy() {

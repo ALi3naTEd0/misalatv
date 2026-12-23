@@ -87,6 +87,8 @@ export interface Status {
   remote_waiting?: number
   /** Linked to a misala.tv account. */
   cloud?: { state: 'off' | 'waiting' | 'linked'; account?: string; relay?: boolean; name?: string }
+  /** How this copy gets new versions; absent on a hand build. */
+  update?: { how: 'self' | 'package' | 'docker' | 'store'; latest?: string; auto: boolean; working?: boolean; error?: string }
   ui?: string
 }
 
@@ -150,6 +152,7 @@ export interface SetupChange {
   live_simkl?: boolean
   watched_percent?: number
   vpn?: boolean
+  auto_update?: boolean
   done?: boolean
 }
 export interface PrimeStatus { saved: boolean; saved_at?: string; works: boolean; profiles?: string[]; reading?: string; profile?: string; confirmed: boolean; unmatched: number; resting?: boolean; picking: boolean; connecting: boolean; message?: string; error?: string }
@@ -336,6 +339,7 @@ export const api = {
   addService: (name: string) => call<Services>('POST', '/api/v1/services', { name }),
   removeService: (key: string) => call<Services>('DELETE', `/api/v1/services/${encodeURIComponent(key)}`),
   setCurrency: (value: string) => call<void>('PUT', '/api/v1/settings/currency', { value }),
+  updateNow: () => call<void>('POST', '/api/v1/update'),
   setup: () => get<SetupState>('/api/v1/setup'),
   applySetup: (ch: SetupChange) => call<SetupState>('PUT', '/api/v1/setup', ch),
   scan: () => get<FoundDevice[]>('/api/v1/setup/scan'),

@@ -131,13 +131,15 @@ func serverCmd(ctx context.Context, args []string, stderr io.Writer) error {
 		log.Info("settings", "file", *cfgPath, "found", found, "devices", len(cfg.Devices), "sinks", cfg.Sinks)
 		server.ApplyPendingRestore(ctx, st, filepath.Dir(dbPath), log)
 		runCtx, cancel := context.WithCancel(ctx)
-		var restarted atomic.Bool
+		var restarted, updated atomic.Bool
 		srv := server.New(cfg, st, log)
 		srv.DataDir = filepath.Dir(dbPath)
 		srv.Version = version
 		srv.ConfigPath = *cfgPath
 		srv.Listen = *listen
 		srv.Restart = func() { restarted.Store(true); cancel() }
+		srv.Packaged = packaged != ""
+		srv.Reexec = func() { updated.Store(true); cancel() }
 		if first && srv.SetupNeeded(ctx) {
 			addr := listenAddr(cfg)
 			if *listen != "" {
@@ -151,6 +153,11 @@ func serverCmd(ctx context.Context, args []string, stderr io.Writer) error {
 		}
 		err = srv.Run(runCtx)
 		cancel()
+		if updated.Load() && ctx.Err() == nil {
+			st.Close()
+			st = nil
+			return reexec() // the new version, in this process's place
+		}
 		if !restarted.Load() || ctx.Err() != nil {
 			return err
 		}

@@ -18,6 +18,16 @@ top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
 
 ## Next release
 
+- **MiSalaTV updates itself.** Installed with the Windows installer or from
+  the Linux and macOS archives, it looks for a new version every few hours,
+  checks the download and puts it in place while nothing plays. **About**
+  shows it, with **Update now** and a switch to turn it off. Installed as a
+  package (.deb, .rpm, Arch, macOS) or in Docker, About says when there is a
+  new version and how to get it; the Microsoft Store updates its own.
+- **So do the phone and TV apps.** Allow it once ("This phone" on the phone,
+  the **Update** button on the TV) and from Android 12 on new versions
+  install with nothing to press; before that, Android asks you to confirm.
+  This version is the last one to install by hand.
 - **The TV and phone apps no longer close on Android 10 or older** as soon as
   something plays: they asked Android for something only 11 has. A release is
   no longer built with a call like that in it.

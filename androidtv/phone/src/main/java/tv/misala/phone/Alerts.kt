@@ -14,6 +14,7 @@ import android.content.Intent
 import java.time.Instant
 import java.util.concurrent.Executors
 import tv.misala.app.Home
+import tv.misala.app.Update
 
 /**
  * Every 15 minutes, while the phone reaches MiSalaTV (at home): a
@@ -34,6 +35,11 @@ class Alerts : JobService() {
                 // away from home or MiSalaTV off: next time
             }
             NowWidget.refresh(this) // the widget, every 15 min too
+            try {
+                updates(this)
+            } catch (e: Exception) {
+                android.util.Log.w("MiSalaTV", "update check", e)
+            }
             jobFinished(params, false)
         }
         return true
@@ -45,6 +51,7 @@ class Alerts : JobService() {
         private const val JOB = 1
         private const val CHANNEL_ASKS = "asks"
         private const val CHANNEL_EPISODES = "episodes"
+        private const val CHANNEL_UPDATES = "updates"
         /** A show is new in Up next if you watched its last episode longer ago than this. */
         private const val JUST_WATCHED_MS = 20 * 3600_000L
 
@@ -64,6 +71,7 @@ class Alerts : JobService() {
             val nm = context.getSystemService(NotificationManager::class.java)
             nm.createNotificationChannel(NotificationChannel(CHANNEL_ASKS, "Devices asking to come in", NotificationManager.IMPORTANCE_HIGH))
             nm.createNotificationChannel(NotificationChannel(CHANNEL_EPISODES, "New episodes", NotificationManager.IMPORTANCE_DEFAULT))
+            nm.createNotificationChannel(NotificationChannel(CHANNEL_UPDATES, "New versions of MiSalaTV", NotificationManager.IMPORTANCE_LOW))
         }
 
         fun check(context: Context) {
@@ -113,6 +121,19 @@ class Alerts : JobService() {
             }
         }
 
+        /** A newer app: put in place by itself, or a notice (once per version) when Android needs your OK. */
+        private fun updates(context: Context) {
+            val u = Update(context, "phone")
+            u.auto(PhoneListener.playing)
+            val v = u.latest ?: return
+            val prefs = context.getSharedPreferences("alerts", Context.MODE_PRIVATE)
+            if (u.silent || prefs.getString("update", null) == v) return
+            prefs.edit().putString("update", v).apply()
+            channels(context)
+            val open = PendingIntent.getActivity(context, 1, Intent(context, Connect::class.java).putExtra(Connect.UPDATE, true), PendingIntent.FLAG_IMMUTABLE)
+            notify(context, context.getSystemService(NotificationManager::class.java), CHANNEL_UPDATES, 1, "MiSalaTV $v is out", "Tap to update the app.", open)
+        }
+
         private val lock = Any()
 
         /**
@@ -133,8 +154,8 @@ class Alerts : JobService() {
             notify(context, nm, if (kind == "ask") CHANNEL_ASKS else CHANNEL_EPISODES, id.hashCode(), title, text)
         }
 
-        private fun notify(context: Context, nm: NotificationManager, channel: String, id: Int, title: String, text: String) {
-            val open = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        private fun notify(context: Context, nm: NotificationManager, channel: String, id: Int, title: String, text: String,
+                           open: PendingIntent = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)) {
             nm.notify(id, Notification.Builder(context, channel)
                 .setSmallIcon(android.R.drawable.ic_media_play)
                 .setContentTitle(title)

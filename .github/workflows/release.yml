@@ -192,6 +192,38 @@ jobs:
           if (Test-Path $exe) { throw "still installed" }
           if ((Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Run).MiSalaTV) { throw "Run key left behind" }
           "uninstalled cleanly"
+      # A small release of its own, served here: the installed version has to
+      # find it, run its installer unseen and come back as the new one.
+      - name: It updates itself
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          $rel = "$env:RUNNER_TEMP\rel"; New-Item -ItemType Directory -Force "$rel\v0.0.2" | Out-Null
+          $env:CGO_ENABLED = "0"
+          foreach ($v in "0.0.1", "0.0.2") {
+            Push-Location misalatv
+            go build -ldflags "-s -w -H windowsgui -X main.version=$v" -o "$env:RUNNER_TEMP\$v\misalatv.exe" ./cmd/misalatv
+            Pop-Location
+            & $iscc /Q "/DAppVersion=$v" "/DExe=$env:RUNNER_TEMP\$v\misalatv.exe" "/DOut=$rel\v$v" packaging\windows\misalatv.iss
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+          $new = "misalatv_0.0.2_windows_setup.exe"
+          "$((Get-FileHash "$rel\v0.0.2\$new" -Algorithm SHA256).Hash.ToLower())  $new" | Set-Content "$rel\v0.0.2\checksums.txt"
+          '[{"tag_name":"v0.0.2","assets":[{"name":"checksums.txt"},{"name":"' + $new + '"}]}]' | Set-Content "$rel\releases.json"
+          $web = Start-Process python -ArgumentList '-m','http.server','18099','--bind','127.0.0.1','-d',$rel -PassThru
+          $env:MISALATV_RELEASES = "http://127.0.0.1:18099"
+          (Start-Process "$rel\v0.0.1\misalatv_0.0.1_windows_setup.exe" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -PassThru).WaitForExit()
+          $was = ""; $now = ""
+          foreach ($i in 1..150) {
+            try { $now = (Invoke-RestMethod http://127.0.0.1:7791/api/v1/status).version } catch { $now = "" }
+            if ($now -and $now -ne $was) { "$i s: $now"; $was = $now }
+            if ($now -eq "0.0.2") { break }
+            Start-Sleep 1
+          }
+          Get-Content "$env:LOCALAPPDATA\MiSalaTV\Logs\misalatv.log" -Tail 15
+          Stop-Process $web.Id
+          (Start-Process "$env:LOCALAPPDATA\Programs\MiSalaTV\unins000.exe" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES' -PassThru).WaitForExit()
+          if ($now -ne "0.0.2") { throw "did not update itself" }
       - uses: actions/upload-artifact@v7
         with:
           name: Windows installer (setup.exe)
