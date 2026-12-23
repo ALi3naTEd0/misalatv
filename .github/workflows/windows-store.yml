@@ -148,3 +148,11 @@ jobs:
           if ($env:MODE -eq 'draft') { $more += '--noCommit' }
           msstore publish $msix[0].FullName -id $env:PRODUCT @more
           if ($LASTEXITCODE) { throw "the Store did not take the package" }
+          # what the Store has: Partner Center shows the new package only once it is submitted
+          $text = (msstore submission get $env:PRODUCT) -join "`n"
+          $packages = $text.Substring($text.IndexOf('{'), $text.LastIndexOf('}') - $text.IndexOf('{') + 1) |
+            ConvertFrom-Json | ForEach-Object ApplicationPackages
+          $packages | Format-Table FileName, FileStatus, Version | Out-String | Write-Host
+          if (-not ($packages | Where-Object { $_.FileName -like "*$($msix[0].Name)" -and $_.FileStatus -ne 'PendingDelete' })) {
+            throw "$($msix[0].Name) is not in the submission"
+          }
