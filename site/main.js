@@ -112,7 +112,8 @@ function type(el) {
 
 // Get the server: straight links to the newest beta's files, and the
 // visitor's system first. Without GitHub, the cards keep the releases page.
-const files = { linux: /_linux_amd64\.tar\.gz$/, macos: /_macos\.pkg$/, windows: /_windows_setup\.exe$/ }
+// Windows goes to the Microsoft Store (index.html); its installer is a link below.
+const files = { linux: /_linux_amd64\.tar\.gz$/, macos: /_macos\.pkg$/ }
 const apps = { phone: /^misalatv-phone_.*\.apk$/, tv: /^misalatv-androidtv_.*\.apk$/ }
 const ua = navigator.userAgent
 const mine = /Windows/.test(ua) ? 'windows' : /Mac OS X/.test(ua) && !/iPhone|iPad/.test(ua) ? 'macos' : /Linux/.test(ua) && !/Android/.test(ua) ? 'linux' : ''
@@ -144,6 +145,8 @@ fetch('https://api.github.com/repos/ALi3naTEd0/misalatv/releases?per_page=30')
       dl.textContent = `Download ${rel.tag_name} · ${Math.round(a.size / 1e6)} MB`
       dl.hidden = false
     }
+    const setup = rel.assets.find((x) => /_windows_setup\.exe$/.test(x.name))
+    if (setup) document.getElementById('win-setup').href = setup.browser_download_url
     const note = document.getElementById('release-note')
     const when = new Date(rel.published_at).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })
     const b = document.createElement('b'); b.textContent = rel.tag_name

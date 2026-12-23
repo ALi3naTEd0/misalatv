@@ -20,6 +20,8 @@ top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
 
 - **About looks for a new version when you open it**, instead of saying "Up
   to date" from what it knew hours before.
+- **MiSalaTV is in the [Microsoft Store](https://apps.microsoft.com/detail/9N2NGKQZN9P2)**: no "unknown
+  publisher" warning, and each release goes there by itself.
 
 ## 0.1.0-beta.8 (2026-12-23)
 

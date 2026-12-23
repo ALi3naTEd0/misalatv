@@ -95,7 +95,7 @@ The full picture, with linking and the relay step by step: [docs/architecture.md
 
 | | Download | Notes |
 |:-:|:-:|:--|
-| **Windows** | [`windows_setup.exe`](https://github.com/ALi3naTEd0/misalatv/releases) | 64-bit, per user, starts at sign-in |
+| **Windows** | [Microsoft Store](https://apps.microsoft.com/detail/9N2NGKQZN9P2) · [`windows_setup.exe`](https://github.com/ALi3naTEd0/misalatv/releases) | Windows 10 and 11, 64-bit, starts at sign-in |
 | **macOS** | [`macos.pkg`](https://github.com/ALi3naTEd0/misalatv/releases) | Apple silicon and Intel, macOS 12+, starts at login |
 | **Linux** | [`.deb`](https://github.com/ALi3naTEd0/misalatv/releases) · [`.rpm`](https://github.com/ALi3naTEd0/misalatv/releases) · [Arch / AUR](https://github.com/ALi3naTEd0/misalatv/releases) · [`.tar.gz`](https://github.com/ALi3naTEd0/misalatv/releases) | x86-64 and ARM (Raspberry Pi), starts at sign-in |
 | **Docker** | [`ghcr.io/ali3nated0/misalatv`](https://github.com/ALi3naTEd0/misalatv/pkgs/container/misalatv) | x86-64 and ARM, for a NAS or home server |
@@ -133,9 +133,11 @@ systemctl --user enable --now misalatv
 
 **On macOS:** download `misalatv_…_macos.pkg` and open it. It installs MiSalaTV for Apple silicon and Intel, starts it every time you sign in, and opens the dashboard. MiSalaTV runs in the background with no window of its own: **MiSalaTV** in Applications (or Launchpad) opens the dashboard again, at http://127.0.0.1:7791, and starts MiSalaTV first if it isn't running. It needs macOS 12 (Monterey) or newer. It is not signed yet, so the first time macOS says it can't verify the developer: open **System Settings → Privacy & Security**, click **Open Anyway** next to the MiSalaTV message, and open the package again. When macOS asks whether MiSalaTV may find devices on your local network, say **Allow**: that is how it sees your TVs. Logs are in `~/Library/Logs/MiSalaTV`; to remove it, run `sudo misalatv-uninstall` (add `--all` to delete your history too).
 
-**On Windows:** download `misalatv_…_windows_setup.exe` and run it. It installs MiSalaTV for your user (no administrator needed), starts it in the background every time you sign in, and adds **MiSalaTV** to the Start menu to open the dashboard. It is not signed yet, so SmartScreen may say "Windows protected your PC": click **More info → Run anyway**. If Windows Firewall asks about MiSalaTV, allow it on private networks so it can see your TVs. Logs are in `%LOCALAPPDATA%\MiSalaTV\Logs`; remove it from **Settings → Apps** (your history stays in `%APPDATA%\misalatv`).
+**On Windows:** get it from the [Microsoft Store](https://apps.microsoft.com/detail/9N2NGKQZN9P2) and open it: no warnings, and the Store keeps it up to date (a new version arrives there once Microsoft has checked it). Uninstalling the Store's MiSalaTV deletes your history with it: save a copy first in **Settings → Backup**.
 
-**Updates:** installed with the Windows installer or from an archive, MiSalaTV updates itself while nothing plays. Installed as a package or in Docker, **About MiSalaTV** says when a new version is out and how to get it. The phone and TV apps update themselves too, once you allow it.
+Without the Store, download `misalatv_…_windows_setup.exe` and run it. It installs MiSalaTV for your user (no administrator needed), starts it in the background every time you sign in, and adds **MiSalaTV** to the Start menu to open the dashboard. It is not signed yet, so SmartScreen may say "Windows protected your PC": click **More info → Run anyway**. If Windows Firewall asks about MiSalaTV, allow it on private networks so it can see your TVs. Logs are in `%LOCALAPPDATA%\MiSalaTV\Logs`; remove it from **Settings → Apps** (your history stays in `%APPDATA%\misalatv`).
+
+**Updates:** the Microsoft Store updates its own. Installed with the Windows installer or from an archive, MiSalaTV updates itself while nothing plays. Installed as a package or in Docker, **About MiSalaTV** says when a new version is out and how to get it. The phone and TV apps update themselves too, once you allow it.
 
 **In Docker** (a NAS, Unraid, a home server): the image is the same Linux build and nothing else, about 20 MB, for x86-64 and ARM.
 
