@@ -59,6 +59,8 @@ type Updater struct {
 	latest string // the newest release after this version, "" = none
 	err    string
 	now    chan struct{} // Update now
+	soon   chan struct{} // Check found one: its turn comes before the next look
+	looked time.Time
 	doing  bool
 }
 
@@ -91,7 +93,7 @@ func (u *Updater) Init() bool {
 	if base := strings.TrimRight(os.Getenv("MISALATV_RELEASES"), "/"); base != "" && u.BaseURL == "" {
 		u.BaseURL, u.API = base, base+"/releases.json"
 	}
-	u.now = make(chan struct{}, 1)
+	u.now, u.soon = make(chan struct{}, 1), make(chan struct{}, 1)
 	u.how = howFor(runtime.GOOS, u.Exe, u.Packaged)
 	return true
 }
@@ -150,6 +152,50 @@ func (u *Updater) Now() error {
 	return nil
 }
 
+// Check looks for a release now (About is open), at most once a minute, and
+// lets one it finds go in as any other: when nothing plays.
+func (u *Updater) Check(ctx context.Context) error {
+	u.mu.Lock()
+	skip := u.how == HowStore || u.doing || time.Since(u.looked) < time.Minute
+	u.mu.Unlock()
+	if skip {
+		return nil
+	}
+	found, err := u.refresh(ctx)
+	if err != nil {
+		return err
+	}
+	if found {
+		select {
+		case u.soon <- struct{}{}:
+		default:
+		}
+	}
+	return nil
+}
+
+// refresh reads the newest release; it reports whether it is one not known
+// before.
+func (u *Updater) refresh(ctx context.Context) (bool, error) {
+	v, err := u.look(ctx)
+	if err != nil {
+		u.Log.Info("could not look for a newer MiSalaTV", "err", err)
+		return false, errors.New("could not look for a new version")
+	}
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	u.looked = time.Now()
+	fresh := v != u.latest && v != ""
+	if v != u.latest {
+		u.err = ""
+		if v != "" {
+			u.Log.Info("a newer MiSalaTV is out", "version", v, "has", u.Version, "how", u.how)
+		}
+	}
+	u.latest = v
+	return fresh, nil
+}
+
 // Run looks for releases until ctx ends.
 func (u *Updater) Run(ctx context.Context) {
 	if u.how == HowStore {
@@ -163,6 +209,7 @@ func (u *Updater) Run(ctx context.Context) {
 			return
 		case <-u.now:
 			asked = true
+		case <-u.soon:
 		case <-time.After(wait):
 		}
 		wait = u.step(ctx, asked)
@@ -173,20 +220,9 @@ func (u *Updater) Run(ctx context.Context) {
 // long to wait before the next one.
 func (u *Updater) step(ctx context.Context, asked bool) time.Duration {
 	if !asked {
-		v, err := u.look(ctx)
-		if err != nil {
-			u.Log.Info("could not look for a newer MiSalaTV", "err", err)
+		if _, err := u.refresh(ctx); err != nil {
 			return lookEvery
 		}
-		u.mu.Lock()
-		if v != u.latest {
-			u.err = ""
-			if v != "" {
-				u.Log.Info("a newer MiSalaTV is out", "version", v, "has", u.Version, "how", u.how)
-			}
-		}
-		u.latest = v
-		u.mu.Unlock()
 	}
 	u.mu.Lock()
 	v := u.latest

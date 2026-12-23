@@ -1639,7 +1639,7 @@ func (s *Server) serveHTTP(ctx context.Context, wg *sync.WaitGroup, addr string)
 	}
 	a.RemoteWaiting = rm.Waiting
 	if u := s.updater; u != nil {
-		a.Update, a.UpdateNow = u.State, u.Now
+		a.Update, a.UpdateNow, a.CheckUpdate = u.State, u.Now, u.Check
 	}
 	cl := s.cloudLink(ctx, wg)
 	rm.browserRelay = cl.BrowserRelay

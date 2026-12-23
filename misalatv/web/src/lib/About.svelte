@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount } from 'svelte'
   import Logo from './Logo.svelte'
   import { api } from './api'
   import { app, loadStatus, toast } from './store.svelte'
@@ -10,6 +11,9 @@
 
   const up = $derived(app.status?.update)
   let busy = $state(false)
+  // looked for when this page opens, not only every few hours
+  let look = $state<'on' | 'done' | 'failed'>('on')
+  onMount(() => { api.checkUpdate().then(() => { look = 'done' }, () => { look = 'failed' }).finally(loadStatus) })
   async function act(fn: () => Promise<unknown>) {
     busy = true
     try { await fn() } catch (e) { toast((e as Error).message) } finally { await loadStatus(); busy = false }
@@ -47,6 +51,8 @@
             {:else if up.how === 'package'}<span><a href="https://github.com/ALi3naTEd0/misalatv/releases/tag/v{up.latest}" target="_blank" rel="noopener noreferrer">Download it</a> and install it over this one. Your history stays.</span>
             {:else if up.auto}<span>It installs by itself when nothing is playing.</span>
             {:else}<span>Your history stays.</span>{/if}
+          {:else if look === 'on'}<b>Looking for a new version…</b>
+          {:else if look === 'failed'}<b>Could not look for a new version</b><span>MiSalaTV tries again by itself.</span>
           {:else}<b>Up to date</b><span>{up.how === 'self' && up.auto ? 'New versions install by themselves when nothing is playing.' : 'New versions show here.'}</span>{/if}
         </div>
         {#if up.how === 'self'}

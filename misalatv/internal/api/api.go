@@ -75,6 +75,8 @@ type API struct {
 	// place. nil on a hand build.
 	Update    func(ctx context.Context) update.State
 	UpdateNow func() error
+	// CheckUpdate looks for a newer one now.
+	CheckUpdate func(context.Context) error
 	// Cloud says whether this MiSalaTV is linked to a misala.tv account.
 	Cloud func(ctx context.Context) *CloudLink
 
@@ -181,6 +183,7 @@ func (a *API) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/export/history.csv", a.historyCSV)
 	mux.HandleFunc("GET /api/v1/backup", a.backup)
 	mux.HandleFunc("POST /api/v1/update", a.updateNow)
+	mux.HandleFunc("POST /api/v1/update/check", a.checkUpdate)
 	mux.HandleFunc("POST /api/v1/restore", a.restore)
 	return mux
 }
@@ -313,6 +316,17 @@ func (a *API) updateNow(w http.ResponseWriter, r *http.Request) {
 	if err := a.UpdateNow(); err != nil {
 		badRequest(w, err.Error())
 		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// checkUpdate looks for a newer MiSalaTV now: About asks when it opens.
+func (a *API) checkUpdate(w http.ResponseWriter, r *http.Request) {
+	if a.CheckUpdate != nil {
+		if err := a.CheckUpdate(r.Context()); err != nil {
+			http.Error(w, err.Error(), http.StatusBadGateway)
+			return
+		}
 	}
 	w.WriteHeader(http.StatusNoContent)
 }

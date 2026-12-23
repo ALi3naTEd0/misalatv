@@ -191,3 +191,25 @@ func TestReplace(t *testing.T) {
 		t.Errorf("left behind: %v", left)
 	}
 }
+
+// About asks when it opens: a release out since the last look shows at once
+// and goes in as any other, and asking again and again does not ask GitHub.
+func TestCheck(t *testing.T) {
+	const v = "0.1.0-beta.7"
+	u := newUpdater(t, "0.1.0-beta.6", github(t, nil, "v"+v))
+	ctx := context.Background()
+	if err := u.Check(ctx); err != nil || u.State(ctx).Latest != v {
+		t.Fatalf("%v, %+v", err, u.State(ctx))
+	}
+	if len(u.soon) != 1 {
+		t.Error("what it found waits for the next look")
+	}
+	u.API = "http://127.0.0.1:1/"
+	if err := u.Check(ctx); err != nil {
+		t.Errorf("asked again within the minute: %v", err)
+	}
+	u.looked = time.Time{}
+	if err := u.Check(ctx); err == nil || u.State(ctx).Latest != v {
+		t.Errorf("no network: %v, %+v", err, u.State(ctx))
+	}
+}

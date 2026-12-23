@@ -340,6 +340,7 @@ export const api = {
   removeService: (key: string) => call<Services>('DELETE', `/api/v1/services/${encodeURIComponent(key)}`),
   setCurrency: (value: string) => call<void>('PUT', '/api/v1/settings/currency', { value }),
   updateNow: () => call<void>('POST', '/api/v1/update'),
+  checkUpdate: () => call<void>('POST', '/api/v1/update/check'),
   setup: () => get<SetupState>('/api/v1/setup'),
   applySetup: (ch: SetupChange) => call<SetupState>('PUT', '/api/v1/setup', ch),
   scan: () => get<FoundDevice[]>('/api/v1/setup/scan'),
