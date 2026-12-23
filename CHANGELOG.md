@@ -22,6 +22,9 @@ top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
   to date" from what it knew hours before.
 - **MiSalaTV is in the [Microsoft Store](https://apps.microsoft.com/detail/9N2NGKQZN9P2)**: no "unknown
   publisher" warning, and each release goes there by itself.
+- **On Windows, MiSalaTV has an icon beside the clock**: a click opens it, and
+  the right button also offers to quit. An update or the uninstaller now asks
+  it to close instead of stopping it by force.
 
 ## 0.1.0-beta.8 (2026-12-23)
 

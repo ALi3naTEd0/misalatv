@@ -45,3 +45,17 @@ func TestMineAnswersOnlyWithItsOwnKey(t *testing.T) {
 		t.Error("nothing listens there any more")
 	}
 }
+
+func TestDashURLOpensOnThisComputer(t *testing.T) {
+	for addr, want := range map[string]string{
+		"127.0.0.1:7791":    "http://127.0.0.1:7791",
+		"0.0.0.0:7791":      "http://127.0.0.1:7791",
+		":7791":             "http://127.0.0.1:7791",
+		"[::]:7791":         "http://127.0.0.1:7791",
+		"192.168.1.20:8000": "http://192.168.1.20:8000",
+	} {
+		if got := dashURL(addr); got != want {
+			t.Errorf("%s: got %s, want %s", addr, got, want)
+		}
+	}
+}

@@ -135,7 +135,9 @@ systemctl --user enable --now misalatv
 
 **On Windows:** get it from the [Microsoft Store](https://apps.microsoft.com/detail/9N2NGKQZN9P2) (or with `winget install 9N2NGKQZN9P2 --source msstore`) and open it: no warnings, and the Store keeps it up to date (a new version arrives there once Microsoft has checked it). Uninstalling the Store's MiSalaTV deletes your history with it: save a copy first in **Settings → Backup**.
 
-Without the Store, download `misalatv_…_windows_setup.exe` and run it. It installs MiSalaTV for your user (no administrator needed), starts it in the background every time you sign in, and adds **MiSalaTV** to the Start menu to open the dashboard. It is not signed yet, so SmartScreen may say "Windows protected your PC": click **More info → Run anyway**. If Windows Firewall asks about MiSalaTV, allow it on private networks so it can see your TVs. Logs are in `%LOCALAPPDATA%\MiSalaTV\Logs`; remove it from **Settings → Apps** (your history stays in `%APPDATA%\misalatv`).
+Without the Store, download `misalatv_…_windows_setup.exe` and run it. It installs MiSalaTV for your user (no administrator needed), starts it in the background every time you sign in, and adds **MiSalaTV** to the Start menu to open the dashboard. It is not signed yet, so Edge may hold the download back (**… → Keep → Keep anyway**) and SmartScreen may say "Windows protected your PC" (**More info → Run anyway**). If Windows Firewall asks about MiSalaTV, allow it on private networks so it can see your TVs. Logs are in `%LOCALAPPDATA%\MiSalaTV\Logs`; remove it from **Settings → Apps** (your history stays in `%APPDATA%\misalatv`).
+
+Either way MiSalaTV has no window of its own: from the next release, its icon beside the clock opens the dashboard, and its right button also offers to quit.
 
 **Updates:** the Microsoft Store updates its own. Installed with the Windows installer or from an archive, MiSalaTV updates itself while nothing plays. Installed as a package or in Docker, **About MiSalaTV** says when a new version is out and how to get it. The phone and TV apps update themselves too, once you allow it.
 

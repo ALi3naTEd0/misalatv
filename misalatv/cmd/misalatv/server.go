@@ -8,6 +8,7 @@ import (
 	"io"
 	stdlog "log"
 	"log/slog"
+	"net"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -25,6 +26,7 @@ import (
 	"github.com/ALi3naTEd0/misalatv/internal/server"
 	"github.com/ALi3naTEd0/misalatv/internal/sink"
 	"github.com/ALi3naTEd0/misalatv/internal/store"
+	"github.com/ALi3naTEd0/misalatv/internal/tray"
 )
 
 func defaultConfig() string {
@@ -104,6 +106,15 @@ func serverCmd(ctx context.Context, args []string, stderr io.Writer) error {
 	log := slog.New(slog.NewTextHandler(stderr, &slog.HandlerOptions{Level: level}))
 	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	var dash atomic.Value // where the dashboard is
+	dash.Store("http://" + config.DefaultListen)
+	if *logFile != "" { // installed, without a window
+		defer tray.Start(tray.Options{
+			Open: func() { openBrowser(dash.Load().(string)) },
+			Quit: stop,
+			Logf: log.Warn,
+		})()
+	}
 	var st *store.Store
 	var dbPath string
 	defer func() {
@@ -140,12 +151,13 @@ func serverCmd(ctx context.Context, args []string, stderr io.Writer) error {
 		srv.Restart = func() { restarted.Store(true); cancel() }
 		srv.Packaged = packaged != ""
 		srv.Reexec = func() { updated.Store(true); cancel() }
+		addr := listenAddr(cfg)
+		if *listen != "" {
+			addr = *listen
+		}
+		url := dashURL(addr)
+		dash.Store(url)
 		if first && srv.SetupNeeded(ctx) {
-			addr := listenAddr(cfg)
-			if *listen != "" {
-				addr = *listen
-			}
-			url := "http://" + addr
 			log.Info("first run: open the dashboard to set up MiSalaTV", "url", url)
 			if !*noBrowser {
 				openBrowser(url)
@@ -172,6 +184,17 @@ func listenAddr(cfg *config.Config) string {
 		return config.DefaultListen
 	}
 	return cfg.Listen
+}
+
+// dashURL is the dashboard's address for this computer's browser: one that
+// listens on every address is opened on this one.
+func dashURL(addr string) string {
+	if host, port, err := net.SplitHostPort(addr); err == nil {
+		if ip := net.ParseIP(host); host == "" || (ip != nil && ip.IsUnspecified()) {
+			addr = net.JoinHostPort("127.0.0.1", port)
+		}
+	}
+	return "http://" + addr
 }
 
 func compareCmd(ctx context.Context, args []string, stdout, stderr io.Writer) error {

@@ -71,14 +71,41 @@ Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM misalatv.exe"; Flags: runhid
 Type: filesandordirs; Name: "{localappdata}\MiSalaTV\Logs"
 
 [Code]
+const
+  WM_CLOSE = $0010;
+
+// Ask a running MiSalaTV to quit, by the window behind its tray icon, so it
+// takes the icon with it; then stop what is left (older versions have none).
+procedure StopMiSalaTV;
+var
+  Wnd: HWND;
+  I, Code: Integer;
+begin
+  Wnd := FindWindowByClassName('MiSalaTVTray');
+  if Wnd <> 0 then
+  begin
+    PostMessage(Wnd, WM_CLOSE, 0, 0);
+    for I := 1 to 50 do
+    begin
+      if FindWindowByClassName('MiSalaTVTray') = 0 then break;
+      Sleep(100);
+    end;
+  end;
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM misalatv.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
+end;
+
 // Stop a running MiSalaTV first, so an update can replace the file.
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   Code: Integer;
 begin
-  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM misalatv.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  StopMiSalaTV;
   Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM couchlog.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
   Sleep(500);
   Result := '';
 end;
 
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  if CurUninstallStep = usUninstall then StopMiSalaTV;
+end;
