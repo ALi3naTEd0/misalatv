@@ -1,0 +1,26 @@
+name: aur-key
+
+# Does the AUR still accept the AUR_SSH_KEY secret? By hand, before a release
+# or after changing the key: it only says hello, and sends nothing.
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Say hello to the AUR
+        env:
+          AUR_SSH_KEY: ${{ secrets.AUR_SSH_KEY }}
+        run: |
+          [ -n "$AUR_SSH_KEY" ] || { echo "::error::No AUR_SSH_KEY secret"; exit 1; }
+          umask 077; mkdir -p ~/.ssh
+          printf '%s\n' "$AUR_SSH_KEY" > ~/.ssh/aur
+          echo "aur.archlinux.org ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEuBKrPzbawxA/k2g6NcyV5jmqwJ2s+zpgZGZ7tpLIcN" > ~/.ssh/aur_hosts
+          aur() { ssh -i ~/.ssh/aur -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=~/.ssh/aur_hosts aur@aur.archlinux.org "$@"; }
+          aur help
+          echo "Packages of this account:"; aur list-repos
+      - if: always()
+        run: rm -f ~/.ssh/aur
