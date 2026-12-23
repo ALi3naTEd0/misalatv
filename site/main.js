@@ -111,15 +111,14 @@ function type(el) {
 }
 
 // Get the server: straight links to the newest beta's files, and the
-// visitor's system first. Without GitHub, the cards keep the releases page.
+// visitor's system marked. Without GitHub, the cards keep the releases page.
 // Windows goes to the Microsoft Store (index.html); its installer is a link below.
 const files = { linux: /_linux_amd64\.tar\.gz$/, macos: /_macos\.pkg$/ }
 const apps = { phone: /^misalatv-phone_.*\.apk$/, tv: /^misalatv-androidtv_.*\.apk$/ }
 const ua = navigator.userAgent
 const mine = /Windows/.test(ua) ? 'windows' : /Mac OS X/.test(ua) && !/iPhone|iPad/.test(ua) ? 'macos' : /Linux/.test(ua) && !/Android/.test(ua) ? 'linux' : ''
-const oses = document.querySelector('.oses')
 const myCard = mine && document.querySelector(`.os[data-os="${mine}"]`)
-if (myCard) { myCard.classList.add('mine'); oses.prepend(myCard) }
+if (myCard) myCard.classList.add('mine')
 // The extension's cards go to the browsers' stores (index.html), always
 // Chrome first; the visitor's own is marked
 const isFirefox = /Firefox\//.test(ua)
