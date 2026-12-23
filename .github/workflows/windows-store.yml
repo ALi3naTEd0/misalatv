@@ -144,6 +144,7 @@ jobs:
           if ($msix.Count -ne 1) { throw "expected one .msix, found $($msix.Count)" }
           msstore reconfigure --tenantId $env:TENANT --sellerId $env:SELLER --clientId $env:CLIENT --clientSecret $env:SECRET
           if ($LASTEXITCODE) { throw "the Store did not accept the credentials" }
-          $more = if ($env:MODE -eq 'draft') { @('--noCommit') } else { @() }
+          $more = @()
+          if ($env:MODE -eq 'draft') { $more += '--noCommit' }
           msstore publish $msix[0].FullName -id $env:PRODUCT @more
           if ($LASTEXITCODE) { throw "the Store did not take the package" }
