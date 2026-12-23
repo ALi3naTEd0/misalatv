@@ -144,8 +144,6 @@ fetch('https://api.github.com/repos/ALi3naTEd0/misalatv/releases?per_page=30')
       dl.textContent = `Download ${rel.tag_name} · ${Math.round(a.size / 1e6)} MB`
       dl.hidden = false
     }
-    const setup = rel.assets.find((x) => /_windows_setup\.exe$/.test(x.name))
-    if (setup) document.getElementById('win-setup').href = setup.browser_download_url
     const note = document.getElementById('release-note')
     const when = new Date(rel.published_at).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })
     const b = document.createElement('b'); b.textContent = rel.tag_name
