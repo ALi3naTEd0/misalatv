@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { api, type Art, type Session } from './api'
+  import { api, type Art, type PrimeStatus, type Session } from './api'
   import { clock } from './clock.svelte'
   import { artOf, sized } from './art'
   import { clockTime, current, time, titleOf } from './format'
@@ -38,38 +38,44 @@
   const netflix = $derived(!!session && /netflix/i.test(session.app.id))
   const prime = $derived(!!session && /amazon|prime/i.test(session.app.id))
   const waiting = $derived(!!session && !it && session.open && !session.live)
-  // a Prime session MiSalaTV cannot read says so, instead of "wait"
-  let primeOut = $state('')
+  // what MiSalaTV is doing to learn it, step by step, as it happens
+  let pv = $state<PrimeStatus>()
+  let pvFailed = $state('')
+  let pvStarting = $state(false)
+  let pvCheck = () => {}
   $effect(() => {
-    if (!waiting || !prime) { primeOut = ''; return }
+    if (!waiting || !prime) { pv = undefined; pvFailed = ''; return }
     let t: ReturnType<typeof setTimeout>
     let gone = false
-    const check = () => api.prime().then(p => {
-      if (gone) return
-      primeConnecting = p.connecting
-      if (!p.connecting) primeOut = p.saved && !p.works ? (p.error ?? '') : ''
-    }).catch(() => {}).finally(() => {
-      // the status may ask Amazon (paced): not often, but while the window is open
-      if (!gone) t = setTimeout(check, primeConnecting ? 3000 : 120000)
-    })
-    primeCheck = () => { clearTimeout(t); check() }
+    const check = () => api.prime().then(p => { if (!gone) pv = p }).catch(() => {})
+      .finally(() => { if (!gone) t = setTimeout(check, 5000) })
+    pvCheck = () => { clearTimeout(t); check() }
     check()
     return () => { gone = true; clearTimeout(t) }
   })
-  let primeConnecting = $state(false)
-  let primeCheck = () => {}
   async function connectPrime() {
-    primeConnecting = true
+    pvStarting = true
+    pvFailed = ''
     try {
-      await api.connectPrime()
+      pv = await api.connectPrime()
+      pvCheck()
     } catch (e) {
-      primeConnecting = false
-      primeOut = `Amazon signed MiSalaTV out, and connecting did not start: ${e instanceof Error ? e.message : e}`
-      return
+      pvFailed = `Connecting did not start: ${e instanceof Error ? e.message : e}`
     }
-    primeCheck()
+    pvStarting = false
   }
-  const waitKind = $derived(!waiting ? '' : netflix ? (waitedSecs < NETFLIX_SURE ? 'netflix' : 'netflixlong') : prime ? (primeOut ? 'primeout' : 'prime') : session?.hint?.title ? (waitedSecs < 90 ? 'lookup' : 'unsure') : 'silent')
+  const primeStep = $derived(!waiting || !prime ? ''
+    : session?.hint?.title ? 'found'
+    : !pv ? 'reading'
+    : pv.connecting ? 'opening'
+    : !pv.saved ? 'off'
+    : pv.resting ? 'resting'
+    : pv.wait_until ? 'refused'
+    : pv.error ? (/signed/i.test(pv.error) ? 'signed' : 'error')
+    : waitedSecs < 15 * 60 ? 'reading' : 'late')
+  const needsConnect = $derived(primeStep === 'signed' || primeStep === 'off')
+  const waitKind = $derived(!waiting ? '' : netflix ? (waitedSecs < NETFLIX_SURE ? 'netflix' : 'netflixlong') : prime ? 'prime' : session?.hint?.title ? (waitedSecs < 90 ? 'lookup' : 'unsure') : 'silent')
+  const working = $derived(waitKind === 'netflix' || waitKind === 'lookup' || ['reading', 'opening', 'resting', 'refused'].includes(primeStep))
 
   // the title's wide picture and its own logo
   let art = $state<Art>()
@@ -123,16 +129,24 @@
 
   {#if waiting}
     <div class="wait" role="status">
-      <b>{waitKind === 'netflix' || waitKind === 'lookup' ? 'Identifying…' : 'Not identified'} <span>{clockTime(waitedSecs)}</span></b>
+      <b>{working ? 'Identifying…' : 'Not identified'} <span>{clockTime(waitedSecs)}</span></b>
       <p>
         {#if waitKind === 'netflix'}Netflix does not say on the TV what plays: MiSalaTV reads it from your Netflix activity, which Netflix fills in a few minutes after you start (usually 2–6 min).
         {:else if waitKind === 'netflixlong'}Netflix still does not list this in your activity. That happens when it plays on another Netflix profile, or through a VPN: Netflix leaves out what it does not carry in the country MiSalaTV reads from. Pick it and it goes as usual.
-        {:else if waitKind === 'primeout' && /signed/i.test(primeOut)}{#if primeConnecting}Opening Prime Video in a window on the computer with MiSalaTV. It closes by itself; sign in there only if it asks.{:else}Amazon signed MiSalaTV out of Prime Video, so it cannot read what plays. Connect it again: a window opens on the computer with MiSalaTV, and often closes by itself without asking for your password. This, and anything else from this week, gets identified then.{/if}
-        {:else if waitKind === 'primeout'}{primeOut}.
-        {:else if waitKind === 'prime'}Prime Video does not say on the TV what plays: MiSalaTV reads it from your Prime Video watch history, which Prime fills in a few minutes after you start. It reads one profile's history: if this never shows, check in Settings that it is the profile used on the TV.
+        {:else if primeStep === 'found'}Prime Video says this is “{session.hint?.title}”{session.hint?.subtitle ? ` · ${session.hint.subtitle}` : ''}, but MiSalaTV found no sure match for that name on TMDB. Pick it and it goes as usual.
+        {:else if primeStep === 'opening'}Getting your Prime Video session back: a window opens on the computer with MiSalaTV and closes by itself. Then it reads what plays.
+        {:else if primeStep === 'resting'}Amazon closed MiSalaTV's Prime Video session. In about a minute a window opens on the computer with MiSalaTV to get it back, and closes by itself.
+        {:else if primeStep === 'refused'}Amazon asked MiSalaTV to wait. It reads your Prime Video history again at {time(pv!.wait_until!)}; nothing is lost.
+        {:else if primeStep === 'signed'}Amazon signed MiSalaTV out of Prime Video, so it cannot read what plays. Connect it again: a window opens on the computer with MiSalaTV. This, and anything else from this week, gets identified then.
+        {:else if primeStep === 'off'}Prime Video does not say on the TV what plays, and it is not connected to MiSalaTV. Connect it to read your watch history: a window opens on the computer with MiSalaTV.
+        {:else if primeStep === 'error'}Reading your Prime Video history failed: {pv?.error}.
+        {:else if primeStep === 'reading'}Reading your Prime Video history: Prime lists a title there a few minutes after you start.
+        {:else if primeStep === 'late'}Prime Video still does not list this in your history. MiSalaTV reads one profile{pv?.reading ? `, ${pv.reading}` : ''}: check in Settings that it is the one used on the TV, or pick the title.
         {:else if waitKind === 'lookup'}Looking up “{session.hint?.title}”{session.hint?.subtitle ? ` · ${session.hint.subtitle}` : ''}.
         {:else if waitKind === 'unsure'}MiSalaTV is not sure what “{session.hint?.title}” is: pick it and it goes as usual.
         {:else}{session.app.name} does not say what plays: pick it and it goes as usual.{/if}
+        {#if (primeStep === 'reading' || primeStep === 'late') && (pv?.last_read || pv?.next_read)}{pv.last_read ? `Last read at ${time(pv.last_read)}` : ''}{pv.last_read && pv.next_read ? ', next' : pv.next_read ? 'Next read' : ''}{pv.next_read ? ` at about ${time(pv.next_read)}` : ''}.{/if}
+        {#if pvFailed}{pvFailed}{/if}
       </p>
     </div>
   {/if}
@@ -148,8 +162,8 @@
     <div class="acts">
       {#if it}<SiteLinks links={it.links} size={28} />{/if}
       {#if !session.live && !it}
-        {#if waitKind === 'primeout' && /signed/i.test(primeOut)}<button class="primary" disabled={primeConnecting} onclick={connectPrime}>{primeConnecting ? 'Connecting…' : 'Connect Prime Video'}</button>{/if}
-        <button class={waitKind === 'primeout' ? 'ghost' : 'primary'} onclick={() => session && identify(session)}>Identify</button>
+        {#if needsConnect}<button class="primary" disabled={pvStarting} onclick={connectPrime}>{pvStarting ? 'Connecting…' : 'Connect Prime Video'}</button>{/if}
+        <button class={needsConnect ? 'ghost' : 'primary'} onclick={() => session && identify(session)}>Identify</button>
         {#if session.id}<button class="ghost" title="Look it up again now: Netflix activity, Prime Video history or TMDB" disabled={autoBusy[session.id]} onclick={() => session && autoIdentify(session)}>{autoBusy[session.id] ? 'Asking…' : 'Try again'}</button>{/if}
       {/if}
       {#if !session.live && it}<button class="ghost" onclick={() => session && identify(session)}>Wrong title?</button>{/if}

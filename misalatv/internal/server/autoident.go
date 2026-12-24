@@ -30,7 +30,7 @@ func (s *Server) AutoIdentifySession(ctx context.Context, id int64) (api.AutoRes
 	}
 	// In a browser the page says the title and episode (Prime's player,
 	// Netflix's): asked first, before the account's history
-	if strings.HasPrefix(sess.App.ID, "web.") && sess.Hint.Title != "" && s.Ident != nil {
+	if (strings.HasPrefix(sess.App.ID, "web.") || slices.Contains(prime.Apps, sess.App.ID)) && sess.Hint.Title != "" && s.Ident != nil {
 		if err := s.autoIdentify(ctx, sess); err == nil {
 			if ok, err := done(); err != nil || ok {
 				return api.AutoResult{Identified: ok}, err
@@ -100,6 +100,9 @@ func (s *Server) primeKicks() chan struct{} {
 
 // primeKick asks primeLoop to read the history as soon as pacing allows.
 func (s *Server) primeKick() {
+	s.pv.mu.Lock()
+	s.pv.asked = true
+	s.pv.mu.Unlock()
 	select {
 	case s.primeKicks() <- struct{}{}:
 	default: // already asked

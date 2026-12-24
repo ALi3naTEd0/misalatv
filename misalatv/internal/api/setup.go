@@ -122,14 +122,17 @@ type NetflixStatus struct {
 type PrimeStatus struct {
 	Saved      bool       `json:"saved"` // a session is saved
 	SavedAt    *time.Time `json:"saved_at,omitempty"`
-	Works      bool       `json:"works"`              // the watch history opens with it
-	Profiles   []string   `json:"profiles,omitempty"` // the account's
-	Reading    string     `json:"reading,omitempty"`  // the profile whose history is read
-	Profile    string     `json:"profile,omitempty"`  // the profile the saved session reads
-	Confirmed  bool       `json:"confirmed"`          // you said it is the TV's (or there is only one)
-	Unmatched  int        `json:"unmatched"`          // TV sessions not in its history: another profile?
-	Resting    bool       `json:"resting,omitempty"`  // Amazon ended the session; it comes back by itself when a title is missing
-	Picking    bool       `json:"picking"`            // the window is open to choose the profile
+	Works      bool       `json:"works"`                // the watch history opens with it
+	Profiles   []string   `json:"profiles,omitempty"`   // the account's
+	Reading    string     `json:"reading,omitempty"`    // the profile whose history is read
+	Profile    string     `json:"profile,omitempty"`    // the profile the saved session reads
+	Confirmed  bool       `json:"confirmed"`            // you said it is the TV's (or there is only one)
+	Unmatched  int        `json:"unmatched"`            // TV sessions not in its history: another profile?
+	Resting    bool       `json:"resting,omitempty"`    // Amazon ended the session; it comes back by itself when a title is missing
+	LastRead   *time.Time `json:"last_read,omitempty"`  // the history, last read
+	NextRead   *time.Time `json:"next_read,omitempty"`  // and about when it is read again
+	WaitUntil  *time.Time `json:"wait_until,omitempty"` // Amazon refused: not asked before this
+	Picking    bool       `json:"picking"`              // the window is open to choose the profile
 	Connecting bool       `json:"connecting"`
 	Message    string     `json:"message,omitempty"`
 	Error      string     `json:"error,omitempty"`

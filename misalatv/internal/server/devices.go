@@ -511,12 +511,26 @@ func (s *Server) PrimeStatus(ctx context.Context) api.PrimeStatus {
 		active, profiles = saved.Profile, saved.Profiles
 	}
 	st.Unmatched = s.primeUnmatched(ctx, lastRead)
+	if !lastRead.IsZero() {
+		st.LastRead = &lastRead
+	}
+	next := pc.NextRead()
+	allowed := s.primeAllowed()
 	s.pv.mu.Lock()
 	s.pv.active, s.pv.profiles = active, profiles
 	s.pv.mu.Unlock()
 	s.pv.mu.Lock()
 	defer s.pv.mu.Unlock()
 	st.Profiles, st.Reading = s.pv.profiles, s.pv.active
+	if s.pv.nextLoop.After(next) {
+		next = s.pv.nextLoop
+	}
+	if allowed && next.After(time.Now()) {
+		st.NextRead = &next
+	}
+	if w := s.pv.waitUntil; errors.Is(s.pv.err, prime.ErrRefused) && w.After(time.Now()) {
+		st.WaitUntil = &w
+	}
 	switch {
 	case s.pv.err == nil:
 		st.Works = opened || !s.pv.checked.IsZero()

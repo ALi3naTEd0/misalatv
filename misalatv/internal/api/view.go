@@ -202,6 +202,7 @@ func (a *API) view(ctx context.Context, s *model.Session, devs map[int64]store.D
 // match. (Netflix and Prime list a title a few minutes in.)
 func (a *API) notInProfile(s *model.Session) bool {
 	if a.ProfileRead == nil || s.ID == 0 || s.Open || s.Hidden != model.Shown || s.EndedAt == nil ||
+		(s.Hint.Title != "" && !strings.HasPrefix(s.App.ID, "web.")) || // the history did name it
 		s.Played < 5*time.Minute || a.now().Sub(*s.EndedAt) > 7*24*time.Hour {
 		return false
 	}

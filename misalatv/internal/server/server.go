@@ -942,6 +942,8 @@ type primeState struct {
 	retried      bool          // took the session again from the browser after this sign-out
 	reopenedFor  int64         // the newest viewing the window was opened for by itself
 	reopenAfter  time.Time     // not by itself before this: Amazon asked to sign in
+	asked        bool          // you asked (the Auto button, a connect): read even what looks settled
+	nextLoop     time.Time     // when primeLoop looks again, for the dashboard
 }
 
 // forgetPlayback drops the progress Trakt (or another destination) keeps
@@ -1235,10 +1237,17 @@ func (s *Server) primeLoop(ctx context.Context) {
 				s.primeNote(err)
 			}
 		}
+		wait := 2 * time.Minute
+		if s.primeOut() {
+			wait = 20 * time.Second // the window waits only for the viewing's first minute; no request
+		}
+		s.pv.mu.Lock()
+		s.pv.nextLoop = time.Now().Add(wait)
+		s.pv.mu.Unlock()
 		select {
 		case <-ctx.Done():
 			return
-		case <-time.After(2 * time.Minute):
+		case <-time.After(wait):
 		case <-kick:
 			// asked now (a connect, the Auto button): still never sooner
 			// than MinGap after the last read
@@ -1285,12 +1294,21 @@ func (s *Server) IdentifyPrime(ctx context.Context, c *prime.Client) (n int, ask
 	}
 	viewed, ok := c.ConnectRead()
 	if !ok {
+		s.pv.mu.Lock()
+		you := s.pv.asked
+		s.pv.mu.Unlock()
+		if _, _, at, read := c.Last(); read && !you && !slices.ContainsFunc(pending, func(p *model.Session) bool { return !primeSettled(p, at, time.Now()) }) {
+			return n, false, nil // asking again would say the same
+		}
 		viewed, err = c.HistoryPaced(ctx)
 	}
 	if errors.Is(err, prime.ErrTooSoon) {
 		s.Log.Debug("Prime Video read moments ago")
 		return n, false, nil
 	}
+	s.pv.mu.Lock()
+	s.pv.asked = false
+	s.pv.mu.Unlock()
 	s.Log.Info("Prime Video history read", "entries", len(viewed), "waiting", len(pending), "err", err)
 	if f := prime.Fields(); len(f) > 0 {
 		s.pv.mu.Lock()
@@ -1326,6 +1344,7 @@ func (s *Server) IdentifyPrime(ctx context.Context, c *prime.Client) (n int, ask
 			}
 			if err == nil && it == nil {
 				s.Log.Info("Prime Video title not identified for sure", "session", p.Session.ID, "title", v.Title, "episode", v.EpisodeTitle, "kind", v.Kind)
+				s.primeHint(ctx, p.Session, v)
 			}
 			if err != nil || it == nil {
 				items = nil // all or nothing: a gap would send a wrong list
@@ -1345,6 +1364,45 @@ func (s *Server) IdentifyPrime(ctx context.Context, c *prime.Client) (n int, ask
 		n++
 	}
 	return n, true, nil
+}
+
+// primeHint keeps on the viewing the name Prime's history gave when no
+// catalog has it for sure: the dashboard shows it, Identify starts from it,
+// and the catalogs are asked again by that name (retryIdentifyLoop). The
+// season and number stay out: they did not agree with the episode's name.
+// In a browser the page already said the name.
+func (s *Server) primeHint(ctx context.Context, sess *model.Session, v prime.Viewed) {
+	if strings.HasPrefix(sess.App.ID, "web.") && sess.Hint.Title != "" {
+		return
+	}
+	h := model.Hint{Title: v.Title}
+	if v.Kind == "episode" && v.EpisodeTitle != "" {
+		h = model.Hint{Title: v.EpisodeTitle, Subtitle: v.Title}
+	}
+	if h.Title == sess.Hint.Title && h.Subtitle == sess.Hint.Subtitle {
+		return
+	}
+	if err := s.Store.SetHint(ctx, sess.ID, h); err != nil {
+		s.Log.Warn("Prime Video", "session", sess.ID, "err", err)
+	}
+}
+
+// primeSettled says whether reading the history again would tell nothing
+// new about a viewing, last read at read. Asking every two minutes for one
+// that no catalog has is what Amazon answers with 503 (2026-12-24).
+func primeSettled(p *model.Session, read, now time.Time) bool {
+	named := p.Hint.Title != "" && !strings.HasPrefix(p.App.ID, "web.")
+	if p.EndedAt == nil {
+		return named && now.Sub(read) < 10*time.Minute // another title may follow in it
+	}
+	end := p.LastPlayAt
+	if end.IsZero() {
+		end = *p.EndedAt
+	}
+	if named {
+		return read.After(end.Add(prime.Window))
+	}
+	return read.After(end.Add(30 * time.Minute)) // not in this profile's history
 }
 
 // fillRuntimes gives the week's episodes with no known length or name the

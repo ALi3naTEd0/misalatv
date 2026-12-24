@@ -155,7 +155,7 @@ export interface SetupChange {
   auto_update?: boolean
   done?: boolean
 }
-export interface PrimeStatus { saved: boolean; saved_at?: string; works: boolean; profiles?: string[]; reading?: string; profile?: string; confirmed: boolean; unmatched: number; resting?: boolean; picking: boolean; connecting: boolean; message?: string; error?: string }
+export interface PrimeStatus { saved: boolean; saved_at?: string; works: boolean; profiles?: string[]; reading?: string; profile?: string; confirmed: boolean; unmatched: number; resting?: boolean; last_read?: string; next_read?: string; wait_until?: string; picking: boolean; connecting: boolean; message?: string; error?: string }
 export interface NetflixStatus { enabled: boolean; saved: boolean; saved_at?: string; profile?: string; connecting: boolean; message?: string; error?: string }
 
 export interface ServiceInfo { key: string; name: string; free?: 'library' | 'free' | 'ads'; plan?: string }
