@@ -1,0 +1,42 @@
+name: linux-repo
+
+# Puts the Linux repository (packaging/repo) on GitHub Pages again, with the
+# newest release's packages: for a change in its page or its installer. A
+# release does it by itself (release.yml).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: pages
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Make it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO_SIGNING_KEY: ${{ secrets.REPO_SIGNING_KEY }}
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends apt-utils createrepo-c rpm
+          tag=$(gh release list --exclude-drafts --limit 30 --json tagName -q '[.[].tagName|select(startswith("v"))][0]')
+          echo "The packages of $tag"
+          gh release download "$tag" -D pkgs -p '*.deb' -p '*.rpm' -p checksums.txt
+          (cd pkgs && sha256sum -c --ignore-missing checksums.txt)
+          packaging/repo/make.sh pkgs repo
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: repo
+          include-hidden-files: true
+      - id: deploy
+        uses: actions/deploy-pages@v5

@@ -5,11 +5,14 @@
 #
 # pkgs holds the .deb and .rpm files (the .rpm already signed: nfpm does it),
 # site is what GitHub Pages serves. It holds one version, the latest. The
-# signing key is the only one in this user's gpg keyring. Needs apt-utils,
-# createrepo-c and gnupg.
+# signing key comes in REPO_SIGNING_KEY; misalatv.asc is its public half.
+# Needs apt-utils, createrepo-c and gnupg.
 set -euo pipefail
 pkgs=$(realpath "$1"); mkdir -p "$2"; site=$(realpath "$2")
 here=$(dirname "$(realpath "$0")")
+GNUPGHOME=$(mktemp -d); export GNUPGHOME
+trap 'gpgconf --kill all; rm -rf "${GNUPGHOME:?}"' EXIT
+printf '%s\n' "$REPO_SIGNING_KEY" | gpg --batch --quiet --import
 sign() { gpg --batch --yes --digest-algo SHA512 "$@"; }
 
 mkdir -p "$site/deb/pool" "$site/rpm"
@@ -36,5 +39,10 @@ cd "$site/rpm"
 createrepo_c -q .
 sign --armor --detach-sign -o repodata/repomd.xml.asc repodata/repomd.xml
 
-cp "$here/misalatv.sources" "$here/misalatv.repo" "$here/misalatv.asc" "$here/index.html" "$site/"
+cp "$here/misalatv.sources" "$here/misalatv.repo" "$here/misalatv.asc" "$here/install.sh" "$here/index.html" "$site/"
 touch "$site/.nojekyll"
+
+# signed with the key the packages trust, not another
+gpg --batch --dearmor < "$here/misalatv.asc" > "$GNUPGHOME/pub.gpg"
+gpgv --keyring "$GNUPGHOME/pub.gpg" "$site/deb/dists/stable/InRelease"
+gpgv --keyring "$GNUPGHOME/pub.gpg" "$site/rpm/repodata/repomd.xml.asc" "$site/rpm/repodata/repomd.xml"

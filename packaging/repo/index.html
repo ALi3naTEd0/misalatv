@@ -8,10 +8,19 @@
   body { margin: 0 auto; max-width: 44rem; padding: 3rem 1.25rem; background: #0a0a0a; color: #b5b5b5; font: 16px/1.6 Inter, system-ui, sans-serif }
   h1, h2 { color: #f5f5f3; letter-spacing: -.02em } h2 { margin-top: 2.5rem; font-size: 1.15rem }
   pre { overflow-x: auto; padding: 1rem; border-radius: 12px; background: #161618; color: #f5f5f3; font-size: .85rem }
-  a { color: #f5f5f3 }
+  a, summary, code { color: #f5f5f3 } code { overflow-wrap: anywhere; font-size: .85em }
+  details { margin-top: 2.5rem } summary { cursor: pointer }
 </style>
 <h1>MiSalaTV for Linux</h1>
 <p>MiSalaTV's own repository: install it once, and new versions come with your system's updates.</p>
+<h2>Ubuntu, Debian, Mint, Pop!_OS, Fedora</h2>
+<pre>curl -fsSL https://ali3nated0.github.io/misalatv/install.sh | sudo sh</pre>
+<p>Without curl: <code>wget -qO- https://ali3nated0.github.io/misalatv/install.sh | sudo sh</code></p>
+<h2>Arch, Manjaro, EndeavourOS</h2>
+<pre>yay -S misalatv-bin</pre>
+<details>
+<summary>The same, step by step</summary>
+<p><a href="install.sh">The script</a> adds the repository with its key and installs MiSalaTV. By hand:</p>
 <h2>Ubuntu, Debian, Mint, Pop!_OS</h2>
 <pre>sudo curl --create-dirs -fsSo /etc/apt/keyrings/misalatv.asc https://ali3nated0.github.io/misalatv/misalatv.asc
 sudo curl -fsSo /etc/apt/sources.list.d/misalatv.sources https://ali3nated0.github.io/misalatv/misalatv.sources
@@ -20,7 +29,6 @@ sudo apt update && sudo apt install misalatv</pre>
 <pre>sudo curl -fsSo /etc/pki/rpm-gpg/RPM-GPG-KEY-misalatv https://ali3nated0.github.io/misalatv/misalatv.asc
 sudo curl -fsSo /etc/yum.repos.d/misalatv.repo https://ali3nated0.github.io/misalatv/misalatv.repo
 sudo dnf install misalatv</pre>
-<h2>Arch</h2>
-<pre>yay -S misalatv-bin</pre>
+</details>
 <p>The <code>.deb</code> and <code>.rpm</code> files on <a href="https://github.com/ALi3naTEd0/misalatv/releases">GitHub</a> add this repository too. <a href="https://github.com/ALi3naTEd0/misalatv">About MiSalaTV</a></p>
 </html>

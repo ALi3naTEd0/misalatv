@@ -357,28 +357,20 @@ jobs:
         run: |
           if [ -z "$REPO_SIGNING_KEY" ]; then echo "::warning::No REPO_SIGNING_KEY secret: no Linux repository"; exit 0; fi
           sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends apt-utils createrepo-c rpm
-          GNUPGHOME=$(mktemp -d); export GNUPGHOME; trap 'gpgconf --kill all; rm -rf "${GNUPGHOME:?}"' EXIT
-          printf '%s\n' "$REPO_SIGNING_KEY" | gpg --batch --quiet --import
           packaging/repo/make.sh pkgs repo
-          # signed with the key the packages trust, not another
-          gpg --batch --yes --dearmor -o "$RUNNER_TEMP/pub.gpg" packaging/repo/misalatv.asc
-          gpgv --keyring "$RUNNER_TEMP/pub.gpg" repo/deb/dists/stable/InRelease
-          gpgv --keyring "$RUNNER_TEMP/pub.gpg" repo/rpm/repodata/repomd.xml.asc repo/rpm/repodata/repomd.xml
           echo made=yes >> "$GITHUB_OUTPUT"
       - name: Install from it, on Ubuntu and Fedora
         if: steps.make.outputs.made == 'yes'
         run: |
-          python3 -m http.server 8080 -d repo >/dev/null 2>&1 & web=$!
-          at="s|https://ali3nated0.github.io/misalatv|http://127.0.0.1:8080|"
-          mkdir t && sed "$at" repo/misalatv.sources > t/misalatv.sources && sed "$at" repo/misalatv.repo > t/misalatv.repo && cp repo/misalatv.asc t/
-          docker run --rm --network host -v "$PWD/t:/t:ro" ubuntu:24.04 sh -ec '
-            install -Dm644 /t/misalatv.asc /etc/apt/keyrings/misalatv.asc
-            cp /t/misalatv.sources /etc/apt/sources.list.d/
-            apt-get update -q; DEBIAN_FRONTEND=noninteractive apt-get install -yq -o Dpkg::Options::=--force-confold --no-install-recommends misalatv; misalatv version'
-          docker run --rm --network host -v "$PWD/t:/t:ro" fedora:latest sh -ec '
-            cp /t/misalatv.asc /etc/pki/rpm-gpg/RPM-GPG-KEY-misalatv
-            cp /t/misalatv.repo /etc/yum.repos.d/
-            dnf install -yq --setopt=install_weak_deps=False misalatv; misalatv version'
+          # the page's own line, with this run's repository in the place of the public one
+          cp -r repo here
+          sed -i "s|https://ali3nated0.github.io/misalatv|http://127.0.0.1:8080|" here/install.sh here/misalatv.sources here/misalatv.repo
+          python3 -m http.server 8080 -d here >/dev/null 2>&1 & web=$!
+          docker run --rm --network host ubuntu:24.04 sh -ec '
+            apt-get update -q >/dev/null; apt-get install -yq --no-install-recommends curl >/dev/null
+            curl -fsSL http://127.0.0.1:8080/install.sh | sh; misalatv version'
+          docker run --rm --network host fedora:latest sh -ec '
+            curl -fsSL http://127.0.0.1:8080/install.sh | sh; misalatv version'
           kill $web
       - if: steps.make.outputs.made == 'yes'
         uses: actions/upload-pages-artifact@v5
