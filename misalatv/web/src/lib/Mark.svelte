@@ -1,11 +1,12 @@
 <script lang="ts">
   import { markLight, SCREEN, SOFA, type MarkState } from './mark.svelte'
 
-  let { state, size = 30 }: { state: MarkState; size?: number } = $props()
+  let { state, height = 24 }: { state: MarkState; height?: number } = $props()
   const light = $derived(markLight(state))
 </script>
 
-<svg viewBox="0 0 64 64" width={size} height={size} aria-hidden="true">
+<!-- cut to the drawing: the sofa stands on its bottom edge, level with the name beside it -->
+<svg viewBox="2 7 60 50" width={height * 1.2} {height} aria-hidden="true">
   <rect x={SCREEN.x + 1.5} y={SCREEN.y + 1.5} width={SCREEN.w - 3} height={SCREEN.h - 3} rx="1.8"
     style:fill={light || 'transparent'} style:stroke={light || 'currentColor'} stroke-width="3" />
   <path d={SOFA} fill="currentColor" />

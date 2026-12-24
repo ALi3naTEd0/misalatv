@@ -26,6 +26,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.Executors
 import org.json.JSONObject
+import tv.misala.app.Brand
 import tv.misala.app.Home
 import tv.misala.app.Inter
 import tv.misala.app.Secure
@@ -131,9 +132,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(16), dp(8), dp(12), dp(8))
             setBackgroundColor(BG)
-            addView(ImageView(this@MainActivity).apply { setImageResource(R.mipmap.ic_launcher) },
-                LinearLayout.LayoutParams(dp(28), dp(28)).apply { marginEnd = dp(10) })
-            addView(text(17f, Ui.TEXT, bold = true).apply { text = Inter.name(context); letterSpacing = -0.02f }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            addView(Brand.lockup(context, text(17f, Ui.TEXT, bold = true).apply { text = Inter.name(context); letterSpacing = -0.02f }, 24), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
             addView(button("This phone", ghost = true, small = true) { connect() }.apply {
                 (layoutParams as LinearLayout.LayoutParams).topMargin = 0 // level with the name
             })

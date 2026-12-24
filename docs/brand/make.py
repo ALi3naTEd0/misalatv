@@ -32,6 +32,12 @@ def svg(side, body):
     return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {side} {side}">{body}</svg>\n'
 
 
+def lockup(height):
+    """The mark beside the name, cut to the drawing: aligned by their
+    baselines, the name stands on the same floor as the sofa."""
+    return f'<svg viewBox="2 7 60 50" width="{height * 1.2:g}" height="{height}">{mark()}</svg>'
+
+
 def tile(light=LIT, room=0.70, radius=0.25, inset=0.0, ground=TILE):
     """The mark on its tile, 64 units a side: room is the mark's share of it."""
     t = 64 * (1 - 2 * inset)
@@ -83,6 +89,7 @@ def main():
     for dpi, n in (("xhdpi", 96), ("xxhdpi", 144), ("xxxhdpi", 192)):
         icon(f"androidtv/app/src/main/res/mipmap-{dpi}/ic_launcher.png", n)
     adaptive(ROOT / "androidtv/phone/src/main/res")
+    beside(ROOT / "androidtv/common/src/main/res/drawable/mark.xml")
     for n in (16, 32, 48, 128):
         icon(f"extension/icons/icon-{n}.png", n)
     icon("extension/store/icon-128.png", 128)
@@ -108,6 +115,22 @@ def rounded(x, y, w, h, r):
     """A rounded rectangle as a path: Android's drawings have no <rect>."""
     a = f"a{r},{r} 0 0 1 "
     return (f"M{x + r},{y}h{w - 2 * r}{a}{r},{r}v{h - 2 * r}{a}-{r},{r}h-{w - 2 * r}{a}-{r},-{r}v-{h - 2 * r}{a}{r},-{r}z")
+
+
+def beside(out):
+    """The mark for the apps' top bar, cut like lockup."""
+    sofa = ARMS + rounded(13, 38, 18, 8, 2.5) + rounded(33, 38, 18, 8, 2.5)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(f"""<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by docs/brand/make.py -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="28.8dp" android:height="24dp" android:viewportWidth="60" android:viewportHeight="50">
+    <group android:translateX="-2" android:translateY="-7">
+        <path android:fillColor="{LIT}" android:pathData="{rounded(14, 7, 36, 21, 3)}" />
+        <path android:fillColor="{SOFA}" android:pathData="{sofa}" />
+    </group>
+</vector>
+""")
 
 
 def adaptive(res):
@@ -144,10 +167,10 @@ def banner(out):
     font = (ROOT / "site/fonts/inter.woff2").as_uri()
     html = f"""<!doctype html><meta charset="utf-8"><style>
 @font-face {{ font-family: Inter; src: url({font}); font-weight: 100 900; }}
-body {{ margin: 0; width: 640px; height: 360px; background: #0a0a0b; color: {SOFA}; display: flex; align-items: center; justify-content: center; gap: 26px;
+body {{ margin: 0; width: 640px; height: 360px; background: #0a0a0b; color: {SOFA}; display: flex; align-items: center; justify-content: center;
   font: 600 84px/1 Inter; letter-spacing: -.035em; }}
-svg {{ width: 136px; height: 136px; }} b {{ font-weight: 400; }}
-</style>{svg(64, mark())}<span>MiSala<b>TV</b></span>"""
+div {{ display: flex; align-items: baseline; gap: 24px; }} b {{ font-weight: 400; }}
+</style><div>{lockup(100)}<span>MiSala<b>TV</b></span></div>"""
     with tempfile.TemporaryDirectory() as d:
         page = pathlib.Path(d) / "banner.html"
         page.write_text(html)
