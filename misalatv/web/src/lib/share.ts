@@ -27,12 +27,12 @@ export function nowTexts(s: Session, it?: Item, at = new Date()): string[] {
   const h = at.getHours(), when = h >= 19 || h < 5 ? 'Tonight' : 'Right now'
   const who = onTV(s) ? 'my TV' : 'MiSalaTV'
   const t = [
-    `${when}: ${what}${on}. I pressed play, ${who} wrote it down. 👁️`,
-    `Watching ${what}${on}. No check-ins, no lists. ${BRAND} keeps my diary by itself. 👁️`,
-    `What am I watching? Ask ${who}. (${what}${on}) 👁️`,
+    `${when}: ${what}${on}. I pressed play, ${who} wrote it down. 🛋️`,
+    `Watching ${what}${on}. No check-ins, no lists. ${BRAND} keeps my diary by itself. 🛋️`,
+    `What am I watching? Ask ${who}. (${what}${on}) 🛋️`,
   ]
   const pct = s.progress === undefined ? 0 : Math.round(s.progress * 100)
-  if (pct >= 5 && pct <= 95) t.push(`${pct}% into ${what}${on}. I'm not the one keeping count, ${who} is. 👁️`)
+  if (pct >= 5 && pct <= 95) t.push(`${pct}% into ${what}${on}. I'm not the one keeping count, ${who} is. 🛋️`)
   return t
 }
 
@@ -41,10 +41,10 @@ export function yearTexts(year: number, hours: number, movies: number, episodes:
   const h = hours < 10 ? hours.toFixed(1) : Math.round(hours).toLocaleString('en-US')
   const n = `${h} hours, ${movies} movie${movies === 1 ? '' : 's'}, ${episodes} episode${episodes === 1 ? '' : 's'}`
   const t = [
-    `My ${year} on TV: ${n}. I never wrote any of it down. ${BRAND} did. 👁️`,
-    `${h} hours of TV in ${year}. My TV kept the receipts. 👁️`,
+    `My ${year} on TV: ${n}. I never wrote any of it down. ${BRAND} did. 🛋️`,
+    `${h} hours of TV in ${year}. My TV kept the receipts. 🛋️`,
   ]
-  if (top) t.push(`My most watched of ${year}: ${top}. I know because my TV keeps the diary. 👁️`)
+  if (top) t.push(`My most watched of ${year}: ${top}. I know because my TV keeps the diary. 🛋️`)
   return t
 }
 

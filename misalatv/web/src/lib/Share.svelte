@@ -11,7 +11,7 @@
     { session?: Session; item?: Item; recap?: Recap; label?: string } = $props()
 
   // inside MiSalaTV's phone app: its web view has no Web Share, the app opens the share sheet
-  type AppBridge = { share(text: string): void; shareImage(png: string, text: string, toInstagram: boolean): void }
+  type AppBridge = { share(text: string): void; shareImage(png: string, text: string, toInstagram: boolean): void; shareWhatsApp?(png: string, text: string): void }
   const app = typeof window !== 'undefined' ? (window as unknown as { MiSalaTVApp?: AppBridge }).MiSalaTVApp : undefined
   const touch = !!app || (typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches)
   const SHAPES: { id: Shape; name: string }[] = [{ id: 'story', name: 'Story' }, { id: 'post', name: 'Post' }, { id: 'wide', name: 'Wide' }]
@@ -28,11 +28,13 @@
 
   const text = $derived(texts.length ? texts[pick % texts.length] : '')
   const full = $derived(`${text} ${SITE}`)
-  const list = $derived(targets(text, SITE))
+  // a link takes only words: in the app, WhatsApp gets the picture itself
+  const list = $derived(targets(text, SITE).filter(t => !app || t.name !== 'WhatsApp'))
   const file = $derived(blob && new File([blob], recap ? `my-${recap.year}-on-tv.png` : 'on-my-tv.png', { type: 'image/png' }))
   // the phone's (or the computer's) share sheet takes the picture
   const sheet = $derived(!!app || (!!file && typeof navigator !== 'undefined' && !!navigator.canShare?.({ files: [file] })))
   const canCopy = typeof ClipboardItem !== 'undefined' && typeof navigator !== 'undefined' && !!navigator.clipboard?.write
+  const copies = $derived(canCopy && !touch)
 
   // What plays goes on while this is open: the picture and the words are of
   // the moment Share was pressed.
@@ -102,6 +104,23 @@
     if (app) { app.shareImage(await base64(blob), full, instagram); dialog.close(); return }
     try { await navigator.share({ files: [file], text: full }); dialog.close() } catch { /* closed */ }
   }
+  /** The picture straight to WhatsApp, its words as the caption; an app from before that opens the share sheet. */
+  async function whatsApp() {
+    if (!blob || !app) return
+    const png = await base64(blob)
+    if (app.shareWhatsApp) app.shareWhatsApp(png, full)
+    else app.shareImage(png, full, false)
+    dialog.close()
+  }
+  /** On a computer the site opens with the words and the picture is already copied, to paste there. */
+  async function go(e: MouseEvent, t: { name: string; href: string }) {
+    if (!copies || !blob) { dialog.close(); return }
+    e.preventDefault()
+    // copied first: once the other page is in front, this one may not copy
+    const copied = await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]).then(() => true, () => false)
+    window.open(t.href, '_blank', 'noopener,noreferrer')
+    if (copied) { clearTimeout(saying); note = `Picture copied: paste it in ${t.name}` } else say('The picture could not be copied: save it and add it there')
+  }
   function save() {
     if (!file) return
     const a = document.createElement('a')
@@ -150,14 +169,15 @@
       <div class="main">
         {#if sheet}<button class="primary" disabled={!blob} onclick={() => send()}>Share picture</button>
         {:else if canCopy}<button class="primary" disabled={!blob} onclick={copyPicture}>Copy picture</button>{/if}
-        {#if app}<button class="ghost" disabled={!blob} onclick={() => send(true)}>Instagram</button>
+        {#if app}<button class="ghost" disabled={!blob} onclick={whatsApp}>WhatsApp</button>
+          <button class="ghost" disabled={!blob} onclick={() => send(true)}>Instagram</button>
         {:else}<button class="ghost" disabled={!blob} onclick={save}>Save picture</button>{/if}
       </div>
       <div class="only">
-        <span>Only the words</span>
+        <span>{copies ? 'Opens with the words, and the picture copied to paste' : 'Only the words'}</span>
         <div>
           {#each list as t (t.name)}
-            <a href={t.href} target="_blank" rel="noopener noreferrer" onclick={() => dialog.close()}>{t.name}</a>
+            <a href={t.href} target="_blank" rel="noopener noreferrer" onclick={(e) => go(e, t)}>{t.name}</a>
           {/each}
           <button onclick={copyText}>Copy</button>
         </div>
@@ -194,7 +214,7 @@
   .words button { justify-self: start; min-height: 32px; padding: 0; border: 0; background: none; color: var(--text-2); font-size: 13px; font-weight: 600; }
   .main { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .main button { min-height: 46px; padding: 0 10px; }
-  .main button:only-child { grid-column: 1 / -1; }
+  .main button:only-child, .main button:first-child:nth-last-child(3) { grid-column: 1 / -1; }
   .only { display: grid; gap: 8px; }
   .only span { font-size: 13px; color: var(--muted); }
   .only div { display: flex; flex-wrap: wrap; gap: 6px; }

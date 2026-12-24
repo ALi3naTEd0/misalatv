@@ -218,16 +218,10 @@ class MainActivity : Activity() {
 
         @android.webkit.JavascriptInterface
         fun shareImage(png: String, text: String, toInstagram: Boolean) {
-            val bytes = try { android.util.Base64.decode(png, android.util.Base64.DEFAULT) } catch (e: Exception) { return }
-            if (bytes.size > 8 shl 20) return
+            val bytes = picture(png) ?: return
             main.post {
                 if (!ours()) return@post
-                val name = "now-watching.png"
-                java.io.File(Shared.dir(this@MainActivity), name).writeBytes(bytes)
-                val send = Intent(Intent.ACTION_SEND).setType("image/png")
-                    .putExtra(Intent.EXTRA_STREAM, Shared.uri(this@MainActivity, name))
-                    .putExtra(Intent.EXTRA_TEXT, text.take(2000))
-                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                val send = sending(bytes, text)
                 // Instagram takes a picture in four places (Feed, Story, Reel,
                 // Messages): its menu shows those, every other app left out
                 val takers = packageManager.queryIntentActivities(send, 0)
@@ -239,6 +233,41 @@ class MainActivity : Activity() {
                 val to = chooser
                 try { startActivity(to) } catch (e: Exception) { /* nothing takes it */ }
             }
+        }
+
+        /** The picture straight to WhatsApp's list of chats, the words as its caption; without WhatsApp, the share sheet. */
+        @android.webkit.JavascriptInterface
+        fun shareWhatsApp(png: String, text: String) {
+            val bytes = picture(png) ?: return
+            main.post {
+                if (!ours()) return@post
+                val send = sending(bytes, text)
+                val takers = packageManager.queryIntentActivities(send, 0).map { it.activityInfo.packageName }
+                val wa = listOf("com.whatsapp", "com.whatsapp.w4b").firstOrNull { it in takers }
+                try {
+                    startActivity(if (wa != null) Intent(send).setPackage(wa) else Intent.createChooser(send, null).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+                } catch (e: Exception) { /* nothing takes it */ }
+            }
+        }
+
+        private fun picture(png: String): ByteArray? {
+            val b = try { android.util.Base64.decode(png, android.util.Base64.DEFAULT) } catch (e: Exception) { return null }
+            return b.takeIf { it.size <= 8 shl 20 }
+        }
+
+        /** What hands the picture over. Its name is new each time: apps keep what they once read under a name. */
+        private fun sending(bytes: ByteArray, text: String): Intent {
+            val dir = Shared.dir(this@MainActivity)
+            // the last hour's stay: an app may still be reading one
+            dir.listFiles()?.filter { it.lastModified() < System.currentTimeMillis() - 3_600_000 }?.forEach { it.delete() }
+            val name = "now-watching-${System.currentTimeMillis()}.png"
+            java.io.File(dir, name).writeBytes(bytes)
+            val uri = Shared.uri(this@MainActivity, name)
+            return Intent(Intent.ACTION_SEND).setType("image/png")
+                .putExtra(Intent.EXTRA_STREAM, uri)
+                .putExtra(Intent.EXTRA_TEXT, text.take(2000))
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                .apply { clipData = android.content.ClipData.newRawUri(null, uri) } // what the permission goes with
         }
 
         private fun ours(): Boolean {
