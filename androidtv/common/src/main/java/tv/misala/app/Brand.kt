@@ -13,6 +13,7 @@ object Brand {
         return LinearLayout(c).apply {
             gravity = Gravity.TOP // what lets a row align by its baselines
             isBaselineAligned = true
+            setPadding(0, 0, 0, px(12f)) // centred in its bar, the name is level with the buttons' text
             addView(ImageView(c).apply {
                 setImageResource(tv.misala.common.R.drawable.mark)
                 baselineAlignBottom = true
