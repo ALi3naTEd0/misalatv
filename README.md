@@ -97,7 +97,7 @@ The full picture, with linking and the relay step by step: [docs/architecture.md
 |:-:|:-:|:--|
 | **Windows** | [Microsoft Store](https://apps.microsoft.com/detail/9N2NGKQZN9P2) · [`windows_setup.exe`](https://github.com/ALi3naTEd0/misalatv/releases) | Windows 10 and 11, 64-bit, starts at sign-in |
 | **macOS** | [`macos.pkg`](https://github.com/ALi3naTEd0/misalatv/releases) | Apple silicon and Intel, macOS 12+, starts at login |
-| **Linux** | [`.deb`](https://github.com/ALi3naTEd0/misalatv/releases) · [`.rpm`](https://github.com/ALi3naTEd0/misalatv/releases) · [Arch / AUR](https://github.com/ALi3naTEd0/misalatv/releases) · [`.tar.gz`](https://github.com/ALi3naTEd0/misalatv/releases) | x86-64 and ARM (Raspberry Pi), starts at sign-in |
+| **Linux** | [`.deb`](https://github.com/ALi3naTEd0/misalatv/releases) · [`.rpm`](https://github.com/ALi3naTEd0/misalatv/releases) · [AUR](https://aur.archlinux.org/packages/misalatv-bin) · [`.tar.gz`](https://github.com/ALi3naTEd0/misalatv/releases) | x86-64 and ARM (Raspberry Pi), starts at sign-in |
 | **Docker** | [`ghcr.io/ali3nated0/misalatv`](https://github.com/ALi3naTEd0/misalatv/pkgs/container/misalatv) | x86-64 and ARM, for a NAS or home server |
 | **Android phone** | [`misalatv-phone_….apk`](https://github.com/ALi3naTEd0/misalatv/releases) | Android 8+; with Remote access on, it links to your MiSalaTV with a code |
 | **Android TV** | [`misalatv-androidtv_….apk`](https://github.com/ALi3naTEd0/misalatv/releases) | your MiSalaTV installs it on the TV itself; by hand only without a computer |
@@ -113,15 +113,31 @@ Get it from the [latest release](https://github.com/ALi3naTEd0/misalatv/releases
 
 Then open <http://127.0.0.1:7791>. The first run opens a setup assistant: language and country, your TVs (it finds them on your network), Plex, Netflix, Prime Video, Trakt and Simkl. Every step is optional and saves as you go. Release builds have everything built in: no API keys, no tokens to copy, no files to edit.
 
-**On Linux:** download the package for your distribution and install it:
+**On Linux:** add MiSalaTV's repository once, and new versions come with your system's updates.
+
+Ubuntu, Debian, Mint, Pop!_OS:
 
 ```bash
-sudo apt install ./misalatv_*_amd64.deb      # Ubuntu, Debian, Mint, Pop!_OS
-sudo dnf install ./misalatv-*.x86_64.rpm     # Fedora, openSUSE (zypper install)
-sudo pacman -U ./misalatv-*-x86_64.pkg.tar.zst   # Arch, Manjaro, EndeavourOS
+sudo curl --create-dirs -fsSo /etc/apt/keyrings/misalatv.asc https://ali3nated0.github.io/misalatv/misalatv.asc
+sudo curl -fsSo /etc/apt/sources.list.d/misalatv.sources https://ali3nated0.github.io/misalatv/misalatv.sources
+sudo apt update && sudo apt install misalatv
 ```
 
-(`arm64` / `aarch64` for ARM, like a Raspberry Pi.) MiSalaTV runs as a service of your user and starts every time you sign in; installed with `sudo`, the package also starts it right away (otherwise run `systemctl --user enable --now misalatv`). **MiSalaTV** in your app menu opens the dashboard (and starts MiSalaTV first if it isn't running). Logs: `journalctl --user -u misalatv`. Removing the package keeps your history in `~/.config/misalatv`.
+Fedora:
+
+```bash
+sudo curl -fsSo /etc/pki/rpm-gpg/RPM-GPG-KEY-misalatv https://ali3nated0.github.io/misalatv/misalatv.asc
+sudo curl -fsSo /etc/yum.repos.d/misalatv.repo https://ali3nated0.github.io/misalatv/misalatv.repo
+sudo dnf install misalatv
+```
+
+Arch, Manjaro, EndeavourOS (`misalatv` instead builds it from source, and asks for your own TMDB key):
+
+```bash
+yay -S misalatv-bin
+```
+
+The `.deb` and `.rpm` on the [releases page](https://github.com/ALi3naTEd0/misalatv/releases) add the repository too: install one with `sudo apt install ./misalatv_*_amd64.deb` or `sudo dnf install ./misalatv-*.x86_64.rpm`. (`arm64` / `aarch64` for ARM, like a Raspberry Pi.) MiSalaTV runs as a service of your user and starts every time you sign in; installed with `sudo`, the package also starts it right away (otherwise run `systemctl --user enable --now misalatv`). **MiSalaTV** in your app menu opens the dashboard (and starts MiSalaTV first if it isn't running). Logs: `journalctl --user -u misalatv`. Removing the package keeps your history in `~/.config/misalatv`.
 
 On any other distribution, unpack the `.tar.gz` and keep it running with the service inside:
 
