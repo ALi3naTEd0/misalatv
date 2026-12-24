@@ -28,6 +28,7 @@ a { color: var(--accent); }
 .nav.solid { background: rgba(10, 10, 11, 0.88); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
 .brand { display: inline-flex; align-items: center; gap: 10px; color: var(--text); text-decoration: none; font-weight: 600; font-size: 17px; letter-spacing: -0.02em; }
 .brand:hover { color: var(--text); }
+.brand b { font-weight: 400; }
 .nav nav { display: flex; gap: 22px; margin-left: auto; }
 .nav nav a { color: var(--text-2); text-decoration: none; font-size: 14px; font-weight: 500; }
 .nav nav a:hover { color: var(--text); }

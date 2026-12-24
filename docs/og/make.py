@@ -18,6 +18,7 @@ html = f"""<!doctype html><meta charset="utf-8"><style>
 html, body {{ margin: 0; width: 1200px; height: 630px; overflow: hidden; background: #0a0a0b; color: #f5f4f1; font-family: Inter; }}
 body {{ position: relative; padding: 64px 72px; box-sizing: border-box; }}
 .brand {{ display: flex; align-items: center; gap: 16px; font-weight: 600; font-size: 34px; letter-spacing: -.02em; }}
+.brand b {{ font-weight: 400; }}
 .brand svg {{ width: 52px; height: 52px; }}
 h1 {{ font-weight: 600; font-size: 104px; line-height: 1; letter-spacing: -.045em; margin: 78px 0 0; }}
 p {{ font-size: 27px; color: #b7b6b2; margin: 30px 0 0; }}
@@ -25,7 +26,7 @@ p {{ font-size: 27px; color: #b7b6b2; margin: 30px 0 0; }}
 .row svg {{ width: 44px; height: 44px; fill: #b7b6b2; }}
 </style>
 <svg width="0" height="0" style="position:absolute">{symbols}</svg>
-<div class="brand">{logo}MiSalaTV</div>
+<div class="brand">{logo}<span>MiSala<b>TV</b></span></div>
 <h1>All your streaming,<br>in one place.</h1>
 <p>On the TV or in the browser: one history, on its own. Free and open source.</p>
 <div class="row">{tiles}</div>
