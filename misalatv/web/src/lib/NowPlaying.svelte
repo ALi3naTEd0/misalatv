@@ -153,7 +153,7 @@
 
   {#if session.progress !== undefined && pos !== undefined && total}
     <div class="track">
-      <div class="bar" role="progressbar" aria-label="Watched" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><i style:width="{((frac ?? 0) * 100).toFixed(1)}%"></i></div>
+      <div class="bar" class:going={session.open && !session.paused && !session.ad} role="progressbar" aria-label="Watched" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><i style:width="{((frac ?? 0) * 100).toFixed(2)}%"><s></s></i></div>
       <span aria-hidden="true">{session.progress_estimated ? '~' : ''}{pct}%</span>
     </div>
   {:else}<div class="gap"></div>{/if}
@@ -217,8 +217,20 @@
   .wait p { margin: 6px 0 0; color: var(--text-2); }
   .track { display: flex; align-items: center; gap: 18px; margin: 20px 0 16px; }
   .track span { color: var(--text); font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; }
-  .bar { flex: 1; height: 3px; border-radius: 3px; background: rgba(255, 255, 255, 0.22); }
-  .bar i { display: block; height: 100%; border-radius: 3px; background: var(--live); transition: width 1s linear; }
+  .bar { flex: 1; height: 4px; border-radius: 4px; background: rgba(255, 255, 255, 0.18); }
+  /* What has played, with a point where it is now. While it plays the point
+     breathes and a light runs along the line; paused or in an ad, all rests. */
+  .bar i { position: relative; display: block; min-width: 4px; height: 100%; border-radius: 4px; background: var(--text-2); transition: width 1s linear, background-color .4s; }
+  .bar i::before, .bar i::after { content: ''; position: absolute; right: -6px; top: 50%; width: 12px; height: 12px; margin-top: -6px; border-radius: 50%; background: inherit; }
+  .bar i::before { opacity: 0; }
+  .bar s { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; }
+  .bar s::before { content: ''; position: absolute; inset: 0; transform: translateX(-100%); background: linear-gradient(90deg, transparent 55%, rgba(255, 255, 255, 0.75) 92%, transparent); }
+  .bar.going i { background-color: var(--live); }
+  .bar.going i::before { animation: breathe 3.2s ease-out infinite; }
+  .bar.going s::before { animation: run 6.4s cubic-bezier(.45, 0, .4, 1) infinite; }
+  @keyframes breathe { 0% { opacity: .5; transform: scale(1); } 70%, 100% { opacity: 0; transform: scale(2.7); } }
+  @keyframes run { 0% { transform: translateX(-100%); } 50%, 100% { transform: translateX(100%); } }
+  @media (prefers-reduced-motion: reduce) { .bar.going i::before, .bar.going s::before { animation: none; } }
   .gap { height: 24px; }
   .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 28px; }
   .left { display: flex; flex-wrap: wrap; gap: 0 14px; font-variant-numeric: tabular-nums; }

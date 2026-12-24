@@ -38,7 +38,7 @@
   <section class="card">
     <h2>Versions</h2>
     <dl class="versions">
-      <dt>MiSalaTV <small>your computer</small></dt><dd title={app.status?.version}>{app.status ? versionText(app.status.version) : '…'}</dd>
+      <dt>MiSalaTV <small>computer</small></dt><dd title={app.status?.version}>{app.status ? versionText(app.status.version) : '…'}</dd>
       {#each linked as d (d.id)}
         <dt>{APP[d.kind]} <small>{d.name}</small></dt><dd title={d.state?.app_version}>{versionText(d.state?.app_version)}</dd>
       {/each}
