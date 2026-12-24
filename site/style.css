@@ -487,8 +487,19 @@ footer p { max-width: 820px; }
 .flow-svg .dev text, .flow-svg .dev use { transition: opacity .25s; }
 .flow.swapping .dev:not(.opt) text, .flow.swapping .dev:not(.opt) use { opacity: 0; }
 
-/* footer links: GitHub and Sponsor */
+/* the Discord server: after the questions, and in the footer */
+.ask { display: flex; align-items: center; gap: 18px; margin-top: 40px; padding: 18px 22px 18px 18px; border-radius: 18px; background: var(--fill); color: var(--text); text-decoration: none; transition: background .15s; }
+.ask:hover { color: var(--text); background: rgba(255,255,255,.19); }
+.ask-i { flex: none; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 15px; background: #5865f2; }
+.ask-i svg { width: 29px; height: 29px; fill: #fff; }
+.ask-t { flex: 1; min-width: 0; display: grid; gap: 3px; font-size: 15px; line-height: 1.4; color: var(--text-2); }
+.ask-t b { font-size: 18px; font-weight: 600; color: var(--text); }
+.ask-go { flex: none; display: inline-flex; align-items: center; min-height: 40px; padding: 0 20px; border-radius: 99px; background: var(--text); color: var(--on-text); font-weight: 600; font-size: 14px; }
+@media (max-width: 480px) { .ask { gap: 14px; padding: 14px; } .ask-go { padding: 0 15px; } .ask-t b { font-size: 16px; } .ask-t { font-size: 14px; } }
+
+/* footer links: Discord, GitHub and Sponsor */
 .foot-links { display: flex; gap: 10px; flex-wrap: wrap; }
+@media (max-width: 560px) { .foot { flex-direction: column; align-items: flex-start; gap: 18px; } .foot-links { gap: 8px; } .foot-links .flink { padding: 0 13px; } }
 .flink { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 16px; border-radius: 99px; background: var(--fill); color: var(--text); text-decoration: none; font-weight: 600; font-size: 14px; }
 .flink svg { width: 16px; height: 16px; fill: currentColor; }
 .flink:hover { background: rgba(255,255,255,.19); }

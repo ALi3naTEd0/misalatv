@@ -13,8 +13,9 @@ Your history stays at home. Trakt and Simkl get it by ID. Your phone opens it fr
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Last commit](https://img.shields.io/github/last-commit/ALi3naTEd0/misalatv)](https://github.com/ALi3naTEd0/misalatv/commits/main)
 [![Stars](https://img.shields.io/github/stars/ALi3naTEd0/misalatv?style=flat)](https://github.com/ALi3naTEd0/misalatv/stargazers)
+[![Discord](https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white)](https://discord.gg/242PSpcWTe)
 
-[**Website**](https://misalatv-api.edfortuny-66a.workers.dev) · [**Download**](#install) · [**Create an account**](https://misalatv-api.edfortuny-66a.workers.dev/#account) · [**How it works**](docs/architecture.md) · [**Sponsor**](https://github.com/sponsors/ALi3naTEd0)
+[**Website**](https://misalatv-api.edfortuny-66a.workers.dev) · [**Download**](#install) · [**Create an account**](https://misalatv-api.edfortuny-66a.workers.dev/#account) · [**How it works**](docs/architecture.md) · [**Discord**](https://discord.gg/242PSpcWTe) · [**Sponsor**](https://github.com/sponsors/ALi3naTEd0)
 
 <br>
 
@@ -46,7 +47,7 @@ MiSalaTV listens to your **Android TV / Google TV** (a box, or a TV that runs it
 
 > **Beta.** Tested every day on an Android TV box (Mi Box) and Plex; Jellyfin, Emby and Kodi are new. TVs that run Google TV (Sony, TCL, Hisense, Philips…) should work the same way, but have not been tried yet. LG webOS and Roku are not supported: they say only which app is open, or nothing at all. Reports from other devices are welcome.
 
-> **Beta.** It works every day on the author's setup. Expect rough edges, and please [open an issue](https://github.com/ALi3naTEd0/misalatv/issues) when something is off.
+> **Beta.** It works every day on the author's setup. Expect rough edges, and please [open an issue](https://github.com/ALi3naTEd0/misalatv/issues) when something is off, or ask on [Discord](https://discord.gg/242PSpcWTe).
 
 ## What you get
 
