@@ -220,3 +220,17 @@ func TestCheck(t *testing.T) {
 		t.Errorf("no network: %v, %+v", err, u.State(ctx))
 	}
 }
+
+func TestBase(t *testing.T) {
+	for v, want := range map[string]string{
+		"0.1.0-beta.9":                 "0.1.0-beta.9",
+		"0.1.0-beta.9-dev.24.g251f4b9": "0.1.0-beta.9",
+		"0.1.0-dev.3.gabc1234":         "0.1.0",
+		"0.0.0-dev.abc1234":            "0.0.0-dev.abc1234",
+		"dev":                          "dev",
+	} {
+		if got := Base(v); got != want {
+			t.Errorf("Base(%q) = %q, want %q", v, got, want)
+		}
+	}
+}

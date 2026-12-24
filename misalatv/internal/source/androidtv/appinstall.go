@@ -18,10 +18,10 @@ import (
 // AppRelease is MiSalaTV's app for TVs as published with this MiSalaTV's
 // release (misalatv-androidtv_<version>.apk), which MiSalaTV installs on
 // the box over ADB when it is missing or older: nobody downloads it by
-// hand. A hand build of MiSalaTV (no release) installs nothing, and an app
+// hand. A MiSalaTV that comes from no release installs nothing, and an app
 // built by hand on the box is left alone.
 type AppRelease struct {
-	Version string       // this MiSalaTV's version
+	Version string       // the release this MiSalaTV is, or was built after (update.Base)
 	Dir     string       // where the downloaded APK is kept
 	HTTP    *http.Client // nil = a client with a 5 minute timeout
 	BaseURL string       // where releases are downloaded from; "" = GitHub's
@@ -55,6 +55,13 @@ func (a *AppRelease) Fetch(ctx context.Context) (string, error) {
 // release, or the app removed).
 const appEvery = 6 * time.Hour
 
+// How soon again when the box was off (a computer turned on before the TV),
+// or when the download failed.
+const (
+	appBoxOff     = 2 * time.Minute
+	appNoDownload = 30 * time.Minute
+)
+
 // checkApp installs or updates MiSalaTV's app on the box when this
 // MiSalaTV's release has a newer one, on a connection of its own (it may
 // take minutes), and lets it read what plays: notification access (what
@@ -78,7 +85,8 @@ func (s *Source) checkApp(ctx context.Context, key *Key) {
 func (s *Source) installApp(ctx context.Context, key *Key) error {
 	c, err := dialADB(ctx, s.addr(), key, 0)
 	if err != nil {
-		return nil // away: next time
+		s.appLater.Store(int64(appBoxOff))
+		return nil
 	}
 	defer c.Close()
 	out, err := c.Shell("dumpsys package "+AppPackage+" | grep -m1 versionName=", 20*time.Second)
@@ -98,6 +106,7 @@ func (s *Source) installApp(ctx context.Context, key *Key) error {
 	}
 	path, err := s.Release.Fetch(ctx)
 	if err != nil {
+		s.appLater.Store(int64(appNoDownload))
 		return err
 	}
 	f, err := os.Open(path)

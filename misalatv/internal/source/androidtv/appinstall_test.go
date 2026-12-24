@@ -182,6 +182,34 @@ func TestInstallAppOverADB(t *testing.T) {
 	}
 }
 
+// A box that is off when it is looked at, or a download that fails, is tried
+// again soon; one that was seen waits its hours.
+func TestInstallAppLater(t *testing.T) {
+	key, err := LoadOrCreateKey(filepath.Join(t.TempDir(), "adbkey"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv, _ := releaseServer(t, "0.2.0", []byte("apk"), "")
+	d := &fakeADBD{trusted: []*rsa.PublicKey{&key.priv.PublicKey}, shell: map[string]string{
+		"dumpsys package " + AppPackage + " | grep -m1 versionName=": "    versionName=0.1.0\n",
+	}}
+	d.start(t)
+	for _, c := range []struct {
+		name, addr, version string
+		later               time.Duration
+	}{
+		{"off", "127.0.0.1:1", "0.2.0", appBoxOff},
+		{"no download", d.addr, "0.3.0", appNoDownload},
+		{"installed", d.addr, "0.2.0", 0},
+	} {
+		s := &Source{Addr: c.addr, Release: &AppRelease{Version: c.version, Dir: t.TempDir(), BaseURL: srv.URL}}
+		s.installApp(context.Background(), key)
+		if got := time.Duration(s.appLater.Load()); got != c.later {
+			t.Errorf("%s: again soon %v, want %v", c.name, got, c.later)
+		}
+	}
+}
+
 // MiSalaTV reads the code the box's app shows for a pairing request with
 // dumpsys, and only a well-formed one.
 func TestAppPairCode(t *testing.T) {

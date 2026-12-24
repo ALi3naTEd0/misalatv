@@ -115,6 +115,9 @@ type Source struct {
 	AppInstalled func(host string, code func(ctx context.Context, id string) string)
 
 	appBusy atomic.Bool
+	// appLater: how soon to look at the box's app again (a time.Duration) when
+	// the last look got nowhere; 0 = after appEvery
+	appLater atomic.Int64
 
 	soundAt  time.Time // when the audio output was last read (soundCmd)
 	adsAt    time.Time // when the ads of an app were last looked for (adLookCmd)
@@ -179,6 +182,9 @@ func (s *Source) Run(ctx context.Context, emit func(model.Observation)) error {
 	var grantAt, appAt time.Time
 	kernelOn := false
 	checkApp := func(now time.Time) {
+		if in := time.Duration(s.appLater.Swap(0)); in > 0 {
+			appAt = now.Add(in)
+		}
 		if !now.Before(appAt) {
 			appAt = now.Add(appEvery)
 			s.checkApp(ctx, key)

@@ -17,6 +17,7 @@ import (
 	"github.com/ALi3naTEd0/misalatv/internal/config"
 	"github.com/ALi3naTEd0/misalatv/internal/source/androidtv"
 	"github.com/ALi3naTEd0/misalatv/internal/store"
+	"github.com/ALi3naTEd0/misalatv/internal/update"
 )
 
 // MiSalaTV's app on a TV (androidtv/ in the repo) reads what plays there
@@ -37,12 +38,13 @@ const (
 )
 
 // tvRelease is the TV app of this MiSalaTV's release, installed on the
-// boxes over ADB (kept in DataDir/apps).
+// boxes over ADB (kept in DataDir/apps). A build made from the code (the
+// AUR's misalatv-git) installs the one of the release it comes from.
 func (s *Server) tvRelease() *androidtv.AppRelease {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.tvRel == nil {
-		s.tvRel = &androidtv.AppRelease{Version: s.Version, Dir: filepath.Join(s.DataDir, "apps")}
+		s.tvRel = &androidtv.AppRelease{Version: update.Base(s.Version), Dir: filepath.Join(s.DataDir, "apps")}
 	}
 	return s.tvRel
 }

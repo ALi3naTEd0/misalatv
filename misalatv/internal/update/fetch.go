@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 
@@ -29,6 +30,13 @@ const ReleasesURL = "https://github.com/ALi3naTEd0/misalatv/releases/download"
 func Released(v string) bool {
 	return semver.IsValid("v"+v) && !strings.Contains(v, "dev") && !strings.Contains(v, "dryrun")
 }
+
+// Base is the release a version comes from: itself, or the one a build made
+// from the code was made after (0.1.0-beta.3-dev.2.gabc1234 is beta.3 and 2
+// commits). A build that names none stays as it is.
+func Base(v string) string { return afterRelease.ReplaceAllString(v, "") }
+
+var afterRelease = regexp.MustCompile(`-dev\.[0-9]+\.g[0-9a-f]+$`)
 
 // Newer says whether version b comes after a.
 func Newer(a, b string) bool { return semver.Compare("v"+a, "v"+b) < 0 }

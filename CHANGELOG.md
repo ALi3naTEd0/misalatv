@@ -21,6 +21,8 @@ top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
 - A new mark: a TV over a sofa, on the dashboard, the phone and TV apps, the extension and the desktop icons. Its screen says what goes on: green while something plays, amber when something waits for you, an outline at rest. The dashboard's header, its browser tab and the Windows icon beside the clock follow it
 - Share: WhatsApp gets the picture. The phone app opens it with the picture and its words; on a computer each site opens with the words, and the picture is copied to paste there. Before, WhatsApp got only the words
 - Phone app: its icon fills the launcher's shape, and follows the phone's colours where icons do
+- TV app: when the box is off as MiSalaTV starts, its app is looked at again minutes after the box is on; it waited six hours, and could stay a version behind for days. A MiSalaTV built from the code (the AUR's `misalatv-git`) also updates it, to the release it comes from
+- About: the version of MiSalaTV says it is the one on your computer, and the browser extensions are listed together
 - The logos of Hulu, Peacock, NRK TV, izzi tv, Claro Video, Vidio and Stremio
 - A device of a kind this version does not read is left out with a notice, instead of keeping MiSalaTV from starting
 - The Linux packages no longer say MiSalaTV reads LG TVs

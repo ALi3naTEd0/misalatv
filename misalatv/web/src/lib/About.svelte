@@ -6,8 +6,10 @@
   import { sinkName, versionText } from './format'
 
   // MiSalaTV's apps and extensions linked to this copy, with their versions
-  const APP: Record<string, string> = { browser: 'Browser extension', phoneapp: 'Phone app', androidtv: 'TV app', tvapp: 'TV app' }
-  const linked = $derived((app.status?.devices ?? []).filter(d => APP[d.kind] && (d.kind === 'browser' || d.state?.app_linked)))
+  const APP: Record<string, string> = { browser: 'Extension', phoneapp: 'Phone app', androidtv: 'TV app', tvapp: 'TV app' }
+  // the browsers last, together
+  const linked = $derived((app.status?.devices ?? []).filter(d => APP[d.kind] && (d.kind === 'browser' || d.state?.app_linked))
+    .sort((a, b) => Number(a.kind === 'browser') - Number(b.kind === 'browser')))
 
   const up = $derived(app.status?.update)
   let busy = $state(false)
@@ -36,7 +38,7 @@
   <section class="card">
     <h2>Versions</h2>
     <dl class="versions">
-      <dt>MiSalaTV</dt><dd title={app.status?.version}>{app.status ? versionText(app.status.version) : '…'}</dd>
+      <dt>MiSalaTV <small>your computer</small></dt><dd title={app.status?.version}>{app.status ? versionText(app.status.version) : '…'}</dd>
       {#each linked as d (d.id)}
         <dt>{APP[d.kind]} <small>{d.name}</small></dt><dd title={d.state?.app_version}>{versionText(d.state?.app_version)}</dd>
       {/each}
@@ -99,7 +101,7 @@
   dl { display: grid; grid-template-columns: 120px 1fr; gap: 8px 16px; margin: 0; font-size: 14px; }
   .versions { grid-template-columns: minmax(0, 1fr) auto; }
   .versions dt { color: var(--text-2); }
-  .versions small { color: var(--muted); font-size: 13px; margin-left: 6px; }
+  .versions small { color: var(--muted); font-size: 13px; margin-left: 6px; white-space: nowrap; }
   .up { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
   .up > div { flex: 1 1 260px; display: flex; flex-direction: column; gap: 3px; font-size: 14px; }
   .up b { font-weight: 500; }
