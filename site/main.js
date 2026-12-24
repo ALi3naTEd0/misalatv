@@ -262,3 +262,24 @@ pause?.addEventListener('click', () => {
   pause.querySelector('.txt').textContent = on ? 'Play' : 'Pause'
   document.querySelectorAll('.mq').forEach((el) => el.classList.toggle('paused', on))
 })
+
+// The demo video: fetched whole when it comes on screen, as the host does not
+// serve byte ranges and Safari plays nothing without them. It plays while
+// on screen, not with reduced motion; with data saving it waits for a press.
+const demo = document.querySelector('#demo video')
+if (demo) {
+  let loading, byUser = false, ours = false
+  const load = () => loading ??= fetch(demo.dataset.src)
+    .then((r) => { if (!r.ok) throw r.status; return r.blob() })
+    .then((b) => { demo.src = URL.createObjectURL(b) })
+    .catch(() => { demo.src = demo.dataset.src })
+  const saving = navigator.connection?.saveData
+  if (saving) demo.addEventListener('click', () => load().then(() => demo.play().catch(() => {})), { once: true })
+  else new IntersectionObserver(([e], o) => { if (e.isIntersecting) { o.disconnect(); load() } }).observe(demo)
+  demo.addEventListener('pause', () => { byUser = !ours; ours = false })
+  demo.addEventListener('play', () => { byUser = false })
+  if (!still && !saving) new IntersectionObserver(([e]) => {
+    if (e.isIntersecting) { if (!byUser) load().then(() => demo.play().catch(() => {})) }
+    else if (!demo.paused) { ours = true; demo.pause() }
+  }, { threshold: 0.4 }).observe(demo)
+}

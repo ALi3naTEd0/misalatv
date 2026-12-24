@@ -570,3 +570,9 @@ details p { color: var(--text-2); margin: 0; padding: 0 0 28px; font-size: 16px;
   .one-list li { grid-template-columns: 1fr; gap: 8px; }
 }
 .quote p, .center, .note { text-wrap: pretty; }
+
+/* Demo video */
+.demo { padding-top: 110px; text-align: center; }
+.demo h2 { font-size: clamp(34px, 4.6vw, 60px); }
+.demo video { display: block; width: 100%; max-width: 1080px; height: auto; aspect-ratio: 16 / 9; margin: 40px auto 18px; border: 1px solid var(--line); border-radius: 18px; background: #050707; }
+@media (max-width: 560px) { .demo { padding-top: 80px; } .demo video { margin-top: 26px; border-radius: 12px; } }

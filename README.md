@@ -18,7 +18,9 @@ Your history stays at home. Trakt and Simkl get it by ID. Your phone opens it fr
 
 <br>
 
-<a href="https://misalatv-api.edfortuny-66a.workers.dev"><img src="docs/img/landing.jpg" width="900" alt="The MiSalaTV website"></a>
+<a href="https://misalatv-api.edfortuny-66a.workers.dev/#demo"><img src="docs/img/demo.webp" width="900" alt="Demo: a film plays on the TV, MiSalaTV shows its title, quality and time left, and sends it to Trakt and Simkl when it ends"></a>
+
+<sub>Demo data. Film: Sintel © Blender Foundation, durian.blender.org (CC BY 3.0)</sub>
 
 </div>
 

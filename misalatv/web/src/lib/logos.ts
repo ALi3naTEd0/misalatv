@@ -1,5 +1,5 @@
 // Official marks from Simple Icons (CC0 icon data; the marks belong to their owners).
-import { siAppletv, siCbc, siChannel4, siCrunchyroll, siGoogletv, siEmby, siJellyfin, siKodi, siLetterboxd, siMubi, siParamountplus, siRoku, siSpotify, siStarz, siStremio } from 'simple-icons'
+import { siAppletv, siCbc, siChannel4, siCrunchyroll, siGoogletv, siEmby, siJellyfin, siKodi, siLetterboxd, siMubi, siParamountplus, siRoku, siStarz, siStremio } from 'simple-icons'
 
 export interface Mark { label: string; tile: string; fill: string; k: number; d: string; vb?: string }
 
@@ -30,7 +30,6 @@ Object.assign(MARKS, {
   kodi: fromSI(siKodi, '#17B2E7'),
   emby: fromSI(siEmby, '#52B54B'),
   stremio: fromSI(siStremio, '#1E1B3A'),
-  spotify: fromSI(siSpotify, '#000000', '#1ED760', 0.72),
   letterboxd: fromSI(siLetterboxd, '#202830'),
   cbcgem: { ...fromSI(siCbc, '#E60505', '#FFFFFF', 0.72), label: 'CBC Gem' },
   channel4: fromSI(siChannel4, '#000000', '#FFFFFF', 0.72),
@@ -131,7 +130,6 @@ export function slugFor(appId: string, appName = ''): string | undefined {
   if (s.includes('izzi')) return 'izzi'
   if (s.includes('clarovideo') || s.includes('claro video')) return 'clarovideo'
   if (s.includes('stremio')) return 'stremio'
-  if (s.includes('spotify')) return 'spotify'
   if (s.includes('mubi')) return 'mubi'
   if (s.includes('cbc')) return 'cbcgem'
   if (s.includes('channel4') || s.includes('channel 4')) return 'channel4'
