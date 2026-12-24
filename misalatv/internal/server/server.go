@@ -1098,10 +1098,10 @@ func (s *Server) primeOut() bool {
 const primeAskedToSign = 24 * time.Hour
 
 // primeReopenGap is the least time between two windows MiSalaTV opens by
-// itself: a window over what you are doing is a nuisance. Amazon may end a
-// session minutes after giving it back; what plays meanwhile is identified
-// with the next one, or when you press Connect.
-const primeReopenGap = 12 * time.Hour
+// itself. The limit is ours, not Amazon's: it may end a session minutes after
+// giving it back, and windows one after another are a nuisance. A title that
+// waits gets its window when the hour is up, or when you press Connect.
+const primeReopenGap = time.Hour
 
 // primeRest leaves the window alone for d, after a restart too.
 func (s *Server) primeRest(d time.Duration) {
