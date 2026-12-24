@@ -398,9 +398,10 @@ func (s *Server) presenceLoop(ctx context.Context, r *presence.Runner, px *plex.
 }
 
 // playerKinds are the devices whose plays Discord shows and Live follows:
-// the box read by ADB, the TV's and the phone's own apps, and browsers.
-// The phone and the TV app were left out when they came (2026-12-10).
-var playerKinds = []string{"androidtv", "tvapp", "phoneapp", "browser"}
+// the box read by ADB, the TV's and the phone's own apps, the TV MiSalaTV
+// itself runs on, and browsers. Each new kind goes here: the phone and the
+// TV app were left out when they came (2026-12-10), and "local" until 2026-12-23.
+var playerKinds = []string{"androidtv", "tvapp", "local", "phoneapp", "browser"}
 
 // filterKind keeps the devices of one kind that are yours: a device in test
 // mode is never shown on Discord nor followed live by Trakt or Simkl.

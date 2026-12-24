@@ -111,6 +111,9 @@ class MainActivity : Stage() {
 
     private fun allowed() = Settings.Secure.getString(contentResolver, "enabled_notification_listeners")?.contains(packageName) == true
 
+    /** Amazon's own mark of a Fire TV, whose settings are not known to offer notification access: ADB gives it. */
+    private val fireTV by lazy { packageManager.hasSystemFeature("amazon.hardware.fire_tv") }
+
     private fun topBar() = LinearLayout(this).apply {
         gravity = Gravity.CENTER_VERTICAL
         addView(ImageView(context).apply { setImageResource(applicationInfo.icon) }, LinearLayout.LayoutParams(dp(24), dp(24)).apply { marginEnd = dp(10) })
@@ -205,7 +208,8 @@ class MainActivity : Stage() {
                 status.setTextColor(if (n != null && !code) SOFT else color)
                 dot.background = oval(color)
                 warning.visibility = if (allowed) View.GONE else View.VISIBLE
-                warning.text = "To record what plays here: Settings → Apps → Special app access → Notification access → MiSalaTV"
+                warning.text = if (fireTV) "To record what plays here: turn on ADB debugging (Settings → My Fire TV → Developer options), then add this TV in MiSalaTV on your computer"
+                    else "To record what plays here: Settings → Apps → Special app access → Notification access → MiSalaTV"
                 answering = n != null
                 updateLabel.visibility = if (newer == null) View.GONE else View.VISIBLE
                 if (!updating) updateLabel.text = "Update to $newer"
@@ -417,7 +421,7 @@ class MainActivity : Stage() {
         if (answering) header("none", Header("Nothing here yet", overview = "What plays on this TV shows here: the next episode, what to watch, and your list."
             + if (home.linked) "" else " To set it up, open http://${address}:7791 on a phone or computer at home."))
         // its own MiSalaTV runs with the notification reader
-        else if (!home.linked && !allowed()) header("access", Header("One step left", overview = "Give MiSalaTV notification access in this TV's settings, as it says above. It reads only what the players say is playing, and no notifications."))
+        else if (!home.linked && !allowed()) header("access", Header("One step left", overview = (if (fireTV) "MiSalaTV on your computer gives this TV notification access, as it says above. " else "Give MiSalaTV notification access in this TV's settings, as it says above. ") + "It reads only what the players say is playing, and no notifications."))
         else header("off", Header("MiSalaTV is not answering", overview = if (home.linked) "The computer (${home.server}) is off or not on this network. This TV keeps what plays and sends it when it is back." else "It is starting. This takes a few seconds."))
     }
 

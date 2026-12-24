@@ -201,7 +201,7 @@ func (d *Deliverer) Eligible(w store.Watch) (bool, string) {
 	// Where the TV gives no position, the parts' played time adds up instead
 	// (half one evening, the rest a week later).
 	switch {
-	case w.Session.Position != nil && len(w.Items) == 1 && w.DeviceKind == "androidtv":
+	case w.Session.Position != nil && len(w.Items) == 1 && realPosition(w.DeviceKind):
 		watched = *w.Session.Position
 		for _, p := range d.parts(w) {
 			if p.Position > watched {
@@ -642,4 +642,14 @@ func (d *Deliverer) logFailure(to string, r sink.Result) {
 	if r.Status == model.Failed && d.Log != nil {
 		d.Log.Warn("delivery failed", "to", to, "item", r.ItemID, "err", r.Error)
 	}
+}
+
+// realPosition says whether a kind of device is Android telling each player's
+// own position: over ADB, or by MiSalaTV's app on the TV or phone.
+func realPosition(kind string) bool {
+	switch kind {
+	case "androidtv", "tvapp", "local", "phoneapp":
+		return true
+	}
+	return false
 }

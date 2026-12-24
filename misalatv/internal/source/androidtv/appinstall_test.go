@@ -9,8 +9,10 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -119,7 +121,7 @@ func TestInstallAppOverADB(t *testing.T) {
 		t.Fatalf("the box got %d bytes, want the %d of the APK", len(d.installed), len(apk))
 	}
 	for _, cmd := range []string{"pm grant " + AppPackage + " android.permission.DUMP",
-		"cmd notification allow_listener " + AppPackage + "/tv.misala.app.SessionListener"} {
+		allowListener} {
 		if !slices.Contains(d.ran, cmd) {
 			t.Errorf("did not run %q", cmd)
 		}
@@ -162,6 +164,22 @@ func TestInstallAppOverADB(t *testing.T) {
 	if err != nil || d.installed != nil {
 		t.Errorf("installed again over the same version (%v)", err)
 	}
+
+	// installed by hand on a Fire TV: its settings have no notification
+	// access to give, so it is given here; on another TV it is the person's
+	for _, c := range []struct {
+		maker string
+		gives bool
+	}{{"Xiaomi", false}, {"Amazon", true}} {
+		d.ran = nil
+		d.shell["getprop ro.product.manufacturer"] = c.maker + "\n"
+		d.mu.Unlock()
+		err = s.installApp(context.Background(), key)
+		d.mu.Lock()
+		if err != nil || d.installed != nil || slices.Contains(d.ran, allowListener) != c.gives {
+			t.Errorf("%s with the app already there: gave access %v (%v)", c.maker, !c.gives, err)
+		}
+	}
 }
 
 // MiSalaTV reads the code the box's app shows for a pairing request with
@@ -186,5 +204,29 @@ func TestAppPairCode(t *testing.T) {
 	}
 	if got := s.appPairCode(context.Background(), key, "x; reboot"); got != "" {
 		t.Fatalf("an id that is not an id reached the shell: %q", got)
+	}
+}
+
+// The command that lets the app read what plays, run by a real shell with a
+// stand-in for Android's own commands: 8.1 and later have one for it, before
+// that (Fire OS 6) the setting is written, and nobody in it is lost.
+func TestAllowListener(t *testing.T) {
+	sh, err := exec.LookPath("sh")
+	if err != nil {
+		t.Skip("no sh here")
+	}
+	me := AppPackage + "/tv.misala.app.SessionListener"
+	for _, c := range []struct{ sdk, had, want string }{
+		{"28", "x/y", "cmd notification allow_listener " + me},
+		{"25", "null", "settings put secure enabled_notification_listeners " + me},
+		{"25", "", "settings put secure enabled_notification_listeners " + me},
+		{"25", "x/y", "settings put secure enabled_notification_listeners x/y:" + me},
+		{"25", "x/y:" + me, ""},
+	} {
+		fake := `getprop() { echo ` + c.sdk + `; }; cmd() { echo "cmd $*"; }; settings() { if [ "$1" = get ]; then echo "` + c.had + `"; else echo "settings $*"; fi; }; `
+		out, err := exec.Command(sh, "-c", fake+allowListener).CombinedOutput()
+		if err != nil || strings.TrimSpace(string(out)) != c.want {
+			t.Errorf("Android %s with %q: %q %v, want %q", c.sdk, c.had, out, err, c.want)
+		}
 	}
 }

@@ -54,6 +54,7 @@ func TestStartReportStop(t *testing.T) {
 			t.Fatalf("another app on the TV got %d", resp.StatusCode)
 		}
 	}
+	next := false // the next episode, in the same app
 	snap := `{"awake":true,"uptime_ms":70000,"sessions":[{"package":"com.tubitv","state":3,"position":5000,"speed":1,"updated":60000,"actions":895,"title":"Madre","subtitle":"Tubi"}]}`
 	deadline := time.Now().Add(15 * time.Second)
 	for {
@@ -71,11 +72,15 @@ func TestStartReportStop(t *testing.T) {
 			json.NewDecoder(resp.Body).Decode(&now)
 			resp.Body.Close()
 			if len(now.Sessions) > 0 && now.Sessions[0].App.Name == "Tubi" && strings.Contains(now.Sessions[0].Hint.Title, "Madre") {
+				next = true // without "local" in the kinds that split by title, it stayed on this one
+				snap = strings.Replace(strings.Replace(snap, "Madre", "Padre", 1), `"position":5000`, `"position":0`, 1)
+			}
+			if next && len(now.Sessions) > 0 && strings.Contains(now.Sessions[0].Hint.Title, "Padre") {
 				return
 			}
 		}
 		if time.Now().After(deadline) {
-			t.Fatalf("the dashboard never showed Tubi playing (err %v)", err)
+			t.Fatalf("the dashboard never showed Tubi playing (the first one seen: %v; err %v)", next, err)
 		}
 		time.Sleep(300 * time.Millisecond)
 	}

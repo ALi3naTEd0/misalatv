@@ -87,6 +87,13 @@ func (s *Source) installApp(ctx context.Context, key *Key) error {
 	}
 	installed := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(out), "versionName="))
 	if !s.Release.Wants(installed) {
+		if installed != "" {
+			// installed by hand on a Fire TV: its settings are not known to
+			// offer notification access (on other TVs it is yours to give)
+			if maker, err := c.Shell("getprop ro.product.manufacturer", 20*time.Second); err == nil && strings.TrimSpace(maker) == "Amazon" {
+				s.letAppRead(c)
+			}
+		}
 		return nil
 	}
 	path, err := s.Release.Fetch(ctx)
@@ -116,17 +123,31 @@ func (s *Source) installApp(ctx context.Context, key *Key) error {
 		// its pairing is expected: no code to type, MiSalaTV reads it
 		s.AppInstalled(host, func(ctx context.Context, id string) string { return s.appPairCode(ctx, key, id) })
 	}
+	s.letAppRead(c)
+	s.log().Info("Android TV: MiSalaTV's app is on the box", "version", s.Release.Version)
+	return nil
+}
+
+// letAppRead gives the app on the box what it needs to read what plays.
+func (s *Source) letAppRead(c *adbConn) {
 	for _, cmd := range []string{
 		"pm grant " + AppPackage + " android.permission.DUMP",
-		"cmd notification allow_listener " + AppPackage + "/tv.misala.app.SessionListener",
+		allowListener,
 	} {
 		if out, err := c.Shell(cmd, 20*time.Second); err != nil || strings.TrimSpace(out) != "" {
 			s.log().Info("Android TV: the app could not be let read what plays", "cmd", cmd, "err", err, "out", strings.TrimSpace(out))
 		}
 	}
-	s.log().Info("Android TV: MiSalaTV's app is on the box", "version", s.Release.Version)
-	return nil
 }
+
+// allowListener gives the app notification access. Before Android 8.1 there is
+// no command for it (Fire OS 6 is 7.1): there the setting itself is written,
+// keeping who was in it.
+const allowListener = `l=` + AppPackage + `/tv.misala.app.SessionListener; ` +
+	`if [ "$(getprop ro.build.version.sdk)" -ge 27 ]; then cmd notification allow_listener $l; else ` +
+	`o=$(settings get secure enabled_notification_listeners); ` +
+	`case ":$o:" in *":$l:"*) ;; "::"|":null:") settings put secure enabled_notification_listeners $l ;; ` +
+	`*) settings put secure enabled_notification_listeners "$o:$l" ;; esac; fi`
 
 // appPairCode is the code the box's app shows for its pairing request id,
 // read with dumpsys (which needs DUMP: ADB has it, other apps do not), or "".
