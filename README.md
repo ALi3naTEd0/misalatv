@@ -113,22 +113,10 @@ Get it from the [latest release](https://github.com/ALi3naTEd0/misalatv/releases
 
 Then open <http://127.0.0.1:7791>. The first run opens a setup assistant: language and country, your TVs (it finds them on your network), Plex, Netflix, Prime Video, Trakt and Simkl. Every step is optional and saves as you go. Release builds have everything built in: no API keys, no tokens to copy, no files to edit.
 
-**On Linux:** add MiSalaTV's repository once, and new versions come with your system's updates.
-
-Ubuntu, Debian, Mint, Pop!_OS:
+**On Linux:** one line on Ubuntu, Debian, Mint, Pop!_OS or Fedora. It adds [MiSalaTV's repository](https://ali3nated0.github.io/misalatv/) ([the script](packaging/repo/install.sh)), so new versions come with your system's updates:
 
 ```bash
-sudo curl --create-dirs -fsSo /etc/apt/keyrings/misalatv.asc https://ali3nated0.github.io/misalatv/misalatv.asc
-sudo curl -fsSo /etc/apt/sources.list.d/misalatv.sources https://ali3nated0.github.io/misalatv/misalatv.sources
-sudo apt update && sudo apt install misalatv
-```
-
-Fedora:
-
-```bash
-sudo curl -fsSo /etc/pki/rpm-gpg/RPM-GPG-KEY-misalatv https://ali3nated0.github.io/misalatv/misalatv.asc
-sudo curl -fsSo /etc/yum.repos.d/misalatv.repo https://ali3nated0.github.io/misalatv/misalatv.repo
-sudo dnf install misalatv
+curl -fsSL https://ali3nated0.github.io/misalatv/install.sh | sudo sh
 ```
 
 Arch, Manjaro, EndeavourOS (`misalatv` instead builds it from source, and asks for your own TMDB key):
