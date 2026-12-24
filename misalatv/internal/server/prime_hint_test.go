@@ -24,6 +24,7 @@ func TestPrimeHintKeepsTheName(t *testing.T) {
 			s.Store.SetHint(ctx, sess.ID, was)
 			sess.Hint = was
 		}
+		s.Store.CloseSession(ctx, sess.ID, 0, 0) // the history may name it once it ended
 		s.primeHint(ctx, sess, v)
 		got, err := s.Store.Session(ctx, sess.ID)
 		if err != nil {
@@ -57,14 +58,14 @@ func TestPrimeSettled(t *testing.T) {
 	}{
 		"plays, no name yet":           {model.Session{App: tv, LastPlayAt: now}, now.Add(-2 * time.Minute), false},
 		"plays, named":                 {model.Session{App: tv, Hint: named, LastPlayAt: now}, now.Add(-2 * time.Minute), true},
-		"plays, named a while ago":     {model.Session{App: tv, Hint: named, LastPlayAt: now}, now.Add(-11 * time.Minute), false},
+		"plays, named a while ago":     {model.Session{App: tv, Hint: named, LastPlayAt: now}, now.Add(-time.Hour), true},
 		"ended, named, read since":     {model.Session{App: tv, Hint: named, LastPlayAt: ended, EndedAt: &ended}, ended.Add(6 * time.Minute), true},
 		"ended, named, read before":    {model.Session{App: tv, Hint: named, LastPlayAt: ended, EndedAt: &ended}, ended.Add(-time.Minute), false},
 		"ended, unnamed, read soon":    {model.Session{App: tv, LastPlayAt: ended, EndedAt: &ended}, ended.Add(10 * time.Minute), false},
 		"ended, unnamed, long since":   {model.Session{App: tv, LastPlayAt: ended, EndedAt: &ended}, ended.Add(31 * time.Minute), true},
 		"browser: the page's own name": {model.Session{App: web, Hint: named, LastPlayAt: now}, now.Add(-2 * time.Minute), false},
 	} {
-		if got := primeSettled(&c.s, c.read, now); got != c.want {
+		if got := primeSettled(&c.s, c.read); got != c.want {
 			t.Errorf("%s: %v", name, got)
 		}
 	}

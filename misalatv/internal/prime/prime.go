@@ -66,6 +66,8 @@ type Saved struct {
 	// (amazon.com) has no cookies there, and Amazon signed it out at the
 	// first renewal (2026-12-10); the phone's sign-in then asks for it too.
 	RenewSite string `json:"renew_site,omitempty"`
+	// ReopenAfter: no window opens by itself before this, restarts included.
+	ReopenAfter time.Time `json:"reopen_after,omitempty"`
 }
 
 // HomeSite is the Amazon site of a country's Prime Video accounts, which
@@ -95,6 +97,16 @@ func SetSignedOut(path string, at time.Time) {
 		return
 	}
 	s.SignedOutAt = at
+	s.Save(path)
+}
+
+// SetReopenAfter records until when no window opens by itself.
+func SetReopenAfter(path string, at time.Time) {
+	s, err := LoadSaved(path)
+	if err != nil {
+		return
+	}
+	s.ReopenAfter = at
 	s.Save(path)
 }
 

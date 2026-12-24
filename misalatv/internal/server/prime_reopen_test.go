@@ -94,3 +94,45 @@ func TestPrimeStatusDoesNotRead(t *testing.T) {
 		t.Errorf("signed out: %+v", st)
 	}
 }
+
+// No window for a viewing whose name is already known, nor soon after
+// another window, even when MiSalaTV restarted in between.
+func TestPrimeWindowRests(t *testing.T) {
+	s, dir := setupServer(t)
+	s.DataDir = dir
+	ctx, now := context.Background(), time.Now()
+	if err := (&prime.Saved{Cookies: map[string]string{"at-main-av": "x"}, SavedAt: now, ConnectedAt: now}).Save(prime.SessionPath(dir)); err != nil {
+		t.Fatal(err)
+	}
+	s.primeClient()
+	s.primeNote(prime.ErrSignedOut)
+	dev, _ := s.Store.EnsureDevice(ctx, store.LocalUserID, "androidtv", "Mi Box", "")
+	play := func() *model.Session {
+		sess, err := s.Store.StartSession(ctx, dev, model.App{ID: prime.Apps[0], Name: "Prime Video"}, "", now.Add(-10*time.Minute))
+		if err != nil {
+			t.Fatal(err)
+		}
+		s.Store.Touch(ctx, sess.ID, now, 10*time.Minute, true)
+		s.Store.CloseSession(ctx, sess.ID, time.Minute, time.Minute)
+		return sess
+	}
+	if err := s.Store.SetName(ctx, play().ID, "Christmas Killers", ""); err != nil {
+		t.Fatal(err)
+	}
+	if s.primeReopen(ctx, now) {
+		t.Error("opens for a viewing already named")
+	}
+	s.primeRest(primeReopenGap)
+	play()
+	if s.primeReopen(ctx, now) {
+		t.Error("opens soon after another window")
+	}
+	s.pv = primeState{} // a restart
+	s.primeClient()
+	if !s.primeOut() || s.primeReopen(ctx, now) {
+		t.Error("a restart forgets the last window")
+	}
+	if !s.primeReopen(ctx, now.Add(primeReopenGap+time.Minute)) {
+		t.Error("never opens again")
+	}
+}

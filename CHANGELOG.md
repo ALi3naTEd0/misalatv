@@ -25,6 +25,8 @@ top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
 - An episode watched on the TV app or the phone is measured by its furthest point, as on a TV read over ADB, so rewinding does not count twice
 - Prime Video: while a title is being identified, the dashboard says each step as it happens: reading your history and when it reads again, getting the session back, or waiting because Amazon asked to
 - Prime Video: a title your history names but TMDB does not have for sure now shows its name and says that MiSalaTV keeps tracking it and looking for it, and Identify starts from it. Before, MiSalaTV knew the name and did not say it
+- Prime Video: the name is kept too when your history gives it after you finished watching
+- Prime Video: after the window that gets the session back opens by itself, it does not do so again for 12 hours, also after a restart, and never for a viewing whose name is already known
 - Prime Video: Amazon is no longer asked every two minutes about a viewing it already answered for, which it refused with a wait
 - Phone and TV apps: when Android or the phone refuses an update, the app says why instead of doing nothing. Samsung's Auto Blocker refuses every app from outside the stores
 - Fire TV: the app says how to give it access there, and MiSalaTV gives it also when the app was installed by hand, Fire OS 6 included

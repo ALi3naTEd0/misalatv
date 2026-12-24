@@ -155,6 +155,13 @@ func (s *Store) SetHint(ctx context.Context, id int64, h model.Hint) error {
 		strings.Join(h.People, "\n"), id)
 }
 
+// SetName records the name a service's history gave a viewing, which often
+// comes once it ended (SetHint is for the open one).
+func (s *Store) SetName(ctx context.Context, id int64, title, subtitle string) error {
+	return s.exec(ctx, `UPDATE sessions SET hint_title = ?, hint_extra = ?, hint_season = NULL, hint_episode = NULL,
+		hint_people = '' WHERE id = ?`, title, subtitle, id)
+}
+
 // SetPosition records a real playback position: the live one, and the
 // furthest reached (players jump back to 0 when a video ends).
 func (s *Store) SetPosition(ctx context.Context, id int64, pos time.Duration) error {

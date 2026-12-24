@@ -137,7 +137,7 @@
         {:else if primeStep === 'opening'}Getting your Prime Video session back: a window opens on the computer with MiSalaTV and closes by itself. Then it reads what plays.
         {:else if primeStep === 'resting'}Amazon closed MiSalaTV's Prime Video session. In about a minute a window opens on the computer with MiSalaTV to get it back, and closes by itself.
         {:else if primeStep === 'refused'}Amazon asked MiSalaTV to wait. It reads your Prime Video history again at {time(pv!.wait_until!)}; nothing is lost.
-        {:else if primeStep === 'signed'}Amazon signed MiSalaTV out of Prime Video, so it cannot read what plays. Connect it again: a window opens on the computer with MiSalaTV. This, and anything else from this week, gets identified then.
+        {:else if primeStep === 'signed'}Amazon closed MiSalaTV's Prime Video session, so it cannot read the title now. It keeps tracking. To get the title, connect again: a window opens on the computer with MiSalaTV.
         {:else if primeStep === 'off'}Prime Video does not say on the TV what plays, and it is not connected to MiSalaTV. Connect it to read your watch history: a window opens on the computer with MiSalaTV.
         {:else if primeStep === 'error'}Reading your Prime Video history failed: {pv?.error}.
         {:else if primeStep === 'reading'}Reading your Prime Video history: Prime lists a title there a few minutes after you start.

@@ -941,7 +941,7 @@ type primeState struct {
 	kick         chan struct{} // wakes primeLoop (a connect, the Auto button)
 	retried      bool          // took the session again from the browser after this sign-out
 	reopenedFor  int64         // the newest viewing the window was opened for by itself
-	reopenAfter  time.Time     // not by itself before this: Amazon asked to sign in
+	reopenAfter  time.Time     // not by itself before this: one opened not long ago, or Amazon asked to sign in
 	asked        bool          // you asked (the Auto button, a connect): read even what looks settled
 	nextLoop     time.Time     // when primeLoop looks again, for the dashboard
 }
@@ -1014,7 +1014,7 @@ func (s *Server) primeClient() *prime.Client {
 		// The wait after a refusal outlives a restart (connecting again saves
 		// a session without one).
 		s.pv.connected, s.pv.err, s.pv.checked, s.pv.retried = saved.ConnectedAt, nil, time.Time{}, false
-		s.pv.reopenAfter = time.Time{}
+		s.pv.reopenAfter = saved.ReopenAfter
 		s.pv.waitUntil, s.pv.refusals = saved.WaitUntil, saved.Refusals
 		if saved.SignedOutAt.After(saved.ConnectedAt) {
 			s.pv.err = prime.ErrSignedOut // a restart does not ask with it again
@@ -1097,9 +1097,27 @@ func (s *Server) primeOut() bool {
 // asked to sign in there and nobody did (Connect is always at hand).
 const primeAskedToSign = 24 * time.Hour
 
+// primeReopenGap is the least time between two windows MiSalaTV opens by
+// itself: a window over what you are doing is a nuisance. Amazon may end a
+// session minutes after giving it back; what plays meanwhile is identified
+// with the next one, or when you press Connect.
+const primeReopenGap = 12 * time.Hour
+
+// primeRest leaves the window alone for d, after a restart too.
+func (s *Server) primeRest(d time.Duration) {
+	until := time.Now().Add(d)
+	prime.SetReopenAfter(prime.SessionPath(s.DataDir), until)
+	s.primeClient() // a session just taken starts its state over: before setting it
+	s.pv.mu.Lock()
+	s.pv.reopenAfter = until
+	s.pv.mu.Unlock()
+}
+
 // primeReopen says whether to get the session back now, by itself: Amazon
-// ended it and a viewing waits for its title. Once per viewing, and only
-// once it has played a minute (Prime lists it by then).
+// ended it and a viewing waits for its title. Once per viewing, never sooner
+// than primeReopenGap after the last window, and only once it has played a
+// minute (Prime lists it by then). One whose name the history already gave
+// needs no window.
 func (s *Server) primeReopen(ctx context.Context, now time.Time) bool {
 	s.primeConn.mu.Lock()
 	connecting := s.primeConn.running
@@ -1116,7 +1134,7 @@ func (s *Server) primeReopen(ctx context.Context, now time.Time) bool {
 	}
 	var newest int64
 	for _, p := range pending {
-		if p.LastPlayAt.Sub(p.StartedAt) >= time.Minute {
+		if p.LastPlayAt.Sub(p.StartedAt) >= time.Minute && !primeNamed(p) {
 			newest = max(newest, p.ID)
 		}
 	}
@@ -1147,15 +1165,11 @@ func (s *Server) reopenPrime(ctx context.Context) {
 	c.running, c.message = false, ""
 	c.mu.Unlock()
 	if err != nil {
-		s.pv.mu.Lock()
-		s.pv.reopenAfter = time.Now().Add(primeAskedToSign)
-		s.pv.mu.Unlock()
+		s.primeRest(primeAskedToSign)
 		s.Log.Info("Prime Video: the session did not come back by itself; connect again", "err", err)
 		return
 	}
-	s.pv.mu.Lock()
-	s.pv.reopenAfter = time.Time{}
-	s.pv.mu.Unlock()
+	s.primeRest(primeReopenGap)
 	s.Log.Info("Prime Video: the session came back by itself", "amazon_sites", prime.SavedSites(prime.SessionPath(s.DataDir)))
 }
 
@@ -1297,7 +1311,7 @@ func (s *Server) IdentifyPrime(ctx context.Context, c *prime.Client) (n int, ask
 		s.pv.mu.Lock()
 		you := s.pv.asked
 		s.pv.mu.Unlock()
-		if _, _, at, read := c.Last(); read && !you && !slices.ContainsFunc(pending, func(p *model.Session) bool { return !primeSettled(p, at, time.Now()) }) {
+		if _, _, at, read := c.Last(); read && !you && !slices.ContainsFunc(pending, func(p *model.Session) bool { return !primeSettled(p, at) }) {
 			return n, false, nil // asking again would say the same
 		}
 		viewed, err = c.HistoryPaced(ctx)
@@ -1382,18 +1396,27 @@ func (s *Server) primeHint(ctx context.Context, sess *model.Session, v prime.Vie
 	if h.Title == sess.Hint.Title && h.Subtitle == sess.Hint.Subtitle {
 		return
 	}
-	if err := s.Store.SetHint(ctx, sess.ID, h); err != nil {
+	if err := s.Store.SetName(ctx, sess.ID, h.Title, h.Subtitle); err != nil {
 		s.Log.Warn("Prime Video", "session", sess.ID, "err", err)
 	}
+}
+
+// primeNamed says whether Prime's history already gave a viewing's name (a
+// browser's page gives its own).
+func primeNamed(p *model.Session) bool {
+	return p.Hint.Title != "" && !strings.HasPrefix(p.App.ID, "web.")
 }
 
 // primeSettled says whether reading the history again would tell nothing
 // new about a viewing, last read at read. Asking every two minutes for one
 // that no catalog has is what Amazon answers with 503 (2026-12-24).
-func primeSettled(p *model.Session, read, now time.Time) bool {
-	named := p.Hint.Title != "" && !strings.HasPrefix(p.App.ID, "web.")
+// Each read also risks the session: one was ended ten minutes after a good
+// read (2026-12-24). So a named viewing is read once more only when it ends,
+// for what else played in it (Try again reads at once).
+func primeSettled(p *model.Session, read time.Time) bool {
+	named := primeNamed(p)
 	if p.EndedAt == nil {
-		return named && now.Sub(read) < 10*time.Minute // another title may follow in it
+		return named
 	}
 	end := p.LastPlayAt
 	if end.IsZero() {
