@@ -1,7 +1,7 @@
 // The pictures MiSalaTV shares, drawn here in the browser: your living room
 // in the dark, the TV on, and the light of what plays on the wall. Nothing is
 // uploaded; the artwork comes from TMDB.
-import { MARKS, WORDS } from './logos'
+import { MARKS } from './logos'
 import { serviceColor } from './colors'
 import { BRAND } from './share'
 import type { Badge } from './quality'
@@ -207,9 +207,9 @@ function tvSet(ctx: Ctx, tv: Box, paint: (ctx: Ctx, b: Box) => void) {
 
 /** A service's mark on its tile. */
 function mark(ctx: Ctx, slug: string | undefined, name: string, b: Box) {
-  const m = slug ? MARKS[slug] : undefined, w = slug && !m ? WORDS[slug] : undefined
+  const m = slug ? MARKS[slug] : undefined
   ctx.save()
-  ctx.fillStyle = m?.tile ?? w?.tile ?? '#2a2d35'
+  ctx.fillStyle = m?.tile ?? '#2a2d35'
   rr(ctx, b, b.w * 0.28); ctx.fill()
   ctx.strokeStyle = 'rgba(255,255,255,0.12)'; ctx.lineWidth = 1.5; ctx.stroke()
   if (m) {
@@ -219,10 +219,9 @@ function mark(ctx: Ctx, slug: string | undefined, name: string, b: Box) {
     ctx.scale(s, s); ctx.translate(-vx, -vy)
     ctx.fillStyle = m.fill; ctx.fill(new Path2D(m.d))
   } else {
-    const t = w?.text ?? name.slice(0, 1).toUpperCase()
-    ctx.fillStyle = w?.fill ?? SOFT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
-    ctx.font = `800 ${b.w * (t.length <= 2 ? 0.42 : t.length <= 3 ? 0.34 : 0.26)}px ${body}`
-    ctx.fillText(t, b.x + b.w / 2, b.y + b.h * 0.53)
+    ctx.fillStyle = SOFT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+    ctx.font = `800 ${b.w * 0.42}px ${body}`
+    ctx.fillText(name.slice(0, 1).toUpperCase(), b.x + b.w / 2, b.y + b.h * 0.53)
   }
   ctx.restore()
 }

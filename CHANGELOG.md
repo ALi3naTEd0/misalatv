@@ -16,6 +16,10 @@ A build made from the code shows the release it comes from and what it has on
 top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
 ([`packaging/version.sh`](packaging/version.sh)).
 
+## Next release
+
+- The logos of Hulu, Peacock, NRK TV, izzi tv, Claro Video, Vidio, Stremio and Spotify
+
 ## 0.1.0-beta.9 (2026-12-24)
 
 - **About looks for a new version when you open it**, instead of saying "Up
