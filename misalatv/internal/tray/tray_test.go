@@ -6,6 +6,12 @@ import (
 )
 
 func TestPickTheSizeForTheScreen(t *testing.T) {
+	for name, l := range looks {
+		if len(l.icon) == 0 || l.tip == "" {
+			t.Errorf("%s: no icon or tip", name)
+		}
+	}
+	icon := iconRest
 	for size, want := range map[int]int{16: 16, 20: 24, 24: 24, 28: 32, 32: 32, 40: 48, 64: 64, 200: 64} {
 		img := pick(icon, size)
 		if len(img) < 8 {

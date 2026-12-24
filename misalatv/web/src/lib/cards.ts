@@ -1,6 +1,7 @@
 // The pictures MiSalaTV shares, drawn here in the browser: your living room
 // in the dark, the TV on, and the light of what plays on the wall. Nothing is
 // uploaded; the artwork comes from TMDB.
+import { CLOTH, LIT, SCREEN, SOFA, TILE } from './mark.svelte'
 import { MARKS } from './logos'
 import { serviceColor } from './colors'
 import { BRAND } from './share'
@@ -226,15 +227,14 @@ function mark(ctx: Ctx, slug: string | undefined, name: string, b: Box) {
   ctx.restore()
 }
 
-/** MiSalaTV's eye (favicon.svg). */
-function eye(ctx: Ctx, x: number, y: number, size: number) {
+/** MiSalaTV's mark on its tile (favicon.svg). */
+function ownMark(ctx: Ctx, x: number, y: number, size: number) {
   ctx.save()
-  ctx.translate(x, y); ctx.scale(size / 34, size / 34)
-  ctx.fillStyle = ACCENT; rr(ctx, { x: 0, y: 0, w: 34, h: 34 }, 10); ctx.fill()
-  ctx.strokeStyle = '#0E0F12'; ctx.lineWidth = 2.2; ctx.lineJoin = 'round'
-  ctx.stroke(new Path2D('M5.5 17C8.6 11.4 12.6 9 17 9s8.4 2.4 11.5 8c-3.1 5.6-7.1 8-11.5 8s-8.4-2.4-11.5-8z'))
-  ctx.fillStyle = '#0E0F12'; ctx.beginPath(); ctx.arc(17, 17, 4.6, 0, 7); ctx.fill()
-  ctx.fillStyle = ACCENT; ctx.beginPath(); ctx.arc(18.7, 15.3, 1.4, 0, 7); ctx.fill()
+  ctx.translate(x, y); ctx.scale(size / 64, size / 64)
+  ctx.fillStyle = TILE; rr(ctx, { x: 0, y: 0, w: 64, h: 64 }, 16); ctx.fill()
+  ctx.translate(7, 7); ctx.scale(50 / 64, 50 / 64)
+  ctx.fillStyle = LIT; rr(ctx, SCREEN, SCREEN.r); ctx.fill()
+  ctx.fillStyle = CLOTH; ctx.fill(new Path2D(SOFA))
   ctx.restore()
 }
 
@@ -248,7 +248,7 @@ function sign(ctx: Ctx, x: number, y: number, k: number, align: Align, line: str
   ctx.font = `700 ${40 * k}px ${display}`
   const w = size + 16 * k + ctx.measureText(BRAND).width
   const left = align === 'center' ? x - w / 2 : x
-  eye(ctx, left, y, size)
+  ownMark(ctx, left, y, size)
   ctx.fillStyle = INK
   ctx.fillText(BRAND, left + size + 16 * k, y + size * 0.77)
   ctx.textAlign = align
@@ -332,7 +332,7 @@ export async function nowCard(c: NowCard, shape: Shape): Promise<Blob | null> {
       const g = x.createLinearGradient(b.x, b.y, b.x + b.w, b.y + b.h)
       g.addColorStop(0, '#123c3a'); g.addColorStop(1, '#0d1016')
       x.fillStyle = g; x.fillRect(b.x, b.y, b.w, b.h)
-      eye(x, b.x + b.w / 2 - 60, b.y + b.h / 2 - 60, 120)
+      ownMark(x, b.x + b.w / 2 - 60, b.y + b.h / 2 - 60, 120)
     }
     if (c.frac !== undefined) { // how far it is, as the player shows it
       const f = Math.min(1, Math.max(0, c.frac)), m = b.w * 0.045, y = b.y + b.h - m - 6

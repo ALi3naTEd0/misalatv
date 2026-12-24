@@ -3,6 +3,8 @@
   import { app, needsYou, type Route } from './store.svelte'
   import Panel from './Panel.svelte'
   import Search from './Search.svelte'
+  import Mark from './Mark.svelte'
+  import { markState } from './mark.svelte'
 
   type Place = { r: Route; label: string; icon: string }
   const places = $derived<Place[]>([
@@ -18,6 +20,7 @@
   const href = (r: Route) => (r === 'home' ? '#/' : `#/${r}`)
 
   const count = $derived(needsYou(app.history).length)
+  const mark = $derived(markState())
   const asking = $derived(app.status?.devices.some(d => d.state?.state === 'waiting') ?? false)
   // inside MiSalaTV's phone app: its own screen ("This phone") opens from
   // here, and its bar goes. An app from before that keeps its bar, with the mark
@@ -41,7 +44,7 @@
 {#snippet icon(d: string)}<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path {d} /></svg>{/snippet}
 
 <header class:solid={y > 30} class:over={app.route === 'home' || app.route === 'where'}>
-  {#if !oldApp}<a class="mark" href="#/" aria-label="MiSalaTV home" title="Home" aria-current={app.route === 'home' ? 'page' : undefined}><img src="favicon.svg" alt="" width="28" height="28" />MiSalaTV</a>{/if}
+  {#if !oldApp}<a class="mark" href="#/" aria-label="MiSalaTV home" title={{ on: 'Home: something is playing', ask: 'Home: something waits for you', rest: 'Home: nothing is playing' }[mark]} aria-current={app.route === 'home' ? 'page' : undefined}><Mark state={mark} /><span>MiSala<span class="tv">TV</span></span></a>{/if}
   <nav class="places" aria-label="Main">
     {#each places.filter(p => p.r !== 'home') as p (p.r)}<a href={href(p.r)} class:on={at === p.r} aria-current={app.route === p.r ? 'page' : undefined}>{p.label}</a>{/each}
   </nav>
@@ -76,6 +79,7 @@
   .places { flex: 1; display: flex; gap: 28px; }
   a, button { color: var(--text-2); font-weight: 500; text-decoration: none; }
   .mark { display: flex; align-items: center; gap: 10px; min-height: 44px; color: var(--text); font-size: 17px; font-weight: 600; letter-spacing: -0.02em; }
+  .tv { font-weight: 400; }
   .places a { display: flex; align-items: center; min-height: 44px; }
   .tools { display: flex; align-items: center; gap: 24px; }
   .tools button, .gear { display: flex; align-items: center; gap: 9px; min-width: 24px; min-height: 44px; padding: 0; border: 0; background: none; }

@@ -6,6 +6,7 @@ package tray
 import (
 	_ "embed"
 	"encoding/binary"
+	"time"
 )
 
 // Options says what the icon does. Open and Quit must not block.
@@ -13,12 +14,35 @@ type Options struct {
 	Open func()
 	Quit func()
 	Logf func(msg string, args ...any)
+	// State says what the icon shows, asked every few seconds: "on",
+	// something plays; "ask", something waits for you; "rest", neither; "",
+	// not known (it stays as it is).
+	State func() string
 }
 
-// icon is packaging/windows/misalatv.ico without the sizes no tray uses.
-//
-//go:embed misalatv.ico
-var icon []byte
+// The mark in each state (docs/brand/make.py), and what its tip says.
+var (
+	//go:embed on.ico
+	iconOn []byte
+	//go:embed ask.ico
+	iconAsk []byte
+	//go:embed rest.ico
+	iconRest []byte
+
+	looks = map[string]look{
+		"on":   {iconOn, "MiSalaTV: something is playing"},
+		"ask":  {iconAsk, "MiSalaTV: something waits for you"},
+		"rest": {iconRest, "MiSalaTV: nothing is playing"},
+	}
+)
+
+type look struct {
+	icon []byte
+	tip  string
+}
+
+// every is how often the state is asked for.
+const every = 10 * time.Second
 
 // pick returns the image in an .ico file for a side of size pixels: the
 // smallest that is at least that big, or the biggest there is.

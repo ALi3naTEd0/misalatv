@@ -5,6 +5,7 @@ package tray
 import (
 	"runtime"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 	"unsafe"
@@ -24,8 +25,9 @@ const (
 	wmRButtonUp = 0x0205
 	wmIcon      = 0x8001 // WM_APP+1: something happened on the icon
 	wmStop      = 0x8002 // WM_APP+2: MiSalaTV is ending
+	wmLook      = 0x8003 // WM_APP+3: the state changed
 
-	nimAdd, nimDelete                = 0, 2
+	nimAdd, nimModify, nimDelete     = 0, 1, 2
 	nifMessage, nifIcon, nifTip      = 1, 2, 4
 	mfString, mfSeparator            = 0, 0x800
 	tpmRightButton, tpmReturnCmd     = 0x0002, 0x0100
@@ -103,6 +105,8 @@ type tray struct {
 	restart uint32 // Explorer started again, with an empty tray
 	opened  time.Time
 	menu    bool
+	icons   map[string]uintptr // each state's, made once
+	state   atomic.Value       // the state to show (string)
 }
 
 // Start shows the icon; stop takes it away. Without one MiSalaTV works just
@@ -118,9 +122,14 @@ func Start(o Options) (stop func()) {
 		t.run(ready)
 	}()
 	hwnd := <-ready
+	ended := make(chan struct{})
+	if hwnd != 0 && o.State != nil {
+		go t.follow(hwnd, ended)
+	}
 	var once sync.Once
 	return func() {
 		once.Do(func() {
+			close(ended)
 			if hwnd == 0 {
 				return
 			}
@@ -131,6 +140,35 @@ func Start(o Options) (stop func()) {
 			}
 		})
 	}
+}
+
+// follow asks for the state and tells the icon's own thread when it changes.
+func (t *tray) follow(hwnd uintptr, ended <-chan struct{}) {
+	tick := time.NewTicker(every)
+	defer tick.Stop()
+	for {
+		select {
+		case <-ended:
+			return
+		case <-tick.C:
+		}
+		s := t.State()
+		if _, ok := looks[s]; ok && s != t.state.Load() {
+			t.state.Store(s)
+			postMessage.Call(hwnd, wmLook, 0, 0)
+		}
+	}
+}
+
+// wear puts on the icon and the tip of the state to show.
+func (t *tray) wear() {
+	s := t.state.Load().(string)
+	if h := t.icons[s]; h != 0 {
+		t.nid.icon = h
+	}
+	t.nid.tip = [128]uint16{}
+	tip, _ := windows.UTF16FromString(looks[s].tip)
+	copy(t.nid.tip[:len(t.nid.tip)-1], tip)
 }
 
 func (t *tray) run(ready chan<- uintptr) {
@@ -159,14 +197,16 @@ func (t *tray) run(ready chan<- uintptr) {
 		return
 	}
 	side, _, _ := getSystemMetrics.Call(smCxSmIcon)
-	var hicon uintptr
-	if img := pick(icon, int(side)); img != nil {
-		hicon, _, _ = createIcon.Call(uintptr(unsafe.Pointer(&img[0])), uintptr(len(img)), 1, 0x00030000, side, side, 0)
+	t.icons = map[string]uintptr{}
+	for s, l := range looks {
+		if img := pick(l.icon, int(side)); img != nil {
+			t.icons[s], _, _ = createIcon.Call(uintptr(unsafe.Pointer(&img[0])), uintptr(len(img)), 1, 0x00030000, side, side, 0)
+		}
 	}
-	t.nid = notifyIconData{hwnd: hwnd, id: 1, flags: nifMessage | nifIcon | nifTip, callbackMessage: wmIcon, icon: hicon}
+	t.nid = notifyIconData{hwnd: hwnd, id: 1, flags: nifMessage | nifIcon | nifTip, callbackMessage: wmIcon}
 	t.nid.size = uint32(unsafe.Sizeof(t.nid))
-	tip, _ := windows.UTF16FromString("MiSalaTV")
-	copy(t.nid.tip[:], tip)
+	t.state.Store("rest")
+	t.wear()
 	// at sign-in the taskbar may not be there yet: it says when it is
 	t.notify(nimAdd)
 	ready <- hwnd
@@ -193,6 +233,10 @@ func (t *tray) proc(hwnd uintptr, message uint32, wParam, lParam uintptr) uintpt
 		case wmRButtonUp:
 			t.showMenu(hwnd)
 		}
+		return 0
+	case message == wmLook:
+		t.wear()
+		t.notify(nimModify)
 		return 0
 	case message == wmClose: // the installer asks for it
 		t.quit()

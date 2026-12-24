@@ -119,7 +119,7 @@ class MainActivity : Stage() {
     private fun topBar() = LinearLayout(this).apply {
         gravity = Gravity.CENTER_VERTICAL
         addView(ImageView(context).apply { setImageResource(applicationInfo.icon) }, LinearLayout.LayoutParams(dp(24), dp(24)).apply { marginEnd = dp(10) })
-        addView(text(17f, INK).apply { text = "MiSalaTV"; typeface = titles; letterSpacing = -0.02f })
+        addView(text(17f, INK).apply { text = Inter.name(context); typeface = titles; letterSpacing = -0.02f })
         // the dashboard's Where to watch: any title, every service, every country
         addView(LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL

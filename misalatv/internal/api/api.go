@@ -14,6 +14,7 @@ import (
 	"github.com/ALi3naTEd0/misalatv/internal/sink"
 	"log/slog"
 	"net/http"
+	"slices"
 	"sort"
 	"strconv"
 	"sync"
@@ -27,8 +28,11 @@ import (
 
 // API serves /api/v1.
 type API struct {
-	Store *store.Store
-	Ident *identify.Identifier // nil without a TMDB key: no search, identify or up next
+	markMu   sync.Mutex
+	markRev  string // the history the mark was last worked out from
+	markPast string
+	Store    *store.Store
+	Ident    *identify.Identifier // nil without a TMDB key: no search, identify or up next
 	// Links finds where titles open in each service's app (nil: cards
 	// open the app only).
 	Links interface {
@@ -415,6 +419,76 @@ func (a *API) history(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.writeSessions(w, r.Context(), sessions, false)
+}
+
+// What MiSalaTV's mark says, beside the clock and in the dashboard
+// (mark.svelte.ts): something plays, something waits for you, or neither.
+const (
+	MarkOn   = "on"
+	MarkAsk  = "ask"
+	MarkRest = "rest"
+)
+
+// Mark is what the mark says now. Playing goes first: what waits for you
+// can wait until it ends.
+func (a *API) Mark(ctx context.Context) (string, error) {
+	open, err := a.Store.OpenSessions(ctx, store.LocalUserID)
+	if err != nil {
+		return "", err
+	}
+	now, err := a.sessionsView(ctx, open, true)
+	if err != nil {
+		return "", err
+	}
+	if len(now.Sessions) > 0 || (a.LiveExtra != nil && len(a.LiveExtra(ctx)) > 0) {
+		return MarkOn, nil
+	}
+	// asked every few seconds: the history is read again only once it changes
+	rev, err := a.Store.Revision(ctx)
+	if err != nil {
+		return "", err
+	}
+	a.markMu.Lock()
+	defer a.markMu.Unlock()
+	if a.markPast != "" && a.markRev == rev {
+		return a.markPast, nil
+	}
+	list, err := a.Store.SessionsSince(ctx, store.LocalUserID, a.now().AddDate(0, 0, -30))
+	if err != nil {
+		return "", err
+	}
+	past, err := a.sessionsView(ctx, list, false)
+	if err != nil {
+		return "", err
+	}
+	a.markRev, a.markPast = rev, MarkRest
+	if slices.ContainsFunc(past.Sessions, needsYou) {
+		a.markPast = MarkAsk
+	}
+	return a.markPast, nil
+}
+
+// needsYou says whether a session waits for you, as the dashboard counts
+// them (needsYou in store.svelte.ts): a guess to confirm, a title to pick or
+// a send that failed.
+func needsYou(s Session) bool {
+	if s.Hidden != "" {
+		return false
+	}
+	if len(s.Items) == 0 {
+		return !s.Open && s.PlayedSecs >= 300
+	}
+	return slices.ContainsFunc(s.Items, func(it Item) bool {
+		if it.Guessed {
+			return true
+		}
+		for _, d := range it.Deliveries {
+			if d.Status == "error" {
+				return true
+			}
+		}
+		return false
+	})
 }
 
 func (a *API) session(w http.ResponseWriter, r *http.Request) {

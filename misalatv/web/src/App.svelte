@@ -15,6 +15,7 @@
   import Setup from './lib/Setup.svelte'
   import Pair from './lib/Pair.svelte'
   import PairAsk from './lib/PairAsk.svelte'
+  import { markState, tabIcon } from './lib/mark.svelte'
   import { app, go, loadHistory, loadNow, loadRatings, loadStatus } from './lib/store.svelte'
 
   onMount(() => {
@@ -29,6 +30,8 @@
   })
   const titles = { home: 'MiSalaTV', history: 'History · MiSalaTV', list: 'Your list · MiSalaTV', where: 'Where to watch · MiSalaTV', insights: 'Insights · MiSalaTV', recap: 'Your year · MiSalaTV', services: 'What you pay · MiSalaTV', about: 'About · MiSalaTV', browser: 'Your browser · MiSalaTV', test: 'Test · MiSalaTV', setup: 'Settings · MiSalaTV' }
   $effect(() => { document.title = titles[app.route] })
+  // the tab's icon says what goes on, like the mark in the header
+  $effect(() => { document.querySelector<HTMLLinkElement>('link[rel="icon"]')!.href = tabIcon(markState()) })
 </script>
 
 {#if app.pairing}

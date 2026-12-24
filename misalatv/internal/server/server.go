@@ -103,6 +103,7 @@ type Server struct {
 	// update itself.
 	Reexec  func()
 	updater *update.Updater
+	mark    func(context.Context) (string, error) // guarded by mu
 	// Listen overrides the settings' dashboard address (-listen), unsaved.
 	Listen string
 
@@ -1752,6 +1753,9 @@ func (s *Server) serveHTTP(ctx context.Context, wg *sync.WaitGroup, addr string)
 	s.jellyfinRoutes(mux)
 	s.kodiRoutes(mux)
 	s.embyRoutes(mux)
+	s.mu.Lock()
+	s.mark = a.Mark
+	s.mu.Unlock()
 	mux.Handle("/api/", a.Handler())
 	mux.Handle("/", web.Handler())
 	cloudRelay(ctx, wg, cl, mux)
@@ -1776,6 +1780,22 @@ func (s *Server) serveHTTP(ctx context.Context, wg *sync.WaitGroup, addr string)
 		hs.Shutdown(sc)
 	}()
 	return nil
+}
+
+// Mark is what MiSalaTV's icon beside the clock says (api.Mark); "" while
+// it is not known.
+func (s *Server) Mark(ctx context.Context) string {
+	s.mu.Lock()
+	mark := s.mark
+	s.mu.Unlock()
+	if mark == nil {
+		return ""
+	}
+	m, err := mark(ctx)
+	if err != nil {
+		return ""
+	}
+	return m
 }
 
 // ReportLocal hands over the state of the TV MiSalaTV runs on, from its

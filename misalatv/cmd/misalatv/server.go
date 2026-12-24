@@ -108,11 +108,18 @@ func serverCmd(ctx context.Context, args []string, stderr io.Writer) error {
 	defer stop()
 	var dash atomic.Value // where the dashboard is
 	dash.Store("http://" + config.DefaultListen)
+	var running atomic.Pointer[server.Server]
 	if *logFile != "" { // installed, without a window
 		defer tray.Start(tray.Options{
 			Open: func() { openBrowser(dash.Load().(string)) },
 			Quit: stop,
 			Logf: log.Warn,
+			State: func() string {
+				if srv := running.Load(); srv != nil {
+					return srv.Mark(ctx)
+				}
+				return ""
+			},
 		})()
 	}
 	var st *store.Store
@@ -163,7 +170,9 @@ func serverCmd(ctx context.Context, args []string, stderr io.Writer) error {
 				openBrowser(url)
 			}
 		}
+		running.Store(srv)
 		err = srv.Run(runCtx)
+		running.Store(nil) // its database may close now
 		cancel()
 		if updated.Load() && ctx.Err() == nil {
 			st.Close()

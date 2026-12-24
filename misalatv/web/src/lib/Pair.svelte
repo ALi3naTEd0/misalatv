@@ -31,7 +31,7 @@
 
 <div class="pair">
   <img src="favicon.svg" alt="" width="56" height="56" />
-  <h1>MiSalaTV</h1>
+  <h1>MiSala<span class="tv">TV</span></h1>
   {#if error}
     <p class="tip">{error}</p>
     <button class="primary" onclick={ask}>Try again</button>
@@ -52,6 +52,7 @@
 </div>
 
 <style>
+  .tv { font-weight: 400; }
   .pair { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 32px 24px; text-align: center; }
   h1 { margin: 0; font-size: 28px; font-family: var(--display); }
   .tip { margin: 0; max-width: 360px; color: var(--text-2); font-size: 15px; line-height: 1.5; }
