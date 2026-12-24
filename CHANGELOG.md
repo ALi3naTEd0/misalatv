@@ -23,6 +23,7 @@ top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
 - The Linux packages no longer say MiSalaTV reads LG TVs
 - TV app on its own, with no computer: the next episode in the same app starts its own entry (it stayed on the one before), and what plays shows live on Trakt and Simkl
 - An episode watched on the TV app or the phone is measured by its furthest point, as on a TV read over ADB, so rewinding does not count twice
+- Phone and TV apps: when Android or the phone refuses an update, the app says why instead of doing nothing. Samsung's Auto Blocker refuses every app from outside the stores
 - Fire TV: the app says how to give it access there, and MiSalaTV gives it also when the app was installed by hand, Fire OS 6 included
 
 ## 0.1.0-beta.9 (2026-12-24)

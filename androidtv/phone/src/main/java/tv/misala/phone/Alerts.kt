@@ -121,17 +121,17 @@ class Alerts : JobService() {
             }
         }
 
-        /** A newer app: put in place by itself, or a notice (once per version) when Android needs your OK. */
+        /** A newer app: put in place by itself, or a notice (once per version) when Android needs your OK or refused it. */
         private fun updates(context: Context) {
             val u = Update(context, "phone")
             u.auto(PhoneListener.playing)
             val v = u.latest ?: return
             val prefs = context.getSharedPreferences("alerts", Context.MODE_PRIVATE)
-            if (u.silent || prefs.getString("update", null) == v) return
+            if ((u.silent && u.problem == null) || prefs.getString("update", null) == v) return
             prefs.edit().putString("update", v).apply()
             channels(context)
             val open = PendingIntent.getActivity(context, 1, Intent(context, Connect::class.java).putExtra(Connect.UPDATE, true), PendingIntent.FLAG_IMMUTABLE)
-            notify(context, context.getSystemService(NotificationManager::class.java), CHANNEL_UPDATES, 1, "MiSalaTV $v is out", "Tap to update the app.", open)
+            notify(context, context.getSystemService(NotificationManager::class.java), CHANNEL_UPDATES, 1, "MiSalaTV $v is out", u.problem ?: "Tap to update the app.", open)
         }
 
         private val lock = Any()

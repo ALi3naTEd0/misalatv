@@ -85,6 +85,7 @@ class MainActivity : Stage() {
     override fun onResume() {
         super.onResume()
         Update.front = true
+        Update.onProblem = { update.problem?.let { Toast.makeText(this, it, Toast.LENGTH_LONG).show() } }
         rowsAt = 0
         // Android starts the reader on its own at boot and after a crash,
         // but not after "Force stop": opening the app brings it back
@@ -95,6 +96,7 @@ class MainActivity : Stage() {
     override fun onPause() {
         super.onPause()
         Update.front = false
+        Update.onProblem = null
         main.removeCallbacks(refresh)
     }
 

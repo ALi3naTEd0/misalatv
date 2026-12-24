@@ -160,3 +160,7 @@ Checked on an Android 9 emulator (what Fire OS 7 is built on) with stand-in play
 - Newer Fire TVs run Vega OS, which is not Android: the app cannot run there.
 - On the Google TV emulator image, disable `com.android.tv.settings`, the TV provider and Google's services only after it has started, and enable them (wait 12 s, Android saves late) before a reboot: without them it never finishes starting.
 - The TV MiSalaTV itself runs on is the device kind `local`. A rule written for `tvapp` or `androidtv` almost always applies to it too; three had left it out.
+
+## Samsung's Auto Blocker
+
+On Galaxy phones, Auto Blocker (Settings, Security and privacy; on by default on newer ones) refuses every install from outside the stores, also an app updating itself with "Allow from this source" on. Android's installer screen opens and closes with no word, and the session ends with status 3, "INSTALL_FAILED_ABORTED: Self update is blocked by unknown source package" (Galaxy A57, Android 17, 2026-12-23). With it off, the same button updated beta 8 to beta 9 with no question. The apps cannot get past it and must not try: they say so. Only an install from Google Play or the Galaxy Store would update with it on.

@@ -103,6 +103,7 @@ class Connect : Activity() {
     override fun onResume() {
         super.onResume()
         Update.front = true
+        Update.onProblem = { showUpdate() }
         main.post(refresh)
         showListen()
         showUpdate()
@@ -115,6 +116,7 @@ class Connect : Activity() {
 
     override fun onPause() {
         Update.front = false
+        Update.onProblem = null
         main.removeCallbacks(refresh)
         super.onPause()
     }
@@ -202,6 +204,7 @@ class Connect : Activity() {
             })
             updateBox.addView(button("Allow updates") { if (!update.allow(this)) toast("This phone has no setting for it") })
         } else if (v != null && updating.isEmpty()) {
+            update.problem?.let { why -> updateBox.addView(text(14f, GREY).apply { text = why }) }
             updateBox.addView(button("Update now") {
                 updating = "Downloading $v…"
                 showUpdate()

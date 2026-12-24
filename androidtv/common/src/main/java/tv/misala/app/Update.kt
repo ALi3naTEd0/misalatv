@@ -44,6 +44,9 @@ class Update(context: Context, private val kind: String) {
     /** It updates with nothing to press. */
     val silent: Boolean get() = Build.VERSION.SDK_INT >= 31 && allowed
 
+    /** Why the newest version is not in place after a try, to show; null when nothing is wrong. */
+    val problem: String? get() = latest?.let { v -> prefs.getString("problem", null)?.takeIf { prefs.getString("tried", null) == v } }
+
     /** Android's switch to let MiSalaTV install apps; false when this device has no such screen. */
     fun allow(from: Context): Boolean {
         if (Build.VERSION.SDK_INT < 26) return false
@@ -128,7 +131,7 @@ class Update(context: Context, private val kind: String) {
                     }
                     val got = sum.digest().joinToString("") { "%02x".format(it) }
                     if (got != want.lowercase()) throw IOException("$name does not match the release's checksum")
-                    prefs.edit().putString("tried", v).commit() // this process may end any moment now
+                    prefs.edit().putString("tried", v).remove("problem").commit() // this process may end any moment now
                     val flags = PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0
                     val back = PendingIntent.getBroadcast(app, id, Intent(app, UpdateResult::class.java), flags)
                     Log.i(TAG, "updating from $version to $v")
@@ -183,6 +186,30 @@ class Update(context: Context, private val kind: String) {
         @Volatile
         var front = false
 
+        /** Told on the main thread that Android did not install a version (see problem). */
+        @Volatile
+        var onProblem: (() -> Unit)? = null
+
+        internal fun failed(context: Context, why: String) {
+            context.getSharedPreferences("update", Context.MODE_PRIVATE).edit().putString("problem", why).apply()
+            onProblem?.invoke()
+        }
+
+        /**
+         * What to show for Android's reason. Samsung's Auto Blocker, on by
+         * default on newer Galaxy phones, refuses every app from outside the
+         * stores even with "Allow from this source" on, and Android's
+         * screen closes with no word: "Self update is blocked by unknown
+         * source package" (Galaxy, Android 17, 2026-12-23).
+         */
+        internal fun reason(message: String?, maker: String = Build.MANUFACTURER): String? = when {
+            message == null -> "Android did not install it and did not say why."
+            "User rejected" in message -> null // you pressed Cancel
+            "blocked by unknown source" in message && maker.equals("samsung", true) ->
+                "Samsung's Auto Blocker stopped it: it refuses apps from outside the stores. It is in Settings, Security and privacy, Auto Blocker. While it is on, this app cannot update."
+            else -> "Android did not install it: $message"
+        }
+
         private fun file(kind: String, v: String) = "misalatv-${kind}_$v.apk"
 
         private val VERSION = Regex("""\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?""")
@@ -217,7 +244,10 @@ class UpdateResult : BroadcastReceiver() {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                 @Suppress("DEPRECATION")
                 val ask = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT) ?: return
-                if (!Update.front) return // asked again from the app's own button
+                if (!Update.front) { // asked again from the app's own button
+                    Update.failed(context, "Android needs your OK this time: press Update.")
+                    return
+                }
                 try {
                     context.startActivity(ask.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 } catch (e: Exception) {
@@ -225,7 +255,11 @@ class UpdateResult : BroadcastReceiver() {
                 }
             }
             PackageInstaller.STATUS_SUCCESS -> Unit
-            else -> Log.w("MiSalaTV", "not updated ($s): ${intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)}")
+            else -> {
+                val m = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
+                Log.w("MiSalaTV", "not updated ($s): $m")
+                Update.reason(m)?.let { Update.failed(context, it) }
+            }
         }
     }
 }
