@@ -1,0 +1,71 @@
+name: aur-git
+
+# misalatv-git on the AUR: MiSalaTV built from the latest commit. Its recipe
+# works out the version by itself, so this runs by hand, only when
+# packaging/aur/misalatv-git or misalatv.install changes. It is built from
+# main, installed, started and removed on a clean Arch before it is sent.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Build and install on a clean Arch
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    steps:
+      - run: pacman -Syu --noconfirm --needed base-devel git go curl
+      - uses: actions/checkout@v7
+      - name: Build, install, start, remove
+        run: |
+          useradd -m tester && echo "tester ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/tester
+          mkdir /home/tester/pkg && cp packaging/aur/misalatv-git/PKGBUILD packaging/aur/misalatv.install /home/tester/pkg/ && chown -R tester /home/tester/pkg
+          su tester -c 'cd ~/pkg && makepkg -si --noconfirm && makepkg --printsrcinfo > .SRCINFO'
+          misalatv version
+          su tester -c 'misalatv server >/tmp/misalatv.log 2>&1 & echo $! >/tmp/misalatv.pid'
+          ok=""; for i in $(seq 1 30); do if su tester -c 'curl -fs http://127.0.0.1:7791/api/v1/status' >/dev/null; then ok=1; break; fi; sleep 1; done
+          if [ -z "$ok" ]; then cat /tmp/misalatv.log; exit 1; fi
+          kill "$(cat /tmp/misalatv.pid)" || true
+          pacman -R --noconfirm misalatv-git
+          test ! -e /usr/bin/misalatv
+          mkdir ready && cp /home/tester/pkg/PKGBUILD /home/tester/pkg/misalatv.install /home/tester/pkg/.SRCINFO ready/
+      - uses: actions/upload-artifact@v7
+        with:
+          name: aur-ready-misalatv-git
+          path: ready
+          include-hidden-files: true
+          retention-days: 3
+
+  publish:
+    name: Send it to the AUR
+    needs: test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: aur-ready-misalatv-git
+          path: ready
+      - name: Send it
+        env:
+          AUR_SSH_KEY: ${{ secrets.AUR_SSH_KEY }}
+        run: |
+          if [ -z "$AUR_SSH_KEY" ]; then echo "::error::No AUR_SSH_KEY secret"; exit 1; fi
+          umask 077; mkdir -p ~/.ssh
+          printf '%s\n' "$AUR_SSH_KEY" > ~/.ssh/aur
+          # the server's key, checked against the fingerprint on aur.archlinux.org
+          echo "aur.archlinux.org ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEuBKrPzbawxA/k2g6NcyV5jmqwJ2s+zpgZGZ7tpLIcN" > ~/.ssh/aur_hosts
+          export GIT_SSH_COMMAND="ssh -i ~/.ssh/aur -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=~/.ssh/aur_hosts"
+          git -c init.defaultBranch=master clone ssh://aur@aur.archlinux.org/misalatv-git.git repo
+          cp ready/PKGBUILD ready/misalatv.install ready/.SRCINFO repo/
+          cd repo
+          git add PKGBUILD misalatv.install .SRCINFO
+          if git diff --cached --quiet; then echo "misalatv-git is already there"; exit 0; fi
+          git -c user.name=ALi3naTEd0 -c user.email=ALi3naTEd0@users.noreply.github.com commit -m "$(sed -n 's/^\tpkgver = //p' .SRCINFO)"
+          git push origin HEAD:master
+      - name: Leave no key behind
+        if: always()
+        run: rm -f ~/.ssh/aur
