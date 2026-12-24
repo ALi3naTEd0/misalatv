@@ -12,7 +12,7 @@ priority: optional
 maintainer: MiSalaTV <noreply@github.com>
 description: |
   Your TV watch history, kept by itself.
-  MiSalaTV follows what plays on your TVs (Android TV, LG webOS, Plex,
+  MiSalaTV follows what plays on your TVs (Android TV, Google TV, Plex,
   Netflix, Prime Video, the browser), identifies it and sends it to Trakt
   and Simkl. It runs in the background; the dashboard is at
   http://127.0.0.1:7791.

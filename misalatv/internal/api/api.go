@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/ALi3naTEd0/misalatv/internal/config"
 	"github.com/ALi3naTEd0/misalatv/internal/links"
 	"github.com/ALi3naTEd0/misalatv/internal/sink"
 	"log/slog"
@@ -287,9 +288,9 @@ func (a *API) status(w http.ResponseWriter, r *http.Request) {
 		tests[d.ID] = d // the same loop for both profiles
 	}
 	for _, d := range tests {
-		// LG webOS and Roku are no longer read, and a Plex server you
-		// unlinked is gone: their sessions stay in the history, unlisted here
-		if d.Kind == "webos" || d.Kind == "roku" || (d.Kind == "plex" && a.PlexLinked != nil && !a.PlexLinked()) {
+		// a kind this version does not read, and a Plex server you
+		// unlinked: their sessions stay in the history, unlisted here
+		if (d.Kind != "plex" && !config.Reads(d.Kind)) || (d.Kind == "plex" && a.PlexLinked != nil && !a.PlexLinked()) {
 			continue
 		}
 		// a browser you removed is not listened to any more: same

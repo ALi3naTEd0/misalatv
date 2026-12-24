@@ -2,8 +2,8 @@ package api
 
 import "strings"
 
-// Service groups apps the way people think of them: Netflix on the LG and
-// Netflix on the box are one service.
+// Service groups apps the way people think of them: Netflix on the TV and
+// Netflix in the browser are one service.
 type ServiceInfo struct {
 	Key  string `json:"key"`  // netflix, hbomax, plex, youtube, tubi, or the app id
 	Name string `json:"name"` // Netflix, HBO Max, ...

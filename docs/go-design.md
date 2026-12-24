@@ -102,11 +102,6 @@ optional interface (`Importer`).
 
 ### Implemented sources
 
-- LG webOS (SSAP) was a source until 2026-12-05 and was dropped: the TV
-  says only which app is open and whether it plays (no title, position,
-  resolution or audio), and the dynamic range read from the picture mode's
-  name showed HDR for Netflix on a plan without HDR. A `webos` device in the
-  settings is left out with a warning; its sessions stay in the history.
 - **`source/androidtv`**: a small ADB client in Go (no adb binary): RSA auth
   with the box's "Allow USB debugging?" prompt the first time (tvpresence's
   `adbkey` works as is; a new key gets its Android-format `.pub`). One shell
@@ -477,7 +472,7 @@ destinations run Live, watched at 80 %.
 `misalatv import ~/.local/share/tvpresence/history.db` (also offered by the
 setup wizard when it finds one):
 
-- one device per old `source` (`tv` → LG webOS, `androidtv`, `plex`)
+- one device per old `source` (`tv`, `androidtv`, `plex`)
 - seconds → milliseconds; `ignored` / `auto_hidden` → `hidden`
 - `trakt_status` / `simkl_status` (+ errors, `pushed_at`) → `deliveries` rows
 - read-only on the old file; running it twice imports nothing new

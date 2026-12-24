@@ -626,8 +626,8 @@ func (s *Server) modelOf(host string) string {
 	return s.models[host]
 }
 
-// learnModels asks the network what each TV is (LG's and Android TV's own
-// answers: "OLED65C1PUB", "Xiaomi MIBOX4"), so two TVs of the same brand can be
+// learnModels asks the network what each TV is (its own answer:
+// "Xiaomi MIBOX4"), so two TVs of the same brand can be
 // told apart. A TV that is off does not answer, so what was learned is kept
 // in models.json, and while a TV's model is still unknown it asks again every
 // few minutes instead of every few hours.

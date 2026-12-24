@@ -11,7 +11,7 @@
   import SignInDialog from './SignInDialog.svelte'
   import { app, go, loadHistory, loadStatus, toast } from './store.svelte'
 
-  const KIND: Record<string, string> = { webos: 'LG webOS TV (no longer read)', androidtv: 'Android TV / Google TV', plex: 'Plex server', browser: 'Browser', phoneapp: 'Phone', jellyfin: 'Jellyfin server', kodi: 'Kodi' }
+  const KIND: Record<string, string> = { androidtv: 'Android TV / Google TV', plex: 'Plex server', browser: 'Browser', phoneapp: 'Phone', jellyfin: 'Jellyfin server', kodi: 'Kodi' }
 
   let found = $state<FoundDevice[]>()
   let scanning = $state(false)

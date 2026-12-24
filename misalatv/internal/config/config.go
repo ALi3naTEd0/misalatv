@@ -43,12 +43,21 @@ type Plex struct {
 	ImportDays int    `toml:"import_days"` // look-back on the first import
 }
 
+// Reads says whether this version reads a kind of device ([[device]]'s kind).
+func Reads(kind string) bool {
+	switch kind {
+	case "androidtv", "tvapp", "phoneapp", "local", "browser", "jellyfin", "emby", "kodi":
+		return true
+	}
+	return false
+}
+
 // Config is the whole file.
 type Config struct {
 	DB      string   `toml:"db"` // MiSalaTV's database; "" = the default
 	Devices []Device `toml:"device"`
-	// Dropped names the devices left out on loading (LG webOS TVs, no
-	// longer read); the server says so once.
+	// Dropped names the devices left out on loading, of a kind this version
+	// does not read; the server says so once.
 	Dropped  []string `toml:"-"`
 	Plex     *Plex    `toml:"plex"`
 	Language string   `toml:"language"` // TMDB language, e.g. "es-MX"
@@ -146,16 +155,11 @@ func Load(path string) (*Config, error) {
 	for i := range c.Devices {
 		d := &c.Devices[i]
 		d.KeyFile = Expand(d.KeyFile)
-		if d.Kind == "webos" {
-			// LG webOS is no longer read (it said only which app was open):
-			// the device is left out, and its sessions stay in the history
-			c.Dropped = append(c.Dropped, d.Name)
+		if !Reads(d.Kind) {
+			// from an older or a newer version: the device is left out, and
+			// its sessions stay in the history
+			c.Dropped = append(c.Dropped, fmt.Sprintf("%s (%s)", d.Name, d.Kind))
 			continue
-		}
-		switch d.Kind {
-		case "androidtv", "tvapp", "phoneapp", "local", "browser", "jellyfin", "emby", "kodi":
-		default:
-			return nil, fmt.Errorf("config: device %q: kind must be androidtv, tvapp, local, browser, jellyfin, emby or kodi, not %q", d.Name, d.Kind)
 		}
 		if d.Kind == "local" && d.Host == "" {
 			d.Host = "this-tv" // the TV MiSalaTV runs on (0.0.1 saved it without one)

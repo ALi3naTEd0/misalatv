@@ -52,7 +52,6 @@ var Defaults = Config{
 	// Music and Twitch are not viewings. Plex is read on the box like any
 	// app; a linked Plex server adds its exact IDs (see server.plexOnBox).
 	ExcludeApps: map[string]bool{
-		"tv.twitch.tv.starshot.lg":           true,
 		"com.spotify.tv.android":             true,
 		"tv.twitch.android.app":              true,
 		"com.google.android.youtube.tvmusic": true,
@@ -96,8 +95,8 @@ type Device struct {
 	ID int64
 	// TitleMediaIDs: the media id is the published title (Android TV), so a
 	// new one is new content even without passing through a menu, and coming
-	// back to it within ReopenWithin continues the old session. On webOS the
-	// media id also changes on credits and ads, so it only splits after the
+	// back to it within ReopenWithin continues the old session. Where the
+	// media id also changes on credits and ads, it only splits after the
 	// app's menu.
 	TitleMediaIDs bool
 }
@@ -256,7 +255,7 @@ func (t *Tracker) observe(ctx context.Context, o model.Observation) (*model.Sess
 		sess = nil
 	}
 	// New content in the same app. Only after going back to the menu, unless
-	// the media id is a title: credits, ads and autoplay change webOS's id
+	// the media id is a title: credits, ads and autoplay change other ids
 	// without being new content (autoplay has its own split, "next episode").
 	// An app that publishes no title (Prime says only "PrimeVideo") shows
 	// new content only by taking its player down: playing again after that

@@ -14,8 +14,8 @@ func TestParseDIALAnswer(t *testing.T) {
 	if _, ok := parseResponse([]byte("NOTIFY * HTTP/1.1\r\n\r\n")); ok {
 		t.Error("a NOTIFY is not an answer")
 	}
-	if !isLG("LG Electronics", "webOS TV") || isLG("Xiaomi", "MIBOX4") {
-		t.Error("LG TVs are left out, boxes are not")
+	if !notRead("LG Electronics", "webOS TV") || !notRead("Roku", "Express") || notRead("Xiaomi", "MIBOX4") || notRead("Amazon", "AFTMM") {
+		t.Error("TVs MiSalaTV does not read are left out, boxes are not")
 	}
 }
 

@@ -158,7 +158,7 @@ func TestAddDeviceWhileRunning(t *testing.T) {
 	if _, err := s.AddDevice(ctx, "androidtv", "192.168.1.50", "Again"); err == nil {
 		t.Error("the same host added twice")
 	}
-	for _, kind := range []string{"tizen", "webos"} { // LG webOS is no longer read
+	for _, kind := range []string{"tizen", "roku"} {
 		if _, err := s.AddDevice(ctx, kind, "192.168.1.51", ""); err == nil {
 			t.Errorf("kind %s accepted", kind)
 		}

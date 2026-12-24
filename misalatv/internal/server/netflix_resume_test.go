@@ -24,7 +24,7 @@ func TestNetflixResumeAfterOtherTitles(t *testing.T) {
 	}
 	defer st.Close()
 	tvA, _ := st.EnsureDevice(ctx, store.LocalUserID, "androidtv", "Living room", "")
-	tvB, _ := st.EnsureDevice(ctx, store.LocalUserID, "webos", "Bedroom", "")
+	tvB, _ := st.EnsureDevice(ctx, store.LocalUserID, "tvapp", "Bedroom", "")
 	app := model.App{ID: "com.netflix.ninja", Name: "Netflix"}
 	now := time.Now()
 	add := func(dev int64, start time.Time, played, pos time.Duration, title string, tmdb int) *model.Session {

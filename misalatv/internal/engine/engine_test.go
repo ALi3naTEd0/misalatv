@@ -17,7 +17,7 @@ var t0 = time.Date(2026, 11, 25, 21, 0, 0, 0, time.UTC)
 const (
 	netflix = "netflix"
 	youtube = "youtube.leanback.v4"
-	twitch  = "tv.twitch.tv.starshot.lg"
+	twitch  = "tv.twitch.android.app"
 )
 
 type rig struct {
@@ -37,7 +37,7 @@ func newRig(t *testing.T, titleIDs bool) *rig {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { st.Close() })
-	id, err := st.EnsureDevice(ctx, store.LocalUserID, "webos", "LG TV", "")
+	id, err := st.EnsureDevice(ctx, store.LocalUserID, "tvapp", "Bedroom TV", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -323,7 +323,7 @@ func TestAdBreakNotCounted(t *testing.T) {
 	}
 }
 
-func TestWebOSMediaChangeSplitsOnlyAfterMenu(t *testing.T) {
+func TestMediaChangeSplitsOnlyAfterMenu(t *testing.T) {
 	r := newRig(t, false)
 	r.play(0, 300, netflix, media("ep1"))
 	r.play(305, 600, netflix, media("ep2")) // autoplay / credits: same session

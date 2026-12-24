@@ -198,7 +198,7 @@ func (s *Server) Run(ctx context.Context) error {
 	s.mu.Unlock()
 	go s.fillAccounts(ctx)
 	for _, name := range s.Config.Dropped {
-		s.Log.Warn("device left out: LG webOS TVs are no longer supported (they say only which app is open); its sessions stay in the history", "device", name)
+		s.Log.Warn("device left out: this version does not read its kind; its sessions stay in the history", "device", name)
 	}
 	if len(devices) > 0 {
 		go s.learnModels(ctx)

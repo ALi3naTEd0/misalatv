@@ -2,13 +2,6 @@
 
 Things that cost real debugging time. Check here first.
 
-## LG webOS (dropped 2026-12-05)
-
-Why it is no longer a source, in case it comes up again:
-
-- `com.webos.media/getForegroundAppInfo` + `media_state` only give `appId`, `playState`, `type`, `mediaId`, `windowId`. **No title, no position, no duration, no resolution, no audio** for third-party apps.
-- There is no dynamic-range key either: it had to be guessed from the picture mode's name (`hdrCinema`, `dolbyCinema`), and that showed HDR for Netflix on a plan without HDR.
-
 ## Trakt
 
 - Always send a custom `User-Agent`. urllib's default gets Cloudflare `403 error code: 1010`.
@@ -38,7 +31,7 @@ Why it is no longer a source, in case it comes up again:
 
 ## Android TV (Mi Box)
 
-- **HDMI-CEC (LG remote controlling the box):** the box reads its CEC *physical address* from the TV only at boot or HDMI hotplug. Turning `hdmi_control_enabled` on at runtime leaves it at `0xFFFFFFFF` (no address), and in that half state Netflix lost its sound. Fix: `settings put global hdmi_control_enabled 1`, then **reboot the box**; it comes back with `physical_address: 0x1000` and the TV's key presses show up as `<User Control Pressed>` in `dumpsys hdmi_control`. SIMPLINK must be on in the LG (it was, the whole time).
+- **HDMI-CEC (the TV's remote controlling the box):** the box reads its CEC *physical address* from the TV only at boot or HDMI hotplug. Turning `hdmi_control_enabled` on at runtime leaves it at `0xFFFFFFFF` (no address), and in that half state Netflix lost its sound. Fix: `settings put global hdmi_control_enabled 1`, then **reboot the box**; it comes back with `physical_address: 0x1000` and the TV's key presses show up as `<User Control Pressed>` in `dumpsys hdmi_control`. SIMPLINK must be on in the LG (it was, the whole time).
 - YouTube uploads of films often carry a misleading first line and the real title in the second one (e.g. `Bodega El Capricho de José Gordón` · `nº1 en Steak Revolution` = *Steak (R)evolution*). Both lines are stored (`hint_title`, `hint_extra`) and the now card offers the second line as one-click searches. Never match automatically from these titles: the user decides.
 - HBO Max (and likely Disney+ / Prime Video) publish the **episode** name first and the **show** second (`Duty Calls` · `The Mad Pooper`). The dashboard pre-fills the search with the show for those apps and pre-checks the episode whose TMDB name matches; the user still confirms.
 - **Resolution/codec**: `dumpsys media.metrics` logs a decoder record (codec, mime, width, height) when an app releases the decoder (end, pause, seek), so the dashboard's `4K · AV1` chip appears after the first release, not instantly. Classify by width: scope films are 3840×1606.

@@ -10,7 +10,7 @@ CREATE TABLE users (
 CREATE TABLE devices (
   id         INTEGER PRIMARY KEY,
   user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  kind       TEXT    NOT NULL,            -- webos | androidtv | plex | jellyfin | kodi | roku
+  kind       TEXT    NOT NULL,            -- androidtv | plex | jellyfin | kodi | browser ...
   name       TEXT    NOT NULL,
   address    TEXT    NOT NULL DEFAULT '', -- host or URL; '' when not applicable
   created_at INTEGER NOT NULL,

@@ -20,7 +20,7 @@ host = "192.168.1.117"
 	if err != nil {
 		t.Fatal(err)
 	}
-	// the LG (tv_host) is no longer read: only the box comes over
+	// only the box comes over
 	if len(c.Devices) != 1 || c.Devices[0].Host != "192.168.1.117" || c.Devices[0].KeyFile != filepath.Join(dir, "adbkey") {
 		t.Fatalf("devices %+v", c.Devices)
 	}
@@ -42,11 +42,11 @@ host = "192.168.1.117"
 	}
 }
 
-func TestOldLGDeviceIsLeftOut(t *testing.T) {
+func TestUnknownDeviceIsLeftOut(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "config.toml")
 	os.WriteFile(p, []byte(`[[device]]
-kind = "webos"
-name = "LG TV"
+kind = "roku"
+name = "Bedroom"
 host = "192.168.1.220"
 [[device]]
 kind = "androidtv"
@@ -57,7 +57,7 @@ host = "192.168.1.117"
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(c.Devices) != 1 || c.Devices[0].Name != "Mi Box" || len(c.Dropped) != 1 || c.Dropped[0] != "LG TV" {
+	if len(c.Devices) != 1 || c.Devices[0].Name != "Mi Box" || len(c.Dropped) != 1 || c.Dropped[0] != "Bedroom (roku)" {
 		t.Errorf("devices %+v dropped %v", c.Devices, c.Dropped)
 	}
 }
@@ -82,9 +82,9 @@ func TestSecret(t *testing.T) {
 
 func TestLoadRejectsBadDevice(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "c.toml")
-	os.WriteFile(p, []byte("[[device]]\nkind = \"tizen\"\nname = \"x\"\nhost = \"y\"\n"), 0o600)
+	os.WriteFile(p, []byte("[[device]]\nkind = \"androidtv\"\nname = \"x\"\n"), 0o600)
 	if _, err := Load(p); err == nil {
-		t.Error("unknown kind accepted")
+		t.Error("a device without a host accepted")
 	}
 }
 

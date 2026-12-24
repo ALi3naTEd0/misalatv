@@ -78,7 +78,7 @@ type Observation struct {
 	At       time.Time
 	State    PlayState
 	App      App
-	MediaID  string         // device's content id (webOS mediaId, Android session), "" if none
+	MediaID  string         // device's content id (Android session), "" if none
 	Hint     Hint           // zero if the device publishes nothing
 	Position *time.Duration // real playback position, nil if unknown
 	// PositionUnsure: the position may be far off (its clock not checked

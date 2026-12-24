@@ -13,7 +13,7 @@ import (
 
 // Source watches one device.
 type Source interface {
-	// Kind is the device kind: "webos", "androidtv", "plex", ...
+	// Kind is the device kind: "androidtv", "plex", ...
 	Kind() string
 
 	// Run reports observations until ctx ends. It reconnects by itself when

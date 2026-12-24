@@ -13,7 +13,7 @@ import (
 // Device is a TV, box or server as the dashboard shows it.
 type Device struct {
 	ID   int64
-	Kind string // webos | androidtv | plex
+	Kind string // androidtv | plex | browser | ...
 	Name string // as shown: the name you gave it, or the one it was linked as
 	// Linked is the name it was linked as, when you gave it another.
 	Linked string

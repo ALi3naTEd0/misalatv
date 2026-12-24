@@ -1,7 +1,7 @@
 // Package discover finds TVs and boxes on the local network for the setup
 // screen: Android TV / Google TV boxes answer DIAL and have network
-// debugging (ADB) on port 5555. LG TVs and Rokus answer DIAL too and are
-// left out: MiSalaTV does not read them. Nothing here pairs or changes
+// debugging (ADB) on port 5555. Other brands' TVs answer DIAL too and
+// are left out: MiSalaTV does not read them. Nothing here pairs or changes
 // anything; it only looks.
 package discover
 
@@ -79,11 +79,8 @@ func Scan(ctx context.Context, wait time.Duration) ([]Found, error) {
 				slots <- struct{}{}
 				defer func() { <-slots }()
 				name, mfr, mdl := describe(ctx, loc)
-				if isLG(mfr, mdl) {
-					return // LG TVs answer DIAL too, and MiSalaTV does not read them
-				}
-				if isRoku(mfr) {
-					return // Rokus answer DIAL too, and MiSalaTV does not read them
+				if notRead(mfr, mdl) {
+					return
 				}
 				add(Found{Kind: "androidtv", Host: host, Name: name, Model: strings.TrimSpace(mfr + " " + mdl), ADB: adbOpen(ctx, host)})
 			}(r.location, host)
@@ -104,8 +101,6 @@ func Scan(ctx context.Context, wait time.Duration) ([]Found, error) {
 	sort.Slice(out, func(i, j int) bool { return out[i].Kind+out[i].Host > out[j].Kind+out[j].Host })
 	return out, nil
 }
-
-func isRoku(mfr string) bool { return strings.Contains(strings.ToLower(mfr), "roku") }
 
 // ADBHosts are the addresses on the local networks with network debugging
 // (ADB, port 5555) open now.
@@ -232,9 +227,10 @@ func describe(ctx context.Context, location string) (name, mfr, model string) {
 	return strings.TrimSpace(d.Device.FriendlyName), strings.TrimSpace(d.Device.Manufacturer), strings.TrimSpace(d.Device.ModelName)
 }
 
-func isLG(mfr, model string) bool {
+// notRead tells the TVs that answer DIAL and MiSalaTV does not read.
+func notRead(mfr, model string) bool {
 	s := strings.ToLower(mfr + " " + model)
-	return strings.Contains(s, "lg electronics") || strings.Contains(s, "webos")
+	return strings.Contains(s, "webos") || strings.Contains(s, "lg electronics") || strings.Contains(s, "roku")
 }
 
 func adbOpen(ctx context.Context, host string) bool {

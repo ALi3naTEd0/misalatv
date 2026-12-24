@@ -286,10 +286,10 @@ func TestPickedUpOverSessionsIsOneViewing(t *testing.T) {
 }
 
 // Half a film one evening, the rest a week later: one viewing, sent once,
-// the first half absorbed. Where the TV gives no position (LG), the halves'
+// the first half absorbed. Where the TV gives no position, the halves'
 // played time adds up.
 func TestPickedUpAWeekLater(t *testing.T) {
-	for _, kind := range []string{"androidtv", "webos"} {
+	for _, kind := range []string{"androidtv", "tvapp"} {
 		t.Run(kind, func(t *testing.T) {
 			r := newRig(t)
 			tv, _ := r.st.EnsureDevice(r.ctx, store.LocalUserID, kind, "TV "+kind, "")
