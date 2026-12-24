@@ -246,7 +246,7 @@ Automatic identification sends to Trakt without asking, so a rule tried only on 
 - **NEW**: it names a session nobody identified (a YouTube video, a hidden one).
 - **LOST**: it used to name it right and now asks.
 
-NEW and LOST fail until you look and accept them (`-accept`). TMDB's answers are saved, so a change in the result is the code's, not TMDB's (`-refresh` asks TMDB again). The cases and accepted results stay in `~/.config/misalatv/replay/`: they are your watch history and never go in the repository. On your own machine, `misalatv/install.sh` runs the tests and the replay and installs only if both pass.
+NEW and LOST fail until you look and accept them (`-accept`). TMDB's answers are saved, so a change in the result is the code's, not TMDB's (`-refresh` asks TMDB again). The cases and accepted results stay in `~/.config/misalatv/replay/`: they are your watch history and never go in the repository. On your own machine, `misalatv/install.sh` runs the tests and the replay and installs only if both pass. If you have the package (AUR, `.deb`, `.rpm`), your build runs over it and the package stays as it is: `misalatv/install.sh -back` returns to it.
 
 ## Full-history reconciliation
 
