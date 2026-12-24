@@ -6,6 +6,7 @@ name: windows-store
 # package is also the run's artifact. See packaging/windows/msix.
 on:
   push:
+    branches: ["**"] # not the tags: a release runs it already
     paths: ["packaging/windows/msix/**", ".github/workflows/windows-store.yml", "misalatv/cmd/misalatv/**", "misalatv/internal/chromium/**"]
   # each release runs it (release.yml)
   workflow_call:

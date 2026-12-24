@@ -554,12 +554,12 @@ jobs:
           path: dist
           merge-multiple: true
       - name: Checksums
-        # all the run's files came down: the Store's package and the AUR's
-        # recipes are not for here
+        # all the run's files came down: the Store's package, the AUR's
+        # recipes and the Linux repository (artifact.tar) are not for here
         # GitHub turns the "~" of the .deb and .rpm names into a ".": done
         # here first, so checksums.txt has the names people download
         run: |
-          cd dist && rm -f -- *.msix PKGBUILD misalatv.install .SRCINFO
+          cd dist && rm -f -- *.msix artifact.tar PKGBUILD misalatv.install .SRCINFO
           rm -rf -- misalatv misalatv-bin
           for f in *~*; do [ ! -e "$f" ] || mv -- "$f" "${f//\~/.}"; done
           sha256sum * > checksums.txt
