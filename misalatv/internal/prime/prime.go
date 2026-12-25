@@ -265,12 +265,39 @@ const reopenLimit = 3 * time.Minute
 // noWindow: a window that ends sooner than this never showed its page.
 const noWindow = 2 * time.Second
 
+// showAfter is how long the window stays behind when its history says
+// nothing: the page may be one that needs you.
+const showAfter = 40 * time.Second
+
+// showWhenAsked brings the window to the front, once, when Amazon's sign-in
+// page is where it stopped.
+func showWhenAsked(profileDir string, start time.Time, closed <-chan struct{}, show func()) {
+	tick := time.NewTicker(3 * time.Second)
+	defer tick.Stop()
+	for {
+		select {
+		case <-closed:
+			return
+		case <-tick.C:
+		}
+		page, at, err := chromium.LastVisit(profileDir)
+		seen := err == nil && at.After(start)
+		if seen && signedInPage(page) {
+			return
+		}
+		if (seen && time.Since(at) > 5*time.Second) || time.Since(start) > showAfter {
+			show()
+			return
+		}
+	}
+}
+
 // Reopen gets back a session Amazon answered with its sign-in page, by
 // itself: the same ordinary window as Connect, with the session as it was
 // left, which closes once the history opens. Amazon asks for no password
-// there most times (on 2026-12-22, two hours after it ended the session, it
-// took 14 seconds). When it does ask, that is yours to do: the window waits
-// reopenLimit and closes, and the result is ErrSignedOut.
+// there most times, so it opens behind what you are doing (on 2026-12-22, two hours after it ended the session, it
+// took 14 seconds). When it does ask, that is yours to do: the window comes
+// to the front, waits reopenLimit and closes, and the result is ErrSignedOut.
 func Reopen(ctx context.Context, profileDir, sessionPath string, log func(string, ...any)) error {
 	bin, err := chromium.Find()
 	if err != nil {
@@ -284,12 +311,13 @@ func Reopen(ctx context.Context, profileDir, sessionPath string, log func(string
 	}
 	handBack(ctx, bin, profileDir, sessionPath)
 	start := time.Now()
-	win, err := chromium.Open(bin, profileDir, historyPage)
+	win, show, err := chromium.OpenBehind(bin, profileDir, historyPage)
 	if err != nil {
 		return fmt.Errorf("prime: %w", err)
 	}
 	closed := make(chan struct{})
 	go func() { win.Wait(); close(closed) }()
+	go showWhenAsked(profileDir, start, closed, show)
 	limit := time.NewTimer(reopenLimit)
 	defer limit.Stop()
 	select {

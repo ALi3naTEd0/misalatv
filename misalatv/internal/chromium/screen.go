@@ -15,7 +15,7 @@ import (
 var ErrNoWindow = errors.New("the window could not open: no desktop session found on the computer with MiSalaTV")
 
 // screenVars say which desktop a window opens on.
-var screenVars = []string{"WAYLAND_DISPLAY", "DISPLAY", "XAUTHORITY", "XDG_SESSION_TYPE", "XDG_CURRENT_DESKTOP"}
+var screenVars = []string{"WAYLAND_DISPLAY", "DISPLAY", "XAUTHORITY", "XDG_SESSION_TYPE", "XDG_CURRENT_DESKTOP", "HYPRLAND_INSTANCE_SIGNATURE"}
 
 // ScreenEnv is the environment for a program with a window. On Linux the
 // MiSalaTV service starts with the computer, a second or two before the

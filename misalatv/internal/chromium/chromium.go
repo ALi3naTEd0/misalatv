@@ -31,8 +31,12 @@ func Open(bin, profileDir, page string) (*exec.Cmd, error) {
 	if err != nil {
 		return nil, err
 	}
-	win := exec.Command(bin, "--user-data-dir="+realDir(profileDir), "--no-first-run", "--no-default-browser-check",
-		"--new-window", page)
+	return open(env, bin, profileDir, page)
+}
+
+func open(env []string, bin, profileDir, page string, extra ...string) (*exec.Cmd, error) {
+	args := append([]string{"--user-data-dir=" + realDir(profileDir), "--no-first-run", "--no-default-browser-check"}, extra...)
+	win := exec.Command(bin, append(args, "--new-window", page)...)
 	win.Env = env
 	if err := win.Start(); err != nil {
 		return nil, fmt.Errorf("opening %s: %w", filepath.Base(bin), err)
