@@ -33,6 +33,7 @@ top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
 - Prime Video: a title your history names but TMDB does not have for sure now shows its name and says that MiSalaTV keeps tracking it and looking for it, and Identify starts from it. Before, MiSalaTV knew the name and did not say it
 - Prime Video: the name is kept too when your history gives it after you finished watching
 - Prime Video: after the window that gets the session back opens by itself, it does not do so again for an hour, also after a restart. It never opens while the session works, nor for a viewing whose name is already known
+- Prime Video: after connecting again, the first reading leaves Amazon a minute and a half since the last one instead of coming seconds later, which it refused and cost ten minutes more. Connect no longer tries first a session Amazon already ended
 - Prime Video: Amazon is no longer asked every two minutes about a viewing it already answered for, which it refused with a wait
 - Phone and TV apps: when Android or the phone refuses an update, the app says why instead of doing nothing. Samsung's Auto Blocker refuses every app from outside the stores
 - Fire TV: the app says how to give it access there, and MiSalaTV gives it also when the app was installed by hand, Fire OS 6 included

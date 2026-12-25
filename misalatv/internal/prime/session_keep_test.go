@@ -262,3 +262,35 @@ func TestConnectHandsItsReadOver(t *testing.T) {
 		t.Error("handed over twice")
 	}
 }
+
+// Connect goes straight to the window with a session Amazon ended, and the
+// first read after a sign-in keeps its distance from the last request.
+func TestConnectPacing(t *testing.T) {
+	now := time.Now()
+	for name, c := range map[string]struct {
+		old  *Saved
+		want bool
+	}{
+		"never connected": {nil, true},
+		"working":         {&Saved{LastRead: now}, true},
+		"refusing":        {&Saved{WaitUntil: now.Add(time.Minute)}, false},
+		"signed out":      {&Saved{SignedOutAt: now.Add(-time.Hour)}, false},
+	} {
+		if got := askFirst(c.old, now); got != c.want {
+			t.Errorf("%s: asks first %v, want %v", name, got, c.want)
+		}
+	}
+	was := lastRequest.Load()
+	defer lastRequest.Store(was)
+	lastRequest.Store(now.Add(-12 * time.Second).UnixMilli())
+	if d := untilNextRead(nil, now); d < MinGap-13*time.Second || d > MinGap-11*time.Second {
+		t.Errorf("12 s after a request: wait %v", d)
+	}
+	lastRequest.Store(0)
+	if d := untilNextRead(&Saved{LastRead: now.Add(-time.Hour)}, now); d != 0 {
+		t.Errorf("an hour after: wait %v", d)
+	}
+	if d := untilNextRead(&Saved{LastRead: now.Add(-30 * time.Second)}, now); d != MinGap-30*time.Second {
+		t.Errorf("30 s after the saved read: wait %v", d)
+	}
+}

@@ -23,6 +23,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/ALi3naTEd0/misalatv/internal/chromium"
@@ -213,10 +214,8 @@ func Connect(ctx context.Context, profileDir, sessionPath string, pick bool, sta
 		return err
 	}
 	handBack(ctx, bin, profileDir, sessionPath)
-	// While Amazon refuses, asking once more only prolongs it: straight to the
-	// window.
 	old, _ := LoadSaved(sessionPath)
-	if refusing := old != nil && time.Now().Before(old.WaitUntil); !pick && !refusing {
+	if !pick && askFirst(old, time.Now()) {
 		// Only a history that really opened counts here: a refusal (503) does
 		// not tell a live session from one Amazon signed out, and taking it
 		// for a connection left a dead one "connected", with no window to
@@ -247,7 +246,7 @@ func Connect(ctx context.Context, profileDir, sessionPath string, pick bool, sta
 	case <-signed:
 		chromium.Close(win, closed)
 	}
-	status("Reading the session…")
+	status("Signed in. Reading your history, which can take a minute and a half: Amazon refuses two reads in a row")
 	// You just signed in: a refusal now only means waiting.
 	err = takeSession(ctx, bin, profileDir, sessionPath, pick, pick || sawSignIn(profileDir, start), log)
 	if errors.Is(err, ErrRefused) {
@@ -301,6 +300,28 @@ func Reopen(ctx context.Context, profileDir, sessionPath string, log func(string
 		return ErrSignedOut // no read with a session that did not open
 	}
 	return takeSession(ctx, bin, profileDir, sessionPath, false, true, log)
+}
+
+// askFirst says whether Connect tries the profile's session before it opens
+// a window. Not while Amazon refuses, which asking once more only prolongs,
+// and not with a session it ended: that read says nothing new, and the one
+// right after the sign-in was refused for coming seconds later (2026-12-25).
+func askFirst(old *Saved, now time.Time) bool {
+	return old == nil || (!now.Before(old.WaitUntil) && old.SignedOutAt.IsZero())
+}
+
+// lastRequest is when MiSalaTV last asked Amazon, with any session, in this
+// run (Unix ms).
+var lastRequest atomic.Int64
+
+// untilNextRead is how long to wait so a read comes MinGap after the last
+// request, this run's or the saved session's.
+func untilNextRead(old *Saved, now time.Time) time.Duration {
+	last := time.UnixMilli(lastRequest.Load())
+	if old != nil && old.LastRead.After(last) {
+		last = old.LastRead
+	}
+	return min(MinGap, max(0, last.Add(MinGap).Sub(now)))
 }
 
 var errNotSignedIn = errors.New("prime: not signed in")
@@ -390,12 +411,19 @@ func takeSession(ctx context.Context, bin, profileDir, sessionPath string, picke
 		}
 	}
 	c := &Client{Cookies: func() (map[string]string, error) { return cookies, nil }, Sites: all, Log: log}
+	old, _ := LoadSaved(sessionPath)
+	if trusted { // just signed in: a minute more now, not ten after a refusal
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(untilNextRead(old, time.Now())):
+		}
+	}
 	_, err = c.History(ctx)
 	refused := errors.Is(err, ErrRefused)
 	if err != nil && !keepSigned(err, trusted) {
 		return err
 	}
-	old, _ := LoadSaved(sessionPath)
 	saved := newSaved(c.current(cookies), c, old, picked, time.Now())
 	saved.Sites = c.siteCookies()
 	if refused { // the loop waits too, as after a refusal of its own
@@ -973,6 +1001,7 @@ func (c *Client) fetch(ctx context.Context, path string, follow bool) ([]byte, e
 		return nil
 	}
 	sentNames := c.cookieNames(jar)
+	lastRequest.Store(time.Now().UnixMilli())
 	resp, err := hc.Do(req)
 	// a hop through Amazon's own site is a renewal there: remember which
 	// site, for the next sign-in to cover it (Saved.RenewSite)

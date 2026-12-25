@@ -1257,6 +1257,9 @@ func (s *Server) primeLoop(ctx context.Context) {
 			wait = 20 * time.Second // the window waits only for the viewing's first minute; no request
 		}
 		s.pv.mu.Lock()
+		if d := time.Until(s.pv.waitUntil); d > 0 && d < wait {
+			wait = d + time.Second // as soon as the wait Amazon asked for is over
+		}
 		s.pv.nextLoop = time.Now().Add(wait)
 		s.pv.mu.Unlock()
 		select {
