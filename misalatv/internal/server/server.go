@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/ALi3naTEd0/misalatv/internal/api"
+	"github.com/ALi3naTEd0/misalatv/internal/chromium"
 	"github.com/ALi3naTEd0/misalatv/internal/cloud"
 	"github.com/ALi3naTEd0/misalatv/internal/config"
 	"github.com/ALi3naTEd0/misalatv/internal/deliver"
@@ -1104,6 +1105,9 @@ const primeAskedToSign = 24 * time.Hour
 // waits gets its window when the hour is up, or when you press Connect.
 const primeReopenGap = time.Hour
 
+// primeNoWindow is how soon to try again when the window could not open.
+const primeNoWindow = 5 * time.Minute
+
 // primeRest leaves the window alone for d, after a restart too.
 func (s *Server) primeRest(d time.Duration) {
 	until := time.Now().Add(d)
@@ -1165,6 +1169,14 @@ func (s *Server) reopenPrime(ctx context.Context) {
 	c.mu.Lock()
 	c.running, c.message = false, ""
 	c.mu.Unlock()
+	if errors.Is(err, chromium.ErrNoWindow) { // Amazon asked nothing: try again soon
+		s.primeRest(primeNoWindow)
+		s.pv.mu.Lock()
+		s.pv.reopenedFor = 0
+		s.pv.mu.Unlock()
+		s.Log.Info("Prime Video: the window to get the session back could not open", "err", err, "again_in", primeNoWindow)
+		return
+	}
 	if err != nil {
 		s.primeRest(primeAskedToSign)
 		s.Log.Info("Prime Video: the session did not come back by itself; connect again", "err", err)

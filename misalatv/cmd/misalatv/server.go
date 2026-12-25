@@ -18,6 +18,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/ALi3naTEd0/misalatv/internal/chromium"
 	"github.com/ALi3naTEd0/misalatv/internal/compare"
 	"github.com/ALi3naTEd0/misalatv/internal/config"
 	"github.com/ALi3naTEd0/misalatv/internal/deliver"
@@ -343,10 +344,12 @@ func openBrowser(url string) {
 	case "darwin":
 		cmd = exec.Command("open", url)
 	default:
-		if os.Getenv("DISPLAY") == "" && os.Getenv("WAYLAND_DISPLAY") == "" {
+		env, err := chromium.ScreenEnv()
+		if err != nil {
 			return
 		}
 		cmd = exec.Command("xdg-open", url)
+		cmd.Env = env
 	}
 	if cmd.Start() == nil {
 		go cmd.Wait()

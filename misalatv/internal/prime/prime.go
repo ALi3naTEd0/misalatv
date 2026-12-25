@@ -262,6 +262,9 @@ func Connect(ctx context.Context, profileDir, sessionPath string, pick bool, sta
 // in: enough to do it if you are there.
 const reopenLimit = 3 * time.Minute
 
+// noWindow: a window that ends sooner than this never showed its page.
+const noWindow = 2 * time.Second
+
 // Reopen gets back a session Amazon answered with its sign-in page, by
 // itself: the same ordinary window as Connect, with the session as it was
 // left, which closes once the history opens. Amazon asks for no password
@@ -276,6 +279,9 @@ func Reopen(ctx context.Context, profileDir, sessionPath string, log func(string
 	if err := os.MkdirAll(profileDir, 0o700); err != nil {
 		return err
 	}
+	if _, err := chromium.ScreenEnv(); err != nil {
+		return fmt.Errorf("prime: %w", err) // before touching the profile
+	}
 	handBack(ctx, bin, profileDir, sessionPath)
 	start := time.Now()
 	win, err := chromium.Open(bin, profileDir, historyPage)
@@ -287,7 +293,10 @@ func Reopen(ctx context.Context, profileDir, sessionPath string, log func(string
 	limit := time.NewTimer(reopenLimit)
 	defer limit.Stop()
 	select {
-	case <-closed: // you closed it
+	case <-closed: // you closed it, or it never opened
+		if time.Since(start) < noWindow && !sawSignIn(profileDir, start) {
+			return fmt.Errorf("prime: %w", chromium.ErrNoWindow)
+		}
 	case <-signedIn(ctx, profileDir, start, closed):
 		chromium.Close(win, closed)
 	case <-limit.C:

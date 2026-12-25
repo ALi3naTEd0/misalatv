@@ -27,8 +27,13 @@ import (
 
 // Open starts a plain window on page with the profile in profileDir.
 func Open(bin, profileDir, page string) (*exec.Cmd, error) {
+	env, err := ScreenEnv()
+	if err != nil {
+		return nil, err
+	}
 	win := exec.Command(bin, "--user-data-dir="+realDir(profileDir), "--no-first-run", "--no-default-browser-check",
 		"--new-window", page)
+	win.Env = env
 	if err := win.Start(); err != nil {
 		return nil, fmt.Errorf("opening %s: %w", filepath.Base(bin), err)
 	}
