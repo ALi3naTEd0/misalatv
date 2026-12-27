@@ -1740,7 +1740,7 @@ func (s *Server) serveHTTP(ctx context.Context, wg *sync.WaitGroup, addr string)
 		a.Update, a.UpdateNow, a.CheckUpdate = u.State, u.Now, u.Check
 	}
 	cl := s.cloudLink(ctx, wg)
-	rm.browserRelay = cl.BrowserRelay
+	rm.browserRelay, rm.phoneRelay = cl.BrowserRelay, cl.PhoneRelay
 	rm.forgetApp = func(ctx context.Context, device string) {
 		if err := s.unlinkApp(ctx, device); err != nil {
 			s.Log.Warn("could not unlink the phone app", "device", device, "err", err)
@@ -1773,7 +1773,7 @@ func (s *Server) serveHTTP(ctx context.Context, wg *sync.WaitGroup, addr string)
 	s.mu.Unlock()
 	mux.Handle("/api/", a.Handler())
 	mux.Handle("/", web.Handler())
-	cloudRelay(ctx, wg, cl, mux)
+	cloudRelay(ctx, wg, cl, s.awayGate(mux))
 	s.pushLoop(ctx, wg, cl, rm, a.Handler())
 	hs := &http.Server{Handler: guard(rm.gate(mux), s.Config.AllowedHosts), ReadHeaderTimeout: 10 * time.Second,
 		ConnContext: markOtherUser}

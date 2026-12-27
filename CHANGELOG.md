@@ -20,6 +20,7 @@ top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
 
 - A new mark: a TV over a sofa, on the dashboard, the phone and TV apps, the extension and the desktop icons. Its screen says what goes on: green while something plays, amber when something waits for you, an outline at rest. The dashboard's header, its browser tab and the Windows icon beside the clock follow it
 - Share: WhatsApp gets the picture. The phone app opens it with the picture and its words; on a computer each site opens with the words, and the picture is copied to paste there. Before, WhatsApp got only the words
+- Phone widget: away from home it goes on following what plays, with its progress, through misala.tv when your MiSalaTV is linked to it. It stopped at the last reading once the phone left the home Wi-Fi
 - Phone app: its icon fills the launcher's shape, and follows the phone's colours where icons do
 - TV app: when the box is off as MiSalaTV starts, its app is looked at again minutes after the box is on; it waited six hours, and could stay a version behind for days. A MiSalaTV built from the code (the AUR's `misalatv-git`) also updates it, to the release it comes from
 - Now playing: the progress line has a point where you are, which breathes while it plays, and a light that runs along what you have watched. Paused or in an ad it rests, in grey; with reduced motion set on the device, nothing moves

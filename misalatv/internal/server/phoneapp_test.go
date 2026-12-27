@@ -148,6 +148,39 @@ func TestPhoneAppLinksSendsToTheTVAndConnects(t *testing.T) {
 	if w := do("GET", "/api/v1/upnext", phoneIP, phone, ""); w.Code != http.StatusOK {
 		t.Fatalf("the phone cannot read Up next: %d", w.Code)
 	}
+	// away from home (the relay's way for the widget): its key, made from
+	// the token, reads Up next and nothing else; the token itself does not
+	// come in that way, nor the key any other, nor a TV's
+	rm.phoneRelay = func(context.Context) string { return "https://x/p/1" }
+	if got := read(do("GET", appAlertsPath, phoneIP, phone, "")); got["relay"] != "https://x/p/1" {
+		t.Fatalf("the phone is not told its way in from away: %v", got)
+	}
+	away := func(path, key string) int {
+		r := httptest.NewRequest("GET", "http://127.0.0.1"+path, nil)
+		r.RemoteAddr = relayPhone
+		r.Header.Set("Authorization", "Bearer "+key)
+		w := httptest.NewRecorder()
+		s.awayGate(mux).ServeHTTP(w, r) // the relay's requests do not go through the gate
+		return w.Code
+	}
+	key := awayKey(hashToken(phone))
+	for _, c := range []struct {
+		what string
+		got  int
+		want int
+	}{
+		{"its key", away("/api/v1/upnext", key), 200},
+		{"the approvals", away("/api/v1/remote", key), 401},
+		{"the alerts", away(appAlertsPath, key), 401},
+		{"the token", away("/api/v1/upnext", phone), 401},
+		{"no key", away("/api/v1/upnext", ""), 401},
+		{"a TV's key", away("/api/v1/upnext", awayKey(hashToken(tv))), 401},
+		{"the key at home", do("GET", "/api/v1/upnext", phoneIP, key, "").Code, 401},
+	} {
+		if c.got != c.want {
+			t.Fatalf("away with %s: %d, want %d", c.what, c.got, c.want)
+		}
+	}
 	// the dashboard inside the app: the phone's token gets it a cookie,
 	// one per phone (asked again, the old one stops working); a TV's
 	// token gets none
@@ -194,6 +227,9 @@ func TestPhoneAppLinksSendsToTheTVAndConnects(t *testing.T) {
 	}
 	if w := do("POST", appDashPath, phoneIP, phone, ""); w.Code != http.StatusUnauthorized {
 		t.Fatalf("the removed phone minted a new cookie: %d", w.Code)
+	}
+	if c := away("/api/v1/upnext", key); c != http.StatusUnauthorized {
+		t.Fatalf("the removed phone still reads from away: %d", c)
 	}
 	if w := do("GET", "/api/v1/upnext", tvIP, tv, ""); w.Code != http.StatusOK {
 		t.Fatalf("removing the phone cut the TV too: %d", w.Code)

@@ -13,6 +13,7 @@ import android.graphics.Paint
 import android.graphics.Shader
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.util.SizeF
 import android.view.View
 import android.widget.RemoteViews
@@ -29,7 +30,8 @@ import tv.misala.app.Home
  * phone), with its progress and the time it ends; when nothing plays, the
  * next episode in Up next. With notification access on, it follows along
  * while the screen is on (live). Read from MiSalaTV with the phone's link; away
- * from home it keeps the last reading and says when it was. Tapping it
+ * from home, through misala.tv when MiSalaTV is linked to it. With neither
+ * it keeps the last reading and says when it was. Tapping it
  * opens the app. Two layouts: widget_now for a low widget, widget_now_tall
  * when there is room.
  */
@@ -71,10 +73,14 @@ class NowWidget : AppWidgetProvider() {
 
         private const val PLAYING = 5_000L // as often as the dashboard
         private const val QUIET = 15_000L
-        private const val AWAY = 60_000L // no widget, not linked or not at home
+        private const val AWAY = 60_000L // no widget, not linked or nobody answers
+        private const val PLAYING_AWAY = 15_000L // through misala.tv, on mobile data
+        private const val QUIET_AWAY = 60_000L
+        private const val HOME_AGAIN = 60_000L // away: home is tried this often
 
         // only used on io, but for the 15-minute check
         private var drawn: Pair<List<Int>, View0>? = null // what the widgets show
+        private var awayAt = 0L // when home last did not answer, on the phone's uptime clock; 0 at home
         private var missed = 0 // reads in a row without an answer
         private var next: Pair<Long, View0>? = null // Up next, when it was read
 
@@ -97,7 +103,7 @@ class NowWidget : AppWidgetProvider() {
             } else try {
                 read(home, live).also {
                     missed = 0
-                    if (it.playing) wait = PLAYING
+                    wait = if (awayAt != 0L) (if (it.playing) PLAYING_AWAY else QUIET_AWAY) else if (it.playing) PLAYING else QUIET
                     // kept for when the phone is away, at most once a minute when the same
                     if (it == drawn?.second && System.currentTimeMillis() - prefs.getLong("at", 0) in 0..60_000) return@also
                     prefs.edit().putString("last", it.toJson().toString()).putLong("at", System.currentTimeMillis()).apply()
@@ -119,8 +125,23 @@ class NowWidget : AppWidgetProvider() {
             return wait
         }
 
+        /** From home, else through misala.tv; away, home is tried once a minute. */
+        private fun ask(home: Home, path: String): String {
+            val now = SystemClock.elapsedRealtime()
+            if (home.relay == null) awayAt = 0
+            if (awayAt == 0L || now - awayAt >= HOME_AGAIN) {
+                try {
+                    return home.get(path).also { awayAt = 0 }
+                } catch (e: Exception) {
+                    if (home.relay == null) throw e
+                    awayAt = now
+                }
+            }
+            return home.getAway(path)
+        }
+
         private fun read(home: Home, live: Boolean): View0 {
-            val sessions = home.obj("/api/v1/now").optJSONArray("sessions")
+            val sessions = JSONObject(ask(home, "/api/v1/now")).optJSONArray("sessions")
             if (sessions != null) {
                 // the one playing; else a paused one
                 val all = (0 until sessions.length()).map { sessions.getJSONObject(it) }
@@ -156,7 +177,7 @@ class NowWidget : AppWidgetProvider() {
         }
 
         private fun upNext(home: Home): View0 {
-            val up = home.arr("/api/v1/upnext")
+            val up = JSONArray(ask(home, "/api/v1/upnext"))
             if (up.length() > 0) {
                 val u = up.getJSONObject(0)
                 val on = u.optJSONObject("service")?.optString("name").orEmpty()

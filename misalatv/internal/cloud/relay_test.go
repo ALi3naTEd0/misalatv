@@ -112,6 +112,36 @@ func TestRelayBrowserOnlyItsCalls(t *testing.T) {
 	}
 }
 
+// The phone's widget away from home only reads what plays and Up next.
+func TestRelayPhoneOnlyItsReads(t *testing.T) {
+	var got []string
+	h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = append(got, r.URL.Path+" "+r.RemoteAddr+" "+r.Header.Get("Authorization"))
+	})
+	for _, c := range []struct {
+		method, path string
+		ok           bool
+	}{
+		{"GET", "/api/v1/now", true},
+		{"GET", "/api/v1/upnext", true},
+		{"POST", "/api/v1/now", false},
+		{"GET", "/api/v1/now?x=1", false},
+		{"GET", "/api/v1/status", false},
+		{"GET", "/api/v1/now/../status", false},
+		{"POST", "/api/v1/browser/pair", false},
+		{"POST", "/api/v1/app/dashboard", false},
+	} {
+		got = nil
+		out := serveRelayed(context.Background(), h, relayed{ID: "1", Method: c.method, Path: c.path, Headers: map[string]string{"x-misalatv-relay": "phone", "authorization": "Bearer k"}}, nil, "c1")
+		if c.ok != (out.Status == http.StatusOK) || c.ok != (len(got) == 1) {
+			t.Fatalf("%s %s: status %d, served %v", c.method, c.path, out.Status, got)
+		}
+		if c.ok && got[0] != c.path+" relay-phone Bearer k" {
+			t.Fatalf("served as %q", got[0])
+		}
+	}
+}
+
 // Not linked any more (the pass key and the link are gone): the dashboard
 // is closed to the relay; the extension's own calls and the public files
 // still answer.

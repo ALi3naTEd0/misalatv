@@ -122,7 +122,7 @@ export async function relayDashboard(req: Request, env: Env, url: URL): Promise<
   const headers = new Headers(req.headers)
   headers.delete('Cookie')
   // the relay's own headers come from here, never from the request
-  for (const h of ['X-Relay-Role', 'X-Relay-Browser', 'X-Relay-Authorization', 'X-Relay-Pass']) headers.delete(h)
+  for (const h of ['X-Relay-Role', 'X-Relay-Browser', 'X-Relay-Phone', 'X-Relay-Authorization', 'X-Relay-Pass']) headers.delete(h)
   headers.set('X-Relay-Path', m[2])
   // the pass MiSalaTV checks (the public files go without: they say nothing about you)
   // the body is read here so the pass can carry its hash (the relay caps it at 8 MB too)
@@ -203,6 +203,24 @@ export async function relayBrowser(req: Request, env: Env, url: URL): Promise<Re
   if (body && body.byteLength > 32 << 10) return new Response('too large', { status: 413 })
   // any MiSalaTV answers here to anyone: only JSON, sandboxed (see inert)
   return inert(await env.RELAY.get(env.RELAY.idFromName(m[1])).fetch(new Request(req.url, { method: req.method, headers, body })), 'application/json')
+}
+
+/** The phone app's widget away from home: /p/<id>/api/v1/now and
+ * /p/<id>/api/v1/upnext, to read and nothing else. MiSalaTV checks the key
+ * it carries, which is good only for these two (Go: awayKey); the phone's
+ * own token never comes this way. */
+const PHONE_PATH = /^\/p\/([0-9a-f-]{36})(\/api\/v1\/(?:now|upnext))$/
+export async function relayPhone(req: Request, env: Env, url: URL): Promise<Response> {
+  const m = url.pathname.match(PHONE_PATH)
+  if (!m) return new Response('not found', { status: 404 })
+  if (req.method !== 'GET') return new Response('method not allowed', { status: 405 })
+  const auth = req.headers.get('Authorization')
+  if (!auth || !/^Bearer [0-9a-f]{64}$/.test(auth)) return new Response('this phone is not linked', { status: 401 })
+  const known = await env.DB.prepare('SELECT 1 FROM connectors WHERE id = ?').bind(m[1]).first()
+  if (!known) return new Response('That MiSalaTV is not linked to misala.tv any more', { status: 404 })
+  const headers = new Headers({ 'X-Relay-Path': m[2], 'X-Relay-Phone': '1', 'X-Relay-Authorization': auth })
+  // only JSON, sandboxed, as for the extension (see inert)
+  return inert(await env.RELAY.get(env.RELAY.idFromName(m[1])).fetch(new Request(url.origin + url.pathname, { headers })), 'application/json')
 }
 
 async function check(env: Env, action: string, b?: { id?: string; ts?: number; sig?: string; version?: string; name?: string }) {

@@ -204,6 +204,12 @@ func BrowserPath(method, path string) bool {
 	return false
 }
 
+// PhonePath says a request is one the phone app's widget may read away from
+// home: what plays, and Up next.
+func PhonePath(method, path string) bool {
+	return method == http.MethodGet && (path == "/api/v1/now" || path == "/api/v1/upnext")
+}
+
 // pieces splits an answer whose body is too big for one message: the first
 // piece carries status and headers, and all but the last say more.
 func pieces(a relayed) []relayed {
@@ -310,7 +316,8 @@ func serveRelayed(ctx context.Context, h http.Handler, in relayed, passKey ed255
 	delete(in.Headers, "x-misalatv-pass")
 	// Not linked (or no key to check passes with): nothing but the open
 	// ways goes through, never the dashboard unchecked.
-	if in.Headers["x-misalatv-relay"] != "browser" && !(in.Method == http.MethodGet && publicFiles[in.Path]) &&
+	way := in.Headers["x-misalatv-relay"]
+	if way != "browser" && way != "phone" && !(in.Method == http.MethodGet && publicFiles[in.Path]) &&
 		(passKey == nil || connector == "" || !validPass(pass, passKey, connector, in.Method, in.Path, body)) {
 		out.Status = http.StatusUnauthorized
 		out.Headers["content-type"] = "text/plain; charset=utf-8"
@@ -320,8 +327,9 @@ func serveRelayed(ctx context.Context, h http.Handler, in relayed, passKey ed255
 	// The browser extension away from home comes the relay's open way, with
 	// no account behind it: only its own calls, which check its token or
 	// wait for you to allow a code. (The Worker lets nothing else through
-	// that way either.)
-	if in.Headers["x-misalatv-relay"] == "browser" && !BrowserPath(in.Method, in.Path) {
+	// that way either.) The phone's widget comes the same way, to read two
+	// things with a key good only for them (server/phoneaway.go).
+	if (way == "browser" && !BrowserPath(in.Method, in.Path)) || (way == "phone" && !PhonePath(in.Method, in.Path)) {
 		out.Status = http.StatusForbidden
 		return out
 	}
@@ -334,8 +342,8 @@ func serveRelayed(ctx context.Context, h http.Handler, in relayed, passKey ed255
 		req.Header.Set(k, v)
 	}
 	req.RemoteAddr = "relay"
-	if in.Headers["x-misalatv-relay"] == "browser" {
-		req.RemoteAddr = "relay-browser"
+	if way == "browser" || way == "phone" {
+		req.RemoteAddr = "relay-" + way
 	}
 	rec := &recorder{h: http.Header{}}
 	h.ServeHTTP(rec, req)

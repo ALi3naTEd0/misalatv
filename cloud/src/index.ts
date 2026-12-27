@@ -2,7 +2,7 @@
 // linking connectors and the relay to them (docs/architecture.md). The
 // history itself never comes here: it stays in each home's connector.
 import { routes, sameSite } from './auth'
-import { connectorRoutes, pageRoutes, relayBrowser, relayConnector, relayDashboard } from './link'
+import { connectorRoutes, pageRoutes, relayBrowser, relayConnector, relayDashboard, relayPhone } from './link'
 import { page } from './page'
 import { Relay } from './relay'
 import { allow, client, tooMany, type Limit } from './limits'
@@ -58,9 +58,10 @@ export default {
       return res
     }
     if (url.pathname === '/connector/relay') return relayConnector(req, env, url)
-    if (url.pathname.startsWith('/b/')) {
-      // the browser extension away from home: its own calls only, token-checked by MiSalaTV
-      const res = await relayBrowser(req, env, url)
+    if (url.pathname.startsWith('/b/') || url.pathname.startsWith('/p/')) {
+      // the browser extension and the phone's widget away from home: their
+      // own calls only, token-checked by MiSalaTV
+      const res = await (url.pathname.startsWith('/b/') ? relayBrowser : relayPhone)(req, env, url)
       const out = new Response(res.body, res)
       for (const [k, v] of Object.entries(headers)) out.headers.set(k, v)
       out.headers.set('Cache-Control', 'no-store')

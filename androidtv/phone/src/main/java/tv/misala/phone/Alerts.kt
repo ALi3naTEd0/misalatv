@@ -83,7 +83,10 @@ class Alerts : JobService() {
 
             // devices waiting to come in
             val seenAsks = prefs.getStringSet("asks", emptySet())!!
-            val asks = home.obj("/api/v1/app/alerts").getJSONArray("asks")
+            val said = home.obj("/api/v1/app/alerts")
+            // how the widget reads it away from home (an older MiSalaTV does not say)
+            if (said.has("relay")) home.relay = said.optString("relay")
+            val asks = said.getJSONArray("asks")
             val nowAsks = mutableSetOf<String>()
             for (i in 0 until asks.length()) {
                 val a = asks.getJSONObject(i)

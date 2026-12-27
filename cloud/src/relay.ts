@@ -78,6 +78,10 @@ export class Relay extends DurableObject<Env> {
       if (auth) headers['authorization'] = auth
       const ua = req.headers.get('user-agent')
       if (ua) headers['user-agent'] = ua
+    } else if (req.headers.get('X-Relay-Phone') === '1') {
+      // the phone's widget: two reads, with a key good only for them
+      headers['x-misalatv-relay'] = 'phone'
+      headers['authorization'] = req.headers.get('X-Relay-Authorization') ?? ''
     }
     const id = crypto.randomUUID()
     const answer = new Promise<{ a: Answer; body: Uint8Array } | 'gone' | undefined>(resolve => {

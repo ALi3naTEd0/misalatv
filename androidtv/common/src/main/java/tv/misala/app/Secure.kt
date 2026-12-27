@@ -115,8 +115,18 @@ object Secure {
         }
     }
 
-    /** Forgets the certificate with the link (unlinked, or linking again). */
+    /** The key that reads what plays from away (Go: awayKey), made from the
+     * token: whoever sees it on the way can neither get the token back nor
+     * do anything else with it. */
+    fun awayKey(token: String): String {
+        val hash = MessageDigest.getInstance("SHA-256").digest(token.toByteArray()).joinToString("") { "%02x".format(it) }
+        val mac = javax.crypto.Mac.getInstance("HmacSHA256")
+        mac.init(javax.crypto.spec.SecretKeySpec(hash.toByteArray(), "HmacSHA256"))
+        return mac.doFinal("misalatv-away".toByteArray()).joinToString("") { "%02x".format(it) }
+    }
+
+    /** Forgets the certificate and the way in from away with the link (unlinked, or linking again). */
     fun forget() {
-        prefs?.edit()?.remove("cert")?.remove("certAskAt")?.apply()
+        prefs?.edit()?.remove("cert")?.remove("certAskAt")?.remove("relay")?.apply()
     }
 }

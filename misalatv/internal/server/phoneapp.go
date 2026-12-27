@@ -392,7 +392,12 @@ func (s *Server) phoneAppRoutes(mux *http.ServeMux) {
 				asks = append(asks, ask{p.ID, p.Name, p.Kind, p.Code})
 			}
 		}
-		writeJSONResp(w, map[string]any{"asks": asks})
+		out := map[string]any{"asks": asks}
+		if rm != nil && rm.phoneRelay != nil {
+			// always said, "" too: unlinked from misala.tv, the phone forgets it
+			out["relay"] = rm.phoneRelay(r.Context())
+		}
+		writeJSONResp(w, out)
 	}))
 }
 

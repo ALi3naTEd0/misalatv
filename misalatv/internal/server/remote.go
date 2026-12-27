@@ -127,6 +127,9 @@ type remote struct {
 	// (misala.tv), or "": a linked browser keeps it for when home's address
 	// does not answer
 	browserRelay func(ctx context.Context) string
+	// phoneRelay is where the phone app's widget reads away from home
+	// (phoneaway.go), or ""
+	phoneRelay func(ctx context.Context) string
 	// awaySite is misala.tv's page that opens this MiSalaTV away from home
 	// (for the phone app, when home does not answer), or "" if not linked
 	awaySite func(ctx context.Context) string

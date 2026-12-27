@@ -49,7 +49,9 @@ func (s *Server) cloudLink(ctx context.Context, wg *sync.WaitGroup) *cloud.Link 
 
 // cloudRelay keeps this MiSalaTV reachable from misala.tv while linked:
 // requests from there are answered by h, the dashboard without the remote
-// access gate (misala.tv already checked it is your account).
+// access gate (misala.tv already checked it is your account). h must check
+// what comes with no account by itself: the browser extension's calls do,
+// and the phone's widget goes through awayGate.
 func cloudRelay(ctx context.Context, wg *sync.WaitGroup, l *cloud.Link, h http.Handler) {
 	wg.Add(1)
 	go func() {

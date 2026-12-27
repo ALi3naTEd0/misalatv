@@ -42,6 +42,30 @@ class Home(private val context: Context) {
         }
     }
 
+    /** Where this phone reads what plays away from home (misala.tv), if the
+     * linked MiSalaTV said so. An https address only. */
+    var relay: String?
+        get() = prefs.getString("relay", null)
+        set(v) {
+            val ok = v?.takeIf { it.startsWith("https://") }
+            if (ok != relay) prefs.edit().putString("relay", ok).apply()
+        }
+
+    /** What plays or Up next, through misala.tv: the only two it passes. */
+    fun getAway(path: String): String {
+        val c = Secure.open((relay ?: throw RuntimeException("no way in from away")) + path)
+        c.connectTimeout = 5000
+        c.readTimeout = 30_000
+        c.instanceFollowRedirects = false // the key goes nowhere else
+        c.setRequestProperty("Authorization", "Bearer " + Secure.awayKey(token ?: throw RuntimeException("not linked")))
+        return try {
+            if (c.responseCode != 200) throw RuntimeException("$path away: ${c.responseCode}")
+            c.inputStream.bufferedReader().readText()
+        } finally {
+            c.disconnect()
+        }
+    }
+
     /** Sends JSON to the linked MiSalaTV; the answer, or an error with what it said. */
     fun post(path: String, body: JSONObject): JSONObject {
         if (linked) Secure.ensure()

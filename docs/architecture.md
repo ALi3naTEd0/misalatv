@@ -105,6 +105,9 @@ The code you type lasts 10 minutes, and its alphabet leaves out characters that 
   - If the connection drops with a request on it, the Worker asks once more on the new one, with a new pass. Only for what reads: a change may already have been made, so it is never sent twice.
   - While it stays away, opening the dashboard shows a page that tries again every 4 seconds and opens by itself.
   - No answer within 25 seconds: misala.tv says your MiSalaTV is offline, because the computer is off, asleep or without internet.
+- **The phone's widget reads two things without your sign-in**: what plays now and Up next (`/p/<home>/…`). Home is tried first, and once a minute while away.
+  - It does not send the phone's own token. It sends a key made from it, which reads only those two and only this way.
+  - Your computer checks that key. Unlinking the phone ends it, and the phone learns this way in from your computer, at home.
 - **Some files are public.** Browsers fetch the app's manifest and icons without cookies when you install it, so those few files are served for any linked computer.
 - **One build serves both places.** The dashboard uses relative paths, so it works at `/` at home and at `/c/<home>/` through misala.tv.
 
