@@ -4,6 +4,7 @@ package sink
 
 import (
 	"context"
+	"time"
 
 	"github.com/ALi3naTEd0/misalatv/internal/model"
 )
@@ -81,6 +82,24 @@ type Live interface {
 // "show:<tmdb>" (any episode seen). Suggestions leave these out.
 type Seer interface {
 	Seen(ctx context.Context) (map[string]bool, error)
+}
+
+// WatchedShow is a show you watched as a destination has it.
+type WatchedShow struct {
+	TMDB   int
+	Title  string
+	LastAt time.Time       // when you last watched it, zero if it does not say
+	Seen   map[[2]int]bool // {season, episode}, no specials
+	// Completed: you finished what was out, for one that says so without
+	// listing the episodes (Simkl).
+	Completed bool
+	Dropped   bool // you left it: nothing of it is news
+}
+
+// ShowSeer is a destination that lists the shows you watched, episode by
+// episode, with those from before MiSalaTV (read only).
+type ShowSeer interface {
+	WatchedShows(ctx context.Context) ([]WatchedShow, error)
 }
 
 // Rated is a rating of a film or show kept somewhere else, 1–10.

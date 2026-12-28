@@ -41,6 +41,10 @@ type pushSeen struct {
 	Shows map[string]bool `json:"shows"`
 	// ShowsRead: Up next was read once; until then what is there is only learned
 	ShowsRead bool `json:"shows_read,omitempty"`
+	// News is what was new of the shows you watched, with its day; kept a
+	// while, as a show can be missing from one read
+	News     map[string]string `json:"news,omitempty"`
+	NewsRead bool              `json:"news_read,omitempty"`
 }
 
 // pushTokens are the phones' tokens, by device.
@@ -165,6 +169,9 @@ func (s *Server) pushOnce(ctx context.Context, p Pusher, rm *remote, upNext http
 			}
 		}
 	}
+	if shows {
+		out = append(out, newsNotices(ctx, upNext, seen, &next, now)...)
+	}
 	if !seeded {
 		out = nil // the first time only learns what is there
 	}
@@ -195,4 +202,67 @@ func (s *Server) pushOnce(ctx context.Context, p Pusher, rm *remote, upNext http
 	if b, _ := json.Marshal(next); string(b) != raw {
 		_ = s.Store.SetSetting(ctx, store.LocalUserID, pushSeenKey, string(b))
 	}
+}
+
+const (
+	// newsFirst: the first read of the news learns what is there, and tells
+	// only of what came out these last days.
+	newsFirst = 2 * 24 * time.Hour
+	// newsLate: something out longer ago than this is on the dashboard only
+	// (Trakt back after days would tell of weeks at once).
+	newsLate = 10 * 24 * time.Hour
+	newsKeep = 120 * 24 * time.Hour
+)
+
+// newsNotices are the notices for new seasons and episodes of the shows you
+// watched, here or as Trakt and Simkl have them, that Up next does not have.
+func newsNotices(ctx context.Context, h http.Handler, seen pushSeen, next *pushSeen, now time.Time) (out []cloud.Notice) {
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequestWithContext(ctx, "GET", "/api/v1/news?for=notice", nil))
+	var news []struct {
+		TMDB, Season, Episode int
+		Title                 string
+		EpisodeTitle          string `json:"episode_title"`
+		AirDate               string `json:"air_date"`
+		Upcoming              bool
+		Service               struct{ Name string }
+	}
+	if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &news) != nil {
+		return nil // not read yet: next time
+	}
+	next.News, next.NewsRead = map[string]string{}, true
+	since := now.Add(-newsLate)
+	if !seen.NewsRead {
+		since = now.Add(-newsFirst)
+	}
+	old := now.Add(-newsKeep).Format("2006-01-02")
+	for k, d := range seen.News {
+		if d >= old {
+			next.News[k] = d
+		}
+	}
+	for _, n := range news {
+		if n.Upcoming {
+			continue
+		}
+		key := strconv.Itoa(n.TMDB) + ":" + strconv.Itoa(n.Season) + ":" + strconv.Itoa(n.Episode)
+		if _, was := next.News[key]; was {
+			continue
+		}
+		next.News[key] = n.AirDate
+		if next.Shows[key] || n.AirDate < since.Format("2006-01-02") {
+			continue
+		}
+		text := "S" + strconv.Itoa(n.Season) + " E" + strconv.Itoa(n.Episode)
+		if n.Episode == 1 {
+			text = "Season " + strconv.Itoa(n.Season) + " is out"
+		} else if n.EpisodeTitle != "" {
+			text += " · " + n.EpisodeTitle
+		}
+		if n.Service.Name != "" {
+			text += ", on " + n.Service.Name
+		}
+		out = append(out, cloud.Notice{Kind: "episode", ID: key, Title: "New: " + n.Title, Text: text})
+	}
+	return out
 }

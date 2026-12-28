@@ -576,6 +576,37 @@ func (s *Simkl) Seen(ctx context.Context) (map[string]bool, error) {
 	return out, nil
 }
 
+// WatchedShows implements sink.ShowSeer: the series in your Simkl lists
+// (read only). Not the anime: Simkl counts its seasons its own way.
+func (s *Simkl) WatchedShows(ctx context.Context) ([]sink.WatchedShow, error) {
+	l, err := s.all(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var out []sink.WatchedShow
+	for _, x := range l.series {
+		if x.Show == nil || x.Status == "plantowatch" {
+			continue
+		}
+		id, _ := strconv.Atoi(str(x.Show.IDs.TMDB))
+		if id == 0 {
+			continue
+		}
+		w := sink.WatchedShow{TMDB: id, Title: x.Show.Title, Seen: map[[2]int]bool{},
+			Completed: x.Status == "completed", Dropped: x.Status == "dropped"}
+		w.LastAt, _ = time.Parse(time.RFC3339, x.LastWatchedAt)
+		for _, se := range x.Seasons {
+			for _, e := range se.Episodes {
+				if se.Number > 0 {
+					w.Seen[[2]int{se.Number, e.Number}] = true
+				}
+			}
+		}
+		out = append(out, w)
+	}
+	return out, nil
+}
+
 // Watchlist implements sink.Lister: your Simkl "plan to watch" (read only).
 func (s *Simkl) Watchlist(ctx context.Context) ([]sink.Wanted, error) {
 	l, err := s.all(ctx)

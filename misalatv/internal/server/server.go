@@ -1735,6 +1735,24 @@ func (s *Server) serveHTTP(ctx context.Context, wg *sync.WaitGroup, addr string)
 			}
 			return out
 		}
+		a.WatchedShows = func(ctx context.Context) ([]sink.WatchedShow, error) {
+			var out []sink.WatchedShow
+			var failed error
+			for _, sk := range sinks {
+				sr, ok := sk.(sink.ShowSeer)
+				if !ok {
+					continue
+				}
+				shows, err := sr.WatchedShows(ctx)
+				if err != nil {
+					s.Log.Warn("new episodes: what you watched", "destination", sk.Name(), "err", err)
+					failed = err
+					continue
+				}
+				out = append(out, shows...)
+			}
+			return out, failed
+		}
 		a.Seen = func(ctx context.Context) map[string]bool {
 			out := map[string]bool{}
 			for _, sk := range sinks {

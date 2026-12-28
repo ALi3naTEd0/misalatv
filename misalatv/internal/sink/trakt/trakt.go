@@ -431,6 +431,46 @@ func (t *Trakt) Seen(ctx context.Context) (map[string]bool, error) {
 	return out, nil
 }
 
+// WatchedShows implements sink.ShowSeer: your Trakt watched shows (read only).
+func (t *Trakt) WatchedShows(ctx context.Context) ([]sink.WatchedShow, error) {
+	h, err := t.headers(ctx, true)
+	if err != nil {
+		return nil, err
+	}
+	var list []struct {
+		LastAt time.Time `json:"last_watched_at"`
+		Show   *struct {
+			Title string `json:"title"`
+			IDs   ids    `json:"ids"`
+		} `json:"show"`
+		Seasons []struct {
+			Number   int `json:"number"`
+			Episodes []struct {
+				Number int `json:"number"`
+			} `json:"episodes"`
+		} `json:"seasons"`
+	}
+	if err := t.list(ctx, "/sync/watched/shows", "episodes", "watched_at", h, &list); err != nil {
+		return nil, fmt.Errorf("trakt: reading what you watched: %w", err)
+	}
+	var out []sink.WatchedShow
+	for _, x := range list {
+		if x.Show == nil || x.Show.IDs.TMDB == 0 {
+			continue
+		}
+		w := sink.WatchedShow{TMDB: x.Show.IDs.TMDB, Title: x.Show.Title, LastAt: x.LastAt, Seen: map[[2]int]bool{}}
+		for _, se := range x.Seasons {
+			for _, e := range se.Episodes {
+				if se.Number > 0 {
+					w.Seen[[2]int{se.Number, e.Number}] = true
+				}
+			}
+		}
+		out = append(out, w)
+	}
+	return out, nil
+}
+
 // ForgetPlayback implements sink.PlaybackForgetter: the paused-at progress
 // Trakt keeps for the item (GET /sync/playback, DELETE /sync/playback/{id}).
 // Only that item's entries go; other titles' progress stays.

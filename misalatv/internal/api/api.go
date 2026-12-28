@@ -88,6 +88,10 @@ type API struct {
 	// Seen lists what your destinations say you watched ("movie:1",
 	// "show:2"), from before MiSalaTV recorded; nil = none.
 	Seen func(ctx context.Context) map[string]bool
+	// WatchedShows lists the shows you watched, as Trakt and Simkl have
+	// them; nil = none is used. What it got comes with the error.
+	WatchedShows func(ctx context.Context) ([]sink.WatchedShow, error)
+	elsewhere    watchedElsewhere
 	// InPlex lists what is on your own Plex server ("movie:1", "show:2");
 	// nil = none.
 	InPlex func(ctx context.Context) map[string]bool

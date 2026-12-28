@@ -21,7 +21,7 @@ type News struct {
 	EpisodeTitle string      `json:"episode_title,omitempty"`
 	AirDate      string      `json:"air_date"` // YYYY-MM-DD
 	Upcoming     bool        `json:"upcoming"` // announced, not out yet
-	Service      ServiceInfo `json:"service"`  // where you watched the show
+	Service      ServiceInfo `json:"service"`  // where you watched the show, or yours that has it
 }
 
 // Schedule is a catalog that knows when a show's episodes air (*TMDB).
@@ -35,28 +35,41 @@ const (
 	newsAhead    = 60 * 24 * time.Hour // a premiere further ahead is not news yet
 )
 
+// news answers with what is known now. A notice asks for=notice: it has to
+// tell what is new from what was not read yet, so it waits for the rest.
 func (a *API) news(w http.ResponseWriter, r *http.Request) {
-	out, err := a.computeNews(r.Context())
+	notice := r.URL.Query().Get("for") == "notice"
+	if notice && a.WatchedShows == nil {
+		writeJSON(w, []News{}) // no Trakt nor Simkl: Up next's notices are all
+		return
+	}
+	out, whole, err := a.computeNews(r.Context())
 	if err != nil {
 		a.fail(w, err)
+		return
+	}
+	if !whole && notice {
+		http.Error(w, "still reading what you watched", http.StatusServiceUnavailable)
 		return
 	}
 	writeJSON(w, out)
 }
 
-func (a *API) computeNews(ctx context.Context) ([]News, error) {
-	out := []News{}
+// computeNews is the news of the shows MiSalaTV saw you watch and of those
+// Trakt and Simkl say you did; whole is false while these are being read.
+func (a *API) computeNews(ctx context.Context) (out []News, whole bool, err error) {
+	out = []News{}
 	if a.Ident == nil {
-		return out, nil
+		return out, true, nil
 	}
 	sched, ok := a.Ident.Catalog.(Schedule)
 	if !ok {
-		return out, nil
+		return out, true, nil
 	}
 	now := a.now()
 	ps, err := a.loadWatched(ctx, now.AddDate(-1, 0, 0))
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	type show struct {
 		tmdb      int
@@ -88,12 +101,21 @@ func (a *API) computeNews(ctx context.Context) ([]News, error) {
 	if len(order) > newsShows {
 		order = order[:newsShows]
 	}
-	day := func(t time.Time) time.Time { return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC) }
 	today := day(now)
+	here := map[int]bool{}
+	outside := a.seenElsewhere()
 	for _, s := range order {
+		here[s.tmdb] = true
+		for k := range outside[s.tmdb] { // a season seen again here is not the last one seen
+			s.seen[k] = true
+			s.maxSeason = max(s.maxSeason, k[0])
+		}
 		last, next, err := sched.Airing(ctx, s.tmdb)
 		if err != nil {
 			continue
+		}
+		if last != nil && last.Season == s.maxSeason+1 {
+			last = a.premiere(ctx, s.tmdb, last)
 		}
 		n := News{TMDB: s.tmdb, Title: s.title, Poster: s.poster, Service: s.service}
 		switch {
@@ -113,6 +135,8 @@ func (a *API) computeNews(ctx context.Context) ([]News, error) {
 		}
 		out = append(out, n)
 	}
+	more, whole := a.newsElsewhere(ctx, sched, here, today)
+	out = append(out, more...)
 	// out now first, newest first; then what is coming, soonest first
 	sort.SliceStable(out, func(i, j int) bool {
 		if out[i].Upcoming != out[j].Upcoming {
@@ -123,7 +147,28 @@ func (a *API) computeNews(ctx context.Context) ([]News, error) {
 		}
 		return out[i].AirDate > out[j].AirDate
 	})
-	return out, nil
+	return out, whole, nil
+}
+
+func day(t time.Time) time.Time { return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC) }
+
+// premiere is the first episode of the season last is in. A whole season out
+// on one day has its end as the latest episode, and it is its start that is
+// news (One Night in Idaho, 2026-12-28).
+func (a *API) premiere(ctx context.Context, show int, last *identify.Airing) *identify.Airing {
+	if last.Episode <= 1 {
+		return last
+	}
+	eps, err := a.Ident.Catalog.Season(ctx, show, last.Season)
+	if err != nil {
+		return last
+	}
+	for _, e := range eps {
+		if at, err := time.Parse("2006-01-02", e.AirDate); e.Number == 1 && err == nil {
+			return &identify.Airing{Season: last.Season, Episode: 1, Name: e.Name, AirDate: at}
+		}
+	}
+	return last
 }
 
 // caughtUp: you saw one of the three episodes before this one, or (a season

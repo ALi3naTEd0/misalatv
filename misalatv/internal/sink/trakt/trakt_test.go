@@ -291,3 +291,27 @@ func TestEpisodeAskedOnce(t *testing.T) {
 		t.Fatalf("calls %v, want %v", calls, want)
 	}
 }
+
+func TestWatchedShows(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/sync/last_activities":
+			w.Write([]byte(`{}`))
+		case "/sync/watched/shows":
+			if r.Method != "GET" || r.URL.Query().Get("extended") != "" {
+				t.Errorf("%s %s", r.Method, r.URL)
+			}
+			w.Write([]byte(`[{"last_watched_at":"2025-08-01T10:00:00.000Z","show":{"title":"B","ids":{"tmdb":22}},
+				"seasons":[{"number":0,"episodes":[{"number":1}]},{"number":1,"episodes":[{"number":1},{"number":2}]}]},
+				{"show":{"title":"no TMDB","ids":{"trakt":5}}}]`))
+		default:
+			t.Errorf("unexpected %s", r.URL)
+		}
+	}))
+	defer srv.Close()
+	tr := &Trakt{ClientID: "cid", BaseURL: srv.URL, Token: func(context.Context) (string, error) { return "tok", nil }}
+	got, err := tr.WatchedShows(context.Background())
+	if err != nil || len(got) != 1 || got[0].TMDB != 22 || got[0].LastAt.Year() != 2025 || len(got[0].Seen) != 2 || !got[0].Seen[[2]int{1, 2}] {
+		t.Fatalf("%+v %v", got, err)
+	}
+}

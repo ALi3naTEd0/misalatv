@@ -177,3 +177,23 @@ func TestListsReadOnce(t *testing.T) {
 		t.Fatalf("a film changed: %d full reads, want 4", full)
 	}
 }
+
+func TestWatchedShows(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/sync/all-items/shows" {
+			w.Write([]byte(`{"shows":[
+				{"status":"completed","last_watched_at":"2025-08-01T10:00:00Z","show":{"title":"A","ids":{"tmdb":"11"}}},
+				{"status":"watching","show":{"title":"B","ids":{"tmdb":22}},"seasons":[{"number":2,"episodes":[{"number":3}]}]},
+				{"status":"dropped","show":{"title":"C","ids":{"tmdb":33}}},
+				{"status":"plantowatch","show":{"title":"D","ids":{"tmdb":44}}}]}`))
+			return
+		}
+		w.Write([]byte(`{}`))
+	}))
+	defer srv.Close()
+	s := &Simkl{ClientID: "cid", BaseURL: srv.URL, Token: func(context.Context) (string, error) { return "tok", nil }}
+	got, err := s.WatchedShows(context.Background())
+	if err != nil || len(got) != 3 || !got[0].Completed || got[0].LastAt.Year() != 2025 || !got[1].Seen[[2]int{2, 3}] || !got[2].Dropped {
+		t.Fatalf("%+v %v", got, err)
+	}
+}

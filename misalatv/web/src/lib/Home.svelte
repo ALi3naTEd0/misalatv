@@ -17,7 +17,7 @@
   let fresh = $state<Fresh[]>([])
   let list = $state<ListItem[]>([])
   // what Up next already shows is not news
-  const news = $derived(fresh.filter(f => !next.some(n => n.tmdb === f.tmdb && n.season === f.season && n.episode === f.episode)))
+  const unseen = $derived(fresh.filter(f => !next.some(n => n.tmdb === f.tmdb && n.season === f.season && n.episode === f.episode)))
 
   // The box over Plex, as the Discord status does: newest open
   // session that is identified first, then any.
@@ -29,6 +29,7 @@
   const used = $derived(month?.services.filter(s => s.hours > 0) ?? [])
 
   onMount(() => {
+    const news = () => { api.news().then(n => { fresh = n }).catch(() => {}) }
     const load = () => {
       // apart, so one slow answer does not keep the other from showing
       api.upNext().then(n => { next = n }).catch(() => {})
@@ -39,12 +40,13 @@
     // is asked for again on the next round, so it shows up without reloading the page.
     const shelves = () => {
       if (!picks.length) api.forYou().then(p => { if (p.length) picks = p }).catch(() => {})
-      if (!fresh.length) api.news().then(n => { if (n.length) fresh = n }).catch(() => {})
+      if (!fresh.length) news()
       if (!list.length) api.watchlist().then(l => { if (l.length) list = l }).catch(() => {})
     }
     load()
     shelves()
-    const t = setInterval(load, 5 * 60 * 1000)
+    // the shows you watched before MiSalaTV (Trakt, Simkl) come a while after a start
+    const t = setInterval(() => { load(); news() }, 5 * 60 * 1000)
     const s = setInterval(shelves, 60 * 1000)
     addEventListener('history-changed', load) // Up next and the month follow what was just identified
     return () => { clearInterval(t); clearInterval(s); removeEventListener('history-changed', load) }
@@ -62,7 +64,7 @@
   {/if}
   <UpNext items={next} onhide={n => { next = next.filter(x => x.tmdb !== n.tmdb); api.hideUpNext(n).catch(() => api.upNext().then(x => { next = x })) }} />
   <Today sessions={todays} />
-  <News items={news} />
+  <News items={unseen} />
   <Watchlist bind:items={list} />
   <ForYou bind:items={picks} onlist={() => api.watchlist().then(l => { list = l }).catch(() => {})} />
   {#if month && month.hours > 0}

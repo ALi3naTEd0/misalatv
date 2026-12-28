@@ -24,8 +24,8 @@
           <Still kind="show" tmdb={n.tmdb} poster={n.poster} title={n.title} size="w300" />
           <div>
             <b>{n.title}</b>
-            <span>{n.upcoming ? `Season ${n.season} starts ${when(n.air_date)}` : `Season ${n.season}, episode ${n.episode}, out ${when(n.air_date)}`}</span>
-            <small>{n.service.name}</small>
+            <span>{n.upcoming ? `Season ${n.season} starts ${when(n.air_date)}` : n.episode === 1 ? `Season ${n.season}, out ${when(n.air_date)}` : `Season ${n.season}, episode ${n.episode}, out ${when(n.air_date)}`}</span>
+            {#if n.service.name}<small>{n.service.name}</small>{/if}
           </div>
         </article>
       {/each}

@@ -116,11 +116,33 @@ class Alerts : JobService() {
                     "$ep, on ${u.optJSONObject("service")?.optString("name").orEmpty()}")
             }
 
+            // new seasons and episodes of what you watched, here or as Trakt and
+            // Simkl have it (an older MiSalaTV does not know, or is still reading)
+            val seenNews = prefs.getStringSet("news", null)
+            val news = try { home.arr("/api/v1/news?for=notice") } catch (e: Exception) { null }
+            val nowNews = (seenNews ?: emptySet()).toMutableSet()
+            val since = java.time.LocalDate.now().minusDays(if (seenNews == null) 2 else 10).toString()
+            val sent = prefs.getStringSet("pushed", emptySet())!!
+            for (i in 0 until (news?.length() ?: 0)) {
+                val n = news!!.getJSONObject(i)
+                if (n.optBoolean("upcoming")) continue
+                val key = "${n.optInt("tmdb")}:${n.optInt("season")}:${n.optInt("episode")}"
+                if (!nowNews.add(key) || first || key in nowShows || key in seenShows || key in sent) continue
+                if (n.optString("air_date") < since) continue // the dashboard has it; the first time only learns them
+                val what = if (n.optInt("episode") == 1) "Season ${n.optInt("season")} is out"
+                    else "S${n.optInt("season")} E${n.optInt("episode")}" +
+                        n.optString("episode_title").let { if (it.isNotEmpty()) " · $it" else "" }
+                val on = n.optJSONObject("service")?.optString("name").orEmpty()
+                notify(context, nm, CHANNEL_EPISODES, key.hashCode(), "New: ${n.optString("title")}",
+                    if (on.isEmpty()) what else "$what, on $on")
+            }
+
             // what came meanwhile by push (Push) counts as seen
             synchronized(lock) {
                 val p = prefs.getStringSet("pushed", emptySet())!!
                 prefs.edit().putStringSet("asks", nowAsks + p).putStringSet("upnext", nowShows + p)
                     .putBoolean("seeded", true).apply()
+                if (news != null) prefs.edit().putStringSet("news", nowNews).apply()
             }
         }
 

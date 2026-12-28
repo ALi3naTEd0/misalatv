@@ -87,3 +87,44 @@ func TestPushNotices(t *testing.T) {
 		t.Fatalf("sent %d, tokens %v", len(p.sent), s.pushTokens(ctx))
 	}
 }
+
+// New seasons of what you watched: the first read learns, but tells of what
+// is just out; each is told once, even when a read misses it; not what Up
+// next has, nor what is still to come.
+func TestPushNews(t *testing.T) {
+	now := time.Date(2026, 12, 28, 12, 0, 0, 0, time.UTC)
+	code, body := 503, ``
+	h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.String() != "/api/v1/news?for=notice" {
+			t.Errorf("asked %s", r.URL)
+		}
+		w.WriteHeader(code)
+		w.Write([]byte(body))
+	})
+	seen := pushSeen{Shows: map[string]bool{"4:2:1": true}}
+	ask := func() []cloud.Notice {
+		next := seen
+		out := newsNotices(context.Background(), h, seen, &next, now)
+		seen = next
+		return out
+	}
+	if out := ask(); len(out) != 0 || seen.NewsRead {
+		t.Fatalf("not read yet: %v", out)
+	}
+	code = 200
+	first := `{"tmdb":1,"title":"Idaho","season":2,"episode":1,"air_date":"2026-12-28","service":{"name":"Prime Video"}},
+		{"tmdb":2,"title":"Weeks ago","season":3,"episode":1,"air_date":"2026-12-20"},
+		{"tmdb":3,"title":"Soon","season":2,"episode":1,"air_date":"2027-01-05","upcoming":true},
+		{"tmdb":4,"title":"In Up next","season":2,"episode":1,"air_date":"2026-12-28"}`
+	body = "[" + first + "]"
+	if out := ask(); len(out) != 1 || out[0].ID != "1:2:1" || out[0].Title != "New: Idaho" || out[0].Text != "Season 2 is out, on Prime Video" {
+		t.Fatalf("%+v", out)
+	}
+	body = "[]"
+	ask()
+	body = "[" + first + `,{"tmdb":5,"title":"Later","season":1,"episode":4,"episode_title":"Four","air_date":"2026-12-22"},
+		{"tmdb":6,"title":"Old","season":2,"episode":1,"air_date":"2026-11-30"}]`
+	if out := ask(); len(out) != 1 || out[0].Text != "S1 E4 · Four" {
+		t.Fatalf("%+v", out)
+	}
+}
