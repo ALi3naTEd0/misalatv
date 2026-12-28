@@ -28,7 +28,7 @@ What MiSalaTV records today, and what is left to try. Updated 2026-12-13.
 | ViX | 🟡 | ✅ | 🟡 | |
 | USA Network | 🟡 | ✅ | – | |
 | CBC Gem | ✅ | – | – | one viewing so far |
-| NRK TV | 🟡 | 🟡 | – | TV: playback, position and quality are right, but the app does not say the title, so you pick it. Browser: from the next extension version; series tested with a test server, films not (the ones tried play only in Norway) |
+| NRK TV | 🟡 | 🟡 | – | TV: playback, position and quality are right, but the app does not say the title, so you pick it. Browser: from a later extension version (its site, `https://tv.nrk.no/*`, is not in the manifest yet); series tested with a test server, films not (the ones tried play only in Norway) |
 | Vidio | 🟡 | – | – | TV: title, position and quality are right on the one title tried; not yet tried with one TMDB has |
 | Stremio | 🟡 | – | – | TV: title, position, pause and quality are right (app 1.14.1, no account, a public-domain film). The app says only the title, with no year or length: a name several films share (*Night of the Living Dead*) waits for you to pick |
 | Apple TV | 🟡 | 🟡 | 🟡 | |

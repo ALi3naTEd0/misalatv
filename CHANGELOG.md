@@ -216,7 +216,7 @@ top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
 ### Browser extension
 - In Firefox Add-ons, for Firefox, Zen, LibreWolf and Floorp (140 or newer), and
   it updates itself from there. Its next version needs 142 or newer.
-- NRK TV (tv.nrk.no), from its next version.
+- NRK TV (tv.nrk.no), from a later version.
 
 ### Computer
 - macOS: opening MiSalaTV right after it was stopped or updated starts it again.
