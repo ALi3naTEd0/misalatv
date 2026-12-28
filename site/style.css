@@ -119,6 +119,12 @@ section { padding: 0 var(--edge); }
 /* a logo that is the name says it alone; each at the height its letters need */
 .works .word { height: 13px; width: auto; }
 .works .word[aria-label="Plex"] { height: 19px; margin-top: 4px; }
+.works .word[aria-label="Netflix"] { height: 17px; }
+.works .word:is([aria-label="Prime Video"], [aria-label="Crunchyroll"]) { height: 24px; }
+.works .word[aria-label="Prime Video"] { margin-top: 6px; }
+.works .word:is([aria-label="Disney+"], [aria-label="Pluto TV"]) { height: 32px; }
+.works .word:is([aria-label="Apple TV"], [aria-label="YouTube"]) { height: 22px; }
+.works .word[aria-label="ViX"] { height: 17px; }
 .wrow-w { max-width: 1000px; margin: 0 auto 30px; }
 .wrow-w .wh { display: block; margin-bottom: 14px; font-size: 14px; color: var(--muted); }
 .works .wnote { max-width: 640px; margin: 0 auto; color: var(--muted); font-size: 13px; text-wrap: balance; }
