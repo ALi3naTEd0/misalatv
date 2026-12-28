@@ -55,6 +55,9 @@ type Session struct {
 	// phone app makes a player session per playback, its tag ending in a
 	// new id, while it publishes no title.
 	Tag string `json:"tag,omitempty"`
+	// Item is PlaybackState's active queue item: Tubi puts there its own
+	// number for the title. 0 none, or an app from before it was sent.
+	Item int64 `json:"item,omitempty"`
 }
 
 // Local is what MiSalaTV's app on a TV reports: the TV MiSalaTV runs on

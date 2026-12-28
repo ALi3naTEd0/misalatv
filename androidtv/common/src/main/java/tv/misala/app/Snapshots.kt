@@ -60,6 +60,8 @@ object Snapshots {
             .put("speed", st.playbackSpeed.toDouble())
             .put("updated", st.lastPositionUpdateTime.toDouble())
             .put("actions", st.actions)
+        // Tubi puts its own number for the title here
+        st.activeQueueItemId.takeIf { it > 0 }?.let { o.put("item", it) }
         val m = c.metadata
         // Android stops the position it gives here at this length
         m?.getLong(MediaMetadata.METADATA_KEY_DURATION)?.takeIf { it > 0 }?.let { o.put("duration", it) }

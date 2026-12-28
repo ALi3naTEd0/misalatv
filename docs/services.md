@@ -23,7 +23,7 @@ What MiSalaTV records today, and what is left to try. Updated 2026-12-13.
 | HBO Max | ✅ | ✅ | 🟡 | |
 | Disney+ | ✅ | 🟡 | 🟡 | |
 | YouTube | ✅ | ✅ | 🟡 | |
-| Tubi | ✅ | ✅ | 🟡 | |
+| Tubi | ✅ | ✅ | 🟡 | the app on the TV names the episode and not its show: MiSalaTV looks the show up on the title's public page at tubitv.com |
 | Pluto TV | 🟡 | ✅ | 🟡 | |
 | ViX | 🟡 | ✅ | 🟡 | |
 | USA Network | 🟡 | ✅ | – | |

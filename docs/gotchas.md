@@ -118,6 +118,13 @@ went back more than a minute.
 - Fix (`reanchor` in the androidtv source): a title that changes on an unchanged stamp starts at 0 where it changed. Any new state Tubi publishes (pause, seek) clears the anchor.
 - Limit: after a MiSalaTV restart the reader has no memory of the change. The position reads as unsure (shown, but not counted) until Tubi publishes again; pausing and resuming fixes it on the spot.
 
+## Tubi: the show's name comes from its site (2026-12-28)
+
+- The app publishes "S01:E01 - Jennifer and Ron/Jill" and never the show. The show watched last in Tubi was the only clue, so the first episode of a new one (Hoarders) stayed unidentified.
+- The PlaybackState's `active item id` is Tubi's own number for the title: `https://tubitv.com/tv-shows/<id>` is its public page, with no account or key. Its schema.org data gives the exact length and, for films, the IMDb id; the show is in `og:title`. `internal/tubi` reads it once per title.
+- On autoplay the state is not published again, so the number is still the previous episode's: the page counts only when its name is the one the app says. Then the show watched last identifies it, as before.
+- MiSalaTV's app on the box sends the number (`item`) from beta 10; before it, the look ADB takes at Tubi's ads brings it.
+
 ## "Not mine": someone else watched it (2026-12-03)
 
 - Hiding a session used to leave it on Trakt and Simkl if it had already gone. Now `SetHidden(Ignored)` turns the session's pending/ready/added/skipped/error deliveries into `remove`. `Replaced` also lists items of ignored sessions, so the usual removal loop takes them out. Showing it again turns `remove`/`removed` back into `pending`.

@@ -726,6 +726,7 @@ var (
 	reState    = regexp.MustCompile(`state=PlaybackState \{state=(?:[A-Z_]+\()?(\d+)`) // "3" up to Android 11, "PLAYING(3)" on 14
 	rePosition = regexp.MustCompile(`position=(-?\d+).*?speed=([\d.]+), updated=(\d+)`)
 	reActions  = regexp.MustCompile(`, actions=(\d+)`)
+	reItem     = regexp.MustCompile(`, active item id=(\d+)`)
 	reDesc     = regexp.MustCompile(`description=([^\n]*)`)
 	rePackage  = regexp.MustCompile(`package=([\w.]+)`)
 	reBlock    = regexp.MustCompile(`\n    (\S)`)
@@ -800,6 +801,13 @@ func applySnapshot(snap Snapshot, o *model.Observation) *posSample {
 		o.MediaID = playerTags(snap.Sessions, pkg) // a new player is new content
 	}
 	o.Hint = model.Hint{Title: title, Subtitle: subtitle}
+	if numbered[pkg] && title != "" {
+		for _, se := range snap.Sessions {
+			if se.Package == pkg && se.Title == title && se.Item > 0 {
+				o.ContentID = se.Item
+			}
+		}
+	}
 	o.Position = pos
 	o.Ad = smp != nil && smp.ad
 	if smp != nil && smp.length > 0 {
@@ -1001,6 +1009,9 @@ func parseSessions(sessions string) []Session {
 		if a := reActions.FindStringSubmatch(block); a != nil {
 			se.Actions, _ = strconv.ParseInt(a[1], 10, 64)
 		}
+		if m := reItem.FindStringSubmatch(block); m != nil {
+			se.Item, _ = strconv.ParseInt(m[1], 10, 64)
+		}
 		if m := reDesc.FindStringSubmatch(block); m != nil {
 			se.Title, se.Subtitle = splitDescription(m[1])
 		}
@@ -1029,6 +1040,10 @@ func playingPackage(sessions []Session) string {
 // some piece of its player (16 ms, 1 s, 2 s into an 85 min film,
 // 2026-12-10); its TV app's positions are real.
 var noPosition = map[string]bool{"com.amazon.avod.thirdpartyclient": true}
+
+// numbered: apps that publish the service's own number for what plays, as
+// the active item of their queue (others count their queue there).
+var numbered = map[string]bool{"com.tubitv": true}
 
 // playerTags names the package's player sessions by their tags: Prime's
 // phone app publishes no title, and opens a new "UIPlayer…_<id>" session

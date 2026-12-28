@@ -32,6 +32,7 @@ const (
 // published, and when its sound blinked since. Times are ms of box uptime.
 type adLook struct {
 	app, title           string
+	item                 int64 // the service's number for it, 0 unknown
 	base, speed, updated float64
 	up                   float64 // when it was read
 	blips                []float64
@@ -81,6 +82,7 @@ func parseAdLook(out, app string) (l adLook, ok bool) {
 	for _, s := range parseSessions(parts[1]) {
 		if s.Package == app && s.State == 3 && s.Position >= 0 {
 			l.title, l.base, l.speed, l.updated, ok = s.Title, s.Position, s.Speed, s.Updated, true
+			l.item = s.Item
 			break
 		}
 	}
@@ -148,6 +150,9 @@ func adsSince(blips []float64, from, to float64) (total float64, inAd bool) {
 
 // takeOutAds puts the place back where the title is, with its ads taken out.
 func (r *reader) takeOutAds(o *model.Observation, l adLook, s *posSample) {
+	if o.ContentID == 0 && numbered[o.App.ID] && l.app == o.App.ID && l.title == o.Hint.Title {
+		o.ContentID = l.item // MiSalaTV's app on the box did not send it before beta 10
+	}
 	if s == nil || o.State != model.StatePlaying || !splicedApps[o.App.ID] {
 		r.adsWait = 0
 		return

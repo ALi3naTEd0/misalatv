@@ -78,9 +78,12 @@ type Observation struct {
 	At       time.Time
 	State    PlayState
 	App      App
-	MediaID  string         // device's content id (Android session), "" if none
-	Hint     Hint           // zero if the device publishes nothing
-	Position *time.Duration // real playback position, nil if unknown
+	MediaID  string // device's content id (Android session), "" if none
+	Hint     Hint   // zero if the device publishes nothing
+	// ContentID is the service's own number for what plays (Tubi), 0 if the
+	// app gives none. It can lag behind the title.
+	ContentID int64
+	Position  *time.Duration // real playback position, nil if unknown
 	// PositionUnsure: the position may be far off (its clock not checked
 	// yet). It is shown, but not counted as watched.
 	PositionUnsure bool

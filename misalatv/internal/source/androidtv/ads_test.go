@@ -163,3 +163,22 @@ func TestLocalTakesOutTheAdsOfTheNextEpisode(t *testing.T) {
 		t.Errorf("B: %v, want 14:45", *o.Position)
 	}
 }
+
+// Tubi's number for the title comes with its state, or, with MiSalaTV's app
+// on the box from before it sent it, from the look ADB takes at the ads.
+func TestTubiNumber(t *testing.T) {
+	out := tubiSays("12-22 04:40:44:041884435", 121978.57, e3, 2078000, 121645306)
+	var o model.Observation
+	applySnapshot(Snapshot{Awake: true, Front: tubi, Sessions: parseSessions(strings.Split(out, "@@")[1])}, &o)
+	if o.ContentID != 200235215 {
+		t.Errorf("over ADB: %d", o.ContentID)
+	}
+	l, _ := parseAdLook(out, tubi)
+	for title, want := range map[string]int64{e3: 200235215, "S04:E04 - Marquel": 0} {
+		o := model.Observation{State: model.StatePlaying, App: model.App{ID: tubi}, Hint: model.Hint{Title: title}}
+		(&reader{}).takeOutAds(&o, l, nil)
+		if o.ContentID != want {
+			t.Errorf("%s: %d", title, o.ContentID)
+		}
+	}
+}

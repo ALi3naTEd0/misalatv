@@ -69,6 +69,7 @@ type Server struct {
 	plexNow   plexNow
 	plexAcct  plexAccount
 	jf        jellyfinLink
+	tubi      tubiPages       // what Tubi's site says of what plays in its app
 	splitDone map[string]bool // Netflix splits already made (session/entry)
 	nfTried   map[int64]int   // closed Netflix sessions already looked up by bookmark
 	nf        *netflix.Client // the Netflix connection, when Netflix is on
@@ -509,7 +510,8 @@ func (s *Server) follow(ctx context.Context, name string, src source.Source, tr 
 	// session+title already sent to Auto, again every 10 minutes of
 	// position: what was watched rules out titles shorter than that
 	tried := map[string]bool{}
-	var retryAt time.Time // after a failed lookup (TMDB slow or down)
+	var retryAt time.Time          // after a failed lookup (TMDB slow or down)
+	var numbered model.Observation // the last title that came with its service's number
 	host := ""
 	if h, ok := src.(interface{ Addr() string }); ok {
 		host = hostOf(h.Addr())
@@ -518,6 +520,12 @@ func (s *Server) follow(ctx context.Context, name string, src source.Source, tr 
 		switch src.Kind() {
 		case "androidtv":
 			o = s.fromApp(o)
+			if o.ContentID != 0 {
+				numbered = o
+			} else if o.App.ID == numbered.App.ID && o.Hint.Title == numbered.Hint.Title {
+				o.ContentID = numbered.ContentID
+			}
+			o = s.fromTubi(ctx, o)
 		case "kodi", "jellyfin", "emby":
 			o = s.toBox(o, host)
 		}
@@ -533,7 +541,7 @@ func (s *Server) follow(ctx context.Context, name string, src source.Source, tr 
 			if sess.Position != nil {
 				mark = *sess.Position / (10 * time.Minute)
 			}
-			key := fmt.Sprintf("%d\x00%s\x00%d", sess.ID, sess.Hint.Key(), mark)
+			key := fmt.Sprintf("%d\x00%s\x00%d\x00%t", sess.ID, sess.Hint.Key(), mark, s.onTubi(sess) != nil)
 			if !tried[key] && time.Now().After(retryAt) {
 				tried[key] = true
 				if err := s.autoIdentify(ctx, sess); err != nil && ctx.Err() == nil {
@@ -589,8 +597,20 @@ func (s *Server) autoIdentify(ctx context.Context, sess *model.Session) error {
 		s.Log.Info("identified", "session", sess.ID, "title", it.Title, "season", it.Season, "episode", it.Episode, "by", "plex account")
 		return nil
 	}
+	if it, err := s.tubiFilm(ctx, sess); err != nil {
+		return err
+	} else if it != nil {
+		if err := s.Store.Identify(ctx, sess.ID, []model.Item{*it}, s.Config.Sinks, time.Now()); err != nil {
+			return err
+		}
+		s.Log.Info("identified", "session", sess.ID, "title", it.Title, "by", "tubitv.com")
+		return nil
+	}
 	about := *sess
 	about.Length = s.appLength(sess)
+	if t := s.onTubi(sess); t != nil && t.Show != "" {
+		about.Hint.Title = t.Show + " " + t.Name // the app names only the episode
+	}
 	it, how, err := s.Ident.Auto(ctx, sess.UserID, &about)
 	if err != nil {
 		s.Log.Warn("identify", "session", sess.ID, "title", sess.Hint.Title, "err", err)

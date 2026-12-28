@@ -44,6 +44,7 @@ top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
 - Prime Video: Amazon is no longer asked every two minutes about a viewing it already answered for, which it refused with a wait
 - Phone and TV apps: when Android or the phone refuses an update, the app says why instead of doing nothing. Samsung's Auto Blocker refuses every app from outside the stores
 - Fire TV: the app says how to give it access there, and MiSalaTV gives it also when the app was installed by hand, Fire OS 6 included
+- Tubi on the TV: the first episode of a show you had not watched there is identified by itself. Its app says the episode and not the show, which now comes from the title's public page on tubitv.com, with its exact length; films are found there by their IMDb id
 
 ## 0.1.0-beta.9 (2026-12-24)
 
