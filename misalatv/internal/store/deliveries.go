@@ -91,6 +91,23 @@ func (s *Store) Replaced(ctx context.Context, sink string) ([]Watch, error) {
 	return out, nil
 }
 
+// SentElsewhere says whether another viewing you kept, of the same film or
+// episode as this item, is in sink's history.
+func (s *Store) SentElsewhere(ctx context.Context, itemID int64, sink string) (bool, error) {
+	var ok bool
+	err := s.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM items i
+		JOIN items j ON j.id <> i.id AND j.replaced_at IS NULL AND j.kind = i.kind
+			AND ((j.tmdb > 0 AND j.tmdb = i.tmdb) OR (j.imdb <> '' AND j.imdb = i.imdb))
+			AND COALESCE(j.season, -1) = COALESCE(i.season, -1) AND COALESCE(j.episode, -1) = COALESCE(i.episode, -1)
+		JOIN sessions s ON s.id = j.session_id AND s.hidden <> 'ignored'
+		JOIN deliveries d ON d.item_id = j.id AND d.sink = ? AND d.status = 'added'
+		WHERE i.id = ?)`, sink, itemID).Scan(&ok)
+	if err != nil {
+		return false, fmt.Errorf("store: %w", err)
+	}
+	return ok, nil
+}
+
 func (s *Store) item(ctx context.Context, id int64) (model.Item, error) {
 	var (
 		it                                         model.Item

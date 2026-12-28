@@ -105,3 +105,35 @@ func TestPlacePastTheEndIsNotWatched(t *testing.T) {
 		t.Errorf("picked up and finished was not sent: %s", why)
 	}
 }
+
+// oneMark is a destination like Simkl: one mark per title.
+type oneMark struct{ memSink }
+
+func (*oneMark) OneMark() bool { return true }
+
+// A wrong viewing hidden does not take away the mark of the real one of days
+// before (Beyond Society, 2026-12-27); with no other viewing, it goes.
+func TestHiddenViewingKeepsTheMarkOfARealOne(t *testing.T) {
+	r := newRig(t)
+	m := &oneMark{memSink{has: map[int]bool{}}}
+	d := &Deliverer{Store: r.st, Sinks: []sink.Sink{m}}
+	r.play(film, t0.Add(-9*24*time.Hour), 90*time.Minute, 90*time.Minute, 90)
+	if _, err := d.Run(r.ctx); err != nil || len(m.pushed) != 1 {
+		t.Fatalf("pushed %v, err %v", m.pushed, err)
+	}
+	wrong, wrongItem := r.play(film, t0, 20*time.Minute, 20*time.Minute, 90)
+	r.st.SetHidden(r.ctx, wrong, model.Ignored, t0)
+	d.Run(r.ctx)
+	if len(m.removed) != 0 || r.status(wrongItem) != model.Removed {
+		t.Errorf("removed %v, status %s", m.removed, r.status(wrongItem))
+	}
+
+	alone := model.Identity{Kind: model.KindMovie, Title: "n", TMDB: 8}
+	s, it := r.play(alone, t0.Add(-5*time.Hour), 90*time.Minute, 90*time.Minute, 90)
+	d.Run(r.ctx)
+	r.st.SetHidden(r.ctx, s, model.Ignored, t0)
+	d.Run(r.ctx)
+	if len(m.removed) != 1 || m.removed[0] != it {
+		t.Errorf("removed %v, want %d", m.removed, it)
+	}
+}

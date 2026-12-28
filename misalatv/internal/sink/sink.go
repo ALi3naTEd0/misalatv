@@ -47,6 +47,12 @@ type Sink interface {
 	Remove(ctx context.Context, entries []Entry) ([]Result, error)
 }
 
+// OneMarker is a destination that keeps one mark per title or episode, not
+// one per viewing: removing a viewing there removes them all.
+type OneMarker interface {
+	OneMark() bool
+}
+
 // Peeker is a destination that can say which entries are already in your
 // history from your lists alone, without asking for each title.
 type Peeker interface {

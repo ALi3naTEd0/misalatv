@@ -39,6 +39,7 @@ top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
 - Prime Video: after connecting again, the first reading leaves Amazon a minute and a half since the last one instead of coming seconds later, which it refused and cost ten minutes more. Connect no longer tries first a session Amazon already ended
 - Netflix: what someone plays on another profile of the TV is no longer taken for a title you left at the same minute. Before saying you picked a title up again, MiSalaTV checks that it moved on your own profile
 - A place in the video past the title's end no longer counts as watched: it belongs to something else that plays in an app that does not say its titles
+- Hiding or correcting a viewing keeps the mark on Simkl when you watched the same film or episode another time. Simkl has one mark for all of them, and it went away
 - Prime Video: Amazon is no longer asked every two minutes about a viewing it already answered for, which it refused with a wait
 - Phone and TV apps: when Android or the phone refuses an update, the app says why instead of doing nothing. Samsung's Auto Blocker refuses every app from outside the stores
 - Fire TV: the app says how to give it access there, and MiSalaTV gives it also when the app was installed by hand, Fire OS 6 included

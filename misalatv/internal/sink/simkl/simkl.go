@@ -479,6 +479,9 @@ func (s *Simkl) Push(ctx context.Context, entries []sink.Entry) ([]sink.Result, 
 	return out, nil
 }
 
+// OneMark implements sink.OneMarker.
+func (s *Simkl) OneMark() bool { return true }
+
 // Remove implements sink.Sink: Simkl keeps one mark per title or episode,
 // so the mark goes.
 func (s *Simkl) Remove(ctx context.Context, entries []sink.Entry) ([]sink.Result, error) {

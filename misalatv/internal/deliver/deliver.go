@@ -491,15 +491,34 @@ func (d *Deliverer) takeOut(ctx context.Context, sk sink.Sink, rep Report) (bool
 		return false, err
 	}
 	var gone []sink.Entry
+	done := false
+	om, _ := sk.(sink.OneMarker)
 	for _, w := range replaced {
+		if om != nil && om.OneMark() {
+			// its one mark is also that of a viewing you kept: it stays
+			kept, err := d.Store.SentElsewhere(ctx, w.Items[0].ID, name)
+			if err != nil {
+				return done, err
+			}
+			if kept {
+				if err := d.Store.RemoveDone(ctx, w.Items[0].ID, name, d.now()); err != nil {
+					return done, err
+				}
+				done = true
+				rep.add(name, model.Removed)
+				continue
+			}
+		}
 		times := WatchedTimes(w)
 		gone = append(gone, sink.Entry{Item: w.Items[0], WatchedAt: times[w.Items[0].ID]})
 	}
+	if len(gone) == 0 {
+		return done, nil
+	}
 	res, err := sk.Remove(ctx, gone)
 	if err != nil {
-		return false, err
+		return done, err
 	}
-	done := false
 	for _, r := range res {
 		if r.Status == model.Removed {
 			if err := d.Store.RemoveDone(ctx, r.ItemID, name, d.now()); err != nil {
