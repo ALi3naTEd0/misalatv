@@ -232,8 +232,8 @@ export interface Recap {
   peak_hour?: number
 }
 
-/** A title's artwork: the wide picture, its logo. */
-export interface Art { backdrop?: string; logo?: string; genres?: string[]; year?: number }
+/** A title's artwork: the wide picture, a poster with no words on it, its logo. */
+export interface Art { backdrop?: string; plain_poster?: string; logo?: string; genres?: string[]; year?: number }
 
 export interface ForYou {
   kind: 'movie' | 'show'

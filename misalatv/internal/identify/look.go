@@ -12,6 +12,7 @@ import (
 type Look struct {
 	Logo     string // its title as drawn, a PNG with no background; "" if none
 	Backdrop string
+	Plain    string // a poster with no words on it, for a tall picture that writes the title itself; "" if none
 	Overview string // whole, unlike Title.Overview
 	Genres   []string
 	Rating   float64 // TMDB's, 0 with too few votes to mean anything
@@ -47,6 +48,11 @@ func (c *TMDB) Look(ctx context.Context, k Kind, id int) (Look, error) {
 		Vote   float64 `json:"vote_average"`
 		Images struct {
 			Logos []struct {
+				Path string  `json:"file_path"`
+				Lang string  `json:"iso_639_1"`
+				Vote float64 `json:"vote_average"`
+			}
+			Posters []struct {
 				Path string  `json:"file_path"`
 				Lang string  `json:"iso_639_1"`
 				Vote float64 `json:"vote_average"`
@@ -89,6 +95,12 @@ func (c *TMDB) Look(ctx context.Context, k Kind, id int) (Look, error) {
 		}
 		if n := rank[g.Lang]; n > best || n == best && n > 0 && g.Vote > vote {
 			best, vote, l.Logo = n, g.Vote, logoBase+g.Path
+		}
+	}
+	vote = -1
+	for _, g := range r.Images.Posters {
+		if g.Lang == "" && g.Path != "" && g.Vote > vote {
+			vote, l.Plain = g.Vote, wideBase+g.Path
 		}
 	}
 	return l, nil

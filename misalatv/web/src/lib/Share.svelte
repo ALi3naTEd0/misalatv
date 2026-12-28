@@ -74,7 +74,7 @@
       service: s.app.name, slug: slugFor(s.app.id, s.app.name),
       marks: badges(s.quality),
       frac: s.progress, left: left > 0 ? `${left} min left` : undefined,
-      paused: s.paused, tv: onTV(s), poster: it?.poster, backdrop: art?.backdrop, logo: art?.logo,
+      paused: s.paused, tv: onTV(s), poster: it?.poster, plain: art?.plain_poster, backdrop: art?.backdrop, logo: art?.logo,
     }
   }
 

@@ -21,6 +21,7 @@ export interface NowCard {
   paused?: boolean
   tv: boolean             // on a TV, not on a phone or in a browser
   poster?: string; backdrop?: string; logo?: string
+  plain?: string          // a poster with no words on it
 }
 
 /** A year, for its picture. */
@@ -308,11 +309,99 @@ function split<T>(all: T[], width: number, len: (r: T[]) => number): T[][] {
 
 const png = (cv: HTMLCanvasElement) => new Promise<Blob | null>((ok) => cv.toBlob(ok, 'image/png'))
 
-/** What you are watching, on your TV in the dark. */
+/** ● ON MY TV RIGHT NOW. x is the middle, or the left edge. */
+function onAir(ctx: Ctx, c: NowCard, x: number, y: number, k: number, align: Align) {
+  const where = c.tv ? 'ON MY TV' : 'ON MY SCREEN', t = c.paused ? `PAUSED ${where}` : `${where} RIGHT NOW`
+  ctx.save()
+  ctx.font = `700 ${25 * k}px ${body}`
+  ctx.textBaseline = 'middle'; ctx.textAlign = 'left'
+  if ('letterSpacing' in ctx) (ctx as unknown as { letterSpacing: string }).letterSpacing = `${4 * k}px`
+  const w = ctx.measureText(t).width + 30 * k, left = align === 'center' ? x - w / 2 : x
+  ctx.fillStyle = c.paused ? '#fbbf24' : '#ff5a61'
+  ctx.beginPath(); ctx.arc(left + 8 * k, y, 8 * k, 0, 7); ctx.fill()
+  ctx.fillStyle = INK; ctx.fillText(t, left + 30 * k, y + 1)
+  ctx.restore()
+}
+
+/**
+ * What you are watching, upright: its poster. One with no words fills the
+ * picture and the title goes over it as drawn; one that already says its
+ * title is shown whole, in its own light, with the facts below.
+ */
+async function tall(c: NowCard, shape: Shape, poster: Img, bare: boolean, logo?: HTMLImageElement): Promise<Blob | null> {
+  const [W, H] = SIZES[shape], story = shape === 'story', X = W / 2, width = W - 150
+  const [cv, ctx] = canvas(W, H)
+  const signY = story ? 1590 : H - 142
+
+  // everything under the picture, from y down; returns where it ends
+  const words = (x: Ctx, y: number): number => {
+    x.textAlign = 'center'; x.textBaseline = 'alphabetic'
+    if (bare && logo) {
+      const s = Math.min(760 / logo.width, (story ? 250 : 190) / logo.height), w = logo.width * s, h = logo.height * s
+      x.save(); x.shadowColor = 'rgba(0,0,0,0.6)'; x.shadowBlur = 24
+      x.drawImage(readable(logo, w, h), X - w / 2, y, w, h); x.restore()
+      y += h + 36
+    } else if (bare) {
+      const size = story ? 88 : 72
+      x.font = `700 ${size}px ${display}`; x.fillStyle = INK
+      for (const l of wrap(x, c.title, width, story ? 3 : 2)) { x.fillText(l, X, y + size * 0.82); y += size * 1.06 }
+      y += 28
+    }
+    if (c.line) {
+      x.font = `500 37px ${body}`; x.fillStyle = INK
+      for (const l of wrap(x, c.line, width, story && bare ? 2 : 1)) { x.fillText(l, X, y + 32); y += 48 }
+      y += 22
+    }
+    y += markRow(x, c, X, y, width, 1, 'center')
+    if (c.frac !== undefined) { // how far it is, as the player shows it
+      const f = Math.min(1, Math.max(0, c.frac)), b = { x: X - 260, y: y + 36, w: 520, h: 7 }, done = Math.max(7, b.w * f)
+      x.fillStyle = 'rgba(255,255,255,0.32)'; rr(x, b, 4); x.fill()
+      x.fillStyle = ACCENT; rr(x, { ...b, w: done }, 4); x.fill()
+      x.beginPath(); x.arc(b.x + done, b.y + 3.5, 10, 0, 7); x.fill()
+      x.font = `500 28px ${body}`; x.fillStyle = SOFT; x.textAlign = 'center'; x.textBaseline = 'alphabetic'
+      x.fillText([`${Math.round(f * 100)}% in`, c.left].filter(Boolean).join('  ·  '), X, b.y + 52)
+      y = b.y + 58
+    }
+    return y
+  }
+  const need = words(canvas(8, 8)[1], 0), top = signY - (story ? 64 : 44) - need
+
+  if (bare) {
+    ctx.fillStyle = ROOM; ctx.fillRect(0, 0, W, H)
+    const ph = Math.min(H, W * 1.5)
+    cover(ctx, poster, { x: 0, y: 0, w: W, h: ph })
+    // into the dark where the words are (all dark before the poster ends), and a little at the top for the label
+    const from = Math.max(0, top - 420), mid = top + 160, end = Math.min(ph, signY - 20)
+    const g = ctx.createLinearGradient(0, from, 0, end), at = (y: number) => Math.min(1, (y - from) / (end - from))
+    for (let t = 0; t <= 8; t++) g.addColorStop(at(from + (mid - from) * (t / 8)), `rgba(8,9,12,${(0.5 - Math.cos((t / 8) * Math.PI) / 2) * 0.93})`)
+    g.addColorStop(1, 'rgba(8,9,12,1)')
+    ctx.fillStyle = g; ctx.fillRect(0, from, W, H - from)
+    const up = ctx.createLinearGradient(0, 0, 0, story ? 460 : 220)
+    up.addColorStop(0, 'rgba(8,9,12,0.72)'); up.addColorStop(1, 'rgba(8,9,12,0)')
+    ctx.fillStyle = up; ctx.fillRect(0, 0, W, story ? 460 : 220)
+  } else {
+    const y = story ? 320 : 120, h = Math.min(top - y - 56, story ? 1080 : 760), w = (poster.width / poster.height) * h
+    const b = { x: X - w / 2, y, w, h }
+    room(ctx, W, H, { x: 40, y: y + h * 0.18, w: W - 80, h: h * 0.64 }, poster)
+    ctx.save()
+    ctx.shadowColor = 'rgba(0,0,0,0.75)'; ctx.shadowBlur = 70; ctx.shadowOffsetY = 26
+    ctx.fillStyle = ROOM; rr(ctx, b, 22); ctx.fill()
+    ctx.restore()
+    ctx.save(); rr(ctx, b, 22); ctx.clip(); ctx.drawImage(poster, b.x, b.y, b.w, b.h); ctx.restore()
+    ctx.strokeStyle = 'rgba(255,255,255,0.14)'; ctx.lineWidth = 1.5; rr(ctx, b, 22); ctx.stroke()
+  }
+  onAir(ctx, c, X, story ? 268 : 70, 1, 'center')
+  words(ctx, top)
+  sign(ctx, X, signY, 1, 'center', 'I press play. It keeps the diary.')
+  return png(cv)
+}
+
+/** What you are watching, on your TV in the dark; upright, by its poster. */
 export async function nowCard(c: NowCard, shape: Shape): Promise<Blob | null> {
   const [W, H] = SIZES[shape]
   await fonts()
-  const [poster, backdrop, logo] = await Promise.all([load(big(c.poster)), load(c.backdrop), load(c.logo)])
+  const [poster, plain, backdrop, logo] = await Promise.all([load(big(c.poster)), shape === 'wide' ? undefined : load(c.plain), load(c.backdrop), load(c.logo)])
+  if (shape !== 'wide' && (plain ?? poster)) return tall(c, shape, plain ?? poster!, !!plain, logo)
   const art = backdrop ?? poster
   const [cv, ctx] = canvas(W, H)
   const wide = shape === 'wide', align: Align = wide ? 'left' : 'center'
@@ -358,18 +447,7 @@ export async function nowCard(c: NowCard, shape: Shape): Promise<Blob | null> {
     lines = wrap(ctx, c.title, width, shape === 'story' ? 3 : 2)
     lh = lines.length * size * 1.06
   }
-  const label = (y: number) => { // ● ON MY TV RIGHT NOW
-    const where = c.tv ? 'ON MY TV' : 'ON MY SCREEN', t = c.paused ? `PAUSED ${where}` : `${where} RIGHT NOW`
-    ctx.save()
-    ctx.font = `700 ${25 * k}px ${body}`
-    ctx.textBaseline = 'middle'; ctx.textAlign = 'left'
-    if ('letterSpacing' in ctx) (ctx as unknown as { letterSpacing: string }).letterSpacing = `${4 * k}px`
-    const w = ctx.measureText(t).width + 30 * k, left = align === 'center' ? X - w / 2 : X
-    ctx.fillStyle = c.paused ? '#fbbf24' : '#ff5a61'
-    ctx.beginPath(); ctx.arc(left + 8 * k, y, 8 * k, 0, 7); ctx.fill()
-    ctx.fillStyle = INK; ctx.fillText(t, left + 30 * k, y + 1)
-    ctx.restore()
-  }
+  const label = (y: number) => onAir(ctx, c, X, y, k, align)
   let y: number
   if (wide) {
     y = 200; label(y); y += 52

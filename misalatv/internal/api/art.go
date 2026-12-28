@@ -13,8 +13,9 @@ import (
 type Art struct {
 	Backdrop string   `json:"backdrop,omitempty"`
 	Still    string   `json:"still,omitempty"`
-	Logo     string   `json:"logo,omitempty"`     // the title as drawn, a PNG with no background
-	Overview string   `json:"overview,omitempty"` // the episode's when one is asked for and it has one
+	Plain    string   `json:"plain_poster,omitempty"` // a poster with no words on it
+	Logo     string   `json:"logo,omitempty"`         // the title as drawn, a PNG with no background
+	Overview string   `json:"overview,omitempty"`     // the episode's when one is asked for and it has one
 	Genres   []string `json:"genres,omitempty"`
 	Rating   float64  `json:"rating,omitempty"` // TMDB's, out of 10
 	Year     int      `json:"year,omitempty"`
@@ -40,7 +41,7 @@ func (a *API) art(w http.ResponseWriter, r *http.Request) {
 	if c, ok := a.Ident.Catalog.(identify.LookCatalog); ok {
 		if l, err := c.Look(r.Context(), k, id); err == nil {
 			looked = true
-			out = Art{Backdrop: l.Backdrop, Logo: l.Logo, Overview: l.Overview, Genres: l.Genres,
+			out = Art{Backdrop: l.Backdrop, Plain: l.Plain, Logo: l.Logo, Overview: l.Overview, Genres: l.Genres,
 				Rating: l.Rating, Year: l.Year, Runtime: l.Runtime, Seasons: l.Seasons}
 		}
 	}

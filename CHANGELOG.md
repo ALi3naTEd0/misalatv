@@ -37,6 +37,7 @@ top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
 - Prime Video: on Hyprland, the window that gets the session back opens out of sight and never takes the focus. It comes to the front only if Amazon asks you to sign in
 - Linux: the window that gets a Prime Video session back opens also when MiSalaTV started with the computer, before the desktop. It closed at once, and MiSalaTV asked you to connect by hand. A window that cannot open is tried again in five minutes, not a day later
 - Prime Video: after connecting again, the first reading leaves Amazon a minute and a half since the last one instead of coming seconds later, which it refused and cost ten minutes more. Connect no longer tries first a session Amazon already ended
+- Share: the upright pictures (Story and Post) show the poster, with the title as drawn and the facts over it. When there is no poster without words, the usual one is shown whole. Wide keeps the TV
 - Netflix: what someone plays on another profile of the TV is no longer taken for a title you left at the same minute. Before saying you picked a title up again, MiSalaTV checks that it moved on your own profile
 - A place in the video past the title's end no longer counts as watched: it belongs to something else that plays in an app that does not say its titles
 - Hiding or correcting a viewing keeps the mark on Simkl when you watched the same film or episode another time. Simkl has one mark for all of them, and it went away

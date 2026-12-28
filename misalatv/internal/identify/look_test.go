@@ -23,12 +23,18 @@ func TestLook(t *testing.T) {
 				{"file_path":"/es.svg","iso_639_1":"es","vote_average":9},
 				{"file_path":"/es1.png","iso_639_1":"es","vote_average":1},
 				{"file_path":"/es2.png","iso_639_1":"es","vote_average":5},
-				{"file_path":"/none.png","iso_639_1":null,"vote_average":9}]}}`))
+				{"file_path":"/none.png","iso_639_1":null,"vote_average":9}],
+				"posters":[{"file_path":"/es.jpg","iso_639_1":"es","vote_average":9},
+				{"file_path":"/p1.jpg","iso_639_1":null,"vote_average":2},
+				{"file_path":"/p2.jpg","iso_639_1":null,"vote_average":5}]}}`))
 	}))
 	defer srv.Close()
 	l, err := (&TMDB{BaseURL: srv.URL, Language: "es-MX"}).Look(context.Background(), Show, 7)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if l.Plain != wideBase+"/p2.jpg" {
+		t.Errorf("poster with no words %q", l.Plain)
 	}
 	if l.Logo != logoBase+"/es2.png" || l.Backdrop != wideBase+"/b.jpg" || l.Rating != 0 || l.Seasons != 1 || l.Year != 2021 || len(l.Genres) != 1 || l.Overview != "All of it" {
 		t.Errorf("%+v", l)
