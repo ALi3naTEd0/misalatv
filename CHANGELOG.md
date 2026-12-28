@@ -5,7 +5,7 @@
 | MiSalaTV (Windows, macOS, Linux, Docker) | 0.1.0-beta.9 | a `v…` tag |
 | Android TV app | 0.1.0-beta.9 | the same `v…` tag |
 | Phone app | 0.1.0-beta.9 | the same `v…` tag |
-| Browser extension | 0.1.19 | [`extension/manifest.json`](extension/manifest.json), released as `extension-v…` |
+| Browser extension | 0.1.20 | [`extension/manifest.json`](extension/manifest.json), released as `extension-v…` |
 
 MiSalaTV and its TV and phone apps are released together and share one
 version. The browser extension has its own, because the browsers' stores
