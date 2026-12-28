@@ -25,7 +25,7 @@ top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
 - TV app: when the box is off as MiSalaTV starts, its app is looked at again minutes after the box is on; it waited six hours, and could stay a version behind for days. A MiSalaTV built from the code (the AUR's `misalatv-git`) also updates it, to the release it comes from
 - Now playing: the progress line has a point where you are, which breathes while it plays, and a light that runs along what you have watched. Paused or in an ad it rests, in grey; with reduced motion set on the device, nothing moves
 - About: the version of MiSalaTV says it is the one on your computer, and the browser extensions are listed together
-- The logos of Hulu, Peacock, NRK TV, izzi tv, Claro Video, Vidio and Stremio. Netflix shows its name as its logo in Now playing, as the others do
+- The logos of Hulu, Peacock, NRK TV, izzi tv, Claro Video, Vidio and Stremio. Now playing shows Netflix, YouTube, Paramount+, Apple TV, Crunchyroll, MUBI and CBC Gem by their full logos, as it did the others
 - A device of a kind this version does not read is left out with a notice, instead of keeping MiSalaTV from starting
 - The Linux packages no longer say MiSalaTV reads LG TVs
 - TV app on its own, with no computer: the next episode in the same app starts its own entry (it stayed on the one before), and what plays shows live on Trakt and Simkl

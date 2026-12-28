@@ -2,7 +2,7 @@
   import { MARKS, NAMES, slugFor } from './logos'
   import Logo from './Logo.svelte'
   // An app by its logo, in the text's color: alone when it says the name
-  // (HBO Max), beside the name when it is a symbol (YouTube's). Without one, the name.
+  // (HBO Max), beside the name when it is a symbol (Kodi's). Without one, the name.
   let { app }: { app: { id: string; name: string } } = $props()
   const slug = $derived(slugFor(app.id, app.name))
   const n = $derived(slug ? NAMES[slug] : undefined)
