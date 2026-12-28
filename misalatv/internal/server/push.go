@@ -212,6 +212,7 @@ const (
 	// (Trakt back after days would tell of weeks at once).
 	newsLate = 10 * 24 * time.Hour
 	newsKeep = 120 * 24 * time.Hour
+	newsFrom = 9 // the hour from which a premiere of today is told
 )
 
 // newsNotices are the notices for new seasons and episodes of the shows you
@@ -242,7 +243,9 @@ func newsNotices(ctx context.Context, h http.Handler, seen pushSeen, next *pushS
 		}
 	}
 	for _, n := range news {
-		if n.Upcoming {
+		// TMDB has it as coming until its day is over: told that day, not
+		// at midnight
+		if n.Upcoming && (n.AirDate > now.Format("2006-01-02") || now.Hour() < newsFrom) {
 			continue
 		}
 		key := strconv.Itoa(n.TMDB) + ":" + strconv.Itoa(n.Season) + ":" + strconv.Itoa(n.Episode)
@@ -256,6 +259,9 @@ func newsNotices(ctx context.Context, h http.Handler, seen pushSeen, next *pushS
 		text := "S" + strconv.Itoa(n.Season) + " E" + strconv.Itoa(n.Episode)
 		if n.Episode == 1 {
 			text = "Season " + strconv.Itoa(n.Season) + " is out"
+			if n.Upcoming {
+				text = "Season " + strconv.Itoa(n.Season) + " starts today"
+			}
 		} else if n.EpisodeTitle != "" {
 			text += " · " + n.EpisodeTitle
 		}

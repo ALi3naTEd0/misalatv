@@ -125,11 +125,12 @@ class Alerts : JobService() {
             val sent = prefs.getStringSet("pushed", emptySet())!!
             for (i in 0 until (news?.length() ?: 0)) {
                 val n = news!!.getJSONObject(i)
-                if (n.optBoolean("upcoming")) continue
+                val coming = n.optBoolean("upcoming") // until its day is over
+                if (coming && (n.optString("air_date") > java.time.LocalDate.now().toString() || java.time.LocalTime.now().hour < 9)) continue
                 val key = "${n.optInt("tmdb")}:${n.optInt("season")}:${n.optInt("episode")}"
                 if (!nowNews.add(key) || first || key in nowShows || key in seenShows || key in sent) continue
                 if (n.optString("air_date") < since) continue // the dashboard has it; the first time only learns them
-                val what = if (n.optInt("episode") == 1) "Season ${n.optInt("season")} is out"
+                val what = if (n.optInt("episode") == 1) "Season ${n.optInt("season")} ${if (coming) "starts today" else "is out"}"
                     else "S${n.optInt("season")} E${n.optInt("episode")}" +
                         n.optString("episode_title").let { if (it.isNotEmpty()) " · $it" else "" }
                 val on = n.optJSONObject("service")?.optString("name").orEmpty()

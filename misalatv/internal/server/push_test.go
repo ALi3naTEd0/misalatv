@@ -120,6 +120,20 @@ func TestPushNews(t *testing.T) {
 	if out := ask(); len(out) != 1 || out[0].ID != "1:2:1" || out[0].Title != "New: Idaho" || out[0].Text != "Season 2 is out, on Prime Video" {
 		t.Fatalf("%+v", out)
 	}
+	// the day of a premiere, from the morning on, and once
+	body = `[{"tmdb":7,"title":"Today","season":2,"episode":1,"air_date":"2026-12-28","upcoming":true}]`
+	now = now.Add(-5 * time.Hour)
+	if out := ask(); len(out) != 0 {
+		t.Fatalf("told at 7: %+v", out)
+	}
+	now = now.Add(5 * time.Hour)
+	if out := ask(); len(out) != 1 || out[0].Text != "Season 2 starts today" {
+		t.Fatalf("%+v", out)
+	}
+	body = `[{"tmdb":7,"title":"Today","season":2,"episode":1,"air_date":"2026-12-28"}]`
+	if out := ask(); len(out) != 0 {
+		t.Fatalf("told twice: %+v", out)
+	}
 	body = "[]"
 	ask()
 	body = "[" + first + `,{"tmdb":5,"title":"Later","season":1,"episode":4,"episode_title":"Four","air_date":"2026-12-22"},
