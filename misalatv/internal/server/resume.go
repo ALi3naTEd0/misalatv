@@ -24,8 +24,10 @@ const ResumeLookback = 120 * 24 * time.Hour
 //     sessions that started there.
 //
 // Only when all those sessions were the same title; two titles at the same
-// minute stay for the picker. Identified sessions are added to used.
-func (s *Server) identifyByPosition(ctx context.Context, apps []string, pending []*model.Session, used map[int64]bool, by string, pickedUp func(*model.Session) bool) (int, error) {
+// minute stay for the picker. sure, when given, has the last word on a title picked
+// up again: it gets the session and the earlier one it seems to continue.
+// Identified sessions are added to used.
+func (s *Server) identifyByPosition(ctx context.Context, apps []string, pending []*model.Session, used map[int64]bool, by string, pickedUp func(*model.Session) bool, sure func(sess, earlier *model.Session) bool) (int, error) {
 	n := 0
 	for _, sess := range pending {
 		if used[sess.ID] || sess.Position == nil {
@@ -35,6 +37,11 @@ func (s *Server) identifyByPosition(ctx context.Context, apps []string, pending 
 		var err error
 		if start := *sess.Position - sess.Played; start >= resumeSlack && pickedUp(sess) {
 			cands, err = s.Store.StoppedNear(ctx, sess.UserID, apps, start, resumeSlack, sess.StartedAt.Add(-ResumeLookback), sess.StartedAt)
+			if len(cands) > 0 && sure != nil {
+				if it, _ := s.sameTitle(ctx, cands); it != nil && !sure(sess, cands[0]) {
+					continue
+				}
+			}
 		}
 		if err == nil && len(cands) == 0 && sess.EndedAt != nil && *sess.Position >= resumeSlack {
 			cands, err = s.Store.StartedNear(ctx, sess.UserID, apps, *sess.Position, resumeSlack, sess.StartedAt, sess.StartedAt.Add(ResumeLookback))

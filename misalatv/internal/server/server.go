@@ -832,7 +832,7 @@ func (s *Server) IdentifyNetflix(ctx context.Context, c *netflix.Client) (int, e
 	if err := identify(s.netflixBookmarks(ctx, c, pending, used, viewed), "netflix (bookmark)"); err != nil {
 		return n, err
 	}
-	m, err := s.netflixResumes(ctx, pending, used, viewed)
+	m, err := s.netflixResumes(ctx, c, pending, used, viewed)
 	n += m
 	if err != nil {
 		return n, err
@@ -916,12 +916,33 @@ func (s *Server) netflixBookmarks(ctx context.Context, c *netflix.Client, pendin
 
 // netflixResumes identifies Netflix sessions by where they start and stop
 // (see identifyByPosition). Picking up mid-way also needs Netflix to show no
-// newer entry, the hint that no new title began.
-func (s *Server) netflixResumes(ctx context.Context, pending []*model.Session, used map[int64]bool, viewed []netflix.Viewed) (int, error) {
+// newer entry, the hint that no new title began, and the title's bookmark to
+// have moved since: a TV also plays other profiles, whose titles stop at the
+// same minutes as yours and are not in your activity.
+func (s *Server) netflixResumes(ctx context.Context, c *netflix.Client, pending []*model.Session, used map[int64]bool, viewed []netflix.Viewed) (int, error) {
 	now := time.Now()
 	return s.identifyByPosition(ctx, netflix.Apps, pending, used, "netflix (resumed)", func(sess *model.Session) bool {
 		_, ok := netflix.ResumeStart(sess, viewed, now)
 		return ok
+	}, func(sess, earlier *model.Session) bool {
+		at := netflix.Match([]*model.Session{earlier}, viewed)
+		if c == nil || len(at) != 1 {
+			return true // too old for the activity read: nothing to ask
+		}
+		id := at[0].Viewed.Series
+		if id == 0 {
+			id = at[0].Viewed.MovieID
+		}
+		md, err := c.Fresh(ctx, id)
+		if err != nil {
+			s.Log.Warn("Netflix bookmark", "title", at[0].Viewed.Title, "err", err)
+			return false // asked again next round
+		}
+		if netflix.Untouched(md, at[0].Viewed.MovieID, sess.StartedAt) {
+			s.Log.Debug("Netflix: not played on this profile", "session", sess.ID, "title", at[0].Viewed.Title)
+			return false
+		}
+		return true
 	})
 }
 
@@ -1310,7 +1331,7 @@ func (s *Server) IdentifyPrime(ctx context.Context, c *prime.Client) (n int, ask
 	used := map[int64]bool{}
 	if n, err = s.identifyByPosition(ctx, prime.Apps, pending, used, "prime (resumed)", func(sess *model.Session) bool {
 		return time.Since(sess.StartedAt) >= netflix.ContinueAfter
-	}); err != nil {
+	}, nil); err != nil {
 		return n, false, err
 	}
 	var left []*model.Session

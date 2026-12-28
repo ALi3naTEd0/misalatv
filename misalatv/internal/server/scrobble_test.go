@@ -90,6 +90,12 @@ func TestProgressNeedsARealRuntimeAndPosition(t *testing.T) {
 	if _, ok := progressOf(ep(1, "A"), nil); ok {
 		t.Fatal("no position, no progress")
 	}
+	past := 40 * time.Minute
+	short := ep(1, "A")
+	short.RuntimeMinutes = 30
+	if _, ok := progressOf(short, &past); ok {
+		t.Fatal("a place past the end is not this title's")
+	}
 }
 
 // flakyLive is a destination whose first start fails, like Simkl's TLS

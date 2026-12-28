@@ -77,9 +77,10 @@ func (sc *scrobbler) Following(sessionID int64, sinkName string) bool {
 }
 
 // progressOf is position over runtime, in percent; ok is false when either
-// is unknown or the runtime is only an estimate.
+// is unknown, the runtime is only an estimate, or the position is past the
+// title's end: something else plays (Netflix on another profile, 2026-12-27).
 func progressOf(it model.Item, pos *time.Duration) (float64, bool) {
-	if pos == nil || it.RuntimeMinutes <= 0 || it.RuntimeEstimated || it.Guessed {
+	if pos == nil || it.RuntimeMinutes <= 0 || it.RuntimeEstimated || it.Guessed || it.PastEnd(*pos) {
 		return 0, false
 	}
 	return math.Min(100, math.Max(0, 100*pos.Minutes()/float64(it.RuntimeMinutes))), true

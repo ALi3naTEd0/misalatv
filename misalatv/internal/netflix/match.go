@@ -192,6 +192,9 @@ func ResumeStart(s *model.Session, viewed []Viewed, now time.Time) (time.Duratio
 		return 0, false // from the beginning: a new title or a rewatch
 	}
 	start := *s.Position - s.Played
+	if s.LivePosition != nil && *s.LivePosition < start-ResumeSlack {
+		return 0, false // now before that start: the furthest point was of a title before this one
+	}
 	for _, v := range viewed {
 		if v.Started().After(s.StartedAt.Add(-Window)) {
 			return 0, false

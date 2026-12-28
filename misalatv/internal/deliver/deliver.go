@@ -218,6 +218,12 @@ func (d *Deliverer) Eligible(w store.Watch) (bool, string) {
 		}
 	}
 	min := d.ratio()
+	// Past the title's end without having played it: that place was in
+	// something else, on an app that does not say what plays.
+	if len(w.Items) == 1 && w.Items[0].PastEnd(watched) && float64(d.playedOf(w)) < min*float64(expected) {
+		return false, fmt.Sprintf("The app was at minute %d of a %d min title: something else was playing. Send it if you finished it",
+			int(watched.Minutes()), int(expected.Minutes()))
+	}
 	ratio := float64(watched) / float64(expected)
 	if ratio < min {
 		// Played for its whole length, but the position says less: some

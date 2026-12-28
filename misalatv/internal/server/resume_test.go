@@ -45,7 +45,7 @@ func TestPositionForwards(t *testing.T) {
 	s := &Server{Store: st, Config: &config.Config{}, Log: slog.New(slog.NewTextHandler(io.Discard, nil))}
 	never := func(*model.Session) bool { return false }
 	used := map[int64]bool{}
-	if n, err := s.identifyByPosition(ctx, []string{app.ID}, []*model.Session{first}, used, "test", never); err != nil || n != 1 || !used[first.ID] {
+	if n, err := s.identifyByPosition(ctx, []string{app.ID}, []*model.Session{first}, used, "test", never, nil); err != nil || n != 1 || !used[first.ID] {
 		t.Fatalf("identified %d, err %v", n, err)
 	}
 	items, _ := st.Items(ctx, first.ID)
@@ -55,7 +55,7 @@ func TestPositionForwards(t *testing.T) {
 
 	// Watched to the end: nothing picks it up, nothing to match.
 	done := add(now.Add(-5*time.Hour), 2*time.Minute, 2*time.Minute, "")
-	if n, _ := s.identifyByPosition(ctx, []string{app.ID}, []*model.Session{done}, used, "test", never); n != 0 {
+	if n, _ := s.identifyByPosition(ctx, []string{app.ID}, []*model.Session{done}, used, "test", never, nil); n != 0 {
 		t.Error("matched a session that stopped in the first minutes")
 	}
 }

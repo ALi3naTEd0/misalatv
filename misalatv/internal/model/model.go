@@ -242,3 +242,14 @@ func (it Item) PlayerMinutes(length time.Duration) int {
 	}
 	return int(length.Round(time.Minute).Minutes())
 }
+
+// PastEnd says whether pos cannot be a place in this title: well past its
+// length (lengths are rounded, and cuts differ a little). It then belongs to
+// something else that plays in an app that does not say its titles.
+func (it Item) PastEnd(pos time.Duration) bool {
+	if it.RuntimeMinutes <= 0 || it.RuntimeEstimated {
+		return false
+	}
+	length := time.Duration(it.RuntimeMinutes) * time.Minute
+	return pos > length+max(5*time.Minute, length/10)
+}

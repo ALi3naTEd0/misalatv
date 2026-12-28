@@ -86,3 +86,22 @@ func TestPositionThatStoodStill(t *testing.T) {
 		t.Error("another title picked halfway counts as watched")
 	}
 }
+
+// Three minutes played and a place seven minutes past the episode's end: that
+// was another title on Netflix, which does not say what plays (2026-12-27).
+func TestPlacePastTheEndIsNotWatched(t *testing.T) {
+	w := func(played, pos time.Duration) store.Watch {
+		return store.Watch{Session: &model.Session{Played: played, Position: &pos}, DeviceKind: "androidtv",
+			Items: []model.Item{{Identity: model.Identity{Kind: model.KindEpisode, Title: "s", TMDB: 1, Season: 1, Episode: 2}, RuntimeMinutes: 44}}}
+	}
+	d := &Deliverer{}
+	if ok, why := d.Eligible(w(3*time.Minute, 51*time.Minute+35*time.Second)); ok || !strings.Contains(why, "something else") {
+		t.Errorf("sent (%q)", why)
+	}
+	if ok, why := d.Eligible(w(50*time.Minute, 51*time.Minute)); !ok {
+		t.Errorf("a longer cut watched whole was not sent: %s", why)
+	}
+	if ok, why := d.Eligible(w(20*time.Minute, 43*time.Minute)); !ok {
+		t.Errorf("picked up and finished was not sent: %s", why)
+	}
+}

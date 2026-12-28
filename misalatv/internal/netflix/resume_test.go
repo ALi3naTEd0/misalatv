@@ -46,3 +46,34 @@ func TestMidTitleIsNotAContinuation(t *testing.T) {
 		t.Error("no position: unknown, not mid-title")
 	}
 }
+
+// The furthest point was of the title before (another profile's, at 56 min);
+// what plays now began at zero, so it was not picked up anywhere (2026-12-27).
+func TestResumeStartNotFromTheTitleBefore(t *testing.T) {
+	now := time.Date(2026, 12, 27, 21, 45, 0, 0, time.UTC)
+	furthest, live := 56*time.Minute, 10*time.Minute
+	s := &model.Session{StartedAt: now.Add(-15 * time.Minute), Played: 14 * time.Minute, Position: &furthest, LivePosition: &live}
+	if start, ok := ResumeStart(s, nil, now); ok {
+		t.Errorf("taken as picked up at %v", start)
+	}
+	live = 55 * time.Minute // a small rewind says nothing
+	if _, ok := ResumeStart(s, nil, now); !ok {
+		t.Error("a title picked up mid-way was lost")
+	}
+}
+
+func TestUntouched(t *testing.T) {
+	since := time.Date(2026, 12, 27, 21, 30, 0, 0, time.UTC)
+	film := func(at time.Time) *Video {
+		return &Video{ID: 1, Type: "movie", Bookmark: Bookmark{WatchedMS: at.UnixMilli()}}
+	}
+	if !Untouched(film(since.Add(-9*24*time.Hour)), 1, since) {
+		t.Error("last played days ago on this profile")
+	}
+	if Untouched(film(since.Add(10*time.Minute)), 1, since) {
+		t.Error("moved while it played: it is this profile")
+	}
+	if Untouched(&Video{ID: 1, Type: "movie"}, 1, since) {
+		t.Error("no bookmark says nothing")
+	}
+}
