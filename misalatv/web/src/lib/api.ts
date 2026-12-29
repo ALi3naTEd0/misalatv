@@ -201,6 +201,8 @@ export interface UpNext {
   episode_title?: string
   service: ServiceInfo
   last_at: string
+  progress?: number // 0-1, of an episode left unfinished
+  left_min?: number
 }
 
 export interface News {
@@ -233,7 +235,7 @@ export interface Recap {
 }
 
 /** A title's artwork: the wide picture, a poster with no words on it, its logo. */
-export interface Art { backdrop?: string; plain_poster?: string; logo?: string; genres?: string[]; year?: number }
+export interface Art { overview?: string; backdrop?: string; plain_poster?: string; logo?: string; genres?: string[]; year?: number }
 
 export interface ForYou {
   kind: 'movie' | 'show'

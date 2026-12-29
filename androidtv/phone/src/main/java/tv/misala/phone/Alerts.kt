@@ -107,7 +107,7 @@ class Alerts : JobService() {
                 val u = up.getJSONObject(i)
                 val key = "${u.optInt("tmdb")}:${u.optInt("season")}:${u.optInt("episode")}"
                 nowShows += key
-                if (first || key in seenShows) continue
+                if (first || key in seenShows || u.has("progress")) continue // one you left unfinished is not news
                 val last = try { Instant.parse(u.optString("last_at")).toEpochMilli() } catch (e: Exception) { now }
                 if (now - last < JUST_WATCHED_MS) continue // you just watched the one before
                 val ep = "S${u.optInt("season")} E${u.optInt("episode")}" +

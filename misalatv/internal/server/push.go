@@ -149,13 +149,14 @@ func (s *Server) pushOnce(ctx context.Context, p Pusher, rm *remote, upNext http
 			EpisodeTitle          string `json:"episode_title"`
 			Service               struct{ Name string }
 			LastAt                time.Time `json:"last_at"`
+			Progress              float64   // you left it unfinished: not news
 		}
 		if rec.Code == http.StatusOK && json.Unmarshal(rec.Body.Bytes(), &up) == nil {
 			next.Shows, next.ShowsRead = map[string]bool{}, true
 			for _, u := range up {
 				key := strconv.Itoa(u.TMDB) + ":" + strconv.Itoa(u.Season) + ":" + strconv.Itoa(u.Episode)
 				next.Shows[key] = true
-				if !seen.ShowsRead || seen.Shows[key] || now.Sub(u.LastAt) < pushJustWatched {
+				if !seen.ShowsRead || seen.Shows[key] || u.Progress > 0 || now.Sub(u.LastAt) < pushJustWatched {
 					continue
 				}
 				ep := "S" + strconv.Itoa(u.Season) + " E" + strconv.Itoa(u.Episode)

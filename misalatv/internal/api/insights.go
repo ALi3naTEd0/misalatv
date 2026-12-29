@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/ALi3naTEd0/misalatv/internal/links"
+	"math"
 	"net/http"
 	"slices"
 	"sort"
@@ -541,7 +542,8 @@ func contains(xs []string, x string) bool {
 	return false
 }
 
-// UpNext is the next episode of a show you are watching.
+// UpNext is the next episode of a show you are watching, or the last one
+// when you left it unfinished.
 type UpNext struct {
 	TMDB         int         `json:"tmdb"`
 	Title        string      `json:"title"`
@@ -557,6 +559,10 @@ type UpNext struct {
 	// ID for it is known (links.Finder).
 	Link   string    `json:"link,omitempty"`
 	LastAt time.Time `json:"last_at"`
+	// Progress is how far (0-1) you got in an episode you left unfinished,
+	// and Left what is left of it. Neither for one you have not started.
+	Progress float64 `json:"progress,omitempty"`
+	Left     int     `json:"left_min,omitempty"`
 }
 
 func (a *API) upNext(w http.ResponseWriter, r *http.Request) {
@@ -576,6 +582,11 @@ func (a *API) upNext(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, err)
 		return
 	}
+	devices, err := a.Store.Devices(r.Context(), store.LocalUserID)
+	if err != nil {
+		a.fail(w, err)
+		return
+	}
 	// newest first: the first episode seen per show is the latest one
 	done := map[int]bool{}
 	for _, p := range ps {
@@ -585,6 +596,21 @@ func (a *API) upNext(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 			done[it.TMDB] = true
+			far, half, err := a.unfinished(r.Context(), p, devices)
+			if err != nil {
+				a.fail(w, err)
+				return
+			}
+			if half { // that one before the next
+				if hidden[strconv.Itoa(it.TMDB)] == fmt.Sprintf("%d:%d", it.Season, it.Episode) {
+					continue
+				}
+				out = append(out, UpNext{TMDB: it.TMDB, Title: it.Title, Poster: it.Poster, Season: it.Season,
+					Episode: it.Episode, EpisodeTitle: it.EpisodeTitle, Service: ServiceOf(p.sess.App.ID, p.sess.App.Name),
+					App: p.sess.App.ID, LastAt: p.sess.StartedAt, Progress: far,
+					Left: max(1, int(math.Round(float64(it.RuntimeMinutes)*(1-far))))})
+				continue
+			}
 			// a session that is still open is not finished: what comes next is after it
 			nx, err := a.Ident.Next(r.Context(), it)
 			if err != nil || nx.Episode == 0 {

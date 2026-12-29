@@ -133,6 +133,7 @@ type Tracker struct {
 	idleSince   time.Time // since when no recorded app is in front; zero if one is
 	leftPlayer  bool      // the app is in front but its player is not (menu)
 	playerDown  bool      // the app in front reported no player since it last played
+	blank       time.Time // since when nothing is in front, its app not said to be in its menus either
 	hdr         string    // dynamic range playing now
 	hdrFor      int64     // the session it was seen in
 	sdr         bool      // the picture was read, with no range: SDR
@@ -141,6 +142,13 @@ type Tracker struct {
 	// from there is the same one (an app without titles says nothing else).
 	finished   int64
 	finishedAt time.Duration
+
+	// The session left when its player went and came back at another place,
+	// where it was, and the one opened then: a title takes a moment to say
+	// its real place, and at that same one it was the same title after all.
+	left   int64
+	leftAt time.Duration
+	leftTo int64
 
 	// OnEvent, if set, is called for every session change.
 	OnEvent func(Event)
@@ -240,6 +248,11 @@ func (t *Tracker) observe(ctx context.Context, o model.Observation) (*model.Sess
 		if t.idleSince.IsZero() {
 			t.idleSince = now
 		}
+		// MiSalaTV's app on the box cannot say what is in front: an app back
+		// in its menus, its player gone, reads as no app at all.
+		if sess != nil && o.State == model.StateIdle && o.App.ID == "" && t.blank.IsZero() {
+			t.blank = now
+		}
 		if sess != nil && now.Sub(t.idleSince) > t.cfg.CloseGrace {
 			return nil, t.close(ctx, sess, "no streaming app")
 		}
@@ -265,6 +278,19 @@ func (t *Tracker) observe(ctx context.Context, o model.Observation) (*model.Sess
 			return nil, err
 		}
 		sess = nil
+	}
+	if sess != nil && playing && !t.blank.IsZero() {
+		if sess, err = t.afterBlank(ctx, sess, o, now.Sub(t.blank)); err != nil {
+			return nil, err
+		}
+	}
+	if playing || sess == nil {
+		t.blank = time.Time{}
+	}
+	if sess != nil && playing {
+		if sess, err = t.backWhereItWas(ctx, sess, o, now); err != nil {
+			return nil, err
+		}
 	}
 	if sess != nil && o.State == model.StateIdle {
 		t.playerDown = true // the app in front, its player gone
@@ -328,6 +354,9 @@ func (t *Tracker) observe(ctx context.Context, o model.Observation) (*model.Sess
 				return nil, err
 			}
 			t.emit(Event{Kind: Opened, Session: sess.ID})
+			if t.left != 0 && t.leftTo == 0 {
+				t.leftTo = sess.ID
+			}
 		}
 		t.prevPlaying = false // the interval before this one was not playback
 	}
@@ -495,6 +524,82 @@ func (t *Tracker) observe(ctx context.Context, o model.Observation) (*model.Sess
 	}
 	t.prevPlaying = playing
 	return t.st.Session(ctx, sess.ID)
+}
+
+// samePlace is how near two places in a title are the same playback.
+const samePlace = time.Minute
+
+// autoplayGap is the longest an app takes its player down between an episode
+// and the next one it plays by itself; longer is someone in its menus.
+const autoplayGap = 15 * time.Second
+
+// place is where the session was playing last, as the app said it.
+func (t *Tracker) place(sess *model.Session) (time.Duration, bool) {
+	if at, ok := t.playPos[sess.ID]; ok {
+		return at, true
+	}
+	if sess.Position != nil && sess.LivePosition != nil { // not an estimate
+		return *sess.LivePosition, true
+	}
+	return 0, false
+}
+
+// afterBlank decides what plays once the player is back in an app that says
+// no titles: the same one at the same place, the next episode after a short
+// gap, or else something new. Netflix went from one profile's episode to
+// another profile's title so, 25 s apart: it kept the first one's name, was
+// marked watched and went on to its next episode (2026-12-28).
+func (t *Tracker) afterBlank(ctx context.Context, sess *model.Session, o model.Observation, gap time.Duration) (*model.Session, error) {
+	if o.MediaID != "" || sess.MediaID != "" || o.Position == nil || o.PositionUnsure {
+		return sess, nil
+	}
+	at, ok := t.place(sess)
+	if !ok || (*o.Position-at).Abs() < samePlace {
+		return sess, nil
+	}
+	if gap <= autoplayGap && t.Next != nil {
+		if next := t.autoplay(ctx, sess, at, *o.Position, o.At); next != nil {
+			return next, nil
+		}
+	}
+	if err := t.close(ctx, sess, "new content"); err != nil {
+		return nil, err
+	}
+	t.left, t.leftAt, t.leftTo = sess.ID, at, 0
+	return nil, nil
+}
+
+// backWhereItWas takes the session left by afterBlank up again when the one
+// opened then turns out to play from the same place: a title picked up again
+// says it is at zero until it has loaded.
+func (t *Tracker) backWhereItWas(ctx context.Context, sess *model.Session, o model.Observation, now time.Time) (*model.Session, error) {
+	if t.left == 0 {
+		return sess, nil
+	}
+	if sess.ID != t.leftTo || sess.Played >= t.cfg.MinPlayed || o.MediaID != "" {
+		t.left, t.leftTo = 0, 0
+		return sess, nil
+	}
+	if o.Position == nil || o.PositionUnsure || (*o.Position-t.leftAt).Abs() >= samePlace {
+		return sess, nil
+	}
+	was := t.left
+	t.left, t.leftTo = 0, 0
+	if items, err := t.st.Items(ctx, sess.ID); err != nil || len(items) > 0 {
+		return sess, err
+	}
+	old, err := t.st.Session(ctx, was)
+	if err != nil || old.Open || old.Hidden != model.Shown {
+		return sess, nil // deleted or hidden meanwhile
+	}
+	if err := t.close(ctx, sess, "same title as before"); err != nil {
+		return nil, err
+	}
+	if old, err = t.st.ReopenRecent(ctx, t.dev.ID, o.App.ID, old.MediaID, t.cfg.PauseTimeout, now); err != nil || old == nil {
+		return nil, err
+	}
+	t.emit(Event{Kind: Resumed, Session: old.ID, Reason: "same title"})
+	return old, nil
 }
 
 // endMargin is how little may be left when a pause is the end: lengths are

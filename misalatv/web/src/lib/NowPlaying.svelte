@@ -80,16 +80,28 @@
   // the title's wide picture and its own logo
   let art = $state<Art>()
   let logoFailed = $state(false)
+  let whole = $state(false) // the synopsis, opened
+  let about = $state<HTMLElement>()
+  let cut = $state(false) // it does not fit in its lines
   const artKind = $derived(it?.ids.tmdb ? (it.kind === 'movie' ? 'movie' : 'show') : undefined)
   const artId = $derived(it?.ids.tmdb)
   $effect(() => {
     const kind = artKind, id = artId
     art = undefined
     logoFailed = false
+    whole = false
     if (!kind || !id) return
     let gone = false
     artOf(kind, id).then(a => { if (!gone) art = a })
     return () => { gone = true }
+  })
+  $effect(() => {
+    const el = about
+    void art?.overview
+    if (!el) return
+    const o = new ResizeObserver(() => { if (!whole) cut = el.scrollHeight > el.clientHeight + 1 })
+    o.observe(el)
+    return () => o.disconnect()
   })
   const title = $derived(session ? titleOf(session) : last ? titleOf(last) : '')
   const place = $derived(!it ? (session?.hint?.subtitle ?? '') : it.kind === 'movie' ? (it.year ? String(it.year) : '')
@@ -108,6 +120,11 @@
   {:else}<h1>{title}</h1>{/if}
   {#if it?.kind === 'episode' && it.episode_title}<div class="ep">{it.episode_title}</div>{/if}
   {#if place}<div class="place">{place}</div>{/if}
+  <!-- the film's or the show's, never the episode's: that one can tell what happens -->
+  {#if art?.overview}
+    <p class="plot" class:whole bind:this={about}>{art.overview}</p>
+    {#if cut}<button class="more" aria-expanded={whole} onclick={() => (whole = !whole)}>{whole ? 'Less' : 'More'}</button>{/if}
+  {/if}
 {/snippet}
 
 {#if session}
@@ -209,6 +226,10 @@
   .mark img { max-width: min(400px, 72vw); max-height: 170px; object-fit: contain; object-position: left bottom; }
   .ep { font-size: 20px; font-weight: 500; letter-spacing: -0.01em; }
   .place { color: var(--text-2); }
+  .plot { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; max-width: 68ch; margin: 12px 0 0; color: var(--text-2); font-size: 15px; line-height: 1.55; text-wrap: pretty; }
+  .plot.whole { display: block; }
+  .more { align-self: flex-start; margin: 2px 0 0; padding: 4px 0; border: 0; background: none; color: var(--text); font-size: 13px; font-weight: 500; }
+  .more:hover { text-decoration: underline; text-underline-offset: 3px; }
   .meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 28px; margin-top: 14px; }
   .under { margin-top: 14px; }
   .wait { max-width: 68ch; margin-top: 20px; }

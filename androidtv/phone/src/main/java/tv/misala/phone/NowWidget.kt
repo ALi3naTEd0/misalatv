@@ -181,7 +181,7 @@ class NowWidget : AppWidgetProvider() {
             if (up.length() > 0) {
                 val u = up.getJSONObject(0)
                 val on = u.optJSONObject("service")?.optString("name").orEmpty()
-                return View0("Up next", u.optString("title"), episode(u), null,
+                return View0(if (u.has("progress")) "Continue" else "Up next", u.optString("title"), episode(u), null,
                     if (on.isNotEmpty()) "On $on" else "", u.optString("poster").takeIf { it.isNotEmpty() })
             }
             return View0("MiSalaTV", "Nothing playing", "What plays at home shows here", null, "", null)

@@ -63,7 +63,8 @@ func TestPushNotices(t *testing.T) {
 	rm.mu.Unlock()
 	old := now.Add(-48 * time.Hour).Format(time.RFC3339)
 	up = `[{"tmdb":1,"title":"Show","season":2,"episode":3,"episode_title":"Ep","service":{"name":"Netflix"},"last_at":"` + old + `"},
-	       {"tmdb":2,"title":"Watching","season":1,"episode":5,"last_at":"` + now.Format(time.RFC3339) + `"}]`
+	       {"tmdb":2,"title":"Watching","season":1,"episode":5,"last_at":"` + now.Format(time.RFC3339) + `"},
+	       {"tmdb":3,"title":"Halfway","season":1,"episode":4,"progress":0.4,"last_at":"` + old + `"}]`
 	s.pushOnce(ctx, p, rm, upNext, true, now)
 	if len(p.sent) != 1 || len(p.sent[0]) != 2 {
 		t.Fatalf("sent %v", p.sent)

@@ -12,11 +12,11 @@
     <div class="grid" id="next-grid" hidden={folded('upnext')}>
       {#each items.slice(0, 4) as n (n.tmdb)}
         <article>
-          <span class="pic"><Still kind="show" tmdb={n.tmdb} poster={n.poster} title={n.title} size="w1280" fill /></span>
+          <span class="pic"><Still kind="show" tmdb={n.tmdb} poster={n.poster} title={n.title} size="w1280" fill />{#if n.progress}<i class="far" role="progressbar" aria-label="Watched" aria-valuenow={Math.round(n.progress * 100)} aria-valuemin={0} aria-valuemax={100}><i style:width="{n.progress * 100}%"></i></i>{/if}</span>
           {#if onhide}<button class="hide" title="Hide until you watch another episode" aria-label="Hide {n.title} from Continue watching" onclick={() => onhide(n)}>×</button>{/if}
           <b>{n.title}</b>
           <span class="ep" title="Season {n.season}, episode {n.episode}">{n.season > 1 ? `Season ${n.season}, episode` : 'Episode'} {n.episode}{n.episode_title && n.episode_title !== `Episode ${n.episode}` ? `, ${n.episode_title}` : ''}</span>
-          <small>{n.service.name}</small>
+          <small>{n.service.name}{#if n.left_min}, {n.left_min} min left{/if}</small>
         </article>
       {/each}
     </div>
@@ -29,6 +29,8 @@
   /* one or two do not stretch over the whole screen */
   article { position: relative; min-width: 0; max-width: 720px; }
   .pic { position: relative; display: block; aspect-ratio: 21 / 9; border-radius: 8px; overflow: hidden; }
+  .far { position: absolute; inset: auto 14px 14px; height: 4px; border-radius: 4px; background: rgba(255, 255, 255, 0.3); box-shadow: 0 0 12px rgba(0, 0, 0, 0.5); }
+  .far i { display: block; height: 100%; border-radius: 4px; background: #fff; }
   b { display: block; margin-top: 14px; font-weight: 600; }
   .ep { display: block; color: var(--text-2); }
   small { color: var(--muted); font-size: 13px; }

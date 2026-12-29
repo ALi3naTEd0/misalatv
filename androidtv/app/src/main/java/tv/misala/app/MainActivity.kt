@@ -301,7 +301,7 @@ class MainActivity : Stage() {
             val u = a.optString("still").ifEmpty { a.optString("backdrop").replace("/w1280/", "/w780/") }
             if (u.isEmpty()) fallback() else image(u, img) { hide() }
         } else fallback()
-        if (p.now && p.json.has("progress")) over.addView(progressBar(p.json.optDouble("progress")).also { bars[p.key] = it },
+        if (p.json.has("progress")) over.addView(progressBar(p.json.optDouble("progress")).also { if (p.now) bars[p.key] = it },
             FrameLayout.LayoutParams(MATCH, dp(3), Gravity.BOTTOM).apply { setMargins(dp(10), 0, dp(10), dp(10)) })
         val under = column().apply {
             addView(line(13f, INK, p.title).apply { typeface = medium })

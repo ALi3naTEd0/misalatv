@@ -18,6 +18,13 @@ top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
 
 ## Next release
 
+- Now playing no longer keeps your show when Netflix goes on to another title,
+  such as someone else's on another profile. The TV app could not tell that the
+  player had closed, so the other title took your episode's name, marked it
+  watched and went on to the next one
+- Continue watching suggests the episode you left halfway, with its progress and
+  the minutes left, instead of the one after it
+- Now playing and Last watched show what the title is about, in two lines
 - New seasons of shows you watched before MiSalaTV: with Trakt or Simkl
   connected, it also looks at the shows they say you finished (it only reads
   them) and tells you on the dashboard and the phone when the next season is
