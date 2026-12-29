@@ -6,6 +6,8 @@
   import NowPlaying from './NowPlaying.svelte'
   import Today from './Today.svelte'
   import UpNext from './UpNext.svelte'
+  import QueueShelf from './QueueShelf.svelte'
+  import { loadQueue } from './queue.svelte'
   import ForYou from './ForYou.svelte'
   import News from './News.svelte'
   import Watchlist from './Watchlist.svelte'
@@ -33,6 +35,7 @@
     const load = () => {
       // apart, so one slow answer does not keep the other from showing
       api.upNext().then(n => { next = n }).catch(() => {})
+      loadQueue()
       api.insights(30).then(m => { month = m }).catch(() => {})
     }
     // suggestions take a while the first time (TMDB, then cached for hours): not in load's way.
@@ -63,6 +66,7 @@
     </section>
   {/if}
   <UpNext items={next} onhide={n => { next = next.filter(x => x.tmdb !== n.tmdb); api.hideUpNext(n).catch(() => api.upNext().then(x => { next = x })) }} />
+  <QueueShelf />
   <Today sessions={todays} />
   <News items={unseen} />
   <Watchlist bind:items={list} />

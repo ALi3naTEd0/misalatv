@@ -148,6 +148,12 @@ went back more than a minute.
 
 - The connector's WebSocket drops some 20 times a day, half with an EOF and half with a ping that got no answer; the cause is not known. It is back in seconds, but a request caught in the drop used to say "your MiSalaTV is offline". The relay now marks its own answers with `X-Relay-State` (`offline`, `gone`, `late`), which MiSalaTV's answers cannot set, and the Worker asks again on `gone`, only for GET and HEAD. The extension's way in (`/b/<id>/`) does not go through this.
 
+## Your queue (2026-12-28)
+
+- Table `queue`, only in MiSalaTV (never sent to Trakt or Simkl). Where each title is gets worked out on every read of `GET /api/v1/queue` from TMDB's providers (kept 6 h); a failed lookup is `unknown`, never "gone".
+- A watched title is left out on reading, not deleted (so hiding a wrong session brings it back); queueing it again starts a new turn. A show leaves with its first episode, a film only when finished.
+- Phone notices go as kind `episode`: the app and the Worker take only `ask` and `episode`.
+
 ## Where to watch (every country)
 
 - `GET /api/v1/where/{movie|show}/{tmdb}` reads TMDB's watch/providers (JustWatch data) for every country at once, rentals and purchases included; the #/where screen groups it by service. Services are merged by name, because TMDB lists Prime Video under two ids (9 and 119). "You have it · with a VPN" means a service you pay for or someone shares, but not in your country's catalog for that title.

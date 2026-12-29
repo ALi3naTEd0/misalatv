@@ -18,6 +18,12 @@ top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
 
 ## Next release
 
+- Your queue: what you are going to watch next, in your order, with where. In
+  Where to watch pick a service and a country and press Add to queue; without
+  picking, MiSalaTV takes the best place (your Plex, your services at home, then
+  with your VPN). It is on the dashboard and in List, checks again where each
+  title is, and tells you there and on the phone when one left or no longer
+  needs the VPN. A series leaves when you start it, a movie when you finish it.
 - Now playing no longer keeps your show when Netflix goes on to another title,
   such as someone else's on another profile. The TV app could not tell that the
   player had closed, so the other title took your episode's name, marked it

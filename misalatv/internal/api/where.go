@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"net/http"
 	"sort"
 
@@ -48,17 +49,22 @@ func (a *API) where(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, err)
 		return
 	}
+	out := whereTo(got, a.Ident.Region, a.yourProviders(r.Context()))
+	out.VPN = a.usesVPN(r.Context())
+	writeJSON(w, out)
+}
+
+// yourProviders are the TMDB provider ids of the services you have.
+func (a *API) yourProviders(ctx context.Context) map[int]bool {
 	mine := map[int]bool{}
-	if have, err := a.yourServices(r.Context()); err == nil {
+	if have, err := a.yourServices(ctx); err == nil {
 		for _, h := range have {
 			for _, p := range h.ids {
 				mine[p] = true
 			}
 		}
 	}
-	out := whereTo(got, a.Ident.Region, mine)
-	out.VPN = a.usesVPN(r.Context())
-	writeJSON(w, out)
+	return mine
 }
 
 func whereTo(got map[string]identify.Where, region string, mine map[int]bool) WhereTo {

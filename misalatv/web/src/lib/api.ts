@@ -267,6 +267,22 @@ export interface ListItem {
   plex?: boolean
 }
 
+/** Where to watch a title: a service, in a country. */
+export interface Place { service: string; country?: string; how: 'stream' | 'free' | 'buy' | 'plex'; vpn?: boolean; logo?: string; link?: string }
+export interface QueueItem {
+  kind: 'movie' | 'show'
+  tmdb: number
+  title: string
+  year?: number
+  poster?: string
+  overview?: string
+  place?: Place
+  /** It left that place; instead is where it is now, if anywhere of yours. */
+  gone?: boolean
+  /** Without gone: that service got it in your country too, no VPN needed. */
+  instead?: Place
+  unknown?: boolean
+}
 export interface WhereRow { provider: number; name: string; logo?: string; yours?: boolean; stream?: string[]; free?: string[]; buy?: string[] }
 export interface WhereTo { region?: string; vpn?: boolean; rows: WhereRow[]; links?: Record<string, string> }
 export interface Result { kind: 'movie' | 'tv'; tmdb: number; title: string; original_title?: string; year?: number; poster?: string; overview?: string }
@@ -325,6 +341,11 @@ export const api = {
   where: (kind: string, tmdb: number) => get<WhereTo>(`/api/v1/where/${kind}/${tmdb}`),
   watchlistFresh: () => get<ListItem[]>('/api/v1/watchlist?fresh=1'),
   addToList: (kind: string, tmdb: number) => call<void>('POST', '/api/v1/watchlist', { kind, tmdb }),
+  queue: () => get<QueueItem[]>('/api/v1/queue'),
+  enqueue: (kind: string, tmdb: number, p?: Place) =>
+    call<QueueItem[]>('POST', '/api/v1/queue', { kind, tmdb, service: p?.service, country: p?.country, how: p?.how }),
+  dequeue: (kind: string, tmdb: number) => call<void>('DELETE', `/api/v1/queue/${kind}/${tmdb}`),
+  orderQueue: (order: { kind: string; tmdb: number }[]) => call<void>('PUT', '/api/v1/queue/order', order),
   removeFromList: (kind: string, tmdb: number) => call<void>('DELETE', `/api/v1/watchlist/${kind}/${tmdb}`),
   services: () => get<Services>('/api/v1/services'),
   search: (q: string) => get<Result[]>(`/api/v1/search?q=${encodeURIComponent(q)}`),

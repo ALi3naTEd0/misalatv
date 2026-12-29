@@ -1,10 +1,11 @@
 <script lang="ts">
   import { untrack } from 'svelte'
   import Stars from './Stars.svelte'
-  import { api, type Result, type WhereTo, type WhereRow } from './api'
+  import { api, type Result, type Place, type WhereTo, type WhereRow } from './api'
   import { app, toast } from './store.svelte'
   import PosterCard from './PosterCard.svelte'
   import Still from './Still.svelte'
+  import { country, dequeue, enqueue, loadQueue, placeText, queue, queued } from './queue.svelte'
 
   // Where a title streams, in every country at once: with a VPN, any
   // country's catalog of a service you have is yours to watch.
@@ -22,8 +23,15 @@
   let seq = 0
   let timer: ReturnType<typeof setTimeout>
 
-  const names = new Intl.DisplayNames(['en'], { type: 'region' })
-  const country = (c: string) => { try { return names.of(c) ?? c } catch { return c } }
+  // a service and a country picked below, to queue the title there
+  let choice = $state<Place & { provider: number }>()
+  if (!queue.loaded) loadQueue()
+  const inQueue = $derived(picked && queued(picked))
+  const chosen = (r: WhereRow, how: string, c: string) => choice?.provider === r.provider && choice.how === how && choice.country === c
+  function choose(r: WhereRow, how: 'stream' | 'free' | 'buy', c: string) {
+    choice = chosen(r, how, c) ? undefined
+      : { provider: r.provider, service: r.name, country: c, how, vpn: c !== where?.region, link: where?.links?.[c] }
+  }
   const flag = (c: string) => /^[A-Z]{2}$/.test(c) ? String.fromCodePoint(...[...c].map(ch => 0x1f1a5 + ch.charCodeAt(0))) : ''
   const kindOf = (r: Result) => (r.kind === 'tv' ? 'show' : 'movie')
   const SHOWN = 14
@@ -41,7 +49,7 @@
   $effect(() => { const text = q; clearTimeout(timer); timer = setTimeout(() => search(text), 300) })
 
   async function pick(r: Result) {
-    picked = r; where = undefined; error = ''; open = {}
+    picked = r; where = undefined; error = ''; open = {}; choice = undefined
     try { where = await api.where(kindOf(r), r.tmdb) } catch (e) { error = (e as Error).message }
   }
   // a title picked in the search, a shelf or your list
@@ -68,7 +76,7 @@
       <span class="lbl">{label} <small>{list.length}</small></span>
       <span class="chips">
         {#each open[key] ? sorted : sorted.slice(0, SHOWN) as c (c)}
-          <a class="chip" class:mine={c === where?.region} href={where?.links?.[c]} target="_blank" rel="noopener" title={country(c)}>{flag(c)} {c}</a>
+          <button class="chip" class:mine={c === where?.region} class:on={chosen(row, how, c)} aria-pressed={chosen(row, how, c)} onclick={() => choose(row, how, c)} title={country(c)}>{flag(c)} {c}</button>
         {/each}
         {#if list.length > SHOWN && !open[key]}
           <button class="chip more" onclick={() => (open[key] = true)}>+{list.length - SHOWN} more</button>
@@ -91,6 +99,13 @@
       {@render chips(r, 'stream', 'Subscription')}
       {@render chips(r, 'free', 'Free')}
       {@render chips(r, 'buy', 'Rent or buy')}
+      {#if choice?.provider === r.provider}
+        <div class="pick">
+          <span>{placeText(choice)}{choice.vpn ? '' : `, ${country(choice.country!)}`}</span>
+          <button class="primary" onclick={() => { if (picked) enqueue(picked, choice); choice = undefined }}>{inQueue ? 'Watch it here' : 'Add to queue'}</button>
+          {#if choice.link}<a href={choice.link} target="_blank" rel="noopener">Open its page</a>{/if}
+        </div>
+      {/if}
     </div>
   </div>
 {/snippet}
@@ -102,9 +117,11 @@
       <h1>{picked.title}</h1>
       <div class="orig">{picked.kind === 'tv' ? 'Series' : 'Movie'}{picked.year ? ` · ${picked.year}` : ''}{picked.original_title && picked.original_title !== picked.title ? ` · ${picked.original_title}` : ''}</div>
       {#if picked.overview}<p class="ov">{picked.overview}</p>{/if}
-      <div class="acts"><button class="primary" onclick={add}>Add to your list</button>
+      <div class="acts">{#if inQueue}<button class="ghost" onclick={() => picked && dequeue(picked)}>Take out of your queue</button>{:else}<button class="primary" onclick={() => picked && enqueue(picked)}>Add to queue</button>{/if}
+        <button class="ghost" onclick={add}>Add to your list</button>
         <a class="ghost" href="https://www.themoviedb.org/{picked.kind}/{picked.tmdb}" target="_blank" rel="noopener noreferrer">TMDB</a>
         <Stars kind={kindOf(picked)} tmdb={picked.tmdb} title={picked.title} year={picked.year} size={22} /></div>
+      <p class="tip">{#if inQueue}In your queue: {placeText(inQueue.place)}. Pick another country below to change it.{:else}Or pick the country below where you will watch it.{/if}</p>
     </div>
     <section class="detail" aria-label="Where to watch it">
       {#if error}
@@ -157,6 +174,10 @@
   .ov { max-width: 68ch; margin: 14px 0 0; font-size: 16px; }
   .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 26px; }
   .acts > :global(.stars) { margin-left: 8px; }
+  .tip { margin: 14px 0 0; color: var(--text-2); font-size: 14px; }
+  .chip.on { color: var(--text); font-weight: 600; text-decoration: underline; text-underline-offset: 5px; }
+  .pick { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-top: 6px; }
+  .pick a { color: var(--text-2); font-size: 14px; }
   .page > h1 { margin-top: var(--head); }
   .empty { color: var(--text-2); }
   h3 { margin: 40px 0 10px; font-size: 20px; }

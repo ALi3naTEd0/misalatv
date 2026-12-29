@@ -45,6 +45,8 @@ type pushSeen struct {
 	// while, as a show can be missing from one read
 	News     map[string]string `json:"news,omitempty"`
 	NewsRead bool              `json:"news_read,omitempty"`
+	// Queue is what moved of the titles in your queue, as last told
+	Queue map[string]bool `json:"queue,omitempty"`
 }
 
 // pushTokens are the phones' tokens, by device.
@@ -172,6 +174,7 @@ func (s *Server) pushOnce(ctx context.Context, p Pusher, rm *remote, upNext http
 	}
 	if shows {
 		out = append(out, newsNotices(ctx, upNext, seen, &next, now)...)
+		out = append(out, queueNotices(ctx, upNext, seen, &next)...)
 	}
 	if !seeded {
 		out = nil // the first time only learns what is there
@@ -203,6 +206,62 @@ func (s *Server) pushOnce(ctx context.Context, p Pusher, rm *remote, upNext http
 	if b, _ := json.Marshal(next); string(b) != raw {
 		_ = s.Store.SetSetting(ctx, store.LocalUserID, pushSeenKey, string(b))
 	}
+}
+
+// queueNotices are the notices for titles in your queue that left where you
+// were going to watch them, or that no longer need the VPN. They go as the
+// kind the phone app knows for something to watch.
+func queueNotices(ctx context.Context, h http.Handler, seen pushSeen, next *pushSeen) (out []cloud.Notice) {
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequestWithContext(ctx, "GET", "/api/v1/queue", nil))
+	type place struct{ Service, Country string }
+	var queue []struct {
+		Kind    string
+		TMDB    int
+		Title   string
+		Place   *place
+		Gone    bool
+		Instead *place
+		Unknown bool
+	}
+	if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &queue) != nil {
+		return nil
+	}
+	name := func(p *place) string {
+		if p.Country == "" {
+			return p.Service
+		}
+		return p.Service + " (" + p.Country + ")"
+	}
+	next.Queue = map[string]bool{}
+	for _, q := range queue {
+		title := "queue:" + q.Kind + ":" + strconv.Itoa(q.TMDB) + ":"
+		if q.Unknown { // not looked up this time: what was told stays told
+			for k := range seen.Queue {
+				if strings.HasPrefix(k, title) {
+					next.Queue[k] = true
+				}
+			}
+			continue
+		}
+		if q.Place == nil || (!q.Gone && q.Instead == nil) {
+			continue
+		}
+		key, text := title+name(q.Place)+">", "No longer on "+name(q.Place)
+		if q.Instead != nil {
+			key += name(q.Instead)
+			if q.Gone {
+				text += ". Now on " + name(q.Instead)
+			} else {
+				text = "Now on " + name(q.Instead) + ": no VPN needed"
+			}
+		}
+		next.Queue[key] = true
+		if !seen.Queue[key] {
+			out = append(out, cloud.Notice{Kind: "episode", ID: key, Title: "Your queue: " + q.Title, Text: text})
+		}
+	}
+	return out
 }
 
 const (

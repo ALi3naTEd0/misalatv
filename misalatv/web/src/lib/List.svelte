@@ -1,6 +1,8 @@
 <script lang="ts">
   import { api, type ListItem, type Result } from './api'
   import PosterCard from './PosterCard.svelte'
+  import Queue from './Queue.svelte'
+  import { loadQueue, queue } from './queue.svelte'
   import { asResult, toast } from './store.svelte'
 
   type Tab = 'all' | 'now' | 'new' | 'elsewhere'
@@ -10,6 +12,9 @@
   let items = $state<ListItem[]>()
   let error = $state('')
   let tab = $state<Tab>('now')
+  let next = $state(queue.show) // the queue, not the list
+  queue.show = false
+  loadQueue()
   let source = $state('')
   let kind = $state<'' | 'movie' | 'show'>('')
   let filter = $state('')
@@ -85,8 +90,9 @@
 
   <div class="bar">
     <div class="tabs" role="group" aria-label="Show">
+      <button aria-pressed={next} class:on={next} onclick={() => (next = true)}>Queue <span>{queue.loaded ? queue.items.length : ''}</span></button>
       {#each labels as [t, label] (t)}
-        {#if t !== 'new' || t === tab || counts[t]}<button aria-pressed={tab === t} class:on={tab === t} onclick={() => (tab = t)}>{label} <span>{items ? counts[t] : ''}</span></button>{/if}
+        {#if t !== 'new' || t === tab || counts[t]}<button aria-pressed={!next && tab === t} class:on={!next && tab === t} onclick={() => { tab = t; next = false }}>{label} <span>{items ? counts[t] : ''}</span></button>{/if}
       {/each}
     </div>
     <div class="adder">
@@ -104,6 +110,7 @@
       {/if}
     </div>
   </div>
+  {#if next}<Queue />{:else}
   <div class="refine">
     <select bind:value={kind} aria-label="Kind"><option value="">Movies and series</option><option value="movie">Movies</option><option value="show">Series</option></select>
     {#if sources.length > 1}
@@ -125,6 +132,7 @@
       </PosterCard>
     {/each}
   </div>
+  {/if}
 </div>
 
 <style>
