@@ -595,3 +595,35 @@ details p { color: var(--text-2); margin: 0; padding: 0 0 28px; font-size: 16px;
 .demo h2 { font-size: clamp(34px, 4.6vw, 60px); }
 .demo video { display: block; width: 100%; max-width: 1080px; height: auto; aspect-ratio: 16 / 9; margin: 40px auto 18px; border: 1px solid var(--line); border-radius: 18px; background: #050707; }
 @media (max-width: 560px) { .demo { padding-top: 80px; } .demo video { margin-top: 26px; border-radius: 12px; } }
+
+/* the inner pages (docs/site/make.py): a title, then what it is beside how */
+.phead { padding-top: 168px; padding-bottom: 20px; text-align: center; }
+.phead h1 { font-size: clamp(42px, 6vw, 76px); letter-spacing: -0.045em; }
+.phead .lead.center { margin-top: 20px; max-width: 620px; }
+.nav nav a[aria-current] { color: var(--text); }
+.doc { max-width: 1088px; margin: 0 auto; padding: 0 24px 110px; }
+.doc.top { padding-top: 70px; }
+.doc article { display: grid; grid-template-columns: 280px 1fr; gap: 48px; padding: 40px 0; border-top: 1px solid var(--line); scroll-margin-top: 80px; }
+.doc h2 { font-size: 26px; line-height: 1.15; letter-spacing: -0.025em; }
+.doc article > div { min-width: 0; color: var(--text-2); font-size: 17px; }
+.doc article p { margin: 0 0 14px; } .doc article > div > :last-child { margin-bottom: 0; }
+.doc b { color: var(--text); font-weight: 600; }
+.doc .list { margin-top: 6px; }
+.doc pre { margin: 0 0 18px; padding: 16px 18px; overflow-x: auto; border-radius: 12px; background: var(--panel); color: var(--text); font-size: 14px; line-height: 1.6; }
+.doc p code, details code { color: var(--text); font-size: 0.88em; overflow-wrap: anywhere; }
+.install.top { padding-bottom: 70px; }
+.install.top #release-note { max-width: 720px; margin-left: auto; margin-right: auto; }
+.phead ~ .install .steps { max-width: 1040px; }
+.wide { padding-bottom: 110px; }
+.wide h2 { font-size: clamp(32px, 4.2vw, 52px); }
+.wide .arch { max-width: 1040px; margin: 48px auto 0; }
+.after-pic { max-width: 720px; margin: 24px auto 0; }
+.faq.top { padding-top: 40px; padding-bottom: 60px; }
+.faq h2.group { margin: 64px auto 20px; font-size: 24px; text-align: left; color: var(--text-2); letter-spacing: -0.02em; }
+.more { margin: 28px 0 0; text-align: center; }
+.more a { font-weight: 600; font-size: 15px; text-underline-offset: 4px; }
+.foot-pages { display: flex; flex-wrap: wrap; gap: 4px 24px; margin: 22px 0 18px; }
+.foot-pages a { padding: 6px 0; color: var(--text-2); text-decoration: none; font-size: 14px; font-weight: 500; }
+.foot-pages a:hover { color: var(--text); }
+@media (max-width: 960px) { .doc article { grid-template-columns: 1fr; gap: 14px; padding: 32px 0; } }
+@media (max-width: 560px) { .phead { padding-top: 124px; } .doc { padding-bottom: 80px; } .doc.top { padding-top: 40px; } }
