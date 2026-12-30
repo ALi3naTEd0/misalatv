@@ -190,6 +190,7 @@ more = [
         q('Is it finished?', 'Not yet: it is a beta. It works every day on its author’s setup, and new versions come often. Expect rough edges, and say so when you find one.'),
     ]),
     ('Trakt, Simkl and Plex', [
+        q('Is MiSalaTV an alternative to Trakt or Simkl?', 'No, it works with them. Trakt and Simkl remember what you watch. MiSalaTV notices it: on your TV, in your browser, on Plex and in the players on your computer, and sends the same to both. If you use neither, it keeps your history on its own.'),
         questions[1],
         q('How do I connect Trakt, Simkl or Discord?', 'In Settings, each one on its own. For Trakt and Simkl, press Connect: MiSalaTV shows a code, and you type it at trakt.tv/activate or simkl.com/pin. For Discord, turn on the status there, with Discord open on the same computer.'),
         q('Can it send Netflix or Prime Video to Trakt from a TV?', 'Yes. Connect Netflix or Prime Video and Trakt in Settings, and watch on your Android TV as always. MiSalaTV finds the exact episode and sends it to Trakt once you have watched enough of it.'),
