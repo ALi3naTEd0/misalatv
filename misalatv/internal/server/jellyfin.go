@@ -18,6 +18,7 @@ import (
 	"github.com/ALi3naTEd0/misalatv/internal/model"
 	"github.com/ALi3naTEd0/misalatv/internal/source/jellyfin"
 	"github.com/ALi3naTEd0/misalatv/internal/source/kodi"
+	"github.com/ALi3naTEd0/misalatv/internal/source/players"
 )
 
 // Jellyfin is linked like a TV: MiSalaTV asks the server for a Quick
@@ -43,9 +44,10 @@ type jellyfinLink struct {
 	last   map[string]model.Observation // each app source's last play, by app
 }
 
-// jellyfinItem is what a Jellyfin or Kodi session played, exactly, or nil.
+// jellyfinItem is what a Jellyfin or Kodi session, or a file on this
+// computer, played, exactly, or nil.
 func (s *Server) jellyfinItem(ctx context.Context, sess *model.Session) *model.Item {
-	if (sess.App.ID != jellyfin.App.ID && sess.App.ID != jellyfin.EmbyApp.ID && sess.App.ID != kodi.App.ID) || sess.MediaID == "" {
+	if (sess.App.ID != jellyfin.App.ID && sess.App.ID != jellyfin.EmbyApp.ID && sess.App.ID != kodi.App.ID && !players.IsPlayer(sess.App.ID)) || sess.MediaID == "" {
 		return nil
 	}
 	s.jf.mu.Lock()

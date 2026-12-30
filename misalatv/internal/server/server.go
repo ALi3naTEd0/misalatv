@@ -163,6 +163,8 @@ func (s *Server) source(d config.Device, id int64) source.Source {
 		return s.kodiSource(d, id)
 	case "emby":
 		return s.embySource(d, id)
+	case "player":
+		return s.playersSource(id)
 	case "tvapp", "phoneapp":
 		// a TV with MiSalaTV's app and no ADB, or a phone: only what the
 		// app reports
@@ -404,7 +406,7 @@ func (s *Server) presenceLoop(ctx context.Context, r *presence.Runner, px *plex.
 // the box read by ADB, the TV's and the phone's own apps, the TV MiSalaTV
 // itself runs on, and browsers. Each new kind goes here: the phone and the
 // TV app were left out when they came (2026-12-10), and "local" until 2026-12-23.
-var playerKinds = []string{"androidtv", "tvapp", "local", "phoneapp", "browser"}
+var playerKinds = []string{"androidtv", "tvapp", "local", "phoneapp", "browser", "player"}
 
 // filterKind keeps the devices of one kind that are yours: a device in test
 // mode is never shown on Discord nor followed live by Trakt or Simkl.
@@ -1826,6 +1828,7 @@ func (s *Server) serveHTTP(ctx context.Context, wg *sync.WaitGroup, addr string)
 	cloudRoutes(mux, cl)
 	s.jellyfinRoutes(mux)
 	s.kodiRoutes(mux)
+	s.playersRoutes(mux)
 	s.embyRoutes(mux)
 	s.mu.Lock()
 	s.mark = a.Mark

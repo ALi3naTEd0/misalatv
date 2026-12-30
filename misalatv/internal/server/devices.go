@@ -325,7 +325,7 @@ func (s *Server) DeviceStates() map[int64]api.DeviceState {
 	for _, d := range s.deviceTrackers() {
 		o, _ := d.tr.Last()
 		st := api.DeviceState{State: "waiting"}
-		if paired[d.id] || d.kind == "browser" { // a browser has nothing to accept: linked is paired
+		if paired[d.id] || d.kind == "browser" || d.kind == "player" { // a browser has nothing to accept: linked is paired
 			st.State = "off"
 		}
 		if !o.At.IsZero() {

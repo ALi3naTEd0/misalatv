@@ -43,9 +43,9 @@ Your history stays at home. Trakt and Simkl get it by ID. Your phone opens it fr
 
 ---
 
-MiSalaTV listens to your **Android TV / Google TV** (a box, or a TV that runs it), your media server (**Plex**, **Jellyfin** or **Emby**), **Kodi** and, with its extension, **your browser**, works out what you watched (even from apps that never say, like Netflix and Prime Video), keeps it in a local database, and sends it to **Trakt** and **Simkl** by ID. It runs on your computer, with a dashboard in the browser, and your history never leaves it. An optional free account on misala.tv opens the dashboard from anywhere; it passes requests to your computer and keeps nothing.
+MiSalaTV listens to your **Android TV / Google TV** (a box, or a TV that runs it), your media server (**Plex**, **Jellyfin** or **Emby**), **Kodi**, the **video players** of the computer it runs on (VLC, mpv…) and, with its extension, **your browser**, works out what you watched (even from apps that never say, like Netflix and Prime Video), keeps it in a local database, and sends it to **Trakt** and **Simkl** by ID. It runs on your computer, with a dashboard in the browser, and your history never leaves it. An optional free account on misala.tv opens the dashboard from anywhere; it passes requests to your computer and keeps nothing.
 
-> **Beta.** Tested every day on an Android TV box (Mi Box) and Plex; Jellyfin, Emby and Kodi are new. TVs that run Google TV (Sony, TCL, Hisense, Philips…) should work the same way, but have not been tried yet. LG webOS and Roku are not supported: they say only which app is open, or nothing at all. Reports from other devices are welcome.
+> **Beta.** Tested every day on an Android TV box (Mi Box) and Plex; Jellyfin, Emby, Kodi and the video players on the computer are new. TVs that run Google TV (Sony, TCL, Hisense, Philips…) should work the same way, but have not been tried yet. LG webOS and Roku are not supported: they say only which app is open, or nothing at all. Reports from other devices are welcome.
 
 > **Beta.** It works every day on the author's setup. Expect rough edges, and please [open an issue](https://github.com/ALi3naTEd0/misalatv/issues) when something is off, or ask on [Discord](https://discord.gg/242PSpcWTe).
 
@@ -68,6 +68,7 @@ MiSalaTV listens to your **Android TV / Google TV** (a box, or a TV that runs it
 | Your Plex server (optional) | its own API | exact title and IDs, live position, any device on your account | daily |
 | Your Jellyfin or Emby server (optional) | its own API, linked with a Quick Connect code (Jellyfin) or your Emby user | exact title and IDs, live position, any app of your user | new |
 | Kodi (optional) | its web interface (JSON-RPC) | exact title and IDs, file, position, quality | new |
+| Video players on this computer (optional) | Linux: MPRIS (VLC, Celluloid, Haruna, SMPlayer…). VLC on Windows and macOS: its web interface. mpv, anywhere: a small script MiSalaTV adds to it | the film or episode, by the file's name and length; position; quality from mpv and from VLC's web interface | new |
 | Your browser (extension) | the MiSalaTV extension for Chrome/Firefox | the site, the title it shows, position | new |
 | Netflix (optional) | your account's viewing activity | the exact episode | daily, through the Android TV box |
 | Prime Video (optional) | your account's watch history | the exact title and episode | daily, through the Android TV box |
@@ -206,6 +207,7 @@ Settings land in `~/.config/misalatv/config.toml` (secrets in the `.env` next to
 - **Plex** without Connect: `MISALATV_PLEX_TOKEN`, or "Use a token instead" in Settings.
 - **Jellyfin:** Settings → Jellyfin shows a Quick Connect code; type it in Jellyfin (your profile → Quick Connect). **Emby** has no Quick Connect: Settings → Emby signs in with your Emby user once and keeps only the sign-in Emby gives back.
 - **Kodi:** turn on Settings → Services → Control → *Allow remote control via HTTP* in Kodi, give it a password, and add its address, user and password in Settings → Kodi.
+- **Players on this computer:** Settings → Players on this computer → Turn on. Files are known by their name (`Heat.1995.1080p.BluRay.x264-GRP.mkv`, `Dark/Temporada 2/03.mkv`), in any language TMDB has, and their length tells namesakes apart. Music and home videos are never recorded. VLC on Windows and macOS needs its web interface on, with a password; Settings says where. In Docker there are no players to read.
 - **Kodi, Emby or Jellyfin on the box** are the box's session: the box says that you watch, the app says exactly what. Played anywhere else, the app's own source records it.
 
 Secrets never go in `config.toml`, so it can be shared.

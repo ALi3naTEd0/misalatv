@@ -305,8 +305,8 @@ func (a *API) status(w http.ResponseWriter, r *http.Request) {
 		if (d.Kind != "plex" && !config.Reads(d.Kind)) || (d.Kind == "plex" && a.PlexLinked != nil && !a.PlexLinked()) {
 			continue
 		}
-		// a browser you removed is not listened to any more: same
-		if _, on := states[d.ID]; d.Kind == "browser" && states != nil && !on {
+		// a browser you removed, or players you turned off, are not listened to any more: same
+		if _, on := states[d.ID]; (d.Kind == "browser" || d.Kind == "player") && states != nil && !on {
 			continue
 		}
 		_, mine := devs[d.ID]

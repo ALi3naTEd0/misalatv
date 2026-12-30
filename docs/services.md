@@ -43,7 +43,8 @@ What MiSalaTV records today, and what is left to try. Updated 2026-12-13.
 
 **Your own library:** Plex (✅, also the Plezy app), Jellyfin, Emby and Kodi
 (✅, few viewings so far), each through its own API: see
-[Devices](../README.md#devices).
+[Devices](../README.md#devices). Files opened in VLC, mpv and other video players on
+the computer MiSalaTV runs on (✅, few viewings so far) are known by their name and length.
 
 **Free, with a paid plan:** Plex (Plex Pass), Emby (Emby Premiere), YouTube
 (YouTube Premium), ViX (ViX Premium), CBC Gem (CBC Gem Premium) and Channel 4

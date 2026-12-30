@@ -7,11 +7,12 @@
   import BackupPanel from './BackupPanel.svelte'
   import JellyfinSetup from './JellyfinSetup.svelte'
   import KodiSetup from './KodiSetup.svelte'
+  import PlayersSetup from './PlayersSetup.svelte'
   import EmbySetup from './EmbySetup.svelte'
   import SignInDialog from './SignInDialog.svelte'
   import { app, go, loadHistory, loadStatus, toast } from './store.svelte'
 
-  const KIND: Record<string, string> = { androidtv: 'Android TV / Google TV', plex: 'Plex server', browser: 'Browser', phoneapp: 'Phone', jellyfin: 'Jellyfin server', kodi: 'Kodi' }
+  const KIND: Record<string, string> = { androidtv: 'Android TV / Google TV', plex: 'Plex server', browser: 'Browser', phoneapp: 'Phone', jellyfin: 'Jellyfin server', kodi: 'Kodi', player: 'Video players' }
 
   let found = $state<FoundDevice[]>()
   let scanning = $state(false)
@@ -341,6 +342,7 @@
                 {#if !d.state}—
                 {:else if d.state.state === 'waiting'}Waiting for you to accept on the TV
                 {:else if d.state.state === 'off' && d.kind === 'phoneapp'}Linked · nothing playing (a phone reports only while a video plays)
+                {:else if d.kind === 'player' && d.state.state !== 'playing' && d.state.state !== 'paused'}On · nothing playing
                 {:else if d.state.state === 'off'}Off or unreachable
                 {:else if d.state.state === 'playing' || d.state.state === 'paused'}Connected · {d.state.app ?? d.state.state}
                 {:else}Connected{/if}
@@ -356,7 +358,7 @@
               {/if}
               {#if d.kind === 'browser' || d.kind === 'kodi'}
                 <button class="ghost" disabled={busyTest === d.id} onclick={() => removeBrowser(d)}>Remove</button>
-              {:else if d.state?.app_linked}
+              {:else if d.kind !== 'player' && d.state?.app_linked}
                 <button class="ghost" disabled={busyTest === d.id} onclick={() => unlinkApp(d)} title="Its MiSalaTV app stops reporting here until you link it again with a code">Unlink app</button>
               {/if}
               {/if}
@@ -485,6 +487,13 @@
     <summary><h2><Logo slug="kodi" size={22} fallback="Kodi" /> Kodi {#if has('kodi')}<span class="pill on">Connected</span>{/if}</h2></summary>
     <div class="body">
       <KodiSetup />
+    </div>
+  </details>
+
+  <details class="step" id="s-players" open={first}>
+    <summary><h2><Logo slug="vlc" size={22} fallback="Players" /> Players on this computer {#if has('player')}<span class="pill on">On</span>{/if}</h2></summary>
+    <div class="body">
+      <PlayersSetup />
     </div>
   </details>
 

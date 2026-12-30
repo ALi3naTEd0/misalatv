@@ -20,7 +20,7 @@ import (
 
 // Device is one TV or box to listen to.
 type Device struct {
-	Kind    string `toml:"kind"`     // androidtv, local (the TV MiSalaTV runs on, from its app), browser (the extension; Host is its id), jellyfin (Host is its URL, ID its user) or kodi
+	Kind    string `toml:"kind"`     // androidtv, local (the TV MiSalaTV runs on, from its app), browser (the extension; Host is its id), jellyfin (Host is its URL, ID its user), kodi or player (the video players of this computer)
 	Name    string `toml:"name"`     // shown in the dashboard; also the device's identity in the database
 	Host    string `toml:"host"`     // IP or name; androidtv may add :port
 	KeyFile string `toml:"key_file"` // pairing key (adb private key)
@@ -46,7 +46,7 @@ type Plex struct {
 // Reads says whether this version reads a kind of device ([[device]]'s kind).
 func Reads(kind string) bool {
 	switch kind {
-	case "androidtv", "tvapp", "phoneapp", "local", "browser", "jellyfin", "emby", "kodi":
+	case "androidtv", "tvapp", "phoneapp", "local", "browser", "jellyfin", "emby", "kodi", "player":
 		return true
 	}
 	return false

@@ -670,10 +670,11 @@ func (d *Deliverer) logFailure(to string, r sink.Result) {
 }
 
 // realPosition says whether a kind of device is Android telling each player's
-// own position: over ADB, or by MiSalaTV's app on the TV or phone.
+// own position (over ADB, or by MiSalaTV's app on the TV or phone), or a
+// player on this computer, that tells its own.
 func realPosition(kind string) bool {
 	switch kind {
-	case "androidtv", "tvapp", "local", "phoneapp":
+	case "androidtv", "tvapp", "local", "phoneapp", "player":
 		return true
 	}
 	return false

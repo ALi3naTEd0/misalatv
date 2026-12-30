@@ -25,6 +25,7 @@ func replayCmd(ctx context.Context, args []string, stdout, stderr io.Writer) err
 	legacy := fs.String("legacy", defaultLegacy(), "tvpresence history to add, if it exists (\"\" = none)")
 	accept := fs.Bool("accept", false, "accept the results as they are now (never a WRONG one)")
 	refresh := fs.Bool("refresh", false, "ask TMDB again instead of the saved answers")
+	files := fs.String("files", "", "identify the video files of this list instead (see replayfiles.go)")
 	all := fs.Bool("v", false, "list every case, not only the ones to look at")
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -45,6 +46,9 @@ func replayCmd(ctx context.Context, args []string, stdout, stderr io.Writer) err
 	}
 	dir := filepath.Join(filepath.Dir(*cfgPath), "replay") // your history: never in the repository
 	cachePath, basePath := filepath.Join(dir, "tmdb-cache.json"), filepath.Join(dir, "accepted.json")
+	if *files != "" {
+		cachePath = filepath.Join(dir, "files-cache.json")
+	}
 
 	cases, err := replay.FromMisalatv(ctx, *dbPath)
 	if err != nil {
@@ -68,6 +72,13 @@ func replayCmd(ctx context.Context, args []string, stdout, stderr io.Writer) err
 	cache, err := replay.OpenCache(&identify.TMDB{Key: key, Language: cfg.Language}, cachePath)
 	if err != nil {
 		return err
+	}
+	if *files != "" {
+		id := &identify.Identifier{Catalog: cache, Region: cfg.Country()}
+		if err := replayFiles(ctx, id, *files, stdout); err != nil {
+			return err
+		}
+		return cache.Save()
 	}
 	base, err := replay.LoadBaseline(basePath)
 	if err != nil {

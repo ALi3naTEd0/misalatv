@@ -14,13 +14,13 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
-	"path"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/ALi3naTEd0/misalatv/internal/model"
+	"github.com/ALi3naTEd0/misalatv/internal/release"
 )
 
 // App is what Kodi's sessions are recorded as.
@@ -326,51 +326,13 @@ func idsOf(u map[string]string, imdbnumber string) ids {
 	return out
 }
 
-// fileTitle is a loose file's title from its name: its folder's first
-// when that says the year (a release's folder is the tidiest name; the file
-// inside often starts with the group), else the file's.
+// fileTitle is a loose file's title from its name, or its folder's:
 // "Heat.1995.1080p.BluRay.x264/heat-1080p.mkv" → "Heat (1995)".
 func fileTitle(label, file string) string {
-	file = strings.ReplaceAll(file, `\`, "/")
-	if dir := path.Base(path.Dir(file)); file != "" && dir != "." && dir != "/" {
-		if t, year := cleanName(dir, false); year {
-			return t
-		}
-	}
-	n := path.Base(file)
 	if file == "" {
-		n = label
+		file = label
 	}
-	t, _ := cleanName(n, true)
-	return t
-}
-
-// cleanName drops a release name's dots, extension, tags and leading group
-// ("blow-"); year says it found the year, kept as "Title (1995)".
-func cleanName(n string, isFile bool) (string, bool) {
-	if ext := path.Ext(n); isFile && len(ext) >= 3 && len(ext) <= 5 {
-		n = strings.TrimSuffix(n, ext)
-	}
-	n = strings.NewReplacer(".", " ", "_", " ").Replace(n)
-	words := strings.Fields(n)
-	if len(words) > 1 {
-		if g, rest, ok := strings.Cut(words[0], "-"); ok && g != "" && rest != "" && len(g) <= 8 && strings.ToLower(g) == g {
-			words[0] = rest // "blow-bad" → "bad"
-		}
-	}
-	for i, w := range words {
-		w = strings.Trim(w, "()[]")
-		if y, err := strconv.Atoi(w); err == nil && y >= 1900 && y <= 2100 && i > 0 {
-			return strings.Join(words[:i], " ") + " (" + w + ")", true
-		}
-		switch strings.ToLower(w) {
-		case "1080p", "2160p", "720p", "480p", "4k", "bluray", "webrip", "web-dl", "hdtv", "x264", "x265", "hevc", "remux":
-			if i > 0 {
-				return strings.Join(words[:i], " "), false
-			}
-		}
-	}
-	return strings.Join(words, " "), false
+	return release.Parse(file).Hint()
 }
 
 func codecName(c string) string {

@@ -1,5 +1,5 @@
 // Official marks from Simple Icons (CC0 icon data; the marks belong to their owners).
-import { siAppletv, siCbc, siChannel4, siCrunchyroll, siGoogletv, siEmby, siJellyfin, siKodi, siLetterboxd, siMubi, siParamountplus, siRoku, siStarz, siStremio } from 'simple-icons'
+import { siAppletv, siCbc, siChannel4, siCrunchyroll, siGoogletv, siEmby, siJellyfin, siKodi, siLetterboxd, siMubi, siParamountplus, siRoku, siStarz, siMpv, siStremio, siVlcmediaplayer } from 'simple-icons'
 
 export interface Mark { label: string; tile: string; fill: string; k: number; d: string; vb?: string }
 
@@ -28,6 +28,8 @@ Object.assign(MARKS, {
   roku: fromSI(siRoku, '#662D91', '#FFFFFF', 0.86),
   jellyfin: fromSI(siJellyfin, '#101418', '#00A4DC'),
   kodi: fromSI(siKodi, '#17B2E7'),
+  vlc: fromSI(siVlcmediaplayer, '#1B1B1B', '#FF8800'),
+  mpv: fromSI(siMpv, '#691F69'),
   emby: fromSI(siEmby, '#52B54B'),
   stremio: fromSI(siStremio, '#1E1B3A'),
   letterboxd: fromSI(siLetterboxd, '#202830'),
@@ -126,6 +128,8 @@ export function slugFor(appId: string, appName = ''): string | undefined {
   if (s.includes('jellyfin')) return 'jellyfin'
   if (s.includes('emby')) return 'emby'
   if (s.includes('kodi') || s.includes('xbmc')) return 'kodi'
+  if (/\bvlc\b/.test(s)) return 'vlc'
+  if (/\bmpv\b/.test(s)) return 'mpv'
   if (s.includes('youtube')) return 'youtube'
   if (s.includes('tubi')) return 'tubi'
   if (s.includes('disney')) return 'disney'

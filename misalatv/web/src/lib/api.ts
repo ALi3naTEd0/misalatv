@@ -323,6 +323,9 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
 }
 const get = <T>(path: string) => call<T>('GET', path)
 
+/** The video players of the computer MiSalaTV runs on. */
+export interface PlayersState { on: boolean; os: string; desktop: boolean; mpv: boolean; vlc: '' | 'off' | 'linked' }
+
 export const api = {
   status: () => get<Status>('/api/v1/status'),
   now: (test = false) => get<Sessions>(`/api/v1/now${test ? '?profile=test' : ''}`),
@@ -385,6 +388,9 @@ export const api = {
   unlinkEmby: () => call<JellyfinState>('DELETE', '/api/v1/emby'),
   addKodi: (k: { host: string; user: string; password: string; name: string }) => call<{ id: number }>('POST', '/api/v1/kodi', k),
   removeKodi: (id: number) => call<void>('DELETE', `/api/v1/kodi/${id}`),
+  players: () => get<PlayersState>('/api/v1/players'),
+  setPlayers: (on: boolean) => call<PlayersState>('PUT', '/api/v1/players', { on }),
+  linkVLC: (password: string) => call<PlayersState>('POST', '/api/v1/players/vlc', { password }),
   setRemote: (on: boolean) => call<RemoteState>('PUT', '/api/v1/remote', { on }),
   answerPair: (id: string, allow: boolean, code?: string) => call<RemoteState>('POST', `/api/v1/remote/pending/${id}`, { allow, code }),
   cloud: () => get<CloudState>('/api/v1/cloud'),

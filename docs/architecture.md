@@ -16,6 +16,7 @@ MiSalaTV is a single Go binary (`misalatv server`) that runs in the background o
 - **Sources** listen to each device on the home network:
   - Android / Google TV, over ADB or through MiSalaTV's own app on the TV
   - Plex, Jellyfin, Emby and Kodi, each through its own API
+  - the video players of this computer (VLC, mpv…), known by the file's name
   - your browser, through the extension
   - your phone, through the phone app
 

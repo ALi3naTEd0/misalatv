@@ -370,6 +370,31 @@ func (c *TMDB) Search(ctx context.Context, q string) ([]Title, error) {
 	return out, nil
 }
 
+// SearchYear are the titles of a kind that came out in a year in some
+// country, by name.
+func (c *TMDB) SearchYear(ctx context.Context, k Kind, q string, year int) ([]Title, error) {
+	params := url.Values{"query": {q}, "include_adult": {"false"}, "year": {strconv.Itoa(year)}}
+	var out []Title
+	for i, lang := range append([]string{c.Language}, c.extraLanguages(ctx, q)...) {
+		var r struct{ Results []listing }
+		if err := c.getIn(ctx, lang, "/search/"+string(k), params, &r); err != nil {
+			if i == 0 {
+				return nil, err
+			}
+			continue
+		}
+		for _, l := range r.Results[:min(len(r.Results), 10)] {
+			t := l.title(k)
+			if at := slices.IndexFunc(out, func(o Title) bool { return o.TMDB == t.TMDB }); at >= 0 {
+				out[at].AltNames = addNames(out[at].AltNames, t.Title)
+			} else {
+				out = append(out, t)
+			}
+		}
+	}
+	return out, nil
+}
+
 // extraLanguages are the languages to ask TMDB in besides yours: English
 // (unless it is yours), and the languages of the text's alphabet, from the
 // text searched for and the hint Auto is matching (see WithHint).

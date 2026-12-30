@@ -18,6 +18,11 @@ top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
 
 ## Next release
 
+- What you open in VLC, mpv and other video players on the computer MiSalaTV runs
+  on is in your history too (Settings, Players on this computer). A file is known
+  by its name, in any language, and its length tells films with the same name
+  apart. Music and home videos are never recorded. Kodi's loose files are read
+  the same way.
 - Your queue: what you are going to watch next, in your order, with where. In
   Where to watch pick a service and a country and press Add to queue; without
   picking, MiSalaTV takes the best place (your Plex, your services at home, then
