@@ -157,6 +157,7 @@ PAGES['how-it-works'] = dict(
     <ul class="list">
       <li><b>Android TV and Google TV:</b> the app, whether it plays or is paused, the position and the real quality.</li>
       <li><b>Plex, Jellyfin, Emby and Kodi:</b> the exact title, from the server or the player itself. No webhooks and no Plex Pass.</li>
+      <li><b>VLC and mpv on that computer:</b> the film or episode, from the file's name and length. Music and home videos stay out.</li>
       <li><b>Your browser:</b> the streaming site and its title, through <a href="apps#extension">the extension</a>.</li>
     </ul>
   </div></article>
@@ -193,6 +194,7 @@ more = [
         q('How do I connect Trakt, Simkl or Discord?', 'In Settings, each one on its own. For Trakt and Simkl, press Connect: MiSalaTV shows a code, and you type it at trakt.tv/activate or simkl.com/pin. For Discord, turn on the status there, with Discord open on the same computer.'),
         q('Can it send Netflix or Prime Video to Trakt from a TV?', 'Yes. Connect Netflix or Prime Video and Trakt in Settings, and watch on your Android TV as always. MiSalaTV finds the exact episode and sends it to Trakt once you have watched enough of it.'),
         q('Do I need Plex Pass?', 'No. MiSalaTV asks your Plex server itself, without webhooks. Jellyfin, Emby and Kodi link in Settings too.'),
+        q('Does it work with VLC or mpv?', 'Yes, on the computer MiSalaTV runs on: Settings → Players on this computer. It knows a film or an episode by the file’s name and length, and leaves out music and home videos. On Windows and macOS, VLC also needs its web interface on; Settings says where.'),
         q('Will it send things twice?', 'Not by itself: each viewing goes once, by its ID. If another tool already sends the same thing to Trakt or Simkl, let only one of them do it.'),
         q('Can I bring the history I already have?', 'Yes, from Letterboxd, IMDb, TV Time or a spreadsheet, in Settings → Data. It counts as seen and shapes your suggestions. It is not sent to Trakt or Simkl.'),
     ]),
