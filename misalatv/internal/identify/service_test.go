@@ -177,3 +177,43 @@ func TestAutoServiceNearName(t *testing.T) {
 	pc.where["movie:293126"] = map[string][]int{"ES": {8}}
 	want(121829, ByMatch, "the near one is not on Disney+ either")
 }
+
+// "They're Here" (HBO Max, 29 December 2026): six films by that name and no
+// provider data for any. The one that just came out is it.
+func TestAutoServiceNewNamesake(t *testing.T) {
+	film := func(id int, released string, runtime int) Title {
+		return Title{Kind: Movie, TMDB: id, Title: "They're Here", Released: released, Year: yearOf(released), Runtime: runtime}
+	}
+	doc := film(1736525, "2026-09-07", 25)
+	old := []Title{film(1697671, "2025-09-26", 13), film(816538, "2020-03-04", 12), film(1276026, "2024-06-08", 74), film(388421, "2014-06-01", 0)}
+	next := film(1852016, "2027-01-01", 4)
+	sess := func(at string) *model.Session {
+		s := hboAt("They're Here", 4*time.Minute)
+		s.StartedAt, _ = time.Parse(time.DateOnly, at)
+		return s
+	}
+	for name, c := range map[string]struct {
+		films  []Title
+		played string
+		want   int
+	}{
+		"the new one":            {append([]Title{doc, next}, old...), "2026-12-30", doc.TMDB},
+		"two new ones":           {append([]Title{doc, film(5, "2026-05-01", 90)}, old...), "2026-12-30", 0},
+		"none is new":            {old, "2026-12-30", 0},
+		"one without a date":     {append([]Title{doc, film(6, "", 90)}, old...), "2026-12-30", 0},
+		"years later, no longer": {append([]Title{doc}, old...), "2028-12-30", 0},
+	} {
+		cat := &providerCatalog{fakeCatalog: &fakeCatalog{titles: map[string]Title{}, searches: map[string][]Title{"They're Here": c.films}}}
+		for _, f := range c.films {
+			cat.titles[fmt.Sprintf("movie:%d", f.TMDB)] = f
+		}
+		id := &Identifier{Catalog: cat, Region: "MX"}
+		it, how, err := id.Auto(context.Background(), store.LocalUserID, sess(c.played))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := it; (got == nil) != (c.want == 0) || (got != nil && (got.TMDB != c.want || how != ByService)) {
+			t.Errorf("%s: want %d, got %+v %q", name, c.want, it, how)
+		}
+	}
+}

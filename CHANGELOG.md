@@ -24,6 +24,9 @@ top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
   with your VPN). It is on the dashboard and in List, checks again where each
   title is, and tells you there and on the phone when one left or no longer
   needs the VPN. A series leaves when you start it, a movie when you finish it.
+- A film or series that just came out is told apart from older ones with the same
+  name, even before any list says which service has it ("They're Here", on HBO
+  Max the day it premiered).
 - Plex on the box keeps the box's name in Now playing and on Discord with a VPN
   on the box too. Plex saw the VPN's address, so the name Plex gives the player
   showed instead.

@@ -109,7 +109,8 @@ func ServiceOfProvider(name string) string {
 // title named exactly that on the service anywhere is it. And a brand-new
 // title has no provider data at all (HBO Max's "Seized", 2026): among the
 // titles named exactly that, the ones known to stream only elsewhere, and
-// films shorter than what you already watched, are not it; one left is.
+// films shorter than what you already watched, are not it; one left is, or
+// the only new one of them (see onlyNew).
 func (id *Identifier) onService(ctx context.Context, s *model.Session, title string) (*Title, error) {
 	pc, ok := id.Catalog.(ProviderCatalog)
 	ids := ProvidersOf(s.App.ID)
@@ -196,6 +197,11 @@ func (id *Identifier) onService(ctx context.Context, s *model.Session, title str
 		}
 		left = append(left, t)
 	}
+	if len(left) > 1 {
+		if t := onlyNew(left, s.StartedAt); t != nil {
+			return t, nil
+		}
+	}
 	if len(left) == 0 && len(loose) == 1 {
 		return &loose[0], nil // a show: its episode stays a guess you confirm
 	}
@@ -239,10 +245,49 @@ func (id *Identifier) namesakeOnService(ctx context.Context, s *model.Session, n
 			return l[0], nil
 		}
 		if len(l) > 1 {
-			return nil, nil
+			break
 		}
 	}
+	if len(here) == 0 && len(anywhere) == 0 {
+		cands := make([]Title, len(unknown))
+		for i, t := range unknown {
+			cands[i] = *t
+		}
+		return onlyNew(cands, s.StartedAt), nil
+	}
 	return nil, nil
+}
+
+// newFor is how long after coming out a title may still have no service on
+// TMDB while one already shows it: a festival's film reaches its service
+// months later (They're Here: Venice in September 2026, HBO Max on 29
+// December).
+const newFor = 365 * 24 * time.Hour
+
+// onlyNew is, among namesakes TMDB knows no service for in any country, the
+// only one that came out in the year before it was played. A service shows
+// it and no list says so yet: that is a new title, not an old one nobody
+// listed in years nor one still to come. nil when none or several are new,
+// or when one has no date to tell by.
+func onlyNew(ts []Title, played time.Time) *Title {
+	if played.IsZero() {
+		played = time.Now()
+	}
+	var hit *Title
+	for i, t := range ts {
+		out, err := time.Parse(time.DateOnly, t.Released)
+		if err != nil {
+			return nil
+		}
+		if out.After(played.Add(24*time.Hour)) || played.Sub(out) > newFor { // a day: time zones
+			continue
+		}
+		if hit != nil {
+			return nil
+		}
+		hit = &ts[i]
+	}
+	return hit
 }
 
 // nearOnService is for a service that gets the name slightly wrong: Disney+

@@ -168,6 +168,7 @@ type Title struct {
 	// counts any of them.
 	AltNames []string
 	Year     int
+	Released string // the day it came out (a show, its first episode), "2006-01-02"; "" if TMDB has none
 	Poster   string
 	Backdrop string // a wide image of it (BackdropBase), "" if TMDB has none
 	Overview string
@@ -224,8 +225,9 @@ type listing struct {
 func (l listing) title(k Kind) Title {
 	t := Title{Kind: k, TMDB: l.ID, Title: l.Title, OriginalTitle: l.OriginalTitle,
 		Year: yearOf(l.ReleaseDate), Overview: l.Overview, Runtime: l.Runtime,
-		IMDb: l.External.IMDb, TVDB: l.External.TVDB, Homepage: l.Homepage}
+		IMDb: l.External.IMDb, TVDB: l.External.TVDB, Homepage: l.Homepage, Released: l.ReleaseDate}
 	if k == Show {
+		t.Released = l.FirstAirDate
 		t.Title, t.OriginalTitle, t.Year = l.Name, l.OriginalName, yearOf(l.FirstAirDate)
 		if len(l.EpisodeRun) > 0 {
 			t.Runtime = l.EpisodeRun[0]
