@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://misalatv-api.edfortuny-66a.workers.dev/sitemap.xml
