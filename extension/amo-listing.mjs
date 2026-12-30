@@ -1,4 +1,5 @@
-// Puts the logo and the store screenshots in the Firefox Add-ons listing, in
+// Puts the texts of store/firefox-listing.md, the logo and the store
+// screenshots in the Firefox Add-ons listing, in
 // order, and takes the old screenshots out once the new ones are up (add-ons
 // API v5). The listing does not take the logo from the extension's manifest.
 // Usage: node amo-listing.mjs (the firefox-listing workflow runs it)
@@ -15,7 +16,7 @@ const shots = [
 ]
 const base = 'https://addons.mozilla.org/api/v5/addons/addon/misalatv/'
 const { AMO_JWT_ISSUER: iss, AMO_JWT_SECRET: secret } = process.env
-if (!iss || !secret) throw new Error('AMO_JWT_ISSUER and AMO_JWT_SECRET are needed')
+if ((!iss || !secret) && !process.argv.includes('--show')) throw new Error('AMO_JWT_ISSUER and AMO_JWT_SECRET are needed')
 
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url')
 function jwt() {
@@ -39,6 +40,23 @@ async function call(method, path, body) {
 const previews = async () => (await call('GET', '')).previews ?? []
 
 const png = (file) => new File([readFileSync(new URL(`store/${file}`, import.meta.url))], file, { type: 'image/png' })
+
+const md = readFileSync(new URL('store/firefox-listing.md', import.meta.url), 'utf8')
+const block = (name) => {
+  const m = md.match(new RegExp(`\\*\\*${name}\\*\\*\\n\\n\`\`\`\\n([\\s\\S]*?)\\n\`\`\``))
+  if (!m) throw new Error(`no ${name} in firefox-listing.md`)
+  return m[1]
+}
+const link = (name) => md.match(new RegExp(`\\*\\*${name}:\\*\\* (\\S+)`))[1]
+const texts = {
+  summary: { 'en-US': block('Summary') },
+  description: { 'en-US': block('Description') },
+  homepage: { 'en-US': link('Homepage') },
+  support_url: { 'en-US': link('Support site') },
+}
+if (process.argv.includes('--show')) { console.log(texts); process.exit() }
+await call('PATCH', '', texts)
+console.log('texts')
 
 const logo = new FormData()
 logo.set('icon', png('icon-128.png'))

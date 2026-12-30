@@ -67,7 +67,7 @@ release (0.1.0-beta.6 → 1.1.6.0, 0.1.0 → 1.1.99.0).
 
 - **Price:** free. **Category:** Entertainment.
 - **Privacy policy:** https://github.com/ALi3naTEd0/misalatv/blob/main/PRIVACY.md
-- **Website:** https://github.com/ALi3naTEd0/misalatv
+- **Website:** https://misalatv-api.edfortuny-66a.workers.dev
 - **Support:** https://github.com/ALi3naTEd0/misalatv/issues
 - **Age ratings:** answer the questionnaire. MiSalaTV shows titles and posters
   of films and shows, plays no video, and users cannot talk to each other.
@@ -75,7 +75,7 @@ release (0.1.0-beta.6 → 1.1.6.0, 0.1.0 → 1.1.99.0).
 **Short description**
 
 ```
-Keeps the history of what you watch on your TV by itself, on your own computer.
+Notices what you watch on Android TV, Plex and your browser, and keeps it in one history on your own computer.
 ```
 
 **Description** (what it needs goes first: Store policy 10.2.4)
@@ -83,13 +83,13 @@ Keeps the history of what you watch on your TV by itself, on your own computer.
 ```
 MiSalaTV needs something to listen to: an Android TV or Google TV, or a Plex, Jellyfin, Emby or Kodi server on your home network. It does not play or download video.
 
-MiSalaTV keeps the history of what you watch, by itself. It sees what your TV plays, works out the film or the episode, and adds it to a history that stays on your own computer.
+MiSalaTV notices what you watch on Android TV, Plex and your browser, and keeps it in one history on your own computer. It works out the exact film or episode, even when the TV app does not say it.
 
 • Your day as a timeline, what to continue, and what comes next
 • How much you watch, where, and what an hour of each service costs you
-• Sends what you watched to Trakt and Simkl, if you connect them
+• Sends the same history to Trakt and Simkl, if you connect them
 • Shows what you are watching on Discord, if you turn it on
-• An optional free account opens your dashboard away from home
+• Opens on your Android phone too, and away from home with an optional free account
 
 It starts when you sign in to Windows (turn that off in Settings → Apps → Startup), runs in the background and opens its dashboard in your browser. No ads and no tracking. Free and open source.
 

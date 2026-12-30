@@ -12,14 +12,14 @@ Don't list the supported sites in the description: the first submission
 **Description**
 
 ```
-MiSalaTV keeps the history of what you watch on your TV by itself, on your own computer, and can send it to Trakt and Simkl. This extension adds what you watch in the browser to the same history.
+MiSalaTV notices what you watch on Android TV, Plex and your browser, keeps it in one history on your own computer, and can send it to Trakt and Simkl. This extension is the browser part: it adds what you watch here to the same history as your TV.
 
 How it works
 • On the streaming sites it supports, it reads what is playing: the title, and the video's position and length.
 • It sends that only to MiSalaTV on your own computer (127.0.0.1). Nothing goes to the developer or anyone else.
 • MiSalaTV identifies it and adds it to your history like anything you watch on TV.
 
-You need MiSalaTV (free and open source, for Linux, macOS and Windows): https://github.com/ALi3naTEd0/misalatv
+You need MiSalaTV (free and open source, for Windows, macOS and Linux): https://misalatv-api.edfortuny-66a.workers.dev/download
 Install it, open its dashboard, then the extension's button → Link to MiSalaTV.
 ```
 
@@ -28,7 +28,7 @@ Install it, open its dashboard, then the extension's button → Link to MiSalaTV
 - **Store icon (128×128):** `extension/store/icon-128.png`
 - **Screenshots (1280×800), in this order:** `extension/store/screenshot.png`, `screenshot-history.png`, `screenshot-quality.png`, `screenshot-link.png`, `screenshot-private.png` (each from its .html with `shot.css`; the titles are the Blender open movies)
 - **Small promo tile (440×280):** `extension/store/promo.png`
-- **Homepage URL:** https://github.com/ALi3naTEd0/misalatv
+- **Homepage URL:** https://misalatv-api.edfortuny-66a.workers.dev
 - **Support URL:** https://github.com/ALi3naTEd0/misalatv/issues
 
 ## Privacy practices
