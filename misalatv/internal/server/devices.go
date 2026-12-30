@@ -351,20 +351,30 @@ func (s *Server) Scan(ctx context.Context) ([]api.FoundDevice, error) {
 		return nil, err
 	}
 	s.mu.Lock()
-	have := map[string]string{}
-	for _, d := range s.Config.Devices {
-		h := d.Host
-		if hh, _, err := net.SplitHostPort(h); err == nil {
-			h = hh
-		}
-		have[h] = d.Name
-	}
+	have := addedBoxes(s.Config.Devices)
 	s.mu.Unlock()
 	out := make([]api.FoundDevice, 0, len(found))
 	for _, f := range found {
 		out = append(out, api.FoundDevice{Found: f, AddedAs: have[f.Host]})
 	}
 	return out, nil
+}
+
+// addedBoxes are the names of the boxes and TVs already added, by address.
+// Kodi on a box has the box's address and is not the box.
+func addedBoxes(devices []config.Device) map[string]string {
+	have := map[string]string{}
+	for _, d := range devices {
+		if d.Kind != "androidtv" {
+			continue
+		}
+		h := d.Host
+		if hh, _, err := net.SplitHostPort(h); err == nil {
+			h = hh
+		}
+		have[h] = d.Name
+	}
+	return have
 }
 
 // connectState is Connect Netflix as the dashboard follows it.

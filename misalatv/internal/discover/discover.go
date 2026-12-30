@@ -74,16 +74,16 @@ func Scan(ctx context.Context, wait time.Duration) ([]Found, error) {
 		switch r.st {
 		case stDIAL:
 			wg.Add(1)
-			go func(loc, host string) {
+			go func(loc, host, server string) {
 				defer wg.Done()
 				slots <- struct{}{}
 				defer func() { <-slots }()
 				name, mfr, mdl := describe(ctx, loc)
-				if notRead(mfr, mdl) {
+				if notRead(name, mfr, mdl, server) {
 					return
 				}
 				add(Found{Kind: "androidtv", Host: host, Name: name, Model: strings.TrimSpace(mfr + " " + mdl), ADB: adbOpen(ctx, host)})
-			}(r.location, host)
+			}(r.location, host, r.headers.Get("Server"))
 		}
 	}
 	// boxes that do not answer DIAL: anything with ADB open on the local networks
@@ -228,9 +228,20 @@ func describe(ctx context.Context, location string) (name, mfr, model string) {
 }
 
 // notRead tells the TVs that answer DIAL and MiSalaTV does not read.
-func notRead(mfr, model string) bool {
-	s := strings.ToLower(mfr + " " + model)
-	return strings.Contains(s, "webos") || strings.Contains(s, "lg electronics") || strings.Contains(s, "roku")
+// An LG may give its maker as "LG" alone and say webOS only in its name or
+// in the server of its answer. A name is its owner's to choose, so there only
+// webOS counts.
+func notRead(name, mfr, model, server string) bool {
+	if m := strings.ToLower(mfr); m == "lg" || strings.HasPrefix(m, "lg ") || strings.Contains(m, "samsung") {
+		return true
+	}
+	s := strings.ToLower(mfr + " " + model + " " + server)
+	for _, w := range []string{"webos", "tizen", "roku"} {
+		if strings.Contains(s, w) {
+			return true
+		}
+	}
+	return strings.Contains(strings.ToLower(name), "webos")
 }
 
 func adbOpen(ctx context.Context, host string) bool {

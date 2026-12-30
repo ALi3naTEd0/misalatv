@@ -14,8 +14,26 @@ func TestParseDIALAnswer(t *testing.T) {
 	if _, ok := parseResponse([]byte("NOTIFY * HTTP/1.1\r\n\r\n")); ok {
 		t.Error("a NOTIFY is not an answer")
 	}
-	if !notRead("LG Electronics", "webOS TV") || !notRead("Roku", "Express") || notRead("Xiaomi", "MIBOX4") || notRead("Amazon", "AFTMM") {
-		t.Error("TVs MiSalaTV does not read are left out, boxes are not")
+}
+
+func TestOnlyWhatMiSalaTVReadsIsShown(t *testing.T) {
+	for _, d := range []struct {
+		name, mfr, model, server string
+		out                      bool
+	}{
+		{"[LG] webOS TV UA7510PSC", "LG", "65UA7510PSC.BWMYLKR", "WebOS/1.5 UPnP/1.0 webOSTV/1.0", true},
+		{"Sala", "LG", "65UA7510PSC.BWMYLKR", "", true},
+		{"TV", "LG Electronics", "OLED65C1PUB", "", true},
+		{"TV", "Samsung Electronics", "QN65Q80", "SHP, UPnP/1.0, Samsung UPnP SDK/1.0", true},
+		{"Express", "Roku", "3930X", "", true},
+		{"Gordo", "Xiaomi", "MiTV-AFKR0", "Linux/5.15.192-android14, UPnP/1.0, Chromecast/1.6.18", false},
+		{"Next to the LG", "Sony", "BRAVIA 4K", "", false},
+		{"Fire TV", "Amazon", "AFTMM", "", false},
+		{"", "", "", "", false}, // it did not say: shown, not hidden
+	} {
+		if got := notRead(d.name, d.mfr, d.model, d.server); got != d.out {
+			t.Errorf("%+v: left out %v", d, got)
+		}
 	}
 }
 

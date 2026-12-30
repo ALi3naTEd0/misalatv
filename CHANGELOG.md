@@ -18,6 +18,9 @@ top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
 
 ## Next release
 
+- Looking for devices no longer shows LG and Samsung TVs, which MiSalaTV does not
+  read, as Android TVs with debugging off. A box with Kodi on it says the name
+  the box has, not Kodi's.
 - What you open in VLC, mpv and other video players on the computer MiSalaTV runs
   on is in your history too (Settings, Players on this computer). A file is known
   by its name, in any language, and its length tells films with the same name
