@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"net/netip"
 	"sync"
 	"time"
 
@@ -19,6 +20,7 @@ type plexNow struct {
 	okAt    time.Time // last answer without an error
 	now     []plex.Now
 	lastErr string
+	boxes   map[string]string // a player away from home's address -> the box it turned out to be
 }
 
 const (
@@ -135,13 +137,40 @@ func (s *Server) plexShowing(ctx context.Context) []plex.Now {
 	for _, n := range s.plexPlaying(ctx) {
 		if !plexEnded(n) {
 			n.Identity = s.catalogNamed(ctx, n.Identity)
-			if name := s.boxNamed(n.Address); name != "" {
+			if name := s.boxOf(ctx, n); name != "" {
 				n.Device = name
 			}
 			out = append(out, n)
 		}
 	}
 	return out
+}
+
+// boxOf is the name of the box a Plex player is on, or "". By its address;
+// with a VPN on the box Plex sees the VPN's, so then by what plays: the box's
+// Plex app in the same title is that player. It is remembered, as the box
+// says nothing of the title while it loads or after a long pause. A player at
+// another address of the home network is another device.
+func (s *Server) boxOf(ctx context.Context, n plex.Now) string {
+	if name := s.boxNamed(n.Address); name != "" {
+		return name
+	}
+	ip, err := netip.ParseAddr(n.Address)
+	if err != nil || ip.IsPrivate() || ip.IsLoopback() {
+		return ""
+	}
+	p := &s.plexNow
+	key := n.Device + "|" + n.Address
+	d, _, playing := s.boxPlaying(ctx, n.Identity)
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if playing {
+		if p.boxes == nil {
+			p.boxes = map[string]string{}
+		}
+		p.boxes[key] = d.name
+	}
+	return p.boxes[key]
 }
 
 // boxNamed is the name of the box at this address, or "".
@@ -192,16 +221,26 @@ func secs(d *time.Duration) *int {
 // reads it every few seconds, while Plex's own offset is the player's last
 // report to the server (up to ten seconds old), so the bar jumped back.
 func (s *Server) boxPosition(ctx context.Context, id model.Identity) (time.Duration, time.Time, bool) {
+	_, o, ok := s.boxPlaying(ctx, id)
+	if !ok || o.Position == nil || o.PositionUnsure {
+		return 0, time.Time{}, false
+	}
+	return *o.Position, o.At, true
+}
+
+// boxPlaying is the box whose Plex app has this title open, and what it last
+// said of it.
+func (s *Server) boxPlaying(ctx context.Context, id model.Identity) (deviceTracker, model.Observation, bool) {
 	for _, d := range filterKind(s.deviceTrackers(), "androidtv") {
 		o, sess := d.tr.Last()
-		if sess == nil || !isPlexApp(o.App.ID) || o.Position == nil || o.PositionUnsure || time.Since(o.At) > 30*time.Second {
+		if sess == nil || !isPlexApp(o.App.ID) || time.Since(o.At) > 30*time.Second {
 			continue
 		}
 		its, err := s.Store.Items(ctx, sess.ID)
 		if err != nil || len(its) == 0 || !its[len(its)-1].SameTitle(id) {
 			continue
 		}
-		return *o.Position, o.At, true
+		return d, o, true
 	}
-	return 0, time.Time{}, false
+	return deviceTracker{}, model.Observation{}, false
 }

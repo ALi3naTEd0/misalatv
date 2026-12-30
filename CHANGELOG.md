@@ -24,6 +24,9 @@ top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
   with your VPN). It is on the dashboard and in List, checks again where each
   title is, and tells you there and on the phone when one left or no longer
   needs the VPN. A series leaves when you start it, a movie when you finish it.
+- Plex on the box keeps the box's name in Now playing and on Discord with a VPN
+  on the box too. Plex saw the VPN's address, so the name Plex gives the player
+  showed instead.
 - Now playing no longer keeps your show when Netflix goes on to another title,
   such as someone else's on another profile. The TV app could not tell that the
   player had closed, so the other title took your episode's name, marked it
