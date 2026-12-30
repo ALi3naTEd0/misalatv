@@ -426,6 +426,70 @@
   </details>
 
   {#if setup}
+  <h3 class="group">Streaming</h3>
+  <details class="step" id="s-netflix" open={first}>
+    <summary><h2><Logo slug="netflix" size={22} /> Netflix {#if netflix?.profile}<span class="pill on">Connected</span>{:else if !setup.netflix}<span class="pill">Off</span>{/if}</h2></summary>
+    <div class="body">
+      <p class="tip">Netflix on a TV does not say what is playing. MiSalaTV reads your account's viewing activity instead, with a window it opens to sign in. Your password never reaches MiSalaTV.</p>
+      {#if !setup.netflix}
+        <div class="row"><button class="primary" disabled={saving === 'netflix'} onclick={async () => { if (await save('netflix', { netflix: true })) loadNetflix() }}>{saving === 'netflix' ? 'Turning on…' : 'Use Netflix'}</button></div>
+      {:else if netflix}
+        {#if netflix.profile && !netflix.connecting}
+          <p class="ok">✓ Connected as <b>{netflix.profile}</b></p>
+        {:else if netflix.connecting}
+          <p class="tip">{netflix.message || 'Opening Netflix…'} Sign in in the window that opened; it closes by itself.</p>
+        {:else if netflix.error}
+          <p class="warn">{netflix.error}</p>
+        {/if}
+        <div class="row">
+          <button class="primary" onclick={connect} disabled={netflix.connecting}>{netflix.profile ? 'Connect again' : 'Connect Netflix'}</button>
+          <button class="ghost" disabled={saving === 'netflix'} onclick={() => save('netflix', { netflix: false }, 'Netflix turned off')}>Turn off</button>
+        </div>
+      {/if}
+    </div>
+  </details>
+
+  <details class="step" id="s-prime" open={first}>
+    <summary><h2><Logo slug="prime" size={22} /> Prime Video {#if prime?.works || prime?.resting}<span class="pill on">Connected</span>{:else if prime?.error}<span class="pill warn">{prime.error.includes('refusing') ? 'Waiting for Amazon' : 'Needs you'}</span>{/if}</h2></summary>
+    <div class="body">
+      <p class="tip">Prime Video on a TV does not say what is playing either. MiSalaTV reads your account's watch history instead, with a window it opens to sign in. Your password never reaches MiSalaTV.</p>
+      {#if prime}
+        {#if prime.connecting}
+          <p class="tip">{prime.message || 'Opening Prime Video…'}</p>
+        {:else if prime.saved}
+          {#if prime.works}<p class="ok">✓ Connected{#if pvProfile} · reads the history of <b>{pvProfile}</b>{/if}</p>
+          {:else if prime.resting}<p class="ok">✓ Connected{#if pvProfile} · reads the history of <b>{pvProfile}</b>{/if}</p>
+            <p class="tip">Amazon closes the session after a while. MiSalaTV opens it again by itself when something you watch needs its title: a window shows on this computer for a few seconds.</p>
+          {:else if prime.error}<p class="warn">{prime.error}</p>{/if}
+          {#if pvMany && pvProfile && !prime.confirmed}
+            <div class="ask">
+              <p><b>Which Prime profile is used on the TV?</b> Each profile has its own history, and MiSalaTV reads one: now <b>{pvProfile}</b>. If the TV uses another, what you watch there is never found.</p>
+              <div class="row">
+                <button class="primary" onclick={confirmPrime}>Yes, the TV uses {pvProfile}</button>
+                <button class="ghost" onclick={() => connectPrime(true)}>Choose another profile</button>
+              </div>
+            </div>
+          {/if}
+          {#if prime.unmatched > 0 && pvProfile}
+            <p class="warn">{prime.unmatched === 1 ? 'A Prime viewing' : `${prime.unmatched} Prime viewings`} on the TV {prime.unmatched === 1 ? 'is' : 'are'} not in <b>{pvProfile}</b>'s history. If the TV uses another profile, choose it.</p>
+          {/if}
+          {#if pvMany}<p class="tip">Profiles on this account: {prime.profiles?.join(', ')}.</p>{/if}
+        {:else if prime.error}
+          <p class="warn">{prime.error}</p>
+          {#if /signed|no longer works/i.test(prime.error)}<p class="tip">Amazon often signs sessions out when the TV's VPN changes country (US one moment, Canada the next): keep one country for Prime, and switch only with Prime closed.</p>{/if}
+        {/if}
+        <div class="row">
+          {#if !prime.saved}
+            <button class="primary" onclick={() => connectPrime()} disabled={prime.connecting}>Connect Prime Video</button>
+          {:else}
+            {#if pvMany && (prime.confirmed || prime.unmatched > 0)}<button class="ghost" onclick={() => connectPrime(true)} disabled={prime.connecting}>Choose another profile</button>{/if}
+            <button class="ghost" onclick={() => connectPrime()} disabled={prime.connecting}>Connect again</button>
+          {/if}
+        </div>
+      {/if}
+    </div>
+  </details>
+
   <h3 class="group">Your libraries</h3>
   <details class="step" id="s-plex" open={first}>
     <summary><h2><Logo slug="plex" size={22} /> Plex {#if setup.plex.on || setup.plex.account}<span class="pill on">Connected</span>{/if}</h2></summary>
@@ -491,73 +555,9 @@
   </details>
 
   <details class="step" id="s-players" open={first}>
-    <summary><h2><Logo slug="vlc" size={22} fallback="Players" /> Players on this computer {#if has('player')}<span class="pill on">On</span>{/if}</h2></summary>
+    <summary><h2><svg class="pc" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4" width="19" height="13" rx="2" /><path d="M8.5 20.5h7M12 17v3.5" /><path d="M10.3 7.9v5.2l4.3-2.6z" fill="currentColor" stroke-width="1.2" /></svg> Players on this computer {#if has('player')}<span class="pill on">On</span>{/if}</h2></summary>
     <div class="body">
       <PlayersSetup />
-    </div>
-  </details>
-
-  <h3 class="group">Streaming</h3>
-  <details class="step" id="s-netflix" open={first}>
-    <summary><h2><Logo slug="netflix" size={22} /> Netflix {#if netflix?.profile}<span class="pill on">Connected</span>{:else if !setup.netflix}<span class="pill">Off</span>{/if}</h2></summary>
-    <div class="body">
-      <p class="tip">Netflix on a TV does not say what is playing. MiSalaTV reads your account's viewing activity instead, with a window it opens to sign in. Your password never reaches MiSalaTV.</p>
-      {#if !setup.netflix}
-        <div class="row"><button class="primary" disabled={saving === 'netflix'} onclick={async () => { if (await save('netflix', { netflix: true })) loadNetflix() }}>{saving === 'netflix' ? 'Turning on…' : 'Use Netflix'}</button></div>
-      {:else if netflix}
-        {#if netflix.profile && !netflix.connecting}
-          <p class="ok">✓ Connected as <b>{netflix.profile}</b></p>
-        {:else if netflix.connecting}
-          <p class="tip">{netflix.message || 'Opening Netflix…'} Sign in in the window that opened; it closes by itself.</p>
-        {:else if netflix.error}
-          <p class="warn">{netflix.error}</p>
-        {/if}
-        <div class="row">
-          <button class="primary" onclick={connect} disabled={netflix.connecting}>{netflix.profile ? 'Connect again' : 'Connect Netflix'}</button>
-          <button class="ghost" disabled={saving === 'netflix'} onclick={() => save('netflix', { netflix: false }, 'Netflix turned off')}>Turn off</button>
-        </div>
-      {/if}
-    </div>
-  </details>
-
-  <details class="step" id="s-prime" open={first}>
-    <summary><h2><Logo slug="prime" size={22} /> Prime Video {#if prime?.works || prime?.resting}<span class="pill on">Connected</span>{:else if prime?.error}<span class="pill warn">{prime.error.includes('refusing') ? 'Waiting for Amazon' : 'Needs you'}</span>{/if}</h2></summary>
-    <div class="body">
-      <p class="tip">Prime Video on a TV does not say what is playing either. MiSalaTV reads your account's watch history instead, with a window it opens to sign in. Your password never reaches MiSalaTV.</p>
-      {#if prime}
-        {#if prime.connecting}
-          <p class="tip">{prime.message || 'Opening Prime Video…'}</p>
-        {:else if prime.saved}
-          {#if prime.works}<p class="ok">✓ Connected{#if pvProfile} · reads the history of <b>{pvProfile}</b>{/if}</p>
-          {:else if prime.resting}<p class="ok">✓ Connected{#if pvProfile} · reads the history of <b>{pvProfile}</b>{/if}</p>
-            <p class="tip">Amazon closes the session after a while. MiSalaTV opens it again by itself when something you watch needs its title: a window shows on this computer for a few seconds.</p>
-          {:else if prime.error}<p class="warn">{prime.error}</p>{/if}
-          {#if pvMany && pvProfile && !prime.confirmed}
-            <div class="ask">
-              <p><b>Which Prime profile is used on the TV?</b> Each profile has its own history, and MiSalaTV reads one: now <b>{pvProfile}</b>. If the TV uses another, what you watch there is never found.</p>
-              <div class="row">
-                <button class="primary" onclick={confirmPrime}>Yes, the TV uses {pvProfile}</button>
-                <button class="ghost" onclick={() => connectPrime(true)}>Choose another profile</button>
-              </div>
-            </div>
-          {/if}
-          {#if prime.unmatched > 0 && pvProfile}
-            <p class="warn">{prime.unmatched === 1 ? 'A Prime viewing' : `${prime.unmatched} Prime viewings`} on the TV {prime.unmatched === 1 ? 'is' : 'are'} not in <b>{pvProfile}</b>'s history. If the TV uses another profile, choose it.</p>
-          {/if}
-          {#if pvMany}<p class="tip">Profiles on this account: {prime.profiles?.join(', ')}.</p>{/if}
-        {:else if prime.error}
-          <p class="warn">{prime.error}</p>
-          {#if /signed|no longer works/i.test(prime.error)}<p class="tip">Amazon often signs sessions out when the TV's VPN changes country (US one moment, Canada the next): keep one country for Prime, and switch only with Prime closed.</p>{/if}
-        {/if}
-        <div class="row">
-          {#if !prime.saved}
-            <button class="primary" onclick={() => connectPrime()} disabled={prime.connecting}>Connect Prime Video</button>
-          {:else}
-            {#if pvMany && (prime.confirmed || prime.unmatched > 0)}<button class="ghost" onclick={() => connectPrime(true)} disabled={prime.connecting}>Choose another profile</button>{/if}
-            <button class="ghost" onclick={() => connectPrime()} disabled={prime.connecting}>Connect again</button>
-          {/if}
-        </div>
-      {/if}
     </div>
   </details>
 
@@ -718,6 +718,7 @@
 </div>
 
 <style>
+  .pc { flex: none; }
   .page { counter-reset: step; }
   .group { margin: 52px 0 10px; font-size: 20px; }
   .first .group { display: none; }
