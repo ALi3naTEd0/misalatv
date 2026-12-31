@@ -1,24 +1,54 @@
 <script lang="ts">
-  // "More info" on a title: who made it, who is in it and what it is. Asked
-  // for only when opened.
+  // What a title says of itself, that turns over to "More info": who made it,
+  // who is in it and what it is. Asked for only when wanted.
+  import { tick, type Snippet } from 'svelte'
   import { api, type Facts } from './api'
   import { howLong } from './format'
   import { country } from './queue.svelte'
 
-  let { kind, tmdb, open = $bindable(false), facts = $bindable() }: { kind: 'movie' | 'show'; tmdb: number; open?: boolean; facts?: Facts } = $props()
+  let { kind, tmdb, title, open = $bindable(false), children }: { kind: 'movie' | 'show'; tmdb: number; title: string; open?: boolean; children: Snippet } = $props()
+  let facts = $state<Facts>()
   let failed = $state('')
+  let side = $state<HTMLElement>()
+  let button = $state<HTMLButtonElement>()
+  let turning = false
   let asking = 0
-  $effect(() => { void kind; void tmdb; asking++; open = false; facts = undefined; failed = '' })
+  let wanted = ''
+  $effect(() => { void kind; void tmdb; asking++; wanted = ''; open = false; facts = undefined; failed = '' })
 
-  async function toggle() {
-    open = !open
-    if (!open || facts) return
+  async function ask() {
+    const key = `${kind}:${tmdb}`
+    if (facts || (wanted === key && !failed)) return
+    wanted = key
     const my = ++asking
     failed = ''
     try {
       const f = await api.facts(kind, tmdb)
       if (my === asking) facts = f
     } catch (e) { if (my === asking) failed = (e as Error).message }
+  }
+
+  // Half a turn until it is edge on, the other side goes in, and the rest of
+  // the turn. What is under it stays where it is.
+  async function turn() {
+    if (turning) return
+    turning = true
+    const back = open ? -1 : 1
+    if (!open) ask()
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+    const half = (from: number, to: number, easing: string) =>
+      still ? undefined : side?.animate({ transform: [`rotateY(${from}deg)`, `rotateY(${to}deg)`], opacity: [from ? 0.3 : 1, to ? 0.3 : 1] }, { duration: 230, easing, fill: 'forwards' })
+    const out = half(0, 90 * back, 'ease-in')
+    await out?.finished.catch(() => {})
+    open = !open
+    if (open) ask()
+    await tick()
+    const rest = half(-90 * back, 0, 'cubic-bezier(.2, .7, .3, 1)')
+    out?.cancel()
+    button?.focus({ preventScroll: true })
+    await rest?.finished.catch(() => {})
+    rest?.cancel()
+    turning = false
   }
 
   const langs = new Intl.DisplayNames(['en'], { type: 'language' })
@@ -45,9 +75,13 @@
   })
 </script>
 
-<button class="toggle" type="button" aria-expanded={open} onclick={toggle}>{open ? 'Less info' : 'More info'}</button>
-{#if open}
+<div class="flip"><div class="side" bind:this={side}>
+{#if !open}
+  {@render children()}
+{:else}
   <div class="info">
+    <h2>{title}</h2>
+    {#if facts?.overview}<p class="about">{facts.overview}</p>{/if}
     {#if failed}<p>Could not look it up: {failed}</p>
     {:else if !facts}<p>Looking it up…</p>
     {:else}
@@ -62,16 +96,24 @@
           {/each}
         </ul>
       {/if}
-      {#if !rows.length && !facts.cast?.length}<p>TMDB has no details of this one yet.</p>{/if}
+      {#if !rows.length && !facts.cast?.length}<p>TMDB has no details of this one yet.</p>
+      {:else if !facts.cast?.length}<p class="none">TMDB does not list its cast yet.</p>{/if}
     {/if}
   </div>
 {/if}
+<button class="toggle" type="button" bind:this={button} onpointerenter={ask} onclick={turn}>{open ? 'Back' : 'More info'}</button>
+</div></div>
 
 <style>
-  .toggle { align-self: flex-start; margin: 2px 0 0; padding: 4px 0; border: 0; background: none; color: var(--text); font-size: 13px; font-weight: 500; }
+  .flip { perspective: 2400px; }
+  .side { width: min(900px, 100%); }
+  .toggle { display: block; margin: 2px 0 0; padding: 4px 0; border: 0; background: none; color: var(--text); font-size: 13px; font-weight: 500; }
   .toggle:hover { text-decoration: underline; text-underline-offset: 3px; }
-  .info { max-width: 900px; margin: 12px 0 8px; font-size: 14px; }
+  .info { margin: 0 0 12px; font-size: 14px; }
+  h2 { margin: 0 0 10px; font-size: clamp(22px, 2.4vw, 30px); text-wrap: balance; }
   p { margin: 0; color: var(--text-2); }
+  .about { max-width: 78ch; margin: 0 0 22px; font-size: 15px; line-height: 1.55; text-wrap: pretty; }
+  .none { margin-top: 18px; }
   dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px 28px; margin: 0; }
   dt { color: var(--text-2); font-size: 13px; }
   dd { margin: 1px 0 0; font-weight: 500; overflow-wrap: anywhere; }

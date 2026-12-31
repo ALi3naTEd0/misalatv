@@ -81,7 +81,7 @@
   // the title's wide picture and its own logo
   let art = $state<Art>()
   let logoFailed = $state(false)
-  let whole = $state(false) // the synopsis and the details, opened
+  let whole = $state(false) // turned over to its details
   const artKind = $derived(it?.ids.tmdb ? (it.kind === 'movie' ? 'movie' : 'show') : undefined)
   const artId = $derived(it?.ids.tmdb)
   $effect(() => {
@@ -112,15 +112,18 @@
   {#if place}<div class="place">{place}</div>{/if}
   <!-- the film's or the show's, never the episode's: that one can tell what happens -->
   {#if art?.overview}
-    <p class="plot" class:whole>{art.overview}</p>
+    <p class="plot">{art.overview}</p>
   {/if}
-  {#if artKind && artId}<MoreInfo kind={artKind} tmdb={artId} bind:open={whole} />{/if}
+{/snippet}
+{#snippet words()}
+  {#if artKind && artId}<MoreInfo kind={artKind} tmdb={artId} {title} bind:open={whole}>{@render names()}</MoreInfo>
+  {:else}{@render names()}{/if}
 {/snippet}
 
 {#if session}
 <section class="hero" class:bare={!it} class:opened={whole} aria-label="Now playing">
   {@render picture()}
-  {@render names()}
+  {@render words()}
   <!-- the time goes with its bar, and where it plays under it: nothing over the title's own logo -->
   <div class="meta">
     {#if session.quality}<QualityChips q={session.quality} />{/if}
@@ -186,7 +189,7 @@
 {:else if last && it}
 <section class="hero rest" class:opened={whole} aria-label="Last watched">
   {@render picture()}
-  {@render names()}
+  {@render words()}
   <div class="on under">Nothing playing<span>Last watched on {last.app.name}, {time(last.ended_at ?? last.last_seen_at)}</span></div>
 </section>
 {:else}
@@ -205,6 +208,9 @@
   .bg img { width: calc(100% - 2px); height: calc(100% - 4px); object-fit: cover; object-position: center 22%; display: block; animation: in 0.5s; }
   .bg .soft { filter: blur(60px) saturate(1.2); opacity: 0.5; transform: scale(1.2); }
   @keyframes in { from { opacity: 0; } }
+  /* turned over to its details, the picture steps back */
+  .bg::before { content: ''; position: absolute; inset: 0; z-index: 1; background: rgba(10, 10, 11, 0.7); opacity: 0; transition: opacity 0.45s; }
+  .opened .bg::before { opacity: 1; }
   .bg::after { content: ''; position: absolute; inset: -2px; background: linear-gradient(0deg, var(--bg) 2%, rgba(10, 10, 11, 0.74) 32%, rgba(10, 10, 11, 0.06) 70%),
     linear-gradient(90deg, rgba(10, 10, 11, 0.72), transparent 58%), linear-gradient(180deg, rgba(10, 10, 11, 0.76), transparent 190px); }
   .on { display: flex; align-items: center; gap: 10px; font-weight: 500; }
@@ -217,7 +223,6 @@
   .ep { font-size: 20px; font-weight: 500; letter-spacing: -0.01em; }
   .place { color: var(--text-2); }
   .plot { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; max-width: 68ch; margin: 12px 0 0; color: var(--text-2); font-size: 15px; line-height: 1.55; text-wrap: pretty; }
-  .plot.whole { display: block; }
   .meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 28px; margin-top: 14px; }
   .under { margin-top: 14px; }
   .wait { max-width: 68ch; margin-top: 20px; }
@@ -256,8 +261,6 @@
     .bg { bottom: 42%; }
     .bg img { object-position: center; }
     .bg::after { background: linear-gradient(0deg, var(--bg) 0, transparent 46%, transparent 70%, rgba(10, 10, 11, 0.72)); }
-    /* the details reach up over the picture */
-    .opened .bg::after { background: linear-gradient(0deg, var(--bg) 0, rgba(10, 10, 11, 0.8) 45%, rgba(10, 10, 11, 0.62)); }
     .mark img { max-width: 64vw; max-height: 96px; }
     .acts { width: 100%; }
     .acts > :global(.links) { flex-basis: 100%; margin: 0 0 0 -6px; }

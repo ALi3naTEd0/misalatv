@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte'
   import Stars from './Stars.svelte'
-  import { api, type Facts, type Result, type Place, type WhereTo, type WhereRow } from './api'
+  import { api, type Result, type Place, type WhereTo, type WhereRow } from './api'
   import { app, toast } from './store.svelte'
   import PosterCard from './PosterCard.svelte'
   import MoreInfo from './MoreInfo.svelte'
@@ -20,7 +20,6 @@
   let picked = $state<Result>()
   let where = $state<WhereTo>()
   let details = $state(false)
-  let facts = $state<Facts>()
   let error = $state('')
   let open = $state<Record<string, boolean>>({})
   let seq = 0
@@ -117,10 +116,11 @@
   {#if picked}
     <div class="head" class:opened={details}>
       <div class="pic"><Still kind={kindOf(picked)} tmdb={picked.tmdb} poster={picked.poster} title={picked.title} size="w1280" fill /></div>
+      <MoreInfo kind={kindOf(picked)} tmdb={picked.tmdb} title={picked.title} bind:open={details}>
       <h1>{picked.title}</h1>
       <div class="orig">{picked.kind === 'tv' ? 'Series' : 'Movie'}{picked.year ? ` · ${picked.year}` : ''}{picked.original_title && picked.original_title !== picked.title ? ` · ${picked.original_title}` : ''}</div>
-      {#if picked.overview}<p class="ov">{(details && facts?.overview) || picked.overview}</p>{/if}
-      <MoreInfo kind={kindOf(picked)} tmdb={picked.tmdb} bind:open={details} bind:facts />
+      {#if picked.overview}<p class="ov">{picked.overview}</p>{/if}
+      </MoreInfo>
       <div class="acts">{#if inQueue}<button class="ghost" onclick={() => picked && dequeue(picked)}>Take out of your queue</button>{:else}<button class="primary" onclick={() => picked && enqueue(picked)}>Add to queue</button>{/if}
         <button class="ghost" onclick={add}>Add to your list</button>
         <a class="ghost" href="https://www.themoviedb.org/{picked.kind}/{picked.tmdb}" target="_blank" rel="noopener noreferrer">TMDB</a>
@@ -172,6 +172,9 @@
 <style>
   .head { position: relative; isolation: isolate; margin: 0 calc(-1 * var(--side)); padding: 190px var(--side) 30px; margin-top: -56px; }
   .pic { position: absolute; inset: 0 0 1px; z-index: -1; }
+  /* turned over to its details, the picture steps back */
+  .pic::before { content: ''; position: absolute; inset: 0; z-index: 1; background: rgba(10, 10, 11, 0.7); opacity: 0; transition: opacity 0.45s; }
+  .opened .pic::before { opacity: 1; }
   .pic::after { content: ''; position: absolute; inset: -2px; background: linear-gradient(0deg, var(--bg) 2%, rgba(10, 10, 11, 0.62) 60%, rgba(10, 10, 11, 0.55)), linear-gradient(90deg, rgba(10, 10, 11, 0.8), rgba(10, 10, 11, 0.2) 70%); }
   .head h1 { margin: 0; max-width: 18ch; font-size: clamp(34px, 4.4vw, 56px); text-wrap: balance; }
   .orig { margin-top: 12px; color: var(--text-2); }
@@ -208,7 +211,6 @@
     .head { margin-top: -28px; padding-top: 240px; }
     .pic { bottom: 38%; }
     .pic::after { background: linear-gradient(0deg, var(--bg) 0, transparent 55%, rgba(10, 10, 11, 0.6)); }
-    .opened .pic::after { background: linear-gradient(0deg, var(--bg) 0, rgba(10, 10, 11, 0.8) 45%, rgba(10, 10, 11, 0.62)); }
     .row { grid-template-columns: minmax(0, 1fr); gap: 14px; }
     .how { flex-direction: column; gap: 2px; }
   }
