@@ -15,7 +15,7 @@ Your history stays at home. Trakt and Simkl get it by ID. Your phone opens it fr
 [![Stars](https://img.shields.io/github/stars/ALi3naTEd0/misalatv?style=flat)](https://github.com/ALi3naTEd0/misalatv/stargazers)
 [![Discord](https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white)](https://discord.gg/242PSpcWTe)
 
-[**Website**](https://misalatv-api.edfortuny-66a.workers.dev) · [**Download**](#install) · [**Create an account**](https://misalatv-api.edfortuny-66a.workers.dev/#account) · [**How it works**](docs/architecture.md) · [**Discord**](https://discord.gg/242PSpcWTe) · [**Sponsor**](https://github.com/sponsors/ALi3naTEd0)
+[**Website**](https://misalatv-api.edfortuny-66a.workers.dev) · [**Download**](#install) · [**Create an account**](https://misalatv-api.edfortuny-66a.workers.dev/#account) · [**How it works**](docs/architecture.md) · [**Discord**](https://discord.gg/242PSpcWTe) · [**Sponsor**](https://github.com/sponsors/ALi3naTEd0) · [**Ko-fi**](https://ko-fi.com/edfortuny)
 
 <br>
 
