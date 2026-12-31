@@ -613,8 +613,8 @@ func (a *API) upNext(w http.ResponseWriter, r *http.Request) {
 			}
 			// a session that is still open is not finished: what comes next is after it
 			nx, err := a.Ident.Next(r.Context(), it)
-			if err != nil || nx.Episode == 0 {
-				continue
+			if err != nil || nx.Episode == 0 || !a.isOut(r.Context(), it, nx) {
+				continue // caught up: it is back when the next one is out
 			}
 			if hidden[strconv.Itoa(it.TMDB)] == fmt.Sprintf("%d:%d", nx.Season, nx.Episode) {
 				continue // hidden at this episode: back once you watch another
@@ -650,6 +650,34 @@ func (a *API) upNext(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeJSON(w, out)
+}
+
+// isOut: next, the episode after watched, can be watched by now. TMDB lists
+// episodes before they are out, first without a date (Murder: Suspect No.1
+// S2E4, 2026-12-30). No date only says so when it knows the date of the one
+// you watched: some shows have none at all.
+func (a *API) isOut(ctx context.Context, watched, next model.Item) bool {
+	date := func(it model.Item) (day string, listed bool) {
+		eps, err := a.Ident.Catalog.Season(ctx, it.TMDB, it.Season)
+		if err != nil {
+			return "", false
+		}
+		for _, e := range eps {
+			if e.Number == it.Episode {
+				return e.AirDate, true
+			}
+		}
+		return "", false
+	}
+	day, listed := date(next)
+	if !listed { // another source knows it
+		return true
+	}
+	if day == "" {
+		was, _ := date(watched)
+		return was == ""
+	}
+	return day <= a.now().Format("2006-01-02")
 }
 
 const upNextHidden = "upnext:hidden:"
