@@ -23,6 +23,9 @@ top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
   is installed and linked already, and nothing needs linking again. A passkey
   belongs to the address it was made on, so sign in once with a link by email
   and add a new one.
+- **Connecting Trakt is open to everyone:** Trakt approved misala.tv for the
+  public, no longer by invitation only. A Trakt you already connected keeps
+  working.
 - **Trakt's new logo**, as Trakt draws it, and a page of the privacy policy on
   what misala.tv reads, sends and keeps when you connect Trakt or Simkl.
 - **Anyone can create an account now:** sign-in emails come from misala.tv and

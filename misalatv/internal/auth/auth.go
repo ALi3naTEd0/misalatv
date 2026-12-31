@@ -25,7 +25,7 @@ import (
 // code with the client ID alone); an older app's secret can be given as
 // MISALATV_TRAKT_APP_SECRET.
 var (
-	TraktClientID     = "Sd7fX2HZJCthOc5-jzqenr8jwgYei6Fh7VPfFFitwfw"
+	TraktClientID     = "ugoicmqzfaHYrPAGOs31rzGHtj8ZIxFG-Ogwt_0OwuA"
 	TraktClientSecret = ""
 	SimklClientID     = "97e80d56b3a75c76119dee21c12ebb3f89862ddf0203bff32467f168f5bd1e51"
 )
