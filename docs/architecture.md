@@ -5,7 +5,7 @@ misala.tv is two pieces:
 - **misala.tv**, the program on a computer at home. It keeps your history.
 - **The cloud**, an optional site on Cloudflare with your account. It signs you in and passes requests to your computer, so you can open it from anywhere.
 
-Your history lives only on the computer at home. The cloud knows who you are and which computer is yours, and nothing about what you watch.
+Your history lives only on the computer at home. The cloud knows who you are and which computer is yours, and nothing about what you watch. If you turn on the daily copy, it also keeps that, encrypted, without the code that opens it.
 
 ![misala.tv: the computer at home, the cloud, and the services it talks to](img/architecture.svg)
 
@@ -58,6 +58,7 @@ It is one Cloudflare Worker (`cloud/`) with three parts:
   - link codes
   - which computer ("connector") belongs to which account
   - a hash of each phone's notification token, with the computer it belongs to
+  - the encrypted copies of those who turn them on
   - episode lengths and names from TheTVDB, the same for everyone, with no trace of who asked
 
   It holds no history, and nothing that ties a title to you.
@@ -82,8 +83,18 @@ Every call misala.tv makes after linking is signed with that key, over `misalatv
 - the hello, every 15 minutes
 - unlinking
 - opening the relay
+- sending, listing, bringing back and deleting encrypted copies (what is signed also covers the copy's hash, or which copy it is)
 
 The code you type lasts 10 minutes, and its alphabet leaves out characters that look alike.
+
+### The daily encrypted copy
+
+Off until you turn it on in **Settings → Backup**. It is a copy, not a sync: no computer ever changes because of one until you restore it.
+
+- **The recovery code** is 24 random characters (118 bits) and one more that catches typing mistakes. It stays in the computer's own settings, never travels inside the copies, and is neither shown nor accepted through the relay, only at home.
+- **Sealing**, on the computer (`misalatv/internal/cloud/seal.go`): the database without its sign-ins, gzip, then AES-256-GCM with a key made from the code and a new random salt each time (HKDF-SHA256).
+- **Keeping** (`cloud/src/copies.ts`): in D1, in pieces of 1 MB, up to about 6 MB in all. Of each computer stay the last two, one of this week and one older than a week. Up to 6 computers per account.
+- **Bringing one back**: any computer linked to the same account lists them; the code opens them there, and the restore is the same as from a file.
 
 ### Two other things it does
 
@@ -116,7 +127,7 @@ The code you type lasts 10 minutes, and its alphabet leaves out characters that 
 
 | Knows | Doesn't know |
 |---|---|
-| Your email and your passkeys' public keys | Your history |
+| Your email and your passkeys' public keys | Your history (a daily copy, if you turn it on, is there but encrypted: it sees its size and date) |
 | When you last signed in | Your Trakt, Simkl, Plex, Netflix or Prime accounts |
 | Which computers are linked to you, their name and version, when they last said hello | Your TVs, or your home network |
 

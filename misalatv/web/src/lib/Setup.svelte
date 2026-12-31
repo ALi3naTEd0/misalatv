@@ -206,6 +206,9 @@
   // Your devices opens by itself when there is something to do in it, once; after that it stays as
   // you leave it (the status comes again every 3 seconds, and must not close it on you)
   const devicesAsk = $derived(first || waiting.length > 0 || (!!app.status && !tvs.length))
+  // Sections start open in the first setup. Not open={first}: that is set
+  // again whenever something on the page changes, and closes what you opened
+  const unfolded = (d: HTMLDetailsElement) => { d.open = first }
   let devicesOpen = $state(false)
   $effect(() => { if (devicesAsk) devicesOpen = true })
   let plexAsk = $state(false) // detection could not read the token: ask for it
@@ -270,7 +273,7 @@
 
   {#if setup}
   <h3 class="group">General</h3>
-  <details class="step" id="s-lang" open={first}>
+  <details class="step" id="s-lang" {@attach unfolded}>
     <summary><h2>Language and country {#if langSaved}<span class="pill plain">{LANGS.find(([k]) => k === setup?.language)?.[1] ?? setup.language}</span>{/if}</h2></summary>
     <div class="body">
       <p class="tip">Titles, episode names and posters come in this language. The country decides which catalog each app has, so misala.tv can recognize a title from the app it plays on.</p>
@@ -302,7 +305,7 @@
   <!-- Looking titles up uses MiSalaTV's own TMDB key: the step shows only
        in a copy built without one, until a key is given. -->
   {#if !setup.tmdb.built_in && !setup.tmdb.set}
-  <details class="step" open={first}>
+  <details class="step" {@attach unfolded}>
     <summary><h2>TMDB key</h2></summary>
     <div class="body">
         <p class="tip">misala.tv looks titles up on <a href="https://www.themoviedb.org" target="_blank" rel="noreferrer">TMDB</a>. Without a key it still records, but cannot recognize anything. A key is free:
@@ -427,7 +430,7 @@
 
   {#if setup}
   <h3 class="group">Streaming</h3>
-  <details class="step" id="s-netflix" open={first}>
+  <details class="step" id="s-netflix" {@attach unfolded}>
     <summary><h2><Logo slug="netflix" size={22} /> Netflix {#if netflix?.profile}<span class="pill on">Connected</span>{:else if !setup.netflix}<span class="pill">Off</span>{/if}</h2></summary>
     <div class="body">
       <p class="tip">Netflix on a TV does not say what is playing. misala.tv reads your account's viewing activity instead, with a window it opens to sign in. Your password never reaches misala.tv.</p>
@@ -449,7 +452,7 @@
     </div>
   </details>
 
-  <details class="step" id="s-prime" open={first}>
+  <details class="step" id="s-prime" {@attach unfolded}>
     <summary><h2><Logo slug="prime" size={22} /> Prime Video {#if prime?.works || prime?.resting}<span class="pill on">Connected</span>{:else if prime?.error}<span class="pill warn">{prime.error.includes('refusing') ? 'Waiting for Amazon' : 'Needs you'}</span>{/if}</h2></summary>
     <div class="body">
       <p class="tip">Prime Video on a TV does not say what is playing either. misala.tv reads your account's watch history instead, with a window it opens to sign in. Your password never reaches misala.tv.</p>
@@ -491,7 +494,7 @@
   </details>
 
   <h3 class="group">Your libraries</h3>
-  <details class="step" id="s-plex" open={first}>
+  <details class="step" id="s-plex" {@attach unfolded}>
     <summary><h2><Logo slug="plex" size={22} /> Plex {#if setup.plex.on || setup.plex.account}<span class="pill on">Connected</span>{/if}</h2></summary>
     <div class="body">
       {#if setup.plex.on}
@@ -533,28 +536,28 @@
     </div>
   </details>
 
-  <details class="step" id="s-jellyfin" open={first}>
+  <details class="step" id="s-jellyfin" {@attach unfolded}>
     <summary><h2><Logo slug="jellyfin" size={22} fallback="Jellyfin" /> Jellyfin {#if has('jellyfin')}<span class="pill on">Connected</span>{/if}</h2></summary>
     <div class="body">
       <JellyfinSetup />
     </div>
   </details>
 
-  <details class="step" id="s-emby" open={first}>
+  <details class="step" id="s-emby" {@attach unfolded}>
     <summary><h2><Logo slug="emby" size={22} fallback="Emby" /> Emby {#if has('emby')}<span class="pill on">Connected</span>{/if}</h2></summary>
     <div class="body">
       <EmbySetup />
     </div>
   </details>
 
-  <details class="step" id="s-kodi" open={first}>
+  <details class="step" id="s-kodi" {@attach unfolded}>
     <summary><h2><Logo slug="kodi" size={22} fallback="Kodi" /> Kodi {#if has('kodi')}<span class="pill on">Connected</span>{/if}</h2></summary>
     <div class="body">
       <KodiSetup />
     </div>
   </details>
 
-  <details class="step" id="s-players" open={first}>
+  <details class="step" id="s-players" {@attach unfolded}>
     <summary><h2><svg class="pc" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4" width="19" height="13" rx="2" /><path d="M8.5 20.5h7M12 17v3.5" /><path d="M10.3 7.9v5.2l4.3-2.6z" fill="currentColor" stroke-width="1.2" /></svg> Players on this computer {#if has('player')}<span class="pill on">On</span>{/if}</h2></summary>
     <div class="body">
       <PlayersSetup />
@@ -562,7 +565,7 @@
   </details>
 
   <h3 class="group">Sharing</h3>
-  <details class="step" id="s-sends" open={first}>
+  <details class="step" id="s-sends" {@attach unfolded}>
     <summary><h2>Trakt, Simkl and Discord {#if sending.length}<span class="pill on">{sending.join(', ')}</span>{:else}<span class="pill">Off</span>{/if}</h2></summary>
     <div class="body">
       <p class="tip">Identified titles go to Trakt and Simkl by ID, once you watched most of them. misala.tv keeps your own history either way.</p>
@@ -618,10 +621,10 @@
   </details>
 
   <h3 class="group">Access</h3>
-  <details class="step" id="cloud" open={first}>
+  <details class="step" id="cloud" {@attach unfolded}>
     <summary><h2>Your account {#if cloud?.state === 'linked'}<span class="pill on">Linked</span>{:else if cloud?.state === 'waiting'}<span class="pill warn">Waiting for the code</span>{/if}</h2></summary>
     <div class="body">
-      <p class="tip">Link this computer to your free misala.tv account, to open your dashboard from anywhere. What you watch stays on this computer: the account only knows this one is yours.</p>
+      <p class="tip">Link this computer to your free misala.tv account, to open your dashboard from anywhere. What you watch stays on this computer: the account only knows this one is yours. If you like, it can also keep an encrypted copy (Backup, below).</p>
       {#if cloud}
         <form class="row" onsubmit={renameServer}>
           <input bind:value={serverName} oninput={() => (nameEdited = true)} maxlength="40" placeholder="Living room PC" aria-label="Name of this computer" />
@@ -647,7 +650,7 @@
     </div>
   </details>
 
-  <details class="step" id="remote" open={first}>
+  <details class="step" id="remote" {@attach unfolded}>
     <summary><h2>Remote access {#if remote?.on}<span class="pill on">On</span>{:else if remote}<span class="pill">Off</span>{/if}</h2></summary>
     <div class="body">
       <p class="tip">Open misala.tv from your phone, tablet or another computer on the same Wi-Fi, with nothing to install. Each new device is allowed once from here: it shows a code, and you allow it.</p>

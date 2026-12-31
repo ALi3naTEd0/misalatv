@@ -9,6 +9,7 @@ import { currentUser } from './auth'
 import { allow, tooMany } from './limits'
 import { makePass } from './pass'
 import type { Env } from './index'
+import * as copies from './copies'
 import { action as pushAction, bind as bindPush, parse as parsePush, send as sendPush, unbind as unbindPush } from './push'
 
 const CODE_MINUTES = 10
@@ -25,6 +26,10 @@ export const connectorRoutes: Record<string, Handler> = {
   'POST /connector/hello': hello,
   'POST /connector/unlink': unlinkSelf,
   'POST /connector/push': push,
+  'POST /connector/copy': copyPut,
+  'POST /connector/copies': (req, env, url) => copyAsk(req, env, url, () => 'copies', (_, c) => copies.list(env, c.user_id)),
+  'POST /connector/copies/get': (req, env, url) => copyAsk(req, env, url, id => `copy-get:${id}`, (id, c) => copies.get(env, c.user_id, id)),
+  'POST /connector/copies/delete': (req, env, url) => copyAsk(req, env, url, id => `copy-delete:${id}`, (id, c) => copies.remove(env, c.user_id, id, c.id)),
 }
 
 /** Called by the page, signed in. */
@@ -32,6 +37,8 @@ export const pageRoutes: Record<string, Handler> = {
   'POST /link/claim': claim,
   'GET /connectors': list,
   'DELETE /connectors': remove,
+  'GET /copies': myCopies,
+  'DELETE /copies': removeCopy,
 }
 
 const now = () => Date.now()
@@ -223,10 +230,12 @@ export async function relayPhone(req: Request, env: Env, url: URL): Promise<Resp
   return inert(await env.RELAY.get(env.RELAY.idFromName(m[1])).fetch(new Request(url.origin + url.pathname, { headers })), 'application/json')
 }
 
+interface Connector { id: string; name: string; user_id: string; public_key: string; email: string }
+
 async function check(env: Env, action: string, b?: { id?: string; ts?: number; sig?: string; version?: string; name?: string }) {
   if (!b?.id || !b.ts || !b.sig || Math.abs(now() - b.ts) > SIGNED_SKEW_MS) return undefined
-  const c = await env.DB.prepare(`SELECT c.id, c.public_key, u.email FROM connectors c JOIN users u ON u.id = c.user_id WHERE c.id = ?`)
-    .bind(b.id).first<{ id: string; public_key: string; email: string }>()
+  const c = await env.DB.prepare(`SELECT c.id, c.name, c.user_id, c.public_key, u.email FROM connectors c JOIN users u ON u.id = c.user_id WHERE c.id = ?`)
+    .bind(b.id).first<Connector>()
   if (!c) return { gone: true as const }
   try {
     const key = await crypto.subtle.importKey('raw', fromB64url(c.public_key), { name: 'Ed25519' }, false, ['verify'])
@@ -320,4 +329,43 @@ async function remove(req: Request, env: Env) {
   const b = await body<{ id?: string }>(req)
   await env.DB.prepare('DELETE FROM connectors WHERE id = ? AND user_id = ?').bind(b?.id ?? '', u.id).run()
   return Response.json({ ok: true })
+}
+
+/** A linked connector's request whose signature is in the query, as the
+ * relay's: the action names what it asks for. */
+async function copySigned(env: Env, url: URL, action: string): Promise<Connector | Response> {
+  const q = url.searchParams
+  const s = await check(env, action, { id: q.get('id') ?? '', ts: Number(q.get('ts')), sig: q.get('sig') ?? '' })
+  if (!s) return bad('bad signature', 401)
+  if ('gone' in s) return bad('this computer was removed from the account', 401)
+  if (env.LIMIT_COPY && !(await env.LIMIT_COPY.limit({ key: s.c.id })).success) return tooMany()
+  return s.c
+}
+
+/** The connector sending today's copy (src/copies.ts), sealed. */
+async function copyPut(req: Request, env: Env, url: URL) {
+  const data = await copies.read(req)
+  if (!data) return bad('not a copy, or too big', 413)
+  const c = await copySigned(env, url, await copies.action(data))
+  return c instanceof Response ? c : copies.put(env, c.user_id, c.id, c.name, data)
+}
+
+async function copyAsk(req: Request, env: Env, url: URL, action: (id: string) => string, answer: (id: string, c: Connector) => Promise<Response>) {
+  const b = await body<{ copy?: string }>(req)
+  const id = typeof b?.copy === 'string' ? b.copy : ''
+  const c = await copySigned(env, url, action(id))
+  return c instanceof Response ? c : answer(id, c)
+}
+
+/** The account's copies on its page, to see and delete: opening one takes
+ * the code, at home. */
+async function myCopies(req: Request, env: Env) {
+  const u = await currentUser(req, env)
+  return u ? copies.list(env, u.id) : bad('not signed in', 401)
+}
+
+async function removeCopy(req: Request, env: Env) {
+  const u = await currentUser(req, env)
+  if (!u) return bad('not signed in', 401)
+  return copies.remove(env, u.id, (await body<{ id?: string }>(req))?.id ?? '')
 }

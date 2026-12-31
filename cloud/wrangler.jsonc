@@ -1,6 +1,7 @@
 {
   // MiSalaTV's cloud: accounts, linking connectors and the relay to them.
-  // The history itself never comes here: it stays in each home's connector.
+  // The history stays in each home's connector; a daily copy, sealed there, comes
+  // here only for those who turn it on.
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "misalatv-api",
   "main": "src/index.ts",
@@ -34,7 +35,9 @@
     { "name": "LIMIT_AUTH", "namespace_id": "1004", "simple": { "limit": 30, "period": 60 } },
     { "name": "LIMIT_LINK", "namespace_id": "1005", "simple": { "limit": 5, "period": 60 } },
     { "name": "LIMIT_CODE", "namespace_id": "1006", "simple": { "limit": 10, "period": 60 } },
-    { "name": "LIMIT_PUSH", "namespace_id": "1007", "simple": { "limit": 30, "period": 60 } }
+    { "name": "LIMIT_PUSH", "namespace_id": "1007", "simple": { "limit": 30, "period": 60 } },
+    // the daily copies, per computer (src/copies.ts)
+    { "name": "LIMIT_COPY", "namespace_id": "1008", "simple": { "limit": 20, "period": 60 } }
   ],
   // the public half of the key relay passes are signed with (src/pass.ts);
   // the private half is the PASS_KEY secret

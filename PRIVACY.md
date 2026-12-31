@@ -2,7 +2,8 @@
 
 misala.tv keeps the history of what you watch on your own computer. It has no
 analytics, no ads and no telemetry, and its developer receives nothing of
-what you watch.
+what you watch. If you choose to keep a daily copy in your account, it arrives
+encrypted, and only you can open it.
 
 This covers the program (Windows, macOS, Linux, Docker), its Android TV and
 phone apps, and the optional account. The browser extension has
@@ -29,6 +30,7 @@ or the app's own private folder if you installed it from the Microsoft Store.
 |---|---|---|
 | TMDB, IMDb, Wikidata | The titles or numbers it looks up, and requests for posters | To identify what you watch |
 | The cloud | A show's number, season and episode, with no account, passed on to TheTVDB | When TMDB lacks an episode's length or name |
+| The cloud | A copy of your history, lists, ratings and settings, encrypted on your computer | Once a day, only if you turn it on in **Settings → Backup** |
 | Trakt, Simkl | What you watched and when, what is playing, and your ratings and lists as you use them | Only if you connect them |
 | Netflix, Prime Video | Requests for your own viewing history | Only if you connect them |
 | Plex, Jellyfin, Emby, Kodi | Requests for what is playing and your library | Only if you add them |
@@ -68,7 +70,15 @@ The account is optional. It lets you open your misala.tv away from home.
 - **It keeps** your email, your passkeys' public keys, your sign-in sessions,
   the name and version of each computer you link and when it last connected,
   and a hash of your phone's notification token.
-- **It does not keep** your history, or anything that ties a title to you.
+- **It does not keep** your history, or anything that ties a title to you,
+  unless you turn on the daily copy below.
+- **The daily encrypted copy** is off until you turn it on in
+  **Settings → Backup**. Your computer encrypts it (AES-256) with a recovery
+  code that misala.tv never sends anywhere, so nobody here can open it, and
+  nobody can recover it if you lose the code and the computer. It has no
+  passwords or sign-ins. What the cloud can see is which computer made it,
+  when, and its size. It keeps up to four per computer: the last two, one of
+  this week and one older than a week.
 - **Your dashboard passes through it** while you use it from away, and phone
   notices pass through it and Google's Firebase to reach your phone.
 - It runs on Cloudflare. Sign-in emails are sent by Resend.
@@ -93,9 +103,12 @@ The account is optional. It lets you open your misala.tv away from home.
 
 - Hide or correct any viewing, and disconnect any service, in misala.tv.
 - Save a copy of everything, or restore one, in **Settings → Backup**.
+- Delete the copies in your account there, or on your account's page. Turning
+  the daily copy off, or unlinking the computer, stops new ones and leaves
+  the ones already kept until you delete them.
 - Unlink a computer from your account at any time, or delete the account with
-  **Delete account** on its page: your email, passkeys and linked computers
-  are erased from its database at once. Your history stays on your computer.
+  **Delete account** on its page: your email, passkeys, linked computers
+  and encrypted copies are erased from its database at once. Your history stays on your computer.
 - Uninstall misala.tv to stop everything. The Microsoft Store version deletes
   your history with it; the other versions leave it in the data folder, for
   you to keep or delete.

@@ -3,7 +3,8 @@
 // TV's: MiSalaTV asks the cloud for a code, shows it in Settings, you type
 // it on misala.tv signed in, and MiSalaTV learns it was linked. From then
 // on it proves who it is by signing with its own Ed25519 key, kept next to
-// the database; nothing about what you watch goes to the cloud.
+// the database. Nothing about what you watch goes to the cloud, unless you
+// turn on the daily copy, and that one is sealed here first (copies.go).
 package cloud
 
 import (
@@ -372,6 +373,9 @@ func (l *Link) forget(ctx context.Context) error {
 	}
 	l.mu.Unlock()
 	_ = l.Settings.Delete(ctx, keyPass)
+	// the daily copy went to that account: the next one is asked again. The
+	// code stays, the copies kept there still open with it
+	_ = l.Settings.Delete(ctx, keyCopyOn)
 	return l.Settings.Delete(ctx, keyAccount)
 }
 

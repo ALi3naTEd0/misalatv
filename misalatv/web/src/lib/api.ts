@@ -66,6 +66,9 @@ export interface Session {
 export interface Sessions { server_time: string; sessions: Session[]; rev?: string }
 
 /** Settings → misala.tv: the account this MiSalaTV is linked to, or the code to type there. */
+/** Settings → Backup: the daily encrypted copy in your account. */
+export interface CopyState { on: boolean; linked: boolean; has_code: boolean; working?: boolean; last?: string; error?: string; away?: boolean }
+export interface CloudCopy { id: string; name: string; size: number; at: string; here: boolean }
 export interface CloudState { state: 'off' | 'waiting' | 'linked'; relay?: boolean; code?: string; expires?: string; account?: string; name?: string; site: string; error?: string }
 export interface Status {
   version: string
@@ -405,6 +408,14 @@ export const api = {
   linkCloud: () => call<CloudState>('POST', '/api/v1/cloud/link', {}),
   unlinkCloud: () => call<CloudState>('DELETE', '/api/v1/cloud'),
   renameCloud: (name: string) => call<CloudState>('PUT', '/api/v1/cloud/name', { name }),
+  copy: () => get<CopyState>('/api/v1/cloud/copy'),
+  setCopy: (on: boolean) => call<CopyState>('PUT', '/api/v1/cloud/copy', { on }),
+  copyNow: () => call<CopyState>('POST', '/api/v1/cloud/copy/now', {}),
+  copyCode: () => call<{ code: string }>('POST', '/api/v1/cloud/copy/code', {}),
+  deleteCopies: () => call<CopyState>('DELETE', '/api/v1/cloud/copy'),
+  copies: () => get<{ copies: CloudCopy[] }>('/api/v1/cloud/copies'),
+  deleteCopy: (id: string) => call<CopyState>('DELETE', `/api/v1/cloud/copies/${id}`),
+  restoreCopy: (id: string, code: string) => call<{ ok: boolean }>('POST', `/api/v1/cloud/copies/${id}/restore`, { code }),
   forgetRemote: (id: string) => call<RemoteState>('DELETE', `/api/v1/remote/devices/${id}`),
   askPair: () => call<Pair>('POST', '/api/v1/pair', {}),
   pairKey: (id: string, key: string) => call<Pair>('POST', `/api/v1/pair/${id}/key`, { key }),

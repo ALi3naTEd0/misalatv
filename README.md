@@ -188,7 +188,7 @@ Netflix and Prime Video sign in through a window of Chrome, Edge, Brave or Chrom
 
 The dashboard starts on this computer only (`127.0.0.1:7791`). Two ways to open it somewhere else:
 
-- **From anywhere: your account.** In **Settings → Your account**, choose **Connect**: misala.tv shows a code. Sign in on the site with a passkey or an email link and type it. From then on, signing in there opens your dashboard on any phone or browser, on mobile data too, and it installs as an app. misala.tv opens the connection itself, so there are no ports to forward and no VPN. Your history stays on your computer: the site only passes requests to it.
+- **From anywhere: your account.** In **Settings → Your account**, choose **Connect**: misala.tv shows a code. Sign in on the site with a passkey or an email link and type it. From then on, signing in there opens your dashboard on any phone or browser, on mobile data too, and it installs as an app. misala.tv opens the connection itself, so there are no ports to forward and no VPN. Your history stays on your computer: the site only passes requests to it. If you want, **Settings → Backup** keeps an encrypted copy in your account every day, which only your recovery code opens.
 - **At home, without an account: Remote access.** Turn on **Settings → Remote access**: it opens the dashboard to your home network and shows the address to type on the phone. The dashboard has no password, so each new device is allowed once: it shows a code, and you allow it from the computer (or from a device already allowed). Never forward the port on your router.
 
 [docs/architecture.md](docs/architecture.md) has diagrams of both.

@@ -16,6 +16,17 @@ A build made from the code shows the release it comes from and what it has on
 top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
 ([`packaging/version.sh`](packaging/version.sh)).
 
+## Next release
+
+- **A daily copy in your account, if you want it.** Settings → Backup can keep
+  an encrypted copy of your history in your misala.tv account. It is locked on
+  your computer with a recovery code only you have, so nobody else can open
+  it, and any computer you link to the account can bring it back. Off until
+  you turn it on.
+- **A section you open in Settings stays open** when you press something in it.
+- **"Download a backup" can be read again**: its text had the color of the
+  button.
+
 ## 0.1.0-beta.10 (2026-12-31)
 
 **In short**

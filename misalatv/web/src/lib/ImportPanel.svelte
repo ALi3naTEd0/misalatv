@@ -58,7 +58,7 @@
   let { open = false }: { open?: boolean } = $props()
 </script>
 
-<details class="step" open={open}>
+<details class="step" {@attach (d) => { d.open = open }}>
   <summary><h2>Bring your history</h2></summary>
   <div class="body">
     <p class="tip">What you logged in Letterboxd, IMDb, TV Time or a spreadsheet. It stays in misala.tv: For you learns your taste from it and leaves out what you've seen.

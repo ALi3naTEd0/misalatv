@@ -40,7 +40,7 @@ export const page = `<!doctype html>
 <body><main>
   <h1><a href="/" style="color:inherit;text-decoration:none">misala<span style="color:#2dd4bf">.tv</span></a></h1>
   <section id="out">
-    <p>Your account: so this page knows which computer at home is yours. What you watch stays at home.</p>
+    <p>Your account: so this page knows which computer at home is yours. What you watch stays at home, unless you choose to keep an encrypted copy here.</p>
     <p style="margin-top:14px"></p>
     <div style="display:flex;flex-direction:column;gap:10px">
       <button class="primary" id="signin">Sign in with a passkey</button>
@@ -70,13 +70,18 @@ export const page = `<!doctype html>
       <input id="code" placeholder="Code from misala.tv" autocomplete="off" autocapitalize="characters" maxlength="8" style="flex:1;text-transform:uppercase;letter-spacing:0.15em">
       <button class="primary" id="claim" style="padding:0 18px">Link</button>
     </div>
+    <div id="copybox" hidden style="display:flex;flex-direction:column;gap:12px">
+      <h2 style="font-size:18px;margin:10px 0 0">Your encrypted copies</h2>
+      <ul id="copies"></ul>
+      <p style="font-size:13px;color:#8f8e8a">Only your recovery code opens them. To bring one back: on the computer running misala.tv, Settings → Backup.</p>
+    </div>
     <p style="font-size:13px;color:#8f8e8a">Open shows your dashboard from anywhere, mobile data too, while the computer at home is on.</p>
     <button class="ghost" id="add">Add a passkey on this device</button>
     <button class="ghost" id="logout">Sign out</button>
     <button class="ghost" id="logoutall">Sign out everywhere</button>
     <button class="quiet" id="del" aria-expanded="false" aria-controls="delbox">Delete account</button>
     <div id="delbox" hidden style="display:flex;flex-direction:column;gap:10px">
-      <p style="font-size:13px">This deletes your email, passkeys and linked homes, and cannot be undone. Your history stays on your own computer. Write <b id="delwho"></b> to confirm.</p>
+      <p style="font-size:13px">This deletes your email, passkeys, linked homes and encrypted copies, and cannot be undone. Your history stays on your own computer. Write <b id="delwho"></b> to confirm.</p>
       <input id="delmail" type="email" autocomplete="off" aria-label="Your account's email, to confirm">
       <button class="danger" id="delgo" disabled>Delete my account</button>
     </div>
@@ -137,6 +142,17 @@ async function show() {
     const b = document.createElement('button'); b.className = 'ghost'; b.textContent = 'Unlink'
     b.onclick = () => confirm('Unlink ' + c.name + ' from your account?') && run(async () => { await post('/connectors', { id: c.id }, 'DELETE') })
     li.append(s, sm, open, b)
+    return li
+  }))
+  const copies = (await (await fetch('/copies')).json()).copies || []
+  $('copybox').hidden = copies.length === 0
+  $('copies').replaceChildren(...copies.map(c => {
+    const li = document.createElement('li')
+    const s = document.createElement('span'); s.textContent = c.name
+    const sm = document.createElement('small'); sm.textContent = new Date(c.created_at).toLocaleString() + ' · ' + Math.max(1, Math.round(c.size / 1024)) + ' KB'
+    const b = document.createElement('button'); b.className = 'ghost'; b.textContent = 'Delete'
+    b.onclick = () => confirm('Delete this copy of ' + c.name + '? It cannot be undone.') && run(async () => { await post('/copies', { id: c.id }, 'DELETE') })
+    li.append(s, sm, b)
     return li
   }))
   $('nokeys').hidden = me.passkeys.length > 0 || canPasskey

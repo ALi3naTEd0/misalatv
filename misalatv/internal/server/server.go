@@ -1925,6 +1925,9 @@ func (s *Server) serveHTTP(ctx context.Context, wg *sync.WaitGroup, addr string)
 	s.phoneAppRoutes(mux)
 	s.pushRoutes(mux)
 	cloudRoutes(mux, cl)
+	if s.DataDir != "" {
+		s.copyRoutes(mux, s.cloudCopies(ctx, wg, cl))
+	}
 	s.jellyfinRoutes(mux)
 	s.kodiRoutes(mux)
 	s.playersRoutes(mux)

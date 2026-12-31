@@ -34,7 +34,8 @@
 html { scrollbar-color: #39393d transparent; scrollbar-gutter: stable; }
 html, body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font); }
 body { font-size: 15px; line-height: 1.5; -webkit-font-smoothing: antialiased; overflow-x: clip; }
-a { color: var(--text); text-underline-offset: 3px; }
+/* :where: a link drawn as a button (a.primary) sets its own color below */
+:where(a) { color: var(--text); text-underline-offset: 3px; }
 h1, h2, h3 { font-family: var(--font); font-weight: 600; letter-spacing: -0.015em; }
 h1 { letter-spacing: -0.035em; line-height: 1.05; }
 button { font: inherit; cursor: pointer; }

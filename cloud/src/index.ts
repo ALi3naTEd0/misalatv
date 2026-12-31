@@ -1,6 +1,7 @@
 // MiSalaTV's cloud: the landing page, accounts (passkeys and sign-in links),
 // linking connectors and the relay to them (docs/architecture.md). The
-// history itself never comes here: it stays in each home's connector.
+// history stays in each home's connector; whoever turns it on keeps a daily
+// copy here, sealed at home (src/copies.ts).
 import { routes, sameSite } from './auth'
 import { connectorRoutes, pageRoutes, relayBrowser, relayConnector, relayDashboard, relayPhone } from './link'
 import { page } from './page'
@@ -23,6 +24,7 @@ export interface Env extends TVDBEnv, PushEnv {
   LIMIT_AUTH?: RateLimit
   LIMIT_LINK?: RateLimit
   LIMIT_CODE?: RateLimit
+  LIMIT_COPY?: RateLimit
 }
 
 // what anyone can ask without an account, and how often (src/limits.ts)
