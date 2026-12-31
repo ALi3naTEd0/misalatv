@@ -42,6 +42,9 @@ func (s *Server) AutoIdentifySession(ctx context.Context, id int64) (api.AutoRes
 		if s.nf == nil {
 			return api.AutoResult{Message: "Netflix is not connected: connect it in Settings, or pick the title by hand"}, nil
 		}
+		s.nfRun.Lock()
+		s.nfLooked = time.Time{} // you asked: the bookmarks too
+		s.nfRun.Unlock()
 		if _, err := s.IdentifyNetflix(ctx, s.nf); err != nil {
 			s.Log.Warn("Netflix", "err", err)
 			return api.AutoResult{Message: "Netflix did not answer; it is asked again every 2 minutes"}, nil

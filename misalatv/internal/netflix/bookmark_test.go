@@ -65,3 +65,21 @@ func TestAtBookmark(t *testing.T) {
 		t.Error("no position: no answer")
 	}
 }
+
+// The title before, left seconds earlier, is not the one that plays now.
+func TestAtBookmarkOfTheTitleBefore(t *testing.T) {
+	start := time.Now().Add(-8 * time.Minute)
+	pos := 7 * time.Minute
+	s := &model.Session{Open: true, StartedAt: start, LastPlayAt: time.Now(), Position: &pos, Played: pos}
+	left := func(offset int) *Video {
+		return &Video{ID: 1, Type: "movie", Bookmark: Bookmark{WatchedMS: start.Add(-8 * time.Second).UnixMilli(), Offset: offset}}
+	}
+	if v, ok := AtBookmark(left(668), s, time.Now()); ok {
+		t.Errorf("a new title is the one before: %+v", v)
+	}
+	at := 668*time.Second + pos // the same one, picked up again where it was
+	s.Position = &at
+	if _, ok := AtBookmark(left(668), s, time.Now()); !ok {
+		t.Error("the same title picked up again is not known")
+	}
+}

@@ -608,6 +608,21 @@ func (s *Store) OpenIn(ctx context.Context, appIDs []string, before time.Time) (
 	return sess, err
 }
 
+// ItemsBefore is what the session before sess in the same app was; nil when
+// there is none or it is not identified.
+func (s *Store) ItemsBefore(ctx context.Context, sess *model.Session) ([]model.Item, error) {
+	var id int64
+	err := s.db.QueryRowContext(ctx, `SELECT id FROM sessions WHERE user_id = ? AND app_id = ? AND id <> ? AND started_at < ?
+		AND hidden <> 'ignored' ORDER BY started_at DESC LIMIT 1`, sess.UserID, sess.App.ID, sess.ID, ms(sess.StartedAt)).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("store: %w", err)
+	}
+	return s.Items(ctx, id)
+}
+
 // StoppedNear lists the user's identified sessions in these apps that
 // started between since and before and stopped (furthest position) within
 // slack of pos, newest first: the candidates for a title picked up again.

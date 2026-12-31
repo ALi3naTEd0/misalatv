@@ -63,7 +63,16 @@ func AtBookmark(v *Video, s *model.Session, now time.Time) (Viewed, bool) {
 		if d < 0 {
 			d = -d
 		}
-		return d <= BookmarkSlack+gap
+		if d > BookmarkSlack+gap {
+			return false
+		}
+		if w.Before(s.StartedAt.Add(30 * time.Second)) {
+			// From when s began: it is s's only where s began. One left at
+			// 11 min seconds before a new title is not that title.
+			began := time.Duration(b.Offset)*time.Second - max(*pos-s.Played, 0)
+			return began.Abs() <= BookmarkSlack
+		}
+		return true
 	}
 	var found []Viewed
 	if v.Type == "movie" && fits(v.Bookmark) {

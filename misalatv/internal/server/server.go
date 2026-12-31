@@ -4,6 +4,7 @@
 package server
 
 import (
+	"cmp"
 	"context"
 	"crypto/tls"
 	"database/sql"
@@ -70,7 +71,7 @@ type Server struct {
 	plexAcct  plexAccount
 	jf        jellyfinLink
 	tubi      tubiPages       // what Tubi's site says of what plays in its app
-	nfAgain   map[int64]bool  // Netflix sessions taken as the title before, played again
+	nfLooked  time.Time       // when the bookmarks were last read (several requests)
 	splitDone map[string]bool // Netflix splits already made (session/entry)
 	nfTried   map[int64]int   // closed Netflix sessions already looked up by bookmark
 	nf        *netflix.Client // the Netflix connection, when Netflix is on
@@ -737,24 +738,20 @@ func (s *Server) posterLoop(ctx context.Context) {
 		} else if n > 0 {
 			s.Log.Info("posters filled", "count", n)
 		}
-		// Netflix writes a title into your activity a few minutes after it
-		// starts: while one plays unidentified, ask every 30 s, not every 2 min.
-		every := 2 * time.Minute
-		if s.netflixWaiting(ctx) {
-			every = 30 * time.Second
-		}
 		select {
 		case <-ctx.Done():
 			return
-		case <-time.After(every):
+		case <-time.After(2 * time.Minute):
 		}
 	}
 }
 
-// netflixWaiting: a Netflix session is playing and not identified yet.
+// netflixWaiting: a Netflix session began a short while ago and is not
+// identified yet. One that stays unknown (another profile's) is left to the
+// usual rounds.
 func (s *Server) netflixWaiting(ctx context.Context) bool {
 	open, err := s.openMine(ctx, netflix.Apps, time.Now())
-	if err != nil || open == nil {
+	if err != nil || open == nil || time.Since(open.StartedAt) > netflixQuickFor {
 		return false
 	}
 	its, err := s.Store.Items(ctx, open.ID)
@@ -784,6 +781,13 @@ func (s *Server) FillPosters(ctx context.Context, tried map[int64]time.Time) (in
 	return n, nil
 }
 
+// netflixEvery is how often Netflix is asked, and netflixQuickFor how long
+// after a session starts it is asked more often, until its title is known.
+const (
+	netflixEvery    = 2 * time.Minute
+	netflixQuickFor = 20 * time.Minute
+)
+
 // netflixLoop identifies Netflix sessions from the account's viewing
 // activity every two minutes, asking Netflix only while some from the last
 // week wait (one request; titles' metadata is cached).
@@ -794,10 +798,16 @@ func (s *Server) netflixLoop(ctx context.Context, c *netflix.Client) {
 		} else if n > 0 {
 			s.Log.Info("Netflix sessions identified", "count", n)
 		}
+		// Netflix writes a title into your activity a few minutes after it
+		// starts: while one plays unidentified, ask every 30 s.
+		every := netflixEvery
+		if s.netflixWaiting(ctx) {
+			every = 30 * time.Second
+		}
 		select {
 		case <-ctx.Done():
 			return
-		case <-time.After(2 * time.Minute):
+		case <-time.After(every):
 		}
 	}
 }
@@ -822,7 +832,7 @@ func (s *Server) IdentifyNetflix(ctx context.Context, c *netflix.Client) (int, e
 	s.mu.Lock()
 	s.nfRead = time.Now()
 	s.mu.Unlock()
-	n := s.splitNetflix(ctx, c, viewed)
+	n := s.correctNetflix(ctx, c, viewed) + s.splitNetflix(ctx, c, viewed)
 	used := map[int64]bool{}
 	identify := func(pairs []netflix.Pair, by string) error {
 		for _, p := range pairs {
@@ -852,6 +862,11 @@ func (s *Server) IdentifyNetflix(ctx context.Context, c *netflix.Client) (int, e
 	if err := identify(netflix.Match(pending, viewed), "netflix"); err != nil {
 		return n, err
 	}
+	// Bookmarks take a request per title: not at every quick look.
+	if time.Since(s.nfLooked) < netflixEvery-time.Second {
+		return n, nil
+	}
+	s.nfLooked = time.Now()
 	if err := identify(s.netflixBookmarks(ctx, c, pending, used, viewed), "netflix (bookmark)"); err != nil {
 		return n, err
 	}
@@ -867,14 +882,6 @@ func (s *Server) IdentifyNetflix(ctx context.Context, c *netflix.Client) (int, e
 		}
 	}
 	again := s.netflixPlayed(ctx, c, netflix.Continuations(rest, viewed, nil, time.Now()))
-	s.mu.Lock()
-	if s.nfAgain == nil {
-		s.nfAgain = map[int64]bool{}
-	}
-	for _, p := range again {
-		s.nfAgain[p.Session.ID] = true
-	}
-	s.mu.Unlock()
 	err = identify(again, "netflix (played again)")
 	return n, err
 }
@@ -1648,6 +1655,45 @@ func (s *Server) deliverLoop(ctx context.Context, d *deliver.Deliverer) {
 	}
 }
 
+// correctNetflix gives the open session its own title when it was taken for
+// the one before it played again: Netflix since listed another that began
+// with the session, and this profile played it meanwhile. splitNetflix is
+// for titles that begin later on in it.
+func (s *Server) correctNetflix(ctx context.Context, c *netflix.Client, viewed []netflix.Viewed) int {
+	if len(viewed) == 0 {
+		return 0
+	}
+	newest := slices.MaxFunc(viewed, func(a, b netflix.Viewed) int { return cmp.Compare(a.DateMS, b.DateMS) })
+	sess, err := s.openMine(ctx, netflix.Apps, time.Now())
+	if err != nil || sess == nil || newest.Started().Sub(sess.StartedAt).Abs() > netflix.Window {
+		return 0
+	}
+	items, err := s.Store.Items(ctx, sess.ID)
+	if err != nil || len(items) != 1 {
+		return 0
+	}
+	// only what could be that guess: any other title was read or chosen by you
+	before, err := s.Store.ItemsBefore(ctx, sess)
+	if err != nil || len(before) == 0 || !before[len(before)-1].SameTitle(items[0].Identity) {
+		return 0
+	}
+	it, err := netflix.Resolve(ctx, c, s.Ident, newest)
+	if err != nil {
+		s.Log.Warn("Netflix", "title", newest.Title, "err", err)
+		return 0
+	}
+	if it == nil || it.SameTitle(items[0].Identity) ||
+		len(s.netflixPlayed(ctx, c, []netflix.Pair{{Session: sess, Viewed: newest}})) == 0 {
+		return 0
+	}
+	if err := s.Store.Identify(ctx, sess.ID, []model.Item{*it}, s.Config.Sinks, time.Now()); err != nil {
+		s.Log.Warn("Netflix", "session", sess.ID, "err", err)
+		return 0
+	}
+	s.Log.Info("identified", "session", sess.ID, "title", it.Title, "season", it.Season, "episode", it.Episode, "by", "netflix", "instead_of", items[0].Title)
+	return 1
+}
+
 // splitNetflix: Netflix moved on to another title inside the session that
 // is playing (an autoplay, or another movie or documentary picked from the
 // menu, which a box running Netflix does not show): its newest entry started
@@ -1673,7 +1719,6 @@ func (s *Server) splitNetflix(ctx context.Context, c *netflix.Client, viewed []n
 		s.splitDone = map[string]bool{}
 	}
 	done := s.splitDone[key]
-	s.splitDone[key] = true
 	s.mu.Unlock()
 	if done {
 		return 0
@@ -1683,21 +1728,15 @@ func (s *Server) splitNetflix(ctx context.Context, c *netflix.Client, viewed []n
 		return 0 // unidentified: the usual matching names it
 	}
 	it, err := netflix.Resolve(ctx, c, s.Ident, newest)
-	if err != nil || it == nil || items[len(items)-1].SameTitle(it.Identity) {
-		return 0
+	if err != nil {
+		s.Log.Warn("Netflix", "title", newest.Title, "err", err)
+		return 0 // asked again next round
 	}
-	// The session was only supposed to be the title before played again, and
-	// this one started with it: it was this one all along.
 	s.mu.Lock()
-	supposed := s.nfAgain[sess.ID]
+	s.splitDone[key] = true
 	s.mu.Unlock()
-	if gap := newest.Started().Sub(sess.StartedAt).Abs(); supposed && gap <= netflix.Window {
-		if err := s.Store.Identify(ctx, sess.ID, []model.Item{*it}, s.Config.Sinks, time.Now()); err != nil {
-			s.Log.Warn("Netflix", "session", sess.ID, "err", err)
-			return 0
-		}
-		s.Log.Info("identified", "session", sess.ID, "title", it.Title, "season", it.Season, "episode", it.Episode, "by", "netflix", "instead_of", items[len(items)-1].Title)
-		return 1
+	if it == nil || items[len(items)-1].SameTitle(it.Identity) {
+		return 0
 	}
 	// split where the new title started, not when Netflix got around to listing it
 	ns, err := s.Store.SplitNextAt(ctx, sess.ID, *it, s.Config.Sinks, newest.Started(), time.Now())
