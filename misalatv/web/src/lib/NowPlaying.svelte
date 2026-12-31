@@ -7,6 +7,7 @@
   import QualityChips from './QualityChips.svelte'
   import AppName from './AppName.svelte'
   import SiteLinks from './SiteLinks.svelte'
+  import MoreInfo from './MoreInfo.svelte'
   import Share from './Share.svelte'
   import { autoBusy, autoIdentify, identify, notMine } from './actions.svelte'
 
@@ -80,28 +81,17 @@
   // the title's wide picture and its own logo
   let art = $state<Art>()
   let logoFailed = $state(false)
-  let whole = $state(false) // the synopsis, opened
-  let about = $state<HTMLElement>()
-  let cut = $state(false) // it does not fit in its lines
+  let whole = $state(false) // the synopsis and the details, opened
   const artKind = $derived(it?.ids.tmdb ? (it.kind === 'movie' ? 'movie' : 'show') : undefined)
   const artId = $derived(it?.ids.tmdb)
   $effect(() => {
     const kind = artKind, id = artId
     art = undefined
     logoFailed = false
-    whole = false
     if (!kind || !id) return
     let gone = false
     artOf(kind, id).then(a => { if (!gone) art = a })
     return () => { gone = true }
-  })
-  $effect(() => {
-    const el = about
-    void art?.overview
-    if (!el) return
-    const o = new ResizeObserver(() => { if (!whole) cut = el.scrollHeight > el.clientHeight + 1 })
-    o.observe(el)
-    return () => o.disconnect()
   })
   const title = $derived(session ? titleOf(session) : last ? titleOf(last) : '')
   const place = $derived(!it ? (session?.hint?.subtitle ?? '') : it.kind === 'movie' ? (it.year ? String(it.year) : '')
@@ -122,13 +112,13 @@
   {#if place}<div class="place">{place}</div>{/if}
   <!-- the film's or the show's, never the episode's: that one can tell what happens -->
   {#if art?.overview}
-    <p class="plot" class:whole bind:this={about}>{art.overview}</p>
-    {#if cut}<button class="more" aria-expanded={whole} onclick={() => (whole = !whole)}>{whole ? 'Less' : 'More'}</button>{/if}
+    <p class="plot" class:whole>{art.overview}</p>
   {/if}
+  {#if artKind && artId}<MoreInfo kind={artKind} tmdb={artId} bind:open={whole} />{/if}
 {/snippet}
 
 {#if session}
-<section class="hero" class:bare={!it} aria-label="Now playing">
+<section class="hero" class:bare={!it} class:opened={whole} aria-label="Now playing">
   {@render picture()}
   {@render names()}
   <!-- the time goes with its bar, and where it plays under it: nothing over the title's own logo -->
@@ -194,7 +184,7 @@
   </div>
 </section>
 {:else if last && it}
-<section class="hero rest" aria-label="Last watched">
+<section class="hero rest" class:opened={whole} aria-label="Last watched">
   {@render picture()}
   {@render names()}
   <div class="on under">Nothing playing<span>Last watched on {last.app.name}, {time(last.ended_at ?? last.last_seen_at)}</span></div>
@@ -228,8 +218,6 @@
   .place { color: var(--text-2); }
   .plot { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; max-width: 68ch; margin: 12px 0 0; color: var(--text-2); font-size: 15px; line-height: 1.55; text-wrap: pretty; }
   .plot.whole { display: block; }
-  .more { align-self: flex-start; margin: 2px 0 0; padding: 4px 0; border: 0; background: none; color: var(--text); font-size: 13px; font-weight: 500; }
-  .more:hover { text-decoration: underline; text-underline-offset: 3px; }
   .meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 28px; margin-top: 14px; }
   .under { margin-top: 14px; }
   .wait { max-width: 68ch; margin-top: 20px; }
@@ -268,6 +256,8 @@
     .bg { bottom: 42%; }
     .bg img { object-position: center; }
     .bg::after { background: linear-gradient(0deg, var(--bg) 0, transparent 46%, transparent 70%, rgba(10, 10, 11, 0.72)); }
+    /* the details reach up over the picture */
+    .opened .bg::after { background: linear-gradient(0deg, var(--bg) 0, rgba(10, 10, 11, 0.8) 45%, rgba(10, 10, 11, 0.62)); }
     .mark img { max-width: 64vw; max-height: 96px; }
     .acts { width: 100%; }
     .acts > :global(.links) { flex-basis: 100%; margin: 0 0 0 -6px; }

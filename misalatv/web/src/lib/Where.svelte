@@ -1,9 +1,10 @@
 <script lang="ts">
   import { untrack } from 'svelte'
   import Stars from './Stars.svelte'
-  import { api, type Result, type Place, type WhereTo, type WhereRow } from './api'
+  import { api, type Facts, type Result, type Place, type WhereTo, type WhereRow } from './api'
   import { app, toast } from './store.svelte'
   import PosterCard from './PosterCard.svelte'
+  import MoreInfo from './MoreInfo.svelte'
   import Still from './Still.svelte'
   import { country, dequeue, enqueue, loadQueue, placeText, queue, queued } from './queue.svelte'
 
@@ -18,6 +19,8 @@
   let searchError = $state('')
   let picked = $state<Result>()
   let where = $state<WhereTo>()
+  let details = $state(false)
+  let facts = $state<Facts>()
   let error = $state('')
   let open = $state<Record<string, boolean>>({})
   let seq = 0
@@ -112,11 +115,12 @@
 
 <div class="page">
   {#if picked}
-    <div class="head">
+    <div class="head" class:opened={details}>
       <div class="pic"><Still kind={kindOf(picked)} tmdb={picked.tmdb} poster={picked.poster} title={picked.title} size="w1280" fill /></div>
       <h1>{picked.title}</h1>
       <div class="orig">{picked.kind === 'tv' ? 'Series' : 'Movie'}{picked.year ? ` · ${picked.year}` : ''}{picked.original_title && picked.original_title !== picked.title ? ` · ${picked.original_title}` : ''}</div>
-      {#if picked.overview}<p class="ov">{picked.overview}</p>{/if}
+      {#if picked.overview}<p class="ov">{(details && facts?.overview) || picked.overview}</p>{/if}
+      <MoreInfo kind={kindOf(picked)} tmdb={picked.tmdb} bind:open={details} bind:facts />
       <div class="acts">{#if inQueue}<button class="ghost" onclick={() => picked && dequeue(picked)}>Take out of your queue</button>{:else}<button class="primary" onclick={() => picked && enqueue(picked)}>Add to queue</button>{/if}
         <button class="ghost" onclick={add}>Add to your list</button>
         <a class="ghost" href="https://www.themoviedb.org/{picked.kind}/{picked.tmdb}" target="_blank" rel="noopener noreferrer">TMDB</a>
@@ -204,6 +208,7 @@
     .head { margin-top: -28px; padding-top: 240px; }
     .pic { bottom: 38%; }
     .pic::after { background: linear-gradient(0deg, var(--bg) 0, transparent 55%, rgba(10, 10, 11, 0.6)); }
+    .opened .pic::after { background: linear-gradient(0deg, var(--bg) 0, rgba(10, 10, 11, 0.8) 45%, rgba(10, 10, 11, 0.62)); }
     .row { grid-template-columns: minmax(0, 1fr); gap: 14px; }
     .how { flex-direction: column; gap: 2px; }
   }

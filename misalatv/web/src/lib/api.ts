@@ -237,6 +237,13 @@ export interface Recap {
 /** A title's artwork: the wide picture, a poster with no words on it, its logo. */
 export interface Art { overview?: string; backdrop?: string; plain_poster?: string; logo?: string; genres?: string[]; year?: number }
 
+export interface Facts {
+  overview?: string; directors?: string[]; creators?: string[]; writers?: string[]
+  cast?: { name: string; role?: string; photo?: string }[]
+  genres?: string[]; countries?: string[]; language?: string; original_title?: string; rated?: string; networks?: string[]
+  released?: string; runtime_min?: number; seasons?: number; episodes?: number; ended?: boolean; rating?: number
+}
+
 export interface ForYou {
   kind: 'movie' | 'show'
   tmdb: number
@@ -338,6 +345,7 @@ export const api = {
   news: () => get<News[]>('/api/v1/news'),
   recap: (year: number) => get<Recap>(`/api/v1/recap?year=${year}`),
   art: (kind: 'movie' | 'show', tmdb: number) => call<Art>('GET', `/api/v1/art/${kind}/${tmdb}`),
+  facts: (kind: 'movie' | 'show', tmdb: number) => call<Facts>('GET', `/api/v1/facts/${kind}/${tmdb}`),
   linkBrowser: (name: string) => call<{ token: string }>('POST', '/api/v1/browser/link', { name }),
   hideForYou: (kind: string, tmdb: number) => call<void>('POST', `/api/v1/foryou/${kind}/${tmdb}/hide`),
   watchlist: () => get<ListItem[]>('/api/v1/watchlist'),
