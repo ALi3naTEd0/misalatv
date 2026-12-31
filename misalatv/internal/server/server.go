@@ -70,6 +70,7 @@ type Server struct {
 	plexAcct  plexAccount
 	jf        jellyfinLink
 	tubi      tubiPages       // what Tubi's site says of what plays in its app
+	nfAgain   map[int64]bool  // Netflix sessions taken as the title before, played again
 	splitDone map[string]bool // Netflix splits already made (session/entry)
 	nfTried   map[int64]int   // closed Netflix sessions already looked up by bookmark
 	nf        *netflix.Client // the Netflix connection, when Netflix is on
@@ -865,8 +866,49 @@ func (s *Server) IdentifyNetflix(ctx context.Context, c *netflix.Client) (int, e
 			rest = append(rest, sess)
 		}
 	}
-	err = identify(netflix.Continuations(rest, viewed, nil, time.Now()), "netflix")
+	again := s.netflixPlayed(ctx, c, netflix.Continuations(rest, viewed, nil, time.Now()))
+	s.mu.Lock()
+	if s.nfAgain == nil {
+		s.nfAgain = map[int64]bool{}
+	}
+	for _, p := range again {
+		s.nfAgain[p.Session.ID] = true
+	}
+	s.mu.Unlock()
+	err = identify(again, "netflix (played again)")
 	return n, err
+}
+
+// netflixPlayed keeps the pairs whose title this profile played during the
+// session, by its bookmark. A session with no entry of its own is the newest
+// title started again, unless that title's bookmark stood still: then it is
+// another one, which Netflix has not listed yet or plays on another profile
+// (2026-12-31: a new title was taken for the one before it).
+func (s *Server) netflixPlayed(ctx context.Context, c *netflix.Client, pairs []netflix.Pair) []netflix.Pair {
+	var out []netflix.Pair
+	for _, p := range pairs {
+		id := p.Viewed.Series
+		if id == 0 {
+			id = p.Viewed.MovieID
+		}
+		md, err := c.Fresh(ctx, id)
+		if err != nil {
+			s.Log.Warn("Netflix bookmark", "title", p.Viewed.Title, "err", err)
+			continue // asked again next round
+		}
+		// One title right after another: the first one's bookmark is from
+		// seconds before, so with minutes played it must be from after that.
+		since := p.Session.StartedAt
+		if p.Session.LastPlayAt.Sub(since) >= 4*time.Minute {
+			since = since.Add(3 * time.Minute)
+		}
+		if netflix.Untouched(md, p.Viewed.MovieID, since) {
+			s.Log.Debug("Netflix: another title plays, not listed yet", "session", p.Session.ID, "not", p.Viewed.Title)
+			continue
+		}
+		out = append(out, p)
+	}
+	return out
 }
 
 // bookmarkTitles is how many of the latest titles in the activity are read
@@ -1643,6 +1685,19 @@ func (s *Server) splitNetflix(ctx context.Context, c *netflix.Client, viewed []n
 	it, err := netflix.Resolve(ctx, c, s.Ident, newest)
 	if err != nil || it == nil || items[len(items)-1].SameTitle(it.Identity) {
 		return 0
+	}
+	// The session was only supposed to be the title before played again, and
+	// this one started with it: it was this one all along.
+	s.mu.Lock()
+	supposed := s.nfAgain[sess.ID]
+	s.mu.Unlock()
+	if gap := newest.Started().Sub(sess.StartedAt).Abs(); supposed && gap <= netflix.Window {
+		if err := s.Store.Identify(ctx, sess.ID, []model.Item{*it}, s.Config.Sinks, time.Now()); err != nil {
+			s.Log.Warn("Netflix", "session", sess.ID, "err", err)
+			return 0
+		}
+		s.Log.Info("identified", "session", sess.ID, "title", it.Title, "season", it.Season, "episode", it.Episode, "by", "netflix", "instead_of", items[len(items)-1].Title)
+		return 1
 	}
 	// split where the new title started, not when Netflix got around to listing it
 	ns, err := s.Store.SplitNextAt(ctx, sess.ID, *it, s.Config.Sinks, newest.Started(), time.Now())

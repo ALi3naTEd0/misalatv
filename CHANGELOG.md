@@ -18,6 +18,9 @@ top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
 
 ## Next release
 
+- A Netflix title just started is no longer taken for the one you watched before
+  it: while Netflix does not list it yet, MiSalaTV checks that the one before
+  really plays again, and says it is still looking when it does not.
 - An episode so new that TMDB does not list it yet is known by its name in
   TheTVDB or Trakt, also when they have the last two the other way round. It was
   taken for the one before it, so finishing a season left its last episode in
