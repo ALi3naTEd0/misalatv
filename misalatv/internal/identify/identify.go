@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/ALi3naTEd0/misalatv/internal/model"
+	"github.com/ALi3naTEd0/misalatv/internal/store"
 )
 
 // Catalog is where titles come from. *TMDB is the real one.
@@ -187,7 +188,9 @@ func (id *Identifier) Item(ctx context.Context, k Kind, tmdbID, season, episode 
 		if f.Runtime > 0 && (it.RuntimeEstimated || it.RuntimeMinutes == 0) {
 			it.RuntimeMinutes, it.RuntimeEstimated = f.Runtime, f.Default
 		}
-		if it.EpisodeTitle == "" {
+		// a source that numbers them otherwise may give a name TMDB has for
+		// another episode of the season
+		if it.EpisodeTitle == "" && listedAs(eps, store.NormalizeTitle(f.Name)) == 0 {
 			it.EpisodeTitle = model.EpisodeName(f.Name)
 		}
 	}
@@ -300,7 +303,15 @@ func (id *Identifier) FillRuntime(ctx context.Context, it model.Item) (EpisodeFa
 	if it.Kind != model.KindEpisode || it.TMDB == 0 || it.Season <= 0 || it.Episode <= 0 {
 		return EpisodeFacts{}, ""
 	}
-	return id.otherFacts(ctx, it, it.RuntimeMinutes == 0 || it.RuntimeEstimated)
+	f, from := id.otherFacts(ctx, it, it.RuntimeMinutes == 0 || it.RuntimeEstimated)
+	if f.Name != "" {
+		if eps, err := id.Catalog.Season(ctx, it.TMDB, it.Season); err == nil {
+			if n := listedAs(eps, store.NormalizeTitle(f.Name)); n > 0 && n != it.Episode {
+				f.Name = "" // TMDB has that name for another episode
+			}
+		}
+	}
+	return f, from
 }
 
 // listedElsewhere: another source (TheTVDB, Trakt) has this episode with a

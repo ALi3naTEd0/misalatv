@@ -894,6 +894,9 @@ func (id *Identifier) episodeOf(ctx context.Context, userID int64, show, season,
 			return &it, how, nil
 		}
 	}
+	if it, err := id.unlisted(ctx, show, epName); err != nil || it != nil {
+		return it, how, err
+	}
 	if !placeholders {
 		s, e, ok, near, err := id.onlyUnnamed(ctx, show, epName)
 		if err != nil {
@@ -1313,6 +1316,87 @@ func (id *Identifier) bySharedWord(ctx context.Context, show int, name string) (
 		return nil, err
 	}
 	return &it, nil
+}
+
+// maxUnlisted is how many episodes past TMDB's last one are looked for.
+const maxUnlisted = 3
+
+// unlisted is the episode called name that TMDB does not list yet and
+// another source (TheTVDB, Trakt) does, in the show's last season; nil when
+// there is none. The sources may also have two episodes the other way round:
+// HBO's "Devious Desires" was TheTVDB's 7th and "Toxic Love" its 8th, with
+// TMDB listing only "Toxic Love", as the 7th. The numbers are TMDB's, so the
+// one it lacks is the 8th (2026-12-31).
+func (id *Identifier) unlisted(ctx context.Context, show int, name string) (*model.Item, error) {
+	want := store.NormalizeTitle(name)
+	if want == "" || standIn(name) || isPlaceholder(name) || len(id.EpisodeRuntimes) == 0 {
+		return nil, nil
+	}
+	t, err := id.Catalog.Get(ctx, Show, show)
+	if err != nil {
+		return nil, err
+	}
+	var last Season
+	for _, se := range t.Seasons {
+		if se.Number > last.Number && se.Episodes > 0 {
+			last = se
+		}
+	}
+	if last.Episodes == 0 {
+		return nil, nil
+	}
+	eps, err := id.Catalog.Season(ctx, show, last.Number)
+	if err != nil && !errors.Is(err, ErrNotFound) {
+		return nil, err
+	}
+	for _, e := range eps {
+		last.Episodes = max(last.Episodes, e.Number)
+	}
+	for _, src := range id.EpisodeRuntimes {
+		called := func(episode int) string {
+			c, cancel := context.WithTimeout(ctx, 8*time.Second)
+			defer cancel()
+			f, err := src.Get(c, model.Item{Identity: model.Identity{Kind: model.KindEpisode, Title: t.Title,
+				TMDB: show, TVDB: t.TVDB, Season: last.Number, Episode: episode}})
+			if err != nil || standIn(f.Name) {
+				return ""
+			}
+			return store.NormalizeTitle(f.Name)
+		}
+		for n := last.Episodes + 1; n <= last.Episodes+maxUnlisted; n++ {
+			got := called(n)
+			if got == "" {
+				break
+			}
+			hit := got == want
+			if !hit {
+				// the other way round: TMDB has this one under another number,
+				// where the source has the one wanted
+				at := listedAs(eps, got)
+				hit = at > 0 && called(at) == want
+			}
+			if !hit {
+				continue
+			}
+			it, err := id.Item(ctx, Show, show, last.Number, n)
+			if err != nil {
+				return nil, err
+			}
+			it.EpisodeTitle = model.EpisodeName(name)
+			return &it, nil
+		}
+	}
+	return nil, nil
+}
+
+// listedAs is the number of the episode TMDB calls want, 0 when none.
+func listedAs(eps []Episode, want string) int {
+	for _, e := range eps {
+		if e.Named(want) {
+			return e.Number
+		}
+	}
+	return 0
 }
 
 // longWords are the words of 5 letters or more in a name, without case or

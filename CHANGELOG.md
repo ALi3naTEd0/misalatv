@@ -18,6 +18,10 @@ top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
 
 ## Next release
 
+- An episode so new that TMDB does not list it yet is known by its name in
+  TheTVDB or Trakt, also when they have the last two the other way round. It was
+  taken for the one before it, so finishing a season left its last episode in
+  Continue watching.
 - Continue watching shows at once when you open the dashboard: it asked the same
   things on the internet every time, one show after another.
 - Continue watching no longer suggests an episode that is not out yet: when you
