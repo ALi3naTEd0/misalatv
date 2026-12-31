@@ -77,7 +77,8 @@
     <pre tabindex="0"><code>docker run -d --name misalatv --restart unless-stopped \
   --network host -v misalatv:/config \
   -e TZ=America/Mexico_City ghcr.io/ali3nated0/misalatv</code></pre>
-    <p>Put your own time zone in <code>TZ</code>, then open <code>http://your-server:7791</code>. The page shows a code: allow it with <code>docker exec misalatv misalatv allow</code> and that code. <a href="https://github.com/ALi3naTEd0/misalatv#install">Docker Compose and more</a></p>
+    <p>Put your own time zone in <code>TZ</code>, then open <code>http://your-server:7791</code>. The page asks for a key: it is in the log, <code>docker logs misalatv</code>, and works once. <a href="https://github.com/ALi3naTEd0/misalatv#install">Docker Compose and more</a></p>
+    <p>Umbrel and Home Assistant have <a href="https://github.com/ALi3naTEd0/misalatv-apps">our own store</a>; Unraid and CasaOS, <a href="https://github.com/ALi3naTEd0/misalatv/tree/main/packaging/homeserver">a template each</a>.</p>
   </div></article>
 </section>
 

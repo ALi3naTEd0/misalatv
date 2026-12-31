@@ -8,7 +8,7 @@
 What's playing, what's next, where to find it and what it costs you. It fills itself in and stays at home.<br>
 Already on Trakt or Simkl? It's their companion too: a scrobbler for your TV, your browser and Plex, and what you watch gets there by itself.
 
-<sub>Until now called MiSalaTV. The stores and the installed apps still say so until the next release.</sub>
+<sub>Called MiSalaTV until beta 10. The Microsoft Store still says so.</sub>
 
 [![Release](https://img.shields.io/github/v/release/ALi3naTEd0/misalatv?include_prereleases&filter=v*&label=beta&color=2dd4bf)](https://github.com/ALi3naTEd0/misalatv/releases)
 [![Downloads](https://img.shields.io/github/downloads/ALi3naTEd0/misalatv/total?color=2dd4bf)](https://github.com/ALi3naTEd0/misalatv/releases)
@@ -133,7 +133,7 @@ Arch, Manjaro, EndeavourOS (`misalatv` instead builds it from source, and asks f
 yay -S misalatv-bin
 ```
 
-The `.deb` and `.rpm` on the [releases page](https://github.com/ALi3naTEd0/misalatv/releases) add the repository too: install one with `sudo apt install ./misalatv_*_amd64.deb` or `sudo dnf install ./misalatv-*.x86_64.rpm`. (`arm64` / `aarch64` for ARM, like a Raspberry Pi.) misala.tv runs as a service of your user and starts every time you sign in; installed with `sudo`, the package also starts it right away (otherwise run `systemctl --user enable --now misalatv`). **MiSalaTV** in your app menu opens the dashboard (and starts misala.tv first if it isn't running). Logs: `journalctl --user -u misalatv`. Removing the package keeps your history in `~/.config/misalatv`.
+The `.deb` and `.rpm` on the [releases page](https://github.com/ALi3naTEd0/misalatv/releases) add the repository too: install one with `sudo apt install ./misalatv_*_amd64.deb` or `sudo dnf install ./misalatv-*.x86_64.rpm`. (`arm64` / `aarch64` for ARM, like a Raspberry Pi.) misala.tv runs as a service of your user and starts every time you sign in; installed with `sudo`, the package also starts it right away (otherwise run `systemctl --user enable --now misalatv`). **misala.tv** in your app menu opens the dashboard (and starts misala.tv first if it isn't running). Logs: `journalctl --user -u misalatv`. Removing the package keeps your history in `~/.config/misalatv`.
 
 On any other distribution, unpack the `.tar.gz` and keep it running with the service inside:
 
@@ -143,13 +143,13 @@ mkdir -p ~/.config/systemd/user && cp misalatv.service ~/.config/systemd/user/
 systemctl --user enable --now misalatv
 ```
 
-**On macOS:** download `misalatv_…_macos.pkg` and open it. It installs misala.tv for Apple silicon and Intel, starts it every time you sign in, and opens the dashboard. misala.tv runs in the background with no window of its own: **MiSalaTV** in Applications (or Launchpad) opens the dashboard again, at http://127.0.0.1:7791, and starts misala.tv first if it isn't running. It needs macOS 12 (Monterey) or newer. It is not signed yet, so the first time macOS says it can't verify the developer: open **System Settings → Privacy & Security**, click **Open Anyway** next to the misala.tv message, and open the package again. When macOS asks whether misala.tv may find devices on your local network, say **Allow**: that is how it sees your TVs. Logs are in `~/Library/Logs/MiSalaTV`; to remove it, run `sudo misalatv-uninstall` (add `--all` to delete your history too).
+**On macOS:** download `misalatv_…_macos.pkg` and open it. It installs misala.tv for Apple silicon and Intel, starts it every time you sign in, and opens the dashboard. misala.tv runs in the background with no window of its own: **misala.tv** in Applications (or Launchpad) opens the dashboard again, at http://127.0.0.1:7791, and starts misala.tv first if it isn't running. It needs macOS 12 (Monterey) or newer. It is not signed yet, so the first time macOS says it can't verify the developer: open **System Settings → Privacy & Security**, click **Open Anyway** next to the misala.tv message, and open the package again. When macOS asks whether misala.tv may find devices on your local network, say **Allow**: that is how it sees your TVs. Logs are in `~/Library/Logs/MiSalaTV`; to remove it, run `sudo misalatv-uninstall` (add `--all` to delete your history too).
 
 **On Windows:** get it from the [Microsoft Store](https://apps.microsoft.com/detail/9N2NGKQZN9P2) (or with `winget install 9N2NGKQZN9P2 --source msstore`) and open it: no warnings, and the Store keeps it up to date (a new version arrives there once Microsoft has checked it). Uninstalling the Store's misala.tv deletes your history with it: save a copy first in **Settings → Backup**.
 
-Without the Store, download `misalatv_…_windows_setup.exe` and run it. It installs misala.tv for your user (no administrator needed), starts it in the background every time you sign in, and adds **MiSalaTV** to the Start menu to open the dashboard. It is not signed yet, so Edge may hold the download back (**… → Keep → Keep anyway**) and SmartScreen may say "Windows protected your PC" (**More info → Run anyway**). If Windows Firewall asks about misala.tv, allow it on private networks so it can see your TVs. Logs are in `%LOCALAPPDATA%\MiSalaTV\Logs`; remove it from **Settings → Apps** (your history stays in `%APPDATA%\misalatv`).
+Without the Store, download `misalatv_…_windows_setup.exe` and run it. It installs misala.tv for your user (no administrator needed), starts it in the background every time you sign in, and adds **misala.tv** to the Start menu to open the dashboard. It is not signed yet, so Edge may hold the download back (**… → Keep → Keep anyway**) and SmartScreen may say "Windows protected your PC" (**More info → Run anyway**). If Windows Firewall asks about misala.tv, allow it on private networks so it can see your TVs. Logs are in `%LOCALAPPDATA%\MiSalaTV\Logs`; remove it from **Settings → Apps** (your history stays in `%APPDATA%\misalatv`).
 
-Either way misala.tv has no window of its own: from the next release, its icon beside the clock opens the dashboard, and its right button also offers to quit.
+Either way misala.tv has no window of its own: its icon beside the clock opens the dashboard, and its right button also offers to quit.
 
 **Updates:** the Microsoft Store updates its own. Installed with the Windows installer or from an archive, misala.tv updates itself while nothing plays. Installed as a package or in Docker, **About misala.tv** says when a new version is out and how to get it. The phone and TV apps update themselves too, once you allow it.
 
@@ -160,7 +160,7 @@ docker run -d --name misalatv --restart unless-stopped --network host \
   -v misalatv:/config -e TZ=America/Mexico_City ghcr.io/ali3nated0/misalatv
 ```
 
-`--network host` lets it find your TVs (SSDP, ADB) and reach Plex, Jellyfin, Emby and Kodi; `TZ` sets your clock and, from it, your country for where-to-watch. Your settings and history live in the `/config` volume. Open `http://<server>:7791` from your phone or laptop: there is no screen on the server to let it in, so the page shows a 4-digit code and you allow it with `docker exec misalatv misalatv allow <code>` (`misalatv allow` alone lists who is waiting). After beta 9 the terminal is not needed: type the key you see in `docker logs misalatv`, which works once. The same command lets in a phone on any server without a screen. With Docker Compose:
+`--network host` lets it find your TVs (SSDP, ADB) and reach Plex, Jellyfin, Emby and Kodi; `TZ` sets your clock and, from it, your country for where-to-watch. Your settings and history live in the `/config` volume. Open `http://<server>:7791` from your phone or laptop: there is no screen on the server to let it in, so the page asks for the key in misala.tv's log (`docker logs misalatv`, or the log your NAS shows). It works once; you allow the next devices from the first. With a terminal, `docker exec misalatv misalatv allow <code>` lets in the 4-digit code a page shows (`misalatv allow` alone lists who is waiting), on any server without a screen. With Docker Compose:
 
 ```yaml
 services:
@@ -176,7 +176,7 @@ volumes:
   misalatv:
 ```
 
-**Umbrel** has [our own store](https://github.com/ALi3naTEd0/misalatv-apps), **Unraid and CasaOS** have a template each, and Home Assistant comes with the next version: [`packaging/homeserver`](packaging/homeserver/README.md).
+**Umbrel and Home Assistant** have [our own store](https://github.com/ALi3naTEd0/misalatv-apps), and **Unraid and CasaOS** a template each: [`packaging/homeserver`](packaging/homeserver/README.md).
 
 Connecting Netflix and Prime Video from the dashboard opens a browser window on the same computer, which a container doesn't have: connect them from the phone app instead, signing in on the service's own page.
 
@@ -188,7 +188,7 @@ Netflix and Prime Video sign in through a window of Chrome, Edge, Brave or Chrom
 
 The dashboard starts on this computer only (`127.0.0.1:7791`). Two ways to open it somewhere else:
 
-- **From anywhere: your account.** In **Settings → Your account** (“misala.tv” in beta 9), choose **Connect**: misala.tv shows a code. Sign in on the site with a passkey or an email link and type it. From then on, signing in there opens your dashboard on any phone or browser, on mobile data too, and it installs as an app. misala.tv opens the connection itself, so there are no ports to forward and no VPN. Your history stays on your computer: the site only passes requests to it.
+- **From anywhere: your account.** In **Settings → Your account**, choose **Connect**: misala.tv shows a code. Sign in on the site with a passkey or an email link and type it. From then on, signing in there opens your dashboard on any phone or browser, on mobile data too, and it installs as an app. misala.tv opens the connection itself, so there are no ports to forward and no VPN. Your history stays on your computer: the site only passes requests to it.
 - **At home, without an account: Remote access.** Turn on **Settings → Remote access**: it opens the dashboard to your home network and shows the address to type on the phone. The dashboard has no password, so each new device is allowed once: it shows a code, and you allow it from the computer (or from a device already allowed). Never forward the port on your router.
 
 [docs/architecture.md](docs/architecture.md) has diagrams of both.

@@ -65,7 +65,7 @@ export const page = `<!doctype html>
     <p id="nokeys" hidden style="font-size:13px">No passkeys yet: you came in with an email link. On your phone, open this page, sign in with a link and add one there, to come in next time with your fingerprint or face.</p>
     <h2 style="font-size:18px;margin:10px 0 0">Your homes</h2>
     <ul id="homes"></ul>
-    <p id="nohomes" style="font-size:13px">No computer linked yet. On the one running misala.tv: Settings → Your account (“misala.tv” in beta 9) → Connect your account, and type here the code it shows.</p>
+    <p id="nohomes" style="font-size:13px">No computer linked yet. On the one running misala.tv: Settings → Your account → Connect your account, and type here the code it shows.</p>
     <div style="display:flex;gap:8px">
       <input id="code" placeholder="Code from misala.tv" autocomplete="off" autocapitalize="characters" maxlength="8" style="flex:1;text-transform:uppercase;letter-spacing:0.15em">
       <button class="primary" id="claim" style="padding:0 18px">Link</button>

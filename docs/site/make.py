@@ -97,7 +97,8 @@ PAGES['download'] = dict(
     {cmd("""docker run -d --name misalatv --restart unless-stopped \\
   --network host -v misalatv:/config \\
   -e TZ=America/Mexico_City ghcr.io/ali3nated0/misalatv""")}
-    <p>Put your own time zone in <code>TZ</code>, then open <code>http://your-server:7791</code>. The page shows a code: allow it with <code>docker exec misalatv misalatv allow</code> and that code. <a href="{GITHUB}#install">Docker Compose and more</a></p>
+    <p>Put your own time zone in <code>TZ</code>, then open <code>http://your-server:7791</code>. The page asks for a key: it is in the log, <code>docker logs misalatv</code>, and works once. <a href="{GITHUB}#install">Docker Compose and more</a></p>
+    <p>Umbrel and Home Assistant have <a href="https://github.com/ALi3naTEd0/misalatv-apps">our own store</a>; Unraid and CasaOS, <a href="{GITHUB}/tree/main/packaging/homeserver">a template each</a>.</p>
   </div></article>
 </section>
 
@@ -184,7 +185,7 @@ PAGES['how-it-works'] = dict(
 more = [
     ('Getting started', [
         questions[0],
-        q('Is this MiSalaTV?', 'Yes, the same app: only the name changes. The stores and the installed apps say MiSalaTV until the next release.'),
+        q('Is this MiSalaTV?', 'Yes, the same app with its new name. The Microsoft Store still says MiSalaTV.'),
         q('What do I need?', 'A computer that stays on at home, with Windows, macOS or Linux, or a NAS that runs Docker, on the same network as your TVs. A Raspberry Pi is enough. <a href="download">Download misala.tv</a>'),
         questions[2],
         q('Which streaming services work?', 'On Android TV, any app that plays video is recorded. Tested with real viewings there: Netflix, Prime Video, HBO Max, Disney+, YouTube, Tubi and Plex. In the browser: Netflix, Prime Video, HBO Max, YouTube, Tubi, Pluto TV, ViX and USA Network. Others, such as Apple TV, Crunchyroll, Paramount+, Peacock, Hulu and MUBI, are there but not confirmed yet. ' f'<a href="{GITHUB}/blob/main/docs/services.md">The full list</a>'),
