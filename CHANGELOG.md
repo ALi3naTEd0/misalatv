@@ -99,8 +99,9 @@ top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
 - On a server with no screen (a NAS, Docker, Home Assistant), the first phone or
   laptop gets in with a key written in misala.tv's log, with no terminal. It
   works once; the next devices are allowed from the first.
-- Templates for home servers: Unraid and CasaOS, with Umbrel and Home Assistant
-  ready for their stores (`packaging/homeserver`).
+- Home servers: our own store for Umbrel and Home Assistant
+  (github.com/ALi3naTEd0/misalatv-apps), and templates for Unraid and CasaOS
+  (`packaging/homeserver`).
 
 ## 0.1.0-beta.9 (2026-12-24)
 

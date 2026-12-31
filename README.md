@@ -176,7 +176,7 @@ volumes:
   misalatv:
 ```
 
-**Unraid and CasaOS** have a template each, and Umbrel and Home Assistant are on their way: [`packaging/homeserver`](packaging/homeserver/README.md).
+**Umbrel** has [our own store](https://github.com/ALi3naTEd0/misalatv-apps), **Unraid and CasaOS** have a template each, and Home Assistant comes with the next version: [`packaging/homeserver`](packaging/homeserver/README.md).
 
 Connecting Netflix and Prime Video from the dashboard opens a browser window on the same computer, which a container doesn't have: connect them from the phone app instead, signing in on the service's own page.
 
