@@ -309,7 +309,7 @@ export interface RemoteDevice { id: string; name: string; added: string; seen?: 
 export interface PairRequest { id: string; code: string; name: string; ip: string; at: string; kind?: string; typed?: boolean }
 export interface RemoteState { on: boolean; fixed?: boolean; urls?: string[]; browser_relay?: string; pending: PairRequest[]; devices: RemoteDevice[]; here: boolean; error?: string }
 export interface JellyfinState { state: 'off' | 'waiting' | 'linked' | 'error'; url?: string; code?: string; user?: string; error?: string }
-export interface Pair { id?: string; code?: string; state: 'waiting' | 'allowed' | 'refused' | 'expired' }
+export interface Pair { id?: string; code?: string; key?: boolean; state: 'waiting' | 'allowed' | 'refused' | 'expired' }
 
 /** This phone or tablet has not been allowed in yet (remote access): the
  * dashboard shows its code instead. */
@@ -407,6 +407,7 @@ export const api = {
   renameCloud: (name: string) => call<CloudState>('PUT', '/api/v1/cloud/name', { name }),
   forgetRemote: (id: string) => call<RemoteState>('DELETE', `/api/v1/remote/devices/${id}`),
   askPair: () => call<Pair>('POST', '/api/v1/pair', {}),
+  pairKey: (id: string, key: string) => call<Pair>('POST', `/api/v1/pair/${id}/key`, { key }),
   pairStatus: (id: string) => get<Pair>(`/api/v1/pair/${id}`),
   connectNetflix: () => call<NetflixStatus>('POST', '/api/v1/netflix/connect', {}),
   prime: () => get<PrimeStatus>('/api/v1/prime'),

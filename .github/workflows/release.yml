@@ -458,6 +458,8 @@ jobs:
           [ -n "$ok" ]
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:7791/api/v1/status)" = 401
           docker exec misalatv misalatv allow
+          # and the key for the first device is in the log
+          docker logs misalatv 2>&1 | grep -qE 'key=[A-Z2-9]{4}-[A-Z2-9]{4} '
           docker rm -f misalatv
           docker buildx build --platform linux/amd64,linux/arm64 ctx
       - name: Push to GHCR

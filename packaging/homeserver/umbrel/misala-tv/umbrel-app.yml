@@ -1,0 +1,26 @@
+manifestVersion: 1
+id: misala-tv
+name: misala.tv
+tagline: The dashboard for everything you watch
+icon: https://raw.githubusercontent.com/ALi3naTEd0/misalatv/main/packaging/homeserver/icon.png
+category: media
+version: "@VERSION@"
+port: 7791
+description: >-
+  A scrobbler for your TV, your browser and Plex. misala.tv finds the TVs on your network, knows what plays on them and keeps the history at home. If you want, it also sends it to Trakt and Simkl.
+
+
+  The first time, open the app, then its logs (right-click the app, Troubleshoot), and type the key you see there on the page. It lets in your first phone or laptop.
+developer: ALi3naTEd0
+website: https://github.com/ALi3naTEd0/misalatv
+submitter: ALi3naTEd0
+submission: https://github.com/ALi3naTEd0/misalatv
+repo: https://github.com/ALi3naTEd0/misalatv
+support: https://github.com/ALi3naTEd0/misalatv/issues
+gallery: []
+releaseNotes: >-
+  What is new: https://github.com/ALi3naTEd0/misalatv/releases
+dependencies: []
+path: ""
+defaultUsername: ""
+defaultPassword: ""

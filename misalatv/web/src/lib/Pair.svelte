@@ -6,6 +6,8 @@
 
   let pair = $state<Pair>()
   let error = $state('')
+  let key = $state('')
+  let wrong = $state('')
 
   async function ask() {
     error = ''
@@ -13,6 +15,16 @@
       pair = await api.askPair()
       if (pair.state === 'allowed') location.reload()
     } catch (e) { error = (e as Error).message }
+  }
+
+  async function useKey(e: SubmitEvent) {
+    e.preventDefault()
+    wrong = ''
+    try {
+      await api.pairKey(pair!.id!, key)
+      await api.pairStatus(pair!.id!) // brings the cookie
+      location.reload()
+    } catch (x) { wrong = (x as Error).message }
   }
 
   onMount(() => {
@@ -41,7 +53,18 @@
     <p class="tip">Allow this device on the computer running misala.tv. It asks there, with this code:</p>
     <div class="code" aria-label="Code">{pair.code}</div>
     <p class="small">Waiting… This page opens by itself once it is allowed.</p>
-    <p class="small">No screen there (a NAS, Docker)? Run <code>misalatv allow {pair.code}</code> on it; in Docker, <code>docker exec misalatv misalatv allow {pair.code}</code>.</p>
+    {#if pair.key}
+      <form onsubmit={useKey}>
+        <label for="key">First device, and no screen there (a NAS, Docker, Home Assistant)? Type the key from misala.tv's log:</label>
+        <span class="row">
+          <input id="key" bind:value={key} placeholder="ABCD-2345" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" />
+          <button class="primary" disabled={!key.trim()}>Open</button>
+        </span>
+        {#if wrong}<p class="small wrong" role="alert">{wrong}</p>{/if}
+      </form>
+    {:else}
+      <p class="small">No screen there (a NAS, Docker)? Run <code>misalatv allow {pair.code}</code> on it; in Docker, <code>docker exec misalatv misalatv allow {pair.code}</code>.</p>
+    {/if}
   {:else if pair.state === 'refused'}
     <p class="tip">It was not allowed in.</p>
     <button class="primary" onclick={ask}>Ask again</button>
@@ -57,6 +80,10 @@
   h1 { margin: 0; font-size: 28px; font-family: var(--display); }
   .tip { margin: 0; max-width: 360px; color: var(--text-2); font-size: 15px; line-height: 1.5; }
   .small { margin: 0; color: var(--muted); font-size: 13px; }
+  form { max-width: 360px; margin-top: 14px; display: flex; flex-direction: column; align-items: center; gap: 12px; color: var(--muted); font-size: 13px; line-height: 1.5; }
+  .row { display: flex; gap: 8px; }
+  .row input { width: 150px; text-align: center; text-transform: uppercase; letter-spacing: 0.08em; }
+  .wrong { color: var(--text); }
   .code { font-family: var(--display); font-size: 64px; font-weight: 700; letter-spacing: 0.18em; padding: 10px 24px 10px 34px;
      font-variant-numeric: tabular-nums; }
 </style>

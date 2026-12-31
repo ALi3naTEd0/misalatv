@@ -1,0 +1,14 @@
+version: "3.7"
+
+services:
+  server:
+    image: ghcr.io/ali3nated0/misalatv:@VERSION@
+    # the host's network: it finds your TVs there. The dashboard has its own
+    # door (a key, then a code for each device), so no app_proxy
+    network_mode: host
+    user: "1000:1000"
+    restart: on-failure
+    stop_grace_period: 1m
+    volumes:
+      - ${APP_DATA_DIR}/data:/config
+      - /etc/localtime:/etc/localtime:ro

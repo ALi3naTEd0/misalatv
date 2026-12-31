@@ -1,0 +1,20 @@
+<?xml version="1.0"?>
+<Container version="2">
+  <Name>misalatv</Name>
+  <Repository>ghcr.io/ali3nated0/misalatv</Repository>
+  <Registry>https://github.com/ALi3naTEd0/misalatv/pkgs/container/misalatv</Registry>
+  <Network>host</Network>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/ALi3naTEd0/misalatv/issues</Support>
+  <Project>https://github.com/ALi3naTEd0/misalatv</Project>
+  <Overview>The dashboard for everything you watch: a scrobbler for your TV, your browser and Plex. It finds the TVs on your network, knows what plays on them, keeps the history at home and, if you want, sends it to Trakt and Simkl.&#xD;
+&#xD;
+First time: open the WebUI, then this container's Logs, and type the key you see there. It lets in your first phone or laptop.</Overview>
+  <Category>MediaApp:Video HomeAutomation: Tools:</Category>
+  <WebUI>http://[IP]:[PORT:7791]/</WebUI>
+  <TemplateURL>https://raw.githubusercontent.com/ALi3naTEd0/misalatv/main/packaging/homeserver/unraid/misalatv.xml</TemplateURL>
+  <Icon>https://raw.githubusercontent.com/ALi3naTEd0/misalatv/main/packaging/homeserver/icon.png</Icon>
+  <ExtraParams>--user 99:100 --restart unless-stopped</ExtraParams>
+  <Config Name="Settings and history" Target="/config" Default="/mnt/user/appdata/misalatv" Mode="rw" Description="Where misala.tv keeps its settings and your history." Type="Path" Display="always" Required="true" Mask="false"/>
+  <Config Name="Address" Target="MISALATV_LISTEN" Default="0.0.0.0:7791" Mode="" Description="Where the dashboard listens. Change the last number if another program uses that port (and the WebUI address with it)." Type="Variable" Display="advanced" Required="true" Mask="false"/>
+</Container>

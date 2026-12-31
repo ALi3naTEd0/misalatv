@@ -160,7 +160,7 @@ docker run -d --name misalatv --restart unless-stopped --network host \
   -v misalatv:/config -e TZ=America/Mexico_City ghcr.io/ali3nated0/misalatv
 ```
 
-`--network host` lets it find your TVs (SSDP, ADB) and reach Plex, Jellyfin, Emby and Kodi; `TZ` sets your clock and, from it, your country for where-to-watch. Your settings and history live in the `/config` volume. Open `http://<server>:7791` from your phone or laptop: there is no screen on the server to let it in, so the page shows a 4-digit code and you allow it with `docker exec misalatv misalatv allow <code>` (`misalatv allow` alone lists who is waiting). The same command lets in a phone on any server without a screen. With Docker Compose:
+`--network host` lets it find your TVs (SSDP, ADB) and reach Plex, Jellyfin, Emby and Kodi; `TZ` sets your clock and, from it, your country for where-to-watch. Your settings and history live in the `/config` volume. Open `http://<server>:7791` from your phone or laptop: there is no screen on the server to let it in, so the page shows a 4-digit code and you allow it with `docker exec misalatv misalatv allow <code>` (`misalatv allow` alone lists who is waiting). After beta 9 the terminal is not needed: type the key you see in `docker logs misalatv`, which works once. The same command lets in a phone on any server without a screen. With Docker Compose:
 
 ```yaml
 services:
@@ -175,6 +175,8 @@ services:
 volumes:
   misalatv:
 ```
+
+**Unraid and CasaOS** have a template each, and Umbrel and Home Assistant are on their way: [`packaging/homeserver`](packaging/homeserver/README.md).
 
 Connecting Netflix and Prime Video from the dashboard opens a browser window on the same computer, which a container doesn't have: connect them from the phone app instead, signing in on the service's own page.
 

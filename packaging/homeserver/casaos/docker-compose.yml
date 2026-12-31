@@ -1,0 +1,48 @@
+# misala.tv for CasaOS and ZimaOS: App Store → Custom Install → Import, and
+# paste this file. It is also a plain Docker Compose file.
+name: misalatv
+services:
+  misalatv:
+    image: ghcr.io/ali3nated0/misalatv:latest
+    container_name: misalatv
+    # the host's network: it finds your TVs there
+    network_mode: host
+    restart: unless-stopped
+    # CasaOS makes the folder below as root; root with nothing else allowed
+    user: "0:0"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      TZ: $TZ
+    volumes:
+      - type: bind
+        source: /DATA/AppData/misalatv/config
+        target: /config
+        bind:
+          create_host_path: true
+x-casaos:
+  id: tv.misala.server
+  main: misalatv
+  index: /
+  port_map: "7791"
+  scheme: http
+  icon: https://raw.githubusercontent.com/ALi3naTEd0/misalatv/main/packaging/homeserver/icon.png
+  title:
+    en_US: misala.tv
+  tagline:
+    en_US: The dashboard for everything you watch
+  description:
+    en_US: >-
+      A scrobbler for your TV, your browser and Plex. It finds the TVs on your
+      network, knows what plays on them, keeps the history at home and, if you
+      want, sends it to Trakt and Simkl.
+  tips:
+    before_install:
+      en_US: The first time, open the app's log and type the key you see there on the page. It lets in your first phone or laptop.
+  author: ALi3naTEd0
+  developer: ALi3naTEd0
+  category: Media
+  architectures: [amd64, arm64]
+  version: "latest"
+  repo: https://github.com/ALi3naTEd0/misalatv
+  support: https://github.com/ALi3naTEd0/misalatv/issues

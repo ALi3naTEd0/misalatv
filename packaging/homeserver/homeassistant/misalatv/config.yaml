@@ -1,0 +1,18 @@
+name: misala.tv
+version: "@VERSION@"
+slug: misalatv
+description: The dashboard for everything you watch, a scrobbler for your TV
+url: https://github.com/ALi3naTEd0/misalatv
+arch:
+  - aarch64
+  - amd64
+# the host's network, to find your TVs; and its name, because the dashboard
+# answers only to the name of the computer it runs on (homeassistant.local)
+host_network: true
+host_uts: true
+webui: http://[HOST]:[PORT:7791]/
+environment:
+  XDG_CONFIG_HOME: /data
+  HOME: /data
+# stopped while Home Assistant copies its database
+backup: cold

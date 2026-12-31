@@ -136,6 +136,10 @@ type remote struct {
 	// forgetApp ends the link of a phone app whose dashboard entry you
 	// removed: without it the app's token would let it straight back in
 	forgetApp func(ctx context.Context, device string)
+	// logKey lets one device in without anybody approving it (logkey.go)
+	logKey   string
+	keySince time.Time // the minute the wrong ones are counted in
+	keyWrong int
 }
 
 func newRemote(ctx context.Context, st *store.Store, addr string) *remote {
@@ -255,6 +259,7 @@ func (rm *remote) gate(next http.Handler) http.Handler {
 func (rm *remote) routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/pair", rm.askPair)
 	mux.HandleFunc("GET /api/v1/pair/{id}", rm.pairStatus)
+	mux.HandleFunc("POST /api/v1/pair/{id}/key", rm.useKey)
 	mux.HandleFunc("POST "+browserPairPath, rm.askBrowser)
 	mux.HandleFunc("GET "+browserPairPath+"/{id}", rm.pairStatus)
 	mux.HandleFunc("POST "+tvPairPath, rm.askTV)
@@ -305,7 +310,7 @@ func (rm *remote) askPair(w http.ResponseWriter, r *http.Request) {
 	ip, _, _ := net.SplitHostPort(r.RemoteAddr)
 	p := &PairRequest{ID: randomID(12), Code: fmt.Sprintf("%04d", n.Int64()), Name: deviceName(r.UserAgent()), IP: ip, At: time.Now(), state: "waiting", from: hostPart(r.RemoteAddr)}
 	rm.pending[p.ID] = p
-	writeJSONResp(w, map[string]string{"id": p.ID, "code": p.Code, "state": "waiting"})
+	writeJSONResp(w, map[string]any{"id": p.ID, "code": p.Code, "state": "waiting", "key": rm.takesKeyLocked(r)})
 }
 
 // askBrowser: the extension in a browser of another computer asks to
@@ -658,9 +663,7 @@ func (rm *remote) answer(w http.ResponseWriter, r *http.Request) {
 	}
 	if p != nil && p.state == "waiting" {
 		if req.Allow {
-			p.state, p.token = "allowed", randomID(32)
-			rm.devices = append(rm.devices, RemoteDevice{ID: randomID(6), Name: p.Name, Hash: hashToken(p.token), Added: time.Now()})
-			rm.saveLocked()
+			rm.admitLocked(p)
 		} else {
 			p.state = "refused"
 		}
@@ -671,6 +674,13 @@ func (rm *remote) answer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSONResp(w, rm.snapshot(r))
+}
+
+// admitLocked lets a waiting device open the dashboard.
+func (rm *remote) admitLocked(p *PairRequest) {
+	p.state, p.token = "allowed", randomID(32)
+	rm.devices = append(rm.devices, RemoteDevice{ID: randomID(6), Name: p.Name, Hash: hashToken(p.token), Added: time.Now()})
+	rm.saveLocked()
 }
 
 // admitApp lets the phone app linked as device open the dashboard: the

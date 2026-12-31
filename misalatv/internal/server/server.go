@@ -1773,6 +1773,11 @@ func (s *Server) serveHTTP(ctx context.Context, wg *sync.WaitGroup, addr string)
 	rm.linkTV = s.LinkTVApp
 	rm.linkPhone = s.LinkPhoneApp
 	rm.tvReads = s.tvReads
+	if rm.fixed && s.LocalKey == "" {
+		if k := rm.newLogKey(); k != "" {
+			s.Log.Info("open to your network: open misala.tv on your phone or laptop and type this key to let it in (it works once)", "key", k, "port", rm.port)
+		}
+	}
 	s.mu.Lock()
 	s.remote = rm
 	s.mu.Unlock()

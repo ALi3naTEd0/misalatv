@@ -96,6 +96,11 @@ top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
 - Phone and TV apps: when Android or the phone refuses an update, the app says why instead of doing nothing. Samsung's Auto Blocker refuses every app from outside the stores
 - Fire TV: the app says how to give it access there, and MiSalaTV gives it also when the app was installed by hand, Fire OS 6 included
 - Tubi on the TV: the first episode of a show you had not watched there is identified by itself. Its app says the episode and not the show, which now comes from the title's public page on tubitv.com, with its exact length; films are found there by their IMDb id
+- On a server with no screen (a NAS, Docker, Home Assistant), the first phone or
+  laptop gets in with a key written in misala.tv's log, with no terminal. It
+  works once; the next devices are allowed from the first.
+- Templates for home servers: Unraid and CasaOS, with Umbrel and Home Assistant
+  ready for their stores (`packaging/homeserver`).
 
 ## 0.1.0-beta.9 (2026-12-24)
 
