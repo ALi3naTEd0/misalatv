@@ -58,7 +58,7 @@ async function seen(url, html, ok = e => e.state === 'playing', then) {
     const look = () => until('the report of ' + url + ', last: ' + JSON.stringify(events.at(-1)), async () => {
       const e = events.findLast(ok)
       if (e) return e
-      await p.run('v.currentTime += 1')
+      await p.run('window.v && (v.currentTime += 1)') // not there while the page loads
       await sleep(350)
     })
     const e = await look()
