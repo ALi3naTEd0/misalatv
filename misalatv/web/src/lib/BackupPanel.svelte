@@ -117,7 +117,7 @@
         <label><input type="radio" name="copy" checked={!st.on && !choosing} onchange={turnOff} />
           <span><b>Only this computer</b><small>Nothing leaves it. You save a file when you want.</small></span></label>
         <label class:no={!st.linked || (st.away && !st.on)}><input type="radio" name="copy" checked={st.on || choosing} disabled={!st.linked || (st.away && !st.on)} onchange={choose} />
-          <span><b>My account too, encrypted, every day</b><small>{#if !st.linked}Connect <a href="#/setup" onclick={toAccount}>your account</a> first.{:else if st.away && !st.on}Turn it on at home, on this dashboard: your code never goes through the internet.{:else}Locked on this computer before it leaves: misala.tv cannot read it.{/if}</small></span></label>
+          <span><b>My account too, encrypted, every day</b><small>{#if !st.linked}Connect <a href="#/setup" onclick={toAccount}>your account</a> first.{:else if st.away && !st.on}You are in through misala.tv, and your recovery code never goes through the internet. On the computer it runs on, turn it on at <a href="{st.home}/#/setup" target="_blank" rel="noopener">{st.home?.replace('http://', '')}</a>.{:else}Locked on this computer before it leaves: misala.tv cannot read it.{/if}</small></span></label>
       </fieldset>
     {/if}
 

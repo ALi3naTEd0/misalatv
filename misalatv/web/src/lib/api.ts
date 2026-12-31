@@ -67,7 +67,7 @@ export interface Sessions { server_time: string; sessions: Session[]; rev?: stri
 
 /** Settings → misala.tv: the account this MiSalaTV is linked to, or the code to type there. */
 /** Settings → Backup: the daily encrypted copy in your account. */
-export interface CopyState { on: boolean; linked: boolean; has_code: boolean; working?: boolean; last?: string; error?: string; away?: boolean }
+export interface CopyState { on: boolean; linked: boolean; has_code: boolean; working?: boolean; last?: string; error?: string; away?: boolean; home?: string }
 export interface CloudCopy { id: string; name: string; size: number; at: string; here: boolean }
 export interface CloudState { state: 'off' | 'waiting' | 'linked'; relay?: boolean; code?: string; expires?: string; account?: string; name?: string; site: string; error?: string }
 export interface Status {

@@ -1926,7 +1926,7 @@ func (s *Server) serveHTTP(ctx context.Context, wg *sync.WaitGroup, addr string)
 	s.pushRoutes(mux)
 	cloudRoutes(mux, cl)
 	if s.DataDir != "" {
-		s.copyRoutes(mux, s.cloudCopies(ctx, wg, cl))
+		s.copyRoutes(mux, s.cloudCopies(ctx, wg, cl), rm.port)
 	}
 	s.jellyfinRoutes(mux)
 	s.kodiRoutes(mux)

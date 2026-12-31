@@ -34,17 +34,23 @@ func away(r *http.Request) bool { return strings.HasPrefix(r.RemoteAddr, "relay"
 
 const onlyHome = "Only at home: open misala.tv on its computer or on your Wi-Fi. That way your recovery code never goes through the internet."
 
-func (s *Server) copyRoutes(mux *http.ServeMux, c *cloud.Copies) {
+// copyRoutes: port is the dashboard's own, on this computer.
+func (s *Server) copyRoutes(mux *http.ServeMux, c *cloud.Copies, port string) {
 	reply := func(w http.ResponseWriter, v any) {
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-store")
 		_ = json.NewEncoder(w).Encode(v)
 	}
 	state := func(w http.ResponseWriter, r *http.Request) {
-		reply(w, struct {
+		out := struct {
 			cloud.CopyState
-			Away bool `json:"away,omitempty"`
-		}{c.State(r.Context()), away(r)})
+			Away bool   `json:"away,omitempty"`
+			Home string `json:"home,omitempty"` // where to go for the code
+		}{CopyState: c.State(r.Context()), Away: away(r)}
+		if out.Away {
+			out.Home = "http://127.0.0.1:" + port
+		}
+		reply(w, out)
 	}
 	// did answers with the state, or says what went wrong
 	did := func(w http.ResponseWriter, r *http.Request, err error, status int) {

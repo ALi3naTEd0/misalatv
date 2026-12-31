@@ -21,7 +21,7 @@ func TestRecoveryCodeOnlyAtHome(t *testing.T) {
 	defer st.Close()
 	s := &Server{Store: st, DataDir: t.TempDir()}
 	mux := http.NewServeMux()
-	s.copyRoutes(mux, &cloud.Copies{Link: &cloud.Link{Settings: storeSettings{st}, DataDir: s.DataDir}})
+	s.copyRoutes(mux, &cloud.Copies{Link: &cloud.Link{Settings: storeSettings{st}, DataDir: s.DataDir}}, "7791")
 	ask := func(from, path string) *httptest.ResponseRecorder {
 		r := httptest.NewRequest("POST", path, strings.NewReader(`{"code":""}`))
 		r.RemoteAddr = from
@@ -34,6 +34,15 @@ func TestRecoveryCodeOnlyAtHome(t *testing.T) {
 			if w := ask(from, p); w.Code != http.StatusForbidden {
 				t.Errorf("%s from %s: %d", p, from, w.Code)
 			}
+		}
+	}
+	for from, want := range map[string]bool{"relay": true, "127.0.0.1:5000": false} {
+		r := httptest.NewRequest("GET", "/api/v1/cloud/copy", nil)
+		r.RemoteAddr = from
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, r)
+		if got := strings.Contains(w.Body.String(), `"home":"http://127.0.0.1:7791"`); got != want {
+			t.Errorf("state from %s: %s", from, w.Body)
 		}
 	}
 	w := ask("127.0.0.1:5000", "/api/v1/cloud/copy/code")
