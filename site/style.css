@@ -33,7 +33,7 @@ a { color: var(--accent); }
 .nav nav { display: flex; gap: 22px; margin-left: auto; }
 .nav nav a { color: var(--text-2); text-decoration: none; font-size: 14px; font-weight: 500; }
 .nav nav a:hover { color: var(--text); }
-.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 0 22px; border-radius: 99px; background: var(--text); color: var(--on-text); font-weight: 600; font-size: 15px; text-decoration: none; transition: background 0.15s; }
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 0 22px; border-radius: 99px; background: var(--text); color: var(--on-text); font-family: inherit; font-weight: 600; font-size: 15px; text-decoration: none; transition: background 0.15s; }
 .btn:hover { color: var(--on-text); background: #fff; }
 .btn.small { min-height: 38px; padding: 0 16px; font-size: 14px; }
 .btn.ghost { background: var(--fill); color: var(--text); }
