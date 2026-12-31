@@ -75,7 +75,7 @@ func dashCert(dir string) (cert tls.Certificate, fp string, err error) {
 	if len(cert.Certificate) == 0 {
 		return cert, "", errors.New("dashboard certificate: empty")
 	}
-	// its public key, for the launchers (misalatv-open, MiSalaTV.app): they
+	// its public key, for the launchers (misalatv-open, misala.tv.app): they
 	// open the dashboard only when the port answers with this key, so a
 	// MiSalaTV of another account on 127.0.0.1:7791 is not taken for yours
 	if leaf, perr := x509.ParseCertificate(cert.Certificate[0]); perr == nil {

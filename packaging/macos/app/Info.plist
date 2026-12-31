@@ -2,8 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>CFBundleName</key><string>MiSalaTV</string>
-  <key>CFBundleDisplayName</key><string>MiSalaTV</string>
+  <key>CFBundleName</key><string>misala.tv</string>
+  <key>CFBundleDisplayName</key><string>misala.tv</string>
   <key>CFBundleIdentifier</key><string>io.github.ali3nated0.misalatv.app</string>
   <key>CFBundleExecutable</key><string>MiSalaTV</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>

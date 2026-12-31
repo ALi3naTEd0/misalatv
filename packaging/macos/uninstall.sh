@@ -7,7 +7,7 @@ label=io.github.ali3nated0.misalatv
 
 case "${1:-}" in
   -h|--help)
-    echo "usage: sudo misalatv-uninstall [--all]   (--all also deletes your MiSalaTV settings and history)"
+    echo "usage: sudo misalatv-uninstall [--all]   (--all also deletes your misala.tv settings and history)"
     exit 0 ;;
 esac
 if [ "$(id -u)" != 0 ]; then
@@ -25,6 +25,6 @@ if [ -n "$home" ]; then
   if [ "${1:-}" = "--all" ]; then sudo -u "$user" -H rm -rf "$home/Library/Application Support/misalatv"; fi
 fi
 rm -f /usr/local/bin/misalatv /usr/local/bin/misalatv-uninstall
-rm -rf "/Applications/MiSalaTV.app"
+rm -rf "/Applications/misala.tv.app" "/Applications/MiSalaTV.app"
 pkgutil --forget io.github.ali3nated0.misalatv >/dev/null 2>&1 || true
-echo "MiSalaTV removed."
+echo "misala.tv removed."

@@ -9,15 +9,18 @@ label=io.github.ali3nated0.misalatv
 # MiSalaTV runs on macOS 12 (Monterey) or newer: say so instead of
 # installing something that never starts.
 if ! /usr/local/bin/misalatv version >/dev/null 2>&1; then
-  echo "MiSalaTV needs macOS 12 (Monterey) or newer; this Mac has $(sw_vers -productVersion)."
-  rm -rf /usr/local/bin/misalatv /usr/local/bin/misalatv-uninstall "/Applications/MiSalaTV.app"
+  echo "misala.tv needs macOS 12 (Monterey) or newer; this Mac has $(sw_vers -productVersion)."
+  rm -rf /usr/local/bin/misalatv /usr/local/bin/misalatv-uninstall "/Applications/misala.tv.app"
   exit 1
 fi
+
+# its app up to beta 9, by the earlier name
+rm -rf "/Applications/MiSalaTV.app"
 
 user=$(stat -f %Su /dev/console)
 case "$user" in
   ""|root|loginwindow)
-    echo "MiSalaTV installed, but nobody is signed in to start it for: open the installer again once signed in."
+    echo "misala.tv installed, but nobody is signed in to start it for: open the installer again once signed in."
     exit 0 ;;
 esac
 uid=$(id -u "$user")

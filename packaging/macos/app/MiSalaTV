@@ -1,5 +1,5 @@
 #!/bin/sh
-# MiSalaTV.app: open MiSalaTV's dashboard in the browser, starting MiSalaTV
+# misala.tv.app: open MiSalaTV's dashboard in the browser, starting MiSalaTV
 # first if it is not running (it runs in the background, with no window).
 label=io.github.ali3nated0.misalatv
 url=http://127.0.0.1:7791/
@@ -20,6 +20,6 @@ done
 if up; then
   open "$url"
 else
-  osascript -e 'display alert "MiSalaTV is not answering" message "It did not start, or another account of this Mac runs MiSalaTV on its port. Its log is in ~/Library/Logs/MiSalaTV; installing it again usually fixes it." as warning' >/dev/null 2>&1
+  osascript -e 'display alert "misala.tv is not answering" message "It did not start, or another account of this Mac runs misala.tv on its port. Its log is in ~/Library/Logs/MiSalaTV; installing it again usually fixes it." as warning' >/dev/null 2>&1
   open "$HOME/Library/Logs/MiSalaTV"
 fi

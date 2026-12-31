@@ -113,7 +113,9 @@ jobs:
           pkg=$(ls dist/*.pkg)
           pkgutil --expand "$pkg" "$RUNNER_TEMP/pkg"
           grep -q "checkMac" "$RUNNER_TEMP/pkg/Distribution"
+          sudo mkdir -p /Applications/MiSalaTV.app # what beta 9 left: the new one takes it away
           sudo installer -pkg "$pkg" -target /
+          test ! -e /Applications/MiSalaTV.app
           lipo -archs /usr/local/bin/misalatv
           /usr/local/bin/misalatv version
           for i in $(seq 1 30); do curl -fs http://127.0.0.1:7791/api/v1/status && break; sleep 1; done
@@ -121,16 +123,16 @@ jobs:
           launchctl print "gui/$(id -u)/io.github.ali3nated0.misalatv" | grep -E "state|pid" | head -3
           curl -fs http://127.0.0.1:7791/api/v1/status | grep -q '"setup_needed":true'
           # the app in Applications starts MiSalaTV again when it is stopped
-          test -x /Applications/MiSalaTV.app/Contents/MacOS/MiSalaTV
-          test -f /Applications/MiSalaTV.app/Contents/Resources/AppIcon.icns
+          test -x /Applications/misala.tv.app/Contents/MacOS/MiSalaTV
+          test -f /Applications/misala.tv.app/Contents/Resources/AppIcon.icns
           launchctl bootout "gui/$(id -u)/io.github.ali3nated0.misalatv"
           sleep 2
           ! curl -fs http://127.0.0.1:7791/api/v1/status
-          /Applications/MiSalaTV.app/Contents/MacOS/MiSalaTV
+          /Applications/misala.tv.app/Contents/MacOS/MiSalaTV
           curl -fs http://127.0.0.1:7791/api/v1/status
           sudo misalatv-uninstall
           test ! -e /usr/local/bin/misalatv
-          test ! -e /Applications/MiSalaTV.app
+          test ! -e /Applications/misala.tv.app
           ! curl -fs http://127.0.0.1:7791/api/v1/status
       - if: failure()
         run: cat ~/Library/Logs/MiSalaTV/misalatv.log || true
@@ -178,9 +180,14 @@ jobs:
         run: |
           $setup = (Get-ChildItem dist\*_windows_setup.exe).FullName
           # -Wait would also wait for MiSalaTV itself, which the installer leaves running
+          # the shortcut beta 9 left: the new installer takes it away
+          $menu = [Environment]::GetFolderPath("Programs")
+          Set-Content "$menu\MiSalaTV.url" "[InternetShortcut]`nURL=http://127.0.0.1:7791/"
           (Start-Process $setup -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -PassThru).WaitForExit()
           $exe = "$env:LOCALAPPDATA\Programs\MiSalaTV\misalatv.exe"
           if (-not (Test-Path $exe)) { throw "not installed" }
+          if (-not (Test-Path "$menu\misala.tv.url")) { throw "no shortcut in the Start menu" }
+          if (Test-Path "$menu\MiSalaTV.url") { throw "the old shortcut is still there" }
           $run = (Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Run).MiSalaTV
           "Run key: $run"
           if ($run -notlike "*misalatv.exe*server*") { throw "no start at sign-in" }
@@ -565,7 +572,7 @@ jobs:
           # the notes are this version's part of CHANGELOG.md (or "Next release")
           packaging/changelog.py notes "${GITHUB_REF_NAME#v}" > notes.md
           auto=""; [ -s notes.md ] && [ -n "$(tr -d '[:space:]' < notes.md)" ] || auto="--generate-notes"
-          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "MiSalaTV ${GITHUB_REF_NAME#v}" --notes-file notes.md $auto $pre
+          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "misala.tv ${GITHUB_REF_NAME#v}" --notes-file notes.md $auto $pre
       - name: The changelog says the new version
         continue-on-error: true # the release is out already
         run: packaging/changelog-push.sh release "${GITHUB_REF_NAME#v}"

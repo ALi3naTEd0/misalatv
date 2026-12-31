@@ -2,14 +2,14 @@
 
 | Part | Latest release | Where it comes from |
 | --- | --- | --- |
-| MiSalaTV (Windows, macOS, Linux, Docker) | 0.1.0-beta.9 | a `v…` tag |
+| misala.tv (Windows, macOS, Linux, Docker) | 0.1.0-beta.9 | a `v…` tag |
 | Android TV app | 0.1.0-beta.9 | the same `v…` tag |
 | Phone app | 0.1.0-beta.9 | the same `v…` tag |
 | Browser extension | 0.1.21 | [`extension/manifest.json`](extension/manifest.json), released as `extension-v…` |
 
-MiSalaTV and its TV and phone apps are released together and share one
+misala.tv and its TV and phone apps are released together and share one
 version. The browser extension has its own, because the browsers' stores
-publish it at their own pace. **About MiSalaTV**, at the end of Settings,
+publish it at their own pace. **About misala.tv**, at the end of Settings,
 shows the version of each one you have linked.
 
 A build made from the code shows the release it comes from and what it has on
@@ -18,103 +18,155 @@ top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
 
 ## Next release
 
-- **misala.tv has its own address:** https://misala.tv is the site, your account
-  and your dashboard away from home. The earlier address keeps working for what
-  is installed and linked already, and nothing needs linking again. A passkey
-  belongs to the address it was made on, so sign in once with a link by email
-  and add a new one.
-- **Connecting Trakt is open to everyone:** Trakt approved misala.tv for the
-  public, no longer by invitation only. A Trakt you already connected keeps
-  working.
-- **Trakt's new logo**, as Trakt draws it, and a page of the privacy policy on
-  what misala.tv reads, sends and keeps when you connect Trakt or Simkl.
-- **Anyone can create an account now:** sign-in emails come from misala.tv and
-  reach any address. The account is optional, as always: it opens your dashboard
-  away from home.
-- MiSalaTV is now **misala.tv**, all in lowercase: in the logo, the dashboard and
-  the apps. Nothing to do on your side: your history, your settings and the
-  `misalatv` command stay as they are.
-- **More info** under the synopsis, in Now playing and Where to watch, turns the
-  title over to its details: who directed and created it, the cast with their photos, how long it is, where it
-  comes from, its age rating and TMDB's rating.
-- A Netflix title just started is no longer taken for the one you watched before
-  it: while Netflix does not list it yet, MiSalaTV checks that the one before
-  really plays again, and says it is still looking when it does not. It asks
-  Netflix every 30 seconds until it knows, and a wrong guess is put right by
-  itself when Netflix lists the real one.
-- An episode so new that TMDB does not list it yet is known by its name in
-  TheTVDB or Trakt, also when they have the last two the other way round. It was
-  taken for the one before it, so finishing a season left its last episode in
-  Continue watching.
-- Continue watching shows at once when you open the dashboard: it asked the same
-  things on the internet every time, one show after another.
-- Continue watching no longer suggests an episode that is not out yet: when you
-  are up to date the show leaves, and it is back the day the next one airs.
-- Looking for devices no longer shows LG and Samsung TVs, which MiSalaTV does not
-  read, as Android TVs with debugging off. A box with Kodi on it says the name
-  the box has, not Kodi's.
-- What you open in VLC, mpv and other video players on the computer MiSalaTV runs
-  on is in your history too (Settings, Players on this computer). A file is known
-  by its name, in any language, and its length tells films with the same name
-  apart. Music and home videos are never recorded. Kodi's loose files are read
-  the same way.
-- Your queue: what you are going to watch next, in your order, with where. In
-  Where to watch pick a service and a country and press Add to queue; without
-  picking, MiSalaTV takes the best place (your Plex, your services at home, then
-  with your VPN). It is on the dashboard and in List, checks again where each
-  title is, and tells you there and on the phone when one left or no longer
-  needs the VPN. A series leaves when you start it, a movie when you finish it.
-- A film or series that just came out is told apart from older ones with the same
-  name, even before any list says which service has it ("They're Here", on HBO
-  Max the day it premiered).
-- Plex on the box keeps the box's name in Now playing and on Discord with a VPN
-  on the box too. Plex saw the VPN's address, so the name Plex gives the player
-  showed instead.
-- Now playing no longer keeps your show when Netflix goes on to another title,
-  such as someone else's on another profile. The TV app could not tell that the
-  player had closed, so the other title took your episode's name, marked it
-  watched and went on to the next one
-- Continue watching suggests the episode you left halfway, with its progress and
-  the minutes left, instead of the one after it
-- Now playing and Last watched show what the title is about, in two lines
-- New seasons of shows you watched before MiSalaTV: with Trakt or Simkl
+**In short**
+
+- MiSalaTV is now **misala.tv**, with its own address, https://misala.tv, and a
+  new mark: a TV over a sofa. Nothing to do on your side: your history, your
+  settings and the `misalatv` command stay as they are.
+- **Your queue:** what you are going to watch next, in your order, with where.
+- **More info** on a title: who made it, the cast, its length, its ratings.
+- **VLC, mpv and other players** on your computer are in your history too.
+- **New seasons** of the shows Trakt or Simkl say you finished.
+- **Accounts and Trakt are open to everyone**, no longer by invitation.
+
+This version changes the file your history is in: beta 9 cannot open it
+afterwards. To be able to go back, save a copy first in Settings, Backup.
+
+### Name and address
+
+- https://misala.tv is the site, your account and your dashboard away from home.
+  The earlier address keeps working for what is installed and linked already,
+  and nothing needs linking again. A passkey belongs to the address it was made
+  on, so sign in once with a link by email and add a new one.
+- Anyone can create an account now: sign-in emails come from misala.tv and reach
+  any address. The account is optional, as always: it opens your dashboard away
+  from home.
+- The name is all in lowercase in the logo, the dashboard, the apps and the
+  Windows and macOS installers. On macOS the app in Applications is
+  `misala.tv.app`, and takes the place of the earlier one.
+- The mark's screen says what goes on: green while something plays, amber when
+  something waits for you, an outline at rest. The dashboard's header, its
+  browser tab and the Windows icon beside the clock follow it.
+
+### Trakt and Simkl
+
+- Connecting Trakt is open to everyone: Trakt approved misala.tv for the public.
+  A Trakt you already connected keeps working.
+- Trakt's new logo, as Trakt draws it, and a page of the privacy policy on what
+  misala.tv reads, sends and keeps when you connect Trakt or Simkl.
+- New seasons of shows you watched before misala.tv: with Trakt or Simkl
   connected, it also looks at the shows they say you finished (it only reads
   them) and tells you on the dashboard and the phone when the next season is
-  out. Not the ones you left midway or dropped. A season released all at once
-  is now news from its first episode.
-- A new mark: a TV over a sofa, on the dashboard, the phone and TV apps, the extension and the desktop icons. Its screen says what goes on: green while something plays, amber when something waits for you, an outline at rest. The dashboard's header, its browser tab and the Windows icon beside the clock follow it
-- Share: WhatsApp gets the picture. The phone app opens it with the picture and its words; on a computer each site opens with the words, and the picture is copied to paste there. Before, WhatsApp got only the words
-- Phone widget: away from home it goes on following what plays, with its progress, through misala.tv when your MiSalaTV is linked to it. It stopped at the last reading once the phone left the home Wi-Fi
-- Phone app: its icon fills the launcher's shape, and follows the phone's colours where icons do
-- TV app: when the box is off as MiSalaTV starts, its app is looked at again minutes after the box is on; it waited six hours, and could stay a version behind for days. A MiSalaTV built from the code (the AUR's `misalatv-git`) also updates it, to the release it comes from
-- Now playing: the progress line has a point where you are, which breathes while it plays, and a light that runs along what you have watched. Paused or in an ad it rests, in grey; with reduced motion set on the device, nothing moves
-- About: the version of MiSalaTV says it is the one on your computer, and the browser extensions are listed together
-- The logos of Hulu, Peacock, NRK TV, izzi tv, Claro Video, Vidio and Stremio. Now playing shows Netflix, YouTube, Paramount+, Apple TV, Crunchyroll, MUBI and CBC Gem by their full logos, as it did the others
-- A device of a kind this version does not read is left out with a notice, instead of keeping MiSalaTV from starting
-- The Linux packages no longer say MiSalaTV reads LG TVs
-- TV app on its own, with no computer: the next episode in the same app starts its own entry (it stayed on the one before), and what plays shows live on Trakt and Simkl
-- An episode watched on the TV app or the phone is measured by its furthest point, as on a TV read over ADB, so rewinding does not count twice
-- Prime Video: while a title is being identified, the dashboard says each step as it happens: reading your history and when it reads again, getting the session back, or waiting because Amazon asked to
-- Prime Video: a title your history names but TMDB does not have for sure now shows its name and says that MiSalaTV keeps tracking it and looking for it, and Identify starts from it. Before, MiSalaTV knew the name and did not say it
-- Prime Video: the name is kept too when your history gives it after you finished watching
-- Prime Video: after the window that gets the session back opens by itself, it does not do so again for an hour, also after a restart. It never opens while the session works, nor for a viewing whose name is already known
-- Prime Video: on Hyprland, the window that gets the session back opens out of sight and never takes the focus. It comes to the front only if Amazon asks you to sign in
-- Linux: the window that gets a Prime Video session back opens also when MiSalaTV started with the computer, before the desktop. It closed at once, and MiSalaTV asked you to connect by hand. A window that cannot open is tried again in five minutes, not a day later
-- Prime Video: after connecting again, the first reading leaves Amazon a minute and a half since the last one instead of coming seconds later, which it refused and cost ten minutes more. Connect no longer tries first a session Amazon already ended
-- Share: the upright pictures (Story and Post) show the poster, with the title as drawn and the facts over it. When there is no poster without words, the usual one is shown whole. Wide keeps the TV
-- Netflix: what someone plays on another profile of the TV is no longer taken for a title you left at the same minute. Before saying you picked a title up again, MiSalaTV checks that it moved on your own profile
-- A place in the video past the title's end no longer counts as watched: it belongs to something else that plays in an app that does not say its titles
-- Hiding or correcting a viewing keeps the mark on Simkl when you watched the same film or episode another time. Simkl has one mark for all of them, and it went away
-- Prime Video: Amazon is no longer asked every two minutes about a viewing it already answered for, which it refused with a wait
-- Phone and TV apps: when Android or the phone refuses an update, the app says why instead of doing nothing. Samsung's Auto Blocker refuses every app from outside the stores
-- Fire TV: the app says how to give it access there, and MiSalaTV gives it also when the app was installed by hand, Fire OS 6 included
-- Tubi on the TV: the first episode of a show you had not watched there is identified by itself. Its app says the episode and not the show, which now comes from the title's public page on tubitv.com, with its exact length; films are found there by their IMDb id
+  out. Not the ones you left midway or dropped. A season released all at once is
+  now news from its first episode.
+- Hiding or correcting a viewing keeps the mark on Simkl when you watched the
+  same film or episode another time. Simkl has one mark for all of them, and it
+  went away.
+
+### Dashboard
+
+- Your queue: in Where to watch pick a service and a country and press Add to
+  queue; without picking, misala.tv takes the best place (your Plex, your
+  services at home, then with your VPN). It is on the dashboard and in List,
+  checks again where each title is, and tells you there and on the phone when
+  one left or no longer needs the VPN. A series leaves when you start it, a
+  movie when you finish it.
+- More info under the synopsis, in Now playing and Where to watch, turns the
+  title over to its details: who directed and created it, the cast with their
+  photos, how long it is, where it comes from, its age rating and TMDB's rating.
+- Now playing and Last watched show what the title is about, in two lines.
+- Continue watching suggests the episode you left halfway, with its progress and
+  the minutes left, instead of the one after it. It shows at once when you open
+  the dashboard, and no longer suggests an episode that is not out yet: when you
+  are up to date the show leaves, and it is back the day the next one airs.
+- Now playing: the progress line has a point where you are, which breathes while
+  it plays, and a light that runs along what you have watched. Paused or in an
+  ad it rests, in grey; with reduced motion set on the device, nothing moves.
+- Share: WhatsApp gets the picture. The phone app opens it with the picture and
+  its words; on a computer each site opens with the words, and the picture is
+  copied to paste there. The upright pictures (Story and Post) show the poster.
+- The logos of Hulu, Peacock, NRK TV, izzi tv, Claro Video, Vidio and Stremio.
+  Now playing shows Netflix, YouTube, Paramount+, Apple TV, Crunchyroll, MUBI and
+  CBC Gem by their full logos, as it did the others.
+- About: the version of misala.tv says it is the one on your computer, the
+  browser extensions are listed together, and there are links to support my open
+  source work.
+
+### What it recognizes
+
+- What you open in VLC, mpv and other video players on the computer misala.tv
+  runs on (turn it on in Settings, Players on this computer). A file is known by
+  its name, in any language, and its length tells films with the same name apart.
+  Music and home videos are never recorded. Kodi's loose files are read the same
+  way.
+- A film or series that just came out is told apart from older ones with the same
+  name, even before any list says which service has it.
+- An episode so new that TMDB does not list it yet is known by its name in
+  TheTVDB or Trakt, also when they have the last two the other way round. It was
+  taken for the one before it.
+- Netflix: a title just started is no longer taken for the one you watched before
+  it. While Netflix does not list it yet, misala.tv says it is still looking, asks
+  every 30 seconds, and puts a wrong guess right by itself.
+- Netflix: what someone plays on another profile of the TV is no longer taken for
+  a title you left at the same minute, and Now playing no longer keeps your show
+  when Netflix goes on to another title.
+- Tubi on the TV: the first episode of a show you had not watched there is
+  identified by itself, with its exact length.
+- Plex on the box keeps the box's name in Now playing and on Discord with a VPN
+  on the box too.
+- A place in the video past the title's end no longer counts as watched: it
+  belongs to something else that plays in an app that does not say its titles.
+
+### Prime Video
+
+- While a title is being identified, the dashboard says each step as it happens:
+  reading your history and when it reads again, getting the session back, or
+  waiting because Amazon asked to.
+- A title your history names but TMDB does not have for sure shows its name, and
+  misala.tv keeps looking for it; Identify starts from it. The name is kept too
+  when your history gives it after you finished watching.
+- The window that gets the session back opens far less: never while the session
+  works, nor for a viewing whose name is already known, nor again for an hour. On
+  Hyprland it opens out of sight and comes to the front only if Amazon asks you to
+  sign in.
+- Linux: that window opens also when misala.tv started with the computer, before
+  the desktop. It closed at once, and you had to connect by hand.
+- Amazon is asked less often, so it no longer answers with waits: not again about
+  a viewing it already answered for, and a minute and a half after connecting.
+
+### TV and phone apps
+
+- Phone widget: away from home it goes on following what plays, with its
+  progress, when your misala.tv is linked to your account. It stopped at the last
+  reading once the phone left the home Wi-Fi.
+- Phone app: its icon fills the launcher's shape, and follows the phone's colours
+  where icons do.
+- TV app: it is brought up to date minutes after the box is on; it could stay a
+  version behind for days.
+- TV app on its own, with no computer: the next episode in the same app starts its
+  own entry, and what plays shows live on Trakt and Simkl.
+- An episode watched on the TV app or the phone is measured by its furthest point,
+  so rewinding does not count twice.
+- When Android or the phone refuses an update, the app says why instead of doing
+  nothing. Samsung's Auto Blocker refuses every app from outside the stores.
+- Fire TV: the app says how to give it access there, and misala.tv gives it also
+  when the app was installed by hand, Fire OS 6 included.
+
+### Installing
+
 - On a server with no screen (a NAS, Docker, Home Assistant), the first phone or
-  laptop gets in with a key written in misala.tv's log, with no terminal. It
-  works once; the next devices are allowed from the first.
+  laptop gets in with a key written in misala.tv's log, with no terminal. It works
+  once; the next devices are allowed from the first.
 - Home servers: our own store for Umbrel and Home Assistant
-  (github.com/ALi3naTEd0/misalatv-apps), and templates for Unraid and CasaOS
-  (`packaging/homeserver`).
+  (https://github.com/ALi3naTEd0/misalatv-apps), and templates for Unraid and
+  CasaOS (`packaging/homeserver`).
+- Looking for devices no longer shows LG and Samsung TVs, which misala.tv does not
+  read, as Android TVs with debugging off. A box with Kodi on it says the name the
+  box has, not Kodi's.
+- A device of a kind this version does not read is left out with a notice, instead
+  of keeping misala.tv from starting.
+- A misala.tv built from the code (the AUR's `misalatv-git`) also updates the TV
+  app, to the release it comes from.
 
 ## 0.1.0-beta.9 (2026-12-24)
 

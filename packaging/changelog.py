@@ -3,7 +3,7 @@
 
   changelog.py notes 0.1.0-beta.4       prints that version's notes (or
                                         "Next release", before it has a name)
-  changelog.py release 0.1.0-beta.4     MiSalaTV and its apps: the version in
+  changelog.py release 0.1.0-beta.4     misala.tv and its apps: the version in
                                         the table, and "Next release" gets its
                                         name and date
   changelog.py extension 0.1.19         the browser extension, in the table
@@ -45,7 +45,7 @@ def main():
     if what == 'extension':
         text = table(text, ['Browser extension'], version)
     else:
-        text = table(text, ['MiSalaTV (', 'Android TV app', 'Phone app'], version)
+        text = table(text, ['misala.tv (', 'Android TV app', 'Phone app'], version)
         if not re.search(rf'^## {re.escape(version)}( |$)', text, re.M):
             today = datetime.date.today().isoformat()
             text = re.sub(rf'^{NEXT}$', f'## {version} ({today})', text, count=1, flags=re.M)

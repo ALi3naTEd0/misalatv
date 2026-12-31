@@ -20,10 +20,10 @@
 
 [Setup]
 AppId={{6B7C1E52-3D2A-4F0E-9C1B-C0C4C10C0001}
-AppName=MiSalaTV
+AppName=misala.tv
 AppVersion={#AppVersion}
-AppPublisher=MiSalaTV
-AppPublisherURL=https://github.com/ALi3naTEd0/misalatv
+AppPublisher=misala.tv
+AppPublisherURL=https://misala.tv
 DefaultDirName={localappdata}\Programs\MiSalaTV
 DisableDirPage=yes
 DisableProgramGroupPage=yes
@@ -35,7 +35,7 @@ SolidCompression=yes
 WizardStyle=modern
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
-UninstallDisplayName=MiSalaTV
+UninstallDisplayName=misala.tv
 UninstallDisplayIcon={app}\misalatv.ico
 SetupIconFile=misalatv.ico
 UsePreviousAppDir=no
@@ -52,7 +52,7 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
   ValueData: """{app}\misalatv.exe"" server -log ""{localappdata}\MiSalaTV\Logs\misalatv.log"""; Flags: uninsdeletevalue
 
 [Icons]
-Name: "{userprograms}\MiSalaTV"; Filename: "http://127.0.0.1:7791/"; IconFilename: "{app}\misalatv.ico"; Comment: "Open MiSalaTV's dashboard"
+Name: "{userprograms}\misala.tv"; Filename: "http://127.0.0.1:7791/"; IconFilename: "{app}\misalatv.ico"; Comment: "Open the misala.tv dashboard"
 
 [Run]
 Filename: "{app}\misalatv.exe"; Parameters: "server -log ""{localappdata}\MiSalaTV\Logs\misalatv.log"""; Flags: nowait runasoriginaluser
@@ -63,6 +63,8 @@ Filename: "http://127.0.0.1:7791/"; Description: "Open the dashboard"; Flags: po
 Type: filesandordirs; Name: "{localappdata}\Programs\Couchlog"
 Type: filesandordirs; Name: "{localappdata}\Couchlog\Logs"
 Type: files; Name: "{userprograms}\Couchlog.url"
+; the shortcut up to beta 9, by the earlier name (folders and the Run key keep it)
+Type: files; Name: "{userprograms}\MiSalaTV.url"
 
 [UninstallRun]
 Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM misalatv.exe"; Flags: runhidden; RunOnceId: "StopMiSalaTV"

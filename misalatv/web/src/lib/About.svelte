@@ -92,6 +92,9 @@
         misala.tv is not affiliated with them.</li>
       <li>Font: Inter (SIL Open Font License).</li>
     </ul>
+    <p class="note">misala.tv is free and open source. If you like my open source work, you can support it on
+      <a href="https://ko-fi.com/edfortuny" target="_blank" rel="noopener noreferrer">Ko-fi</a> or
+      <a href="https://github.com/sponsors/ALi3naTEd0" target="_blank" rel="noopener noreferrer">GitHub Sponsors</a>.</p>
   </section>
 </div>
 

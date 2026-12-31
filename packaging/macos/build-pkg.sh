@@ -5,7 +5,7 @@
 #
 # One universal binary goes to /usr/local/bin/misalatv. The postinstall
 # script starts it for the signed-in user as a LaunchAgent (at every login,
-# restarted if it crashes) and opens the dashboard; MiSalaTV.app in
+# restarted if it crashes) and opens the dashboard; misala.tv.app in
 # Applications opens it again later. The package is not
 # signed: the first time, macOS asks to allow it in Privacy & Security.
 set -eu
@@ -24,9 +24,9 @@ install -m 755 "$here/uninstall.sh" "$work/root/usr/local/bin/misalatv-uninstall
 install -m 755 "$here/postinstall" "$work/scripts/postinstall"
 chmod 755 "$work/root/usr/local/bin/misalatv"
 
-# MiSalaTV.app in Applications: MiSalaTV has no window, so the app opens its
+# misala.tv.app in Applications: MiSalaTV has no window, so the app opens its
 # dashboard (and starts it if it is not running).
-app="$work/root/Applications/MiSalaTV.app/Contents"
+app="$work/root/Applications/misala.tv.app/Contents"
 mkdir -p "$app/MacOS" "$app/Resources"
 install -m 755 "$here/app/MiSalaTV" "$app/MacOS/MiSalaTV"
 sed "s/VERSION/${ver%%-*}/" "$here/app/Info.plist" > "$app/Info.plist"
@@ -37,7 +37,7 @@ for px in 16 32 128 256 512; do
   sips -z $((px * 2)) $((px * 2)) "$here/app/AppIcon.png" --out "$set/icon_${px}x${px}@2x.png" >/dev/null
 done
 iconutil -c icns "$set" -o "$app/Resources/AppIcon.icns"
-codesign --force --sign - "$work/root/Applications/MiSalaTV.app"
+codesign --force --sign - "$work/root/Applications/misala.tv.app"
 
 # Install the app where it says, even if a copy exists somewhere else.
 pkgbuild --analyze --root "$work/root" "$work/components.plist"

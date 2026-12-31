@@ -9,14 +9,14 @@ version_schema: semver
 release: "1"
 section: video
 priority: optional
-maintainer: MiSalaTV <noreply@github.com>
+maintainer: misala.tv <noreply@github.com>
 description: |
   Your TV watch history, kept by itself.
-  MiSalaTV follows what plays on your TVs (Android TV, Google TV, Plex,
+  misala.tv follows what plays on your TVs (Android TV, Google TV, Plex,
   Netflix, Prime Video, the browser), identifies it and sends it to Trakt
   and Simkl. It runs in the background; the dashboard is at
   http://127.0.0.1:7791.
-vendor: MiSalaTV
+vendor: misala.tv
 homepage: https://github.com/ALi3naTEd0/misalatv
 license: MIT
 # opens the dashboard from the app menu; a server without a screen does without
