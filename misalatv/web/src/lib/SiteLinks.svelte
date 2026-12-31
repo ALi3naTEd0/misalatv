@@ -22,7 +22,7 @@
 
 <style>
   .links { display: flex; align-items: center; }
-  a { display: grid; place-items: center; height: 36px; padding: 0 6px; color: inherit; text-decoration: none; opacity: 0.72; transition: opacity 0.15s; }
-  a:hover, a:focus-visible { opacity: 1; }
+  a { display: grid; place-items: center; height: 36px; padding: 0 6px; color: inherit; text-decoration: none; transition: transform 0.15s; }
+  a:hover, a:focus-visible { transform: translateY(-1px); }
   svg { display: block; }
 </style>

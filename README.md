@@ -280,6 +280,8 @@ misala.tv began as two Python services, `tvpresence` (devices + Discord) and `tv
 
 Titles, posters and episodes come from [TMDB](https://www.themoviedb.org/); where titles stream comes from [JustWatch](https://www.justwatch.com/), through TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.
 
+misala.tv uses Trakt but is not endorsed or certified by Trakt.
+
 ## License
 
 [MIT](LICENSE)

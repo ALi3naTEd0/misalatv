@@ -96,6 +96,7 @@ It starts when you sign in to Windows (turn that off in Settings → Apps → St
 Good to know: Windows deletes an app's data when you uninstall it, and your history goes with it. Save a copy first in Settings → Backup.
 
 Not affiliated with any streaming service, Trakt, Simkl, TMDB or TheTVDB.
+misala.tv uses Trakt but is not endorsed or certified by Trakt.
 ```
 
 **Search terms** (policy 10.1.3: at most seven, and no other product's name)

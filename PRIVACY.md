@@ -38,6 +38,29 @@ or the app's own private folder if you installed it from the Microsoft Store.
 Each of them sees your internet address, as any website does, and has its own
 privacy policy. misala.tv sells nothing and shares nothing with anyone else.
 
+## Trakt and Simkl, if you connect them
+
+- **What it reads, and why:** your name there, to show which account is
+  connected; what you already marked as watched, so nothing is sent twice;
+  what you left halfway, to clear it once you finish; and your watchlist and
+  ratings, to show and change them in misala.tv.
+- **What it sends, and why:** what you watch, to keep your history there; and
+  the ratings and watchlist changes you make in misala.tv.
+- **Where it stays:** on your computer only. The cloud and the developer never
+  get your sign-in, and the cloud keeps none of this: it only passes your
+  dashboard along while you use it from away.
+- **How long:** the sign-in, until you press **Sign out**. Your lists are read
+  again when needed, not stored. A note of what was already sent stays with
+  your history, until you delete it.
+- **To disconnect:** **Settings → Trakt, Simkl and Discord → Sign out** deletes
+  the sign-in from your computer. You can also remove misala.tv from the
+  connected apps in your Trakt or Simkl account.
+- **To delete:** what was sent is yours, in your Trakt or Simkl account:
+  delete it there, or hide the viewing in misala.tv to take it out. Everything
+  else is on your computer, for you to delete.
+
+misala.tv uses Trakt but is not endorsed or certified by Trakt.
+
 ## The cloud, if you create an account
 
 The account is optional. It lets you open your misala.tv away from home.

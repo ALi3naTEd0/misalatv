@@ -24,7 +24,7 @@ body {{ position: relative; padding: 64px 72px; box-sizing: border-box; }}
 h1 {{ font-weight: 600; font-size: 104px; line-height: 1; letter-spacing: -.045em; margin: 78px 0 0; }}
 p {{ font-size: 27px; color: #b7b6b2; margin: 30px 0 0; }}
 .row {{ position: absolute; left: 72px; right: 72px; bottom: 60px; padding-top: 34px; border-top: 1px solid rgba(255,255,255,.12); display: flex; justify-content: space-between; }}
-.row svg {{ width: 44px; height: 44px; fill: #b7b6b2; }}
+.row svg {{ width: 44px; height: 44px; fill: #f5f4f1; }}
 </style>
 <svg width="0" height="0" style="position:absolute">{symbols}</svg>
 <div class="brand">{logo}<span>misala<b>.tv</b></span></div>

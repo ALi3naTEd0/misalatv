@@ -82,6 +82,7 @@
   <section class="card">
     <h2>Credits</h2>
     <ul>
+      <li>misala.tv uses Trakt but is not endorsed or certified by Trakt.</li>
       <li>Posters TMDB does not have yet come from IMDb's public pages.</li>
       <li>Episode lengths TMDB does not have yet come from <a href="https://thetvdb.com/subscribe" target="_blank" rel="noopener noreferrer">TheTVDB</a>
         (metadata provided by TheTVDB; please consider adding missing information or subscribing), then from Trakt.</li>

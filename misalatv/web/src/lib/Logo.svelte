@@ -13,7 +13,7 @@
 {#if m}
   <span class="mark" class:tile={color} role="img" aria-label={m.label} title={m.label} style:width="{size}px" style:height="{size}px"
     style:background={color ? m.tile : undefined}>
-    <svg viewBox={m.vb ?? '0 0 24 24'} width={iw} height={ih} aria-hidden="true"><path d={m.d} fill={color ? m.fill : 'currentColor'} /></svg>
+    <svg viewBox={m.vb ?? '0 0 24 24'} width={iw} height={ih} aria-hidden="true">{#if m.art}{@html m.art}{:else}<path d={m.d} fill={color ? m.fill : 'currentColor'} />{/if}</svg>
   </span>
 {:else}
   <span class="mark word" role="img" aria-label={fallback} title={fallback}
