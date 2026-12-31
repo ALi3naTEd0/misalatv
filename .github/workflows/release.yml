@@ -26,7 +26,9 @@ jobs:
     uses: ./.github/workflows/windows-store.yml
     with:
       ref: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
-      publish: ${{ github.ref_type == 'tag' && 'submit' || 'no' }}
+      # the repository variable STORE_PAUSED=yes keeps a release out of the Store
+      # (sent later by hand: windows-store, with the release in `ref`)
+      publish: ${{ github.ref_type == 'tag' && vars.STORE_PAUSED != 'yes' && 'submit' || 'no' }}
     secrets:
       TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
       AZURE_AD_TENANT_ID: ${{ secrets.AZURE_AD_TENANT_ID }}
