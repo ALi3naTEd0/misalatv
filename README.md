@@ -4,8 +4,9 @@
 
 # MiSalaTV
 
-**All your streaming, on the TV or in the browser, in one place.**<br>
-Your history stays at home. Trakt and Simkl get it by ID. Your phone opens it from anywhere.
+**The dashboard for everything you watch, on the TV or in the browser.**<br>
+What's playing, what's next, where to find it and what it costs you. It fills itself in and stays at home.<br>
+Already on Trakt or Simkl? It's their companion too: what you watch gets there by itself.
 
 [![Release](https://img.shields.io/github/v/release/ALi3naTEd0/misalatv?include_prereleases&filter=v*&label=beta&color=2dd4bf)](https://github.com/ALi3naTEd0/misalatv/releases)
 [![Downloads](https://img.shields.io/github/downloads/ALi3naTEd0/misalatv/total?color=2dd4bf)](https://github.com/ALi3naTEd0/misalatv/releases)

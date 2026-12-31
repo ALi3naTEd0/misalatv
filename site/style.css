@@ -53,6 +53,8 @@ section { padding: 0 var(--edge); }
     linear-gradient(180deg, rgba(10,10,11,.62), transparent 18%); }
 .hero h1 { font-size: clamp(42px, 6.4vw, 88px); letter-spacing: -0.045em; line-height: 1; }
 .hero .lead { color: #dedcd7; }
+.hero .lead b { color: #fff; font-weight: 600; }
+.hero .lead.also { font-size: 16px; margin-top: 14px; }
 .fine { margin: 20px 0 0; color: var(--text-2); font-size: 14px; }
 .hero-now { position: relative; font-size: 14px; color: var(--text-2); }
 .hero-now > div:not(.hero-dots, .progress, .row-between) { transition: opacity 0.35s; }
