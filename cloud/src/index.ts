@@ -45,6 +45,11 @@ const headers = {
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url)
+    if (url.hostname === 'www.misala.tv') {
+      // one address only: a passkey or a session made on www would not work without it
+      url.hostname = 'misala.tv'
+      return Response.redirect(url.href, 301)
+    }
     if (url.pathname === '/health') {
       const db = await env.DB.prepare('SELECT count(*) AS n FROM sqlite_master WHERE type = ?').bind('table').first<{ n: number }>()
       return Response.json({ ok: true, service: 'misalatv-api', tables: db?.n ?? 0 })
