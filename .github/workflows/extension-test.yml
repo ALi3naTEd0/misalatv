@@ -1,0 +1,29 @@
+name: extension-test
+
+# The browser extension's tests: its background and builds in Node, and the
+# real extension in a real Chrome on made-up pages (nothing reaches the
+# streaming sites). extension.yml runs them too before it sends a version
+# to the stores.
+
+on:
+  push:
+    branches: ["**"]
+    paths: ["extension/**", ".github/workflows/extension-test.yml"]
+  pull_request:
+    paths: ["extension/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest # it has Chrome
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - working-directory: extension
+        run: node --test test/*.test.mjs

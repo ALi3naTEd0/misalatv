@@ -30,6 +30,14 @@ Firefox lets you choose each site an extension reads, and does not allow a
 site added in an update by itself: the button shows a **!** and its menu
 has **Allow all streaming sites**.
 
+## Tests
+
+`node --test test/*.test.mjs` (Node 22+ and a Chrome or Chromium; `CHROME=/path` if it is
+elsewhere). It loads the real extension in a Chrome with a throwaway profile, on made-up
+pages at the sites' addresses: nothing reaches the network or your misala.tv. When a site
+changes its page, change the made-up one too. GitHub runs them on every change here, and
+before a version goes to the stores.
+
 ## Releases
 
 Raise `version` in `manifest.json` and push to main: the `extension`

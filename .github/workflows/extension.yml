@@ -51,6 +51,10 @@ jobs:
             echo "extension-v$ver is already released"
             echo "done=1" >> "$GITHUB_OUTPUT"
           fi
+      - name: Test (the real extension in Chrome; a failure stops the release)
+        timeout-minutes: 5
+        working-directory: extension
+        run: node --test test/*.test.mjs
       - name: Build
         working-directory: extension
         run: node build.mjs
