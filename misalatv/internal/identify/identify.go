@@ -13,9 +13,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/ALi3naTEd0/misalatv/internal/model"
@@ -210,6 +212,52 @@ type EpisodeFacts struct {
 type RuntimeSource struct {
 	Name string
 	Get  func(ctx context.Context, it model.Item) (EpisodeFacts, error)
+}
+
+// How long Remembered keeps an answer: a whole one does not change, and one
+// that lacks something may be filled in soon.
+const (
+	keepFacts   = 24 * time.Hour
+	keepPartial = time.Hour
+)
+
+// Remembered is src with its answers kept for a while: the dashboard asks for
+// the same episodes each time it opens. Failures are asked again.
+func Remembered(src RuntimeSource) RuntimeSource {
+	type key struct{ tmdb, tvdb, season, episode int }
+	type answer struct {
+		facts EpisodeFacts
+		until time.Time
+	}
+	var mu sync.Mutex
+	kept := map[key]answer{}
+	get := src.Get
+	src.Get = func(ctx context.Context, it model.Item) (EpisodeFacts, error) {
+		k := key{it.TMDB, it.TVDB, it.Season, it.Episode}
+		mu.Lock()
+		got, ok := kept[k]
+		mu.Unlock()
+		if ok && time.Now().Before(got.until) {
+			return got.facts, nil
+		}
+		f, err := get(ctx, it)
+		if err != nil {
+			return f, err
+		}
+		keep := keepFacts
+		if f.Runtime == 0 || standIn(f.Name) {
+			keep = keepPartial
+		}
+		now := time.Now()
+		mu.Lock()
+		if len(kept) >= 2000 {
+			maps.DeleteFunc(kept, func(_ key, a answer) bool { return now.After(a.until) })
+		}
+		kept[k] = answer{f, now.Add(keep)}
+		mu.Unlock()
+		return f, nil
+	}
+	return src
 }
 
 // otherRuntime asks each of EpisodeRuntimes in turn, briefly: a failure

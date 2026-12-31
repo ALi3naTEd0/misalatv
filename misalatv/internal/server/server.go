@@ -132,10 +132,10 @@ func New(cfg *config.Config, st *store.Store, log *slog.Logger) *Server {
 		}
 		tv := &identify.TVDB{Key: cfg.Secret("MISALATV_TVDB_KEY", "TVDB_API_KEY"), PIN: cfg.Secret("MISALATV_TVDB_PIN", "TVDB_PIN"), Relay: relay}
 		log.Info("TheTVDB on: episode lengths TMDB lacks are asked there", "own_key", tv.Key != "")
-		s.Ident.EpisodeRuntimes = append(s.Ident.EpisodeRuntimes, identify.RuntimeSource{Name: "TheTVDB",
+		s.Ident.EpisodeRuntimes = append(s.Ident.EpisodeRuntimes, identify.Remembered(identify.RuntimeSource{Name: "TheTVDB",
 			Get: func(ctx context.Context, it model.Item) (identify.EpisodeFacts, error) {
 				return tv.Episode(ctx, it.TVDB, it.Season, it.Episode)
-			}})
+			}}))
 	} else {
 		log.Warn("no TMDB key (MISALATV_TMDB_KEY): sessions are recorded but not identified")
 	}

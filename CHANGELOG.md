@@ -18,6 +18,8 @@ top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
 
 ## Next release
 
+- Continue watching shows at once when you open the dashboard: it asked the same
+  things on the internet every time, one show after another.
 - Continue watching no longer suggests an episode that is not out yet: when you
   are up to date the show leaves, and it is back the day the next one airs.
 - Looking for devices no longer shows LG and Samsung TVs, which MiSalaTV does not

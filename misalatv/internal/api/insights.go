@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"github.com/ALi3naTEd0/misalatv/internal/links"
 	"math"
@@ -10,6 +11,7 @@ import (
 	"slices"
 	"sort"
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/ALi3naTEd0/misalatv/internal/model"
@@ -588,6 +590,11 @@ func (a *API) upNext(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// newest first: the first episode seen per show is the latest one
+	type last struct {
+		p  played
+		it model.Item
+	}
+	var shows []last
 	done := map[int]bool{}
 	for _, p := range ps {
 		for i := len(p.items) - 1; i >= 0; i-- {
@@ -596,46 +603,28 @@ func (a *API) upNext(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 			done[it.TMDB] = true
-			far, half, err := a.unfinished(r.Context(), p, devices)
-			if err != nil {
-				a.fail(w, err)
-				return
-			}
-			if half { // that one before the next
-				if hidden[strconv.Itoa(it.TMDB)] == fmt.Sprintf("%d:%d", it.Season, it.Episode) {
-					continue
-				}
-				out = append(out, UpNext{TMDB: it.TMDB, Title: it.Title, Poster: it.Poster, Season: it.Season,
-					Episode: it.Episode, EpisodeTitle: it.EpisodeTitle, Service: ServiceOf(p.sess.App.ID, p.sess.App.Name),
-					App: p.sess.App.ID, LastAt: p.sess.StartedAt, Progress: far,
-					Left: max(1, int(math.Round(float64(it.RuntimeMinutes)*(1-far))))})
-				continue
-			}
-			// a session that is still open is not finished: what comes next is after it
-			nx, err := a.Ident.Next(r.Context(), it)
-			if err != nil || nx.Episode == 0 || !a.isOut(r.Context(), it, nx) {
-				continue // caught up: it is back when the next one is out
-			}
-			if hidden[strconv.Itoa(it.TMDB)] == fmt.Sprintf("%d:%d", nx.Season, nx.Episode) {
-				continue // hidden at this episode: back once you watch another
-			}
-			seen, err := a.Store.WatchedEpisodes(r.Context(), store.LocalUserID, it.TMDB)
-			if err != nil {
-				a.fail(w, err)
-				return
-			}
-			if seen[[2]int{nx.Season, nx.Episode}] {
-				continue
-			}
-			poster := nx.Poster
-			if poster == "" {
-				poster = it.Poster
-			}
-			out = append(out, UpNext{TMDB: it.TMDB, Title: it.Title, Poster: poster, Season: nx.Season,
-				Episode: nx.Episode, EpisodeTitle: nx.EpisodeTitle, Service: ServiceOf(p.sess.App.ID, p.sess.App.Name),
-				App: p.sess.App.ID, LastAt: p.sess.StartedAt})
+			shows = append(shows, last{p, it})
 		}
-		if len(out) >= 8 {
+	}
+	// a few at a time: each may need to ask TMDB and others
+	const most = 8
+	for part := range slices.Chunk(shows, most) {
+		rows, errs := make([]*UpNext, len(part)), make([]error, len(part))
+		var wg sync.WaitGroup
+		for i, x := range part {
+			wg.Go(func() { rows[i], errs[i] = a.upNextOf(r.Context(), x.p, x.it, devices, hidden) })
+		}
+		wg.Wait()
+		if err := errors.Join(errs...); err != nil {
+			a.fail(w, err)
+			return
+		}
+		for _, u := range rows {
+			if u != nil && len(out) < most {
+				out = append(out, *u)
+			}
+		}
+		if len(out) >= most {
 			break
 		}
 	}
@@ -650,6 +639,47 @@ func (a *API) upNext(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeJSON(w, out)
+}
+
+// upNextOf is what to watch next of a show whose latest episode is it, played
+// in p, or nil: the show is caught up, or you hid that episode.
+func (a *API) upNextOf(ctx context.Context, p played, it model.Item, devices map[int64]store.Device, hidden map[string]string) (*UpNext, error) {
+	far, half, err := a.unfinished(ctx, p, devices)
+	if err != nil {
+		return nil, err
+	}
+	hid := hidden[strconv.Itoa(it.TMDB)]
+	if half { // that one before the next
+		if hid == fmt.Sprintf("%d:%d", it.Season, it.Episode) {
+			return nil, nil
+		}
+		return &UpNext{TMDB: it.TMDB, Title: it.Title, Poster: it.Poster, Season: it.Season,
+			Episode: it.Episode, EpisodeTitle: it.EpisodeTitle, Service: ServiceOf(p.sess.App.ID, p.sess.App.Name),
+			App: p.sess.App.ID, LastAt: p.sess.StartedAt, Progress: far,
+			Left: max(1, int(math.Round(float64(it.RuntimeMinutes)*(1-far))))}, nil
+	}
+	// a session that is still open is not finished: what comes next is after it
+	nx, err := a.Ident.Next(ctx, it)
+	if err != nil || nx.Episode == 0 || !a.isOut(ctx, it, nx) {
+		return nil, nil // caught up: it is back when the next one is out
+	}
+	if hid == fmt.Sprintf("%d:%d", nx.Season, nx.Episode) {
+		return nil, nil // hidden at this episode: back once you watch another
+	}
+	seen, err := a.Store.WatchedEpisodes(ctx, store.LocalUserID, it.TMDB)
+	if err != nil {
+		return nil, err
+	}
+	if seen[[2]int{nx.Season, nx.Episode}] {
+		return nil, nil
+	}
+	poster := nx.Poster
+	if poster == "" {
+		poster = it.Poster
+	}
+	return &UpNext{TMDB: it.TMDB, Title: it.Title, Poster: poster, Season: nx.Season,
+		Episode: nx.Episode, EpisodeTitle: nx.EpisodeTitle, Service: ServiceOf(p.sess.App.ID, p.sess.App.Name),
+		App: p.sess.App.ID, LastAt: p.sess.StartedAt}, nil
 }
 
 // isOut: next, the episode after watched, can be watched by now. TMDB lists
