@@ -37,7 +37,7 @@ posters = ' Posters and stills on this page come from TMDB and belong to their s
 assert posters in footer
 footer = footer.replace(posters, '')  # the inner pages show none
 symbols = dict((m[1], m[0]) for m in re.finditer(r'<symbol id="([\w-]+)".*?</symbol>', index, re.S))
-ask = cut(r'<a class="ask".*?</a>', section('faq'))
+ask = cut(r'<div class="ask">.*?</div>\s*</div>', section('faq'))
 servers = cut(r'<div class="oses">.*?</div>', section('install'))
 note = cut(r'<p class="muted small center" id="release-note">.*?</p>', section('install'))
 apps = cut(r'<div class="oses apps">.*?</div>', section('apps')).replace('oses apps', 'oses exts')
