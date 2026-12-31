@@ -20,14 +20,14 @@ html = f"""<!doctype html><meta charset="utf-8"><style>
 html, body {{ margin: 0; width: 1200px; height: 630px; overflow: hidden; background: #0a0a0b; color: #f5f4f1; font-family: Inter; }}
 body {{ position: relative; padding: 64px 72px; box-sizing: border-box; }}
 .brand {{ display: flex; align-items: baseline; gap: 14px; line-height: 1; font-weight: 600; font-size: 34px; letter-spacing: -.02em; }}
-.brand b {{ font-weight: 400; }}
+.brand b {{ font-weight: 600; color: #2dd4bf; }}
 h1 {{ font-weight: 600; font-size: 104px; line-height: 1; letter-spacing: -.045em; margin: 78px 0 0; }}
 p {{ font-size: 27px; color: #b7b6b2; margin: 30px 0 0; }}
 .row {{ position: absolute; left: 72px; right: 72px; bottom: 60px; padding-top: 34px; border-top: 1px solid rgba(255,255,255,.12); display: flex; justify-content: space-between; }}
 .row svg {{ width: 44px; height: 44px; fill: #b7b6b2; }}
 </style>
 <svg width="0" height="0" style="position:absolute">{symbols}</svg>
-<div class="brand">{logo}<span>MiSala<b>TV</b></span></div>
+<div class="brand">{logo}<span>misala<b>.tv</b></span></div>
 <h1>All your streaming,<br>in one place.</h1>
 <p>On the TV or in the browser: one history, on its own. Free and open source.</p>
 <div class="row">{tiles}</div>
