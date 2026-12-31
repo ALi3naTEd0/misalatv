@@ -38,7 +38,11 @@
   ],
   // the public half of the key relay passes are signed with (src/pass.ts);
   // the private half is the PASS_KEY secret
-  "vars": { "PASS_PUBLIC": "zlX6q7yrmbh-BDYW9RmXuQYHrzSeNsWYEPRv4lp1xog" },
+  "vars": {
+    "PASS_PUBLIC": "zlX6q7yrmbh-BDYW9RmXuQYHrzSeNsWYEPRv4lp1xog",
+    // who sign-in emails come from: the domain is verified at Resend
+    "MAIL_FROM": "misala.tv <no-reply@misala.tv>"
+  },
   "durable_objects": {
     "bindings": [{ "name": "RELAY", "class_name": "Relay" }]
   },

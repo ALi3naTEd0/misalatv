@@ -15,7 +15,7 @@ export interface Env extends TVDBEnv, PushEnv {
   RELAY: DurableObjectNamespace<Relay>
   ASSETS: Fetcher // the landing page, site/
   RESEND_API_KEY?: string // secret
-  MAIL_FROM?: string // "MiSalaTV <no-reply@misala.tv>"; Resend's test sender if empty
+  MAIL_FROM?: string // "misala.tv <no-reply@misala.tv>"; Resend's test sender if empty
   PASS_KEY?: string // secret: Ed25519 key (PKCS#8, base64url) that signs relay passes (src/pass.ts)
   PASS_PUBLIC?: string // its public half (raw, base64url), handed to each MiSalaTV
   LIMIT_EMAIL?: RateLimit

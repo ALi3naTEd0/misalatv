@@ -23,6 +23,9 @@ top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
   is installed and linked already, and nothing needs linking again. A passkey
   belongs to the address it was made on, so sign in once with a link by email
   and add a new one.
+- **Anyone can create an account now:** sign-in emails come from misala.tv and
+  reach any address. The account is optional, as always: it opens your dashboard
+  away from home.
 - MiSalaTV is now **misala.tv**, all in lowercase: in the logo, the dashboard and
   the apps. Nothing to do on your side: your history, your settings and the
   `misalatv` command stay as they are.

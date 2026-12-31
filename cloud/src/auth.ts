@@ -14,6 +14,9 @@ const SESSION_DAYS = 30
 const CHALLENGE_MS = 5 * 60_000
 const LINK_MINUTES = 15
 const LINK_EVERY_MS = 60_000 // one email per address a minute
+// Resend's free plan stops at 100 a day (UTC) for the whole account, which
+// other sites share: this one stops before
+const MAILS_A_DAY = 70
 
 type Handler = (req: Request, env: Env, url: URL) => Promise<Response>
 
@@ -238,6 +241,15 @@ async function removeAccount(req: Request, env: Env) {
   return res
 }
 
+/** Counts one more email today; false when today's are spent. */
+async function mailToday(env: Env): Promise<boolean> {
+  const day = new Date(now()).toISOString().slice(0, 10)
+  await env.DB.prepare('DELETE FROM mail_days WHERE day < ?').bind(day).run()
+  const row = await env.DB.prepare('INSERT INTO mail_days(day, n) VALUES (?, 1) ON CONFLICT(day) DO UPDATE SET n = n + 1 WHERE n < ? RETURNING n')
+    .bind(day, MAILS_A_DAY).first<{ n: number }>()
+  return row !== null
+}
+
 /** Sends a one-time sign-in link: to get in on a new device or without a
  * passkey, or to create the account when this browser cannot keep passkeys
  * (Firefox on Linux). The answer is the same whether the email has an
@@ -255,6 +267,7 @@ async function emailLink(req: Request, env: Env, url: URL) {
   // could not send (its own limit, a bad email, one just sent) spends none
   // of it, so one client cannot use it up for everyone
   if (!(await allow(env, 'LIMIT_EMAIL_ALL', 'all'))) return bad('Many sign-in emails are going out right now: try again in a minute', 429)
+  if (!(await mailToday(env))) return bad('No more sign-in emails can go out today: try again tomorrow, or sign in with a passkey', 429)
   const token = b64url(random(32))
   await env.DB.prepare('INSERT INTO email_links(hash, email, expires_at) VALUES (?,?,?)')
     .bind(b64url(await sha256(token)), email, now() + LINK_MINUTES * 60_000).run()
