@@ -99,7 +99,7 @@ export class Relay extends DurableObject<Env> {
     }
     const got = await answer
     if (got === 'gone') return offline('gone')
-    if (!got) return new Response('Your MiSalaTV did not answer in time', { status: 504, headers: { [RELAY_STATE]: 'late' } })
+    if (!got) return new Response('Your computer at home did not answer in time', { status: 504, headers: { [RELAY_STATE]: 'late' } })
     const { a, body: answerBody } = got
     if (a.status === 0) return new Response('That answer was too large to pass', { status: 502 })
     const out = new Headers()
@@ -174,7 +174,7 @@ export class Relay extends DurableObject<Env> {
 export const RELAY_STATE = 'X-Relay-State'
 
 function offline(state: 'offline' | 'gone') {
-  return new Response('Your MiSalaTV is offline: the computer running it is off, asleep or without internet.', {
+  return new Response('Your dashboard is offline: the computer running misala.tv is off, asleep or without internet.', {
     status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8', [RELAY_STATE]: state },
   })
 }

@@ -39,7 +39,7 @@ func guard(next http.Handler, extra []string) http.Handler {
 	inner := cop.Handler(next)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !hostAllowed(r.Host, allowed) {
-			http.Error(w, "MiSalaTV answers only on localhost, an IP address, this computer's name or a Tailscale (.ts.net) name; add others to allowed_hosts in config.toml", http.StatusMisdirectedRequest)
+			http.Error(w, "misala.tv answers only on localhost, an IP address, this computer's name or a Tailscale (.ts.net) name; add others to allowed_hosts in config.toml", http.StatusMisdirectedRequest)
 			return
 		}
 		inner.ServeHTTP(w, r)

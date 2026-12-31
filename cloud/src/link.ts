@@ -48,7 +48,7 @@ function code(): string {
 
 async function start(req: Request, env: Env) {
   const b = await body<{ name?: string; public_key?: string; version?: string }>(req)
-  const name = (b?.name ?? '').trim().slice(0, 60) || 'MiSalaTV'
+  const name = (b?.name ?? '').trim().slice(0, 60) || 'misala.tv'
   const pub = b?.public_key ?? ''
   try {
     if (fromB64url(pub).length !== 32) throw new Error()
@@ -116,7 +116,7 @@ export async function relayDashboard(req: Request, env: Env, url: URL): Promise<
     const u = await currentUser(req, env)
     if (!u) return Response.redirect(`${url.origin}/account`, 302)
     const mine = await env.DB.prepare('SELECT 1 FROM connectors WHERE id = ? AND user_id = ?').bind(m[1], u.id).first()
-    if (!mine) return new Response('That MiSalaTV is not linked to your account', { status: 404 })
+    if (!mine) return new Response('That computer is not linked to your account', { status: 404 })
     user = u.id
   }
   const headers = new Headers(req.headers)
@@ -154,9 +154,9 @@ export async function relayDashboard(req: Request, env: Env, url: URL): Promise<
  * by itself, so a restart or a drop on the way needs nothing from you. */
 function retryPage(): Response {
   return new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
-<title>MiSalaTV</title><style>body{display:grid;place-content:center;min-height:90vh;margin:0;padding:0 28px;background:#0a0a0b;color:#f5f4f1;font:16px/1.5 Inter,system-ui,sans-serif}
+<title>misala.tv</title><style>body{display:grid;place-content:center;min-height:90vh;margin:0;padding:0 28px;background:#0a0a0b;color:#f5f4f1;font:16px/1.5 Inter,system-ui,sans-serif}
 h1{margin:0;font-size:24px}p{max-width:42ch;margin:10px 0 0;color:#b7b6b2}</style>
-<h1>Reaching your MiSalaTV…</h1><p>It opens by itself as soon as it answers. If this stays, the computer running it is off, asleep or without internet.</p></html>`, {
+<h1>Reaching your computer…</h1><p>It opens by itself as soon as it answers. If this stays, the computer running it is off, asleep or without internet.</p></html>`, {
     status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', Refresh: '4' },
   })
 }
@@ -189,7 +189,7 @@ export async function relayBrowser(req: Request, env: Env, url: URL): Promise<Re
   const isGet = m[2].startsWith('/api/v1/browser/pair/')
   if (req.method !== (isGet ? 'GET' : 'POST')) return new Response('method not allowed', { status: 405 })
   const known = await env.DB.prepare('SELECT 1 FROM connectors WHERE id = ?').bind(m[1]).first()
-  if (!known) return new Response('That MiSalaTV is not linked to misala.tv any more', { status: 404 })
+  if (!known) return new Response('That computer is not linked to an account any more', { status: 404 })
   const headers = new Headers()
   for (const h of ['content-type', 'accept', 'user-agent']) {
     const v = req.headers.get(h)
@@ -217,7 +217,7 @@ export async function relayPhone(req: Request, env: Env, url: URL): Promise<Resp
   const auth = req.headers.get('Authorization')
   if (!auth || !/^Bearer [0-9a-f]{64}$/.test(auth)) return new Response('this phone is not linked', { status: 401 })
   const known = await env.DB.prepare('SELECT 1 FROM connectors WHERE id = ?').bind(m[1]).first()
-  if (!known) return new Response('That MiSalaTV is not linked to misala.tv any more', { status: 404 })
+  if (!known) return new Response('That computer is not linked to an account any more', { status: 404 })
   const headers = new Headers({ 'X-Relay-Path': m[2], 'X-Relay-Phone': '1', 'X-Relay-Authorization': auth })
   // only JSON, sandboxed, as for the extension (see inert)
   return inert(await env.RELAY.get(env.RELAY.idFromName(m[1])).fetch(new Request(url.origin + url.pathname, { headers })), 'application/json')
@@ -296,7 +296,7 @@ async function claim(req: Request, env: Env) {
   const c = (b?.code ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '')
   const row = await env.DB.prepare('SELECT code, name, public_key, version, connector FROM link_codes WHERE code = ? AND expires_at >= ?')
     .bind(c, now()).first<{ code: string; name: string; public_key: string; version: string; connector: string | null }>()
-  if (!row || row.connector) return bad('That code is not valid or expired: look at the code MiSalaTV shows now')
+  if (!row || row.connector) return bad('That code is not valid or expired: look at the code misala.tv shows now')
   const id = crypto.randomUUID()
   await env.DB.batch([
     env.DB.prepare('INSERT INTO connectors(id, user_id, name, public_key, version, created_at) VALUES (?,?,?,?,?,?)')

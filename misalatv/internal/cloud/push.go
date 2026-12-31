@@ -46,7 +46,7 @@ func (l *Link) Push(ctx context.Context, tokens []string, notices []Notice) ([]s
 		return nil, err
 	}
 	if r.Linked != nil && !*r.Linked {
-		return nil, errors.New("this MiSalaTV was removed from the account")
+		return nil, errors.New("this computer was removed from the account")
 	}
 	return r.Gone, nil
 }

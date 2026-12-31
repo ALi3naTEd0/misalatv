@@ -1,8 +1,9 @@
 import type { Item, Session } from './api'
 import { titleOf } from './format'
 
-/** The name shared posts carry. One place, so the branding can change. */
-export const BRAND = 'MiSalaTV'
+/** The name shared posts carry: without ".tv", that apps turn into a link to
+ *  an address that is not ours yet. */
+export const BRAND = 'Misala'
 
 /** Where a post sends who wonders what this is (the landing; misala.tv once it exists). */
 export const SITE = 'https://misalatv-api.edfortuny-66a.workers.dev'
@@ -25,7 +26,7 @@ export const onTV = (s: Session) => !/browser|phone/i.test(s.device.kind)
 export function nowTexts(s: Session, it?: Item, at = new Date()): string[] {
   const what = nameOf(s, it), on = s.app.name === what ? '' : ` on ${s.app.name}`
   const h = at.getHours(), when = h >= 19 || h < 5 ? 'Tonight' : 'Right now'
-  const who = onTV(s) ? 'my TV' : 'MiSalaTV'
+  const who = onTV(s) ? 'my TV' : BRAND
   const t = [
     `${when}: ${what}${on}. I pressed play, ${who} wrote it down. 🛋️`,
     `Watching ${what}${on}. No check-ins, no lists. ${BRAND} keeps my diary by itself. 🛋️`,

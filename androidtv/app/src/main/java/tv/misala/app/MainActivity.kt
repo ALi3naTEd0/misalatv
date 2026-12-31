@@ -79,7 +79,7 @@ class MainActivity : Stage() {
         above.addView(warning.apply { visibility = View.GONE }, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(10); bottomMargin = dp(8) })
         above.addView(asks)
         show(nowRow, nextRow, forYouRow, listRow)
-        header("wait", Header("MiSalaTV", overview = "Looking for what comes next…"))
+        header("wait", Header("misala.tv", overview = "Looking for what comes next…"))
     }
 
     override fun onResume() {
@@ -118,7 +118,7 @@ class MainActivity : Stage() {
 
     private fun topBar() = LinearLayout(this).apply {
         gravity = Gravity.CENTER_VERTICAL
-        addView(Brand.lockup(context, text(17f, INK).apply { text = Inter.name(context); typeface = titles; letterSpacing = -0.02f }, 22))
+        addView(Brand.lockup(context, text(17f, INK).apply { text = Inter.name(); typeface = titles; letterSpacing = -0.02f }, 22))
         // the dashboard's Where to watch: any title, every service, every country
         addView(LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL
@@ -174,7 +174,7 @@ class MainActivity : Stage() {
         val v = update.latest ?: return
         if (updating) return
         if (!update.allowed) {
-            Toast.makeText(this, "Turn on MiSalaTV here, then come back and press Update", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "Turn on misala.tv here, then come back and press Update", Toast.LENGTH_LONG).show()
             if (!update.allow(this)) Toast.makeText(this, "This TV has no setting for it", Toast.LENGTH_LONG).show()
             return
         }
@@ -209,8 +209,8 @@ class MainActivity : Stage() {
                 status.setTextColor(if (n != null && !code) SOFT else color)
                 dot.background = oval(color)
                 warning.visibility = if (allowed) View.GONE else View.VISIBLE
-                warning.text = if (fireTV) "To record what plays here: turn on ADB debugging (Settings → My Fire TV → Developer options), then add this TV in MiSalaTV on your computer"
-                    else "To record what plays here: Settings → Apps → Special app access → Notification access → MiSalaTV"
+                warning.text = if (fireTV) "To record what plays here: turn on ADB debugging (Settings → My Fire TV → Developer options), then add this TV in misala.tv on your computer"
+                    else "To record what plays here: Settings → Apps → Special app access → Notification access → misala.tv"
                 answering = n != null
                 updateLabel.visibility = if (newer == null) View.GONE else View.VISIBLE
                 if (!updating) updateLabel.text = "Update to $newer"
@@ -422,8 +422,8 @@ class MainActivity : Stage() {
         if (answering) header("none", Header("Nothing here yet", overview = "What plays on this TV shows here: the next episode, what to watch, and your list."
             + if (home.linked) "" else " To set it up, open http://${address}:7791 on a phone or computer at home."))
         // its own MiSalaTV runs with the notification reader
-        else if (!home.linked && !allowed()) header("access", Header("One step left", overview = (if (fireTV) "MiSalaTV on your computer gives this TV notification access, as it says above. " else "Give MiSalaTV notification access in this TV's settings, as it says above. ") + "It reads only what the players say is playing, and no notifications."))
-        else header("off", Header("MiSalaTV is not answering", overview = if (home.linked) "The computer (${home.server}) is off or not on this network. This TV keeps what plays and sends it when it is back." else "It is starting. This takes a few seconds."))
+        else if (!home.linked && !allowed()) header("access", Header("One step left", overview = (if (fireTV) "misala.tv on your computer gives this TV notification access, as it says above. " else "Give misala.tv notification access in this TV's settings, as it says above. ") + "It reads only what the players say is playing, and no notifications."))
+        else header("off", Header("misala.tv is not answering", overview = if (home.linked) "The computer (${home.server}) is off or not on this network. This TV keeps what plays and sends it when it is back." else "It is starting. This takes a few seconds."))
     }
 
     /** "Watched yesterday", from an RFC 3339 time. */
@@ -516,7 +516,7 @@ class MainActivity : Stage() {
                 background = GradientDrawable().apply { setColor(CARD); cornerRadius = dp(14).toFloat() }
                 val typed = p.optBoolean("typed")
                 addView(column().apply {
-                    addView(line(14f, INK, p.optString("name") + if (typed) " wants to link" else " wants to open MiSalaTV").apply { typeface = medium })
+                    addView(line(14f, INK, p.optString("name") + if (typed) " wants to link" else " wants to open misala.tv").apply { typeface = medium })
                     addView(line(12f, DIM, if (typed) "Type the code it shows  ·  ${p.optString("ip")}" else "It should show the code ${p.optString("code")}  ·  ${p.optString("ip")}").apply { setPadding(0, dp(3), 0, 0) })
                 }, LinearLayout.LayoutParams(0, WRAP, 1f))
                 // a device that shows its own code: you type it, so a press

@@ -1,11 +1,11 @@
-# MiSalaTV: privacy
+# misala.tv: privacy
 
-MiSalaTV keeps the history of what you watch on your own computer. It has no
+misala.tv keeps the history of what you watch on your own computer. It has no
 analytics, no ads and no telemetry, and its developer receives nothing of
 what you watch.
 
 This covers the program (Windows, macOS, Linux, Docker), its Android TV and
-phone apps, and the optional misala.tv account. The browser extension has
+phone apps, and the optional account. The browser extension has
 [its own page](extension/PRIVACY.md).
 
 ## What it reads
@@ -14,7 +14,7 @@ phone apps, and the optional misala.tv account. The browser extension has
   app in front, what it says is playing, its position, and the picture and
   sound quality.
 - **Your viewing history on Netflix and Prime Video**, only if you connect
-  them. You sign in yourself in a browser window; MiSalaTV never sees your
+  them. You sign in yourself in a browser window; misala.tv never sees your
   password, and keeps the resulting session on your computer.
 
 ## What it keeps, and where
@@ -28,19 +28,19 @@ or the app's own private folder if you installed it from the Microsoft Store.
 | To | What | When |
 |---|---|---|
 | TMDB, IMDb, Wikidata | The titles or numbers it looks up, and requests for posters | To identify what you watch |
-| misala.tv | A show's number, season and episode, with no account, passed on to TheTVDB | When TMDB lacks an episode's length or name |
+| The cloud | A show's number, season and episode, with no account, passed on to TheTVDB | When TMDB lacks an episode's length or name |
 | Trakt, Simkl | What you watched and when, what is playing, and your ratings and lists as you use them | Only if you connect them |
 | Netflix, Prime Video | Requests for your own viewing history | Only if you connect them |
 | Plex, Jellyfin, Emby, Kodi | Requests for what is playing and your library | Only if you add them |
 | Discord | What you are watching, through the Discord app on your computer | Only if you turn it on |
-| GitHub | A request for the list of MiSalaTV's releases, and the download of a new one | Every few hours, to keep MiSalaTV and its TV and phone apps up to date (not in the Microsoft Store version) |
+| GitHub | A request for the list of misala.tv's releases, and the download of a new one | Every few hours, to keep misala.tv and its TV and phone apps up to date (not in the Microsoft Store version) |
 
 Each of them sees your internet address, as any website does, and has its own
-privacy policy. MiSalaTV sells nothing and shares nothing with anyone else.
+privacy policy. misala.tv sells nothing and shares nothing with anyone else.
 
-## misala.tv, if you create an account
+## The cloud, if you create an account
 
-The account is optional. It lets you open your MiSalaTV away from home.
+The account is optional. It lets you open your misala.tv away from home.
 
 - **It keeps** your email, your passkeys' public keys, your sign-in sessions,
   the name and version of each computer you link and when it last connected,
@@ -54,7 +54,7 @@ The account is optional. It lets you open your MiSalaTV away from home.
 
 ## How it is protected
 
-- What MiSalaTV exchanges with the services on the internet, misala.tv
+- What misala.tv exchanges with the services on the internet, the cloud
   included, goes over HTTPS. It asks your TV and media servers over your home
   network, in the way each one offers.
 - The files with your sign-ins can be read only by your own user on the
@@ -62,18 +62,18 @@ The account is optional. It lets you open your MiSalaTV away from home.
   encrypted: anyone who can use your computer as you can read them.
 - The dashboard opens only on your computer. If you turn on **Remote access**,
   each new device asks first and you allow it.
-- misala.tv has no passwords to steal: you sign in with a passkey or a link
+- Your account has no passwords to steal: you sign in with a passkey or a link
   sent to your email. It keeps only hashes of sign-in sessions, links and
   phone tokens.
 
 ## Your choices
 
-- Hide or correct any viewing, and disconnect any service, in MiSalaTV.
+- Hide or correct any viewing, and disconnect any service, in misala.tv.
 - Save a copy of everything, or restore one, in **Settings → Backup**.
-- Unlink a computer from misala.tv at any time, or delete the account with
+- Unlink a computer from your account at any time, or delete the account with
   **Delete account** on its page: your email, passkeys and linked computers
   are erased from its database at once. Your history stays on your computer.
-- Uninstall MiSalaTV to stop everything. The Microsoft Store version deletes
+- Uninstall misala.tv to stop everything. The Microsoft Store version deletes
   your history with it; the other versions leave it in the data folder, for
   you to keep or delete.
 

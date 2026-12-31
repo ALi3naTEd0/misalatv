@@ -197,7 +197,7 @@ func (c *Config) Save(path string) error {
 		return err
 	}
 	var b bytes.Buffer
-	fmt.Fprintln(&b, "# MiSalaTV settings. Secrets (TMDB key, Plex token) come from the environment or env_files.")
+	fmt.Fprintln(&b, "# misala.tv settings. Secrets (TMDB key, Plex token) come from the environment or env_files.")
 	if err := toml.NewEncoder(&b).Encode(c); err != nil {
 		return err
 	}

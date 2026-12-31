@@ -1,6 +1,6 @@
 {
-  "name": "MiSalaTV",
-  "short_name": "MiSalaTV",
+  "name": "misala.tv",
+  "short_name": "misala.tv",
   "description": "Your history of everything you watch on TV",
   "start_url": "./",
   "scope": "./",

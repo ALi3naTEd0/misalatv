@@ -70,7 +70,7 @@ type Code struct {
 var (
 	ErrExpired = errors.New("the code expired before it was entered: start again")
 	ErrDenied  = errors.New("access was denied on the service's page")
-	ErrNoApp   = errors.New("this copy of MiSalaTV has no app registered for that service")
+	ErrNoApp   = errors.New("this copy of misala.tv has no app registered for that service")
 )
 
 // Provider is one service's sign-in.

@@ -64,7 +64,7 @@ func (s *Server) AutoIdentifySession(ctx context.Context, id int64) (api.AutoRes
 			s.pv.reopenedFor, s.pv.reopenAfter = 0, time.Time{}
 			s.pv.mu.Unlock()
 			s.primeKick()
-			return api.AutoResult{Pending: true, Message: "Getting the Prime Video session back: a window opens on the computer with MiSalaTV and closes by itself"}, nil
+			return api.AutoResult{Pending: true, Message: "Getting the Prime Video session back: a window opens on the computer with misala.tv and closes by itself"}, nil
 		case !s.primeAllowed():
 			return api.AutoResult{Message: "Prime Video is not read now: " + s.primeBlocked()}, nil
 		}

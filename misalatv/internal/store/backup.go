@@ -21,7 +21,7 @@ const accessWhere = `key IN ('remote','remote:devices','browser:tokens','tv_apps
 	OR key LIKE 'cloud:%' OR key LIKE 'push:%'`
 
 // ErrNotBackup means the file is not a MiSalaTV database.
-var ErrNotBackup = errors.New("store: not a MiSalaTV backup")
+var ErrNotBackup = errors.New("store: not a misala.tv backup")
 
 // Backup writes a copy of the database to w, without sign-ins and app
 // tokens (see accessWhere). The copy is made in dir and removed after.

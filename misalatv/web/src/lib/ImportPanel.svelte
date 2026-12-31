@@ -47,7 +47,7 @@
     try {
       await api.setSetting(`rate:${k}`, on ? '1' : '')
       rt = await api.ratings()
-      toast(on ? `Ratings you give here also go to ${sinkName(k)}` : `Ratings stay in MiSalaTV`)
+      toast(on ? `Ratings you give here also go to ${sinkName(k)}` : `Ratings stay in misala.tv`)
     } catch (e) { toast((e as Error).message) }
   }
   const job = $derived(st?.job)
@@ -61,7 +61,7 @@
 <details class="step" open={open}>
   <summary><h2>Bring your history</h2></summary>
   <div class="body">
-    <p class="tip">What you logged in Letterboxd, IMDb, TV Time or a spreadsheet. It stays in MiSalaTV: For you learns your taste from it and leaves out what you've seen.
+    <p class="tip">What you logged in Letterboxd, IMDb, TV Time or a spreadsheet. It stays in misala.tv: For you learns your taste from it and leaves out what you've seen.
       <b>It is never sent to Trakt or Simkl</b>, and it doesn't count in your hours.</p>
     <ul class="how">
       <li><b>Letterboxd</b> · Settings → Data → Export your data (the ZIP as it comes)</li>
@@ -101,7 +101,7 @@
     {#each rt?.can_send ?? [] as k (k)}
       <div class="sink">
         <Logo slug={k} size={26} />
-        <div class="dn"><b>{sinkName(k)}</b><span>{rt?.send.includes(k) ? 'Ratings you give here go there too' : 'Ratings stay in MiSalaTV'}</span></div>
+        <div class="dn"><b>{sinkName(k)}</b><span>{rt?.send.includes(k) ? 'Ratings you give here go there too' : 'Ratings stay in misala.tv'}</span></div>
         <label class="live">
           <input type="checkbox" role="switch" checked={rt?.send.includes(k)} onchange={(e) => setSend(k, e.currentTarget.checked)} />
           <span>Send ratings</span>

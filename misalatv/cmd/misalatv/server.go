@@ -50,7 +50,7 @@ func initCmd(args []string, stdout, stderr io.Writer) error {
 	fs := flag.NewFlagSet("init", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	from := fs.Bool("from-tvpresence", false, "take the TV, box, keys and Plex from tvpresence's config.toml")
-	out := fs.String("config", defaultConfig(), "where to write MiSalaTV's settings")
+	out := fs.String("config", defaultConfig(), "where to write misala.tv's settings")
 	force := fs.Bool("force", false, "overwrite existing settings")
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -166,7 +166,7 @@ func serverCmd(ctx context.Context, args []string, stderr io.Writer) error {
 		url := dashURL(addr)
 		dash.Store(url)
 		if first && srv.SetupNeeded(ctx) {
-			log.Info("first run: open the dashboard to set up MiSalaTV", "url", url)
+			log.Info("first run: open the dashboard to set up misala.tv", "url", url)
 			if !*noBrowser {
 				openBrowser(url)
 			}
@@ -238,7 +238,7 @@ func connectCmd(ctx context.Context, args []string, stdout, stderr io.Writer) er
 	}
 	fs := flag.NewFlagSet("connect netflix", flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	cfgPath := fs.String("config", defaultConfig(), "settings file (for where MiSalaTV keeps its data)")
+	cfgPath := fs.String("config", defaultConfig(), "settings file (for where misala.tv keeps its data)")
 	if err := fs.Parse(args[1:]); err != nil {
 		return err
 	}
@@ -256,7 +256,7 @@ func connectCmd(ctx context.Context, args []string, stdout, stderr io.Writer) er
 	if err != nil {
 		return err
 	}
-	fmt.Fprintf(stdout, "Saved in %s; MiSalaTV reads your Netflix activity with it from now on (%s).\n", path, p.Name)
+	fmt.Fprintf(stdout, "Saved in %s; misala.tv reads your Netflix activity with it from now on (%s).\n", path, p.Name)
 	return nil
 }
 

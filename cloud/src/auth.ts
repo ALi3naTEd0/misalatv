@@ -111,7 +111,7 @@ async function registerOptions(req: Request, env: Env, url: URL) {
     flow: ch.id,
     publicKey: {
       challenge: ch.challenge,
-      rp: { id: url.hostname, name: 'MiSalaTV' },
+      rp: { id: url.hostname, name: 'misala.tv' },
       user: { id: b64url(new TextEncoder().encode(userId)), name: email, displayName: email },
       pubKeyCredParams: ALGS.map(alg => ({ type: 'public-key', alg })),
       authenticatorSelection: { residentKey: 'required', requireResidentKey: true, userVerification: 'preferred' },
@@ -168,7 +168,7 @@ async function login(req: Request, env: Env, url: URL) {
   if (!ch) return bad('This took too long: try again')
   const pk = await env.DB.prepare('SELECT user_id, public_key, counter FROM passkeys WHERE id = ?')
     .bind(b.credential.id).first<{ user_id: string; public_key: string; counter: number }>()
-  if (!pk) return bad('This passkey is not one of MiSalaTV\'s (it may have been removed)', 401)
+  if (!pk) return bad('This passkey is not one of ours (it may have been removed)', 401)
   let counter
   try {
     counter = await verifyAssertion(b.credential, pk.public_key, pk.counter, { challenge: ch.challenge, ...rp(url) })

@@ -30,9 +30,9 @@ var (
 	iconRest []byte
 
 	looks = map[string]look{
-		"on":   {iconOn, "MiSalaTV: something is playing"},
-		"ask":  {iconAsk, "MiSalaTV: something waits for you"},
-		"rest": {iconRest, "MiSalaTV: nothing is playing"},
+		"on":   {iconOn, "misala.tv: something is playing"},
+		"ask":  {iconAsk, "misala.tv: something waits for you"},
+		"rest": {iconRest, "misala.tv: nothing is playing"},
 	}
 )
 

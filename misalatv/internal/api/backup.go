@@ -86,7 +86,7 @@ func (a *API) restore(w http.ResponseWriter, r *http.Request) {
 	}
 	var tooBig *http.MaxBytesError
 	if errors.As(err, &tooBig) {
-		http.Error(w, "This file is too big to be a MiSalaTV backup.", http.StatusRequestEntityTooLarge)
+		http.Error(w, "This file is too big to be a misala.tv backup.", http.StatusRequestEntityTooLarge)
 		return
 	}
 	if err != nil {
@@ -95,10 +95,10 @@ func (a *API) restore(w http.ResponseWriter, r *http.Request) {
 	}
 	switch err := store.CheckBackup(r.Context(), path); {
 	case errors.Is(err, store.ErrTooNew):
-		badRequest(w, "This backup is from a newer MiSalaTV. Update MiSalaTV first.")
+		badRequest(w, "This backup is from a newer misala.tv. Update misala.tv first.")
 		return
 	case err != nil:
-		badRequest(w, "This file is not a MiSalaTV backup.")
+		badRequest(w, "This file is not a misala.tv backup.")
 		return
 	}
 	os.Remove(path + "-wal")
@@ -106,7 +106,7 @@ func (a *API) restore(w http.ResponseWriter, r *http.Request) {
 	owned = true
 	if err := a.Backup.Restore(r.Context(), path); err != nil {
 		if errors.Is(err, store.ErrNotBackup) {
-			badRequest(w, "This file is not a MiSalaTV backup.")
+			badRequest(w, "This file is not a misala.tv backup.")
 			return
 		}
 		a.fail(w, err)

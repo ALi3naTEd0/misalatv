@@ -16,13 +16,8 @@ object Inter {
             ?: Typeface.create(if (i == 0) "sans-serif" else "sans-serif-medium", Typeface.NORMAL)
     }.also { faces = it }
 
-    /** The name as the brand writes it, on a semibold text: "MiSala", then a lighter "TV". */
-    fun name(c: Context): CharSequence = android.text.SpannableString("MiSalaTV").apply {
-        val light = regular(c)
-        // TypefaceSpan takes a typeface only from Android 9 on
-        setSpan(object : android.text.style.MetricAffectingSpan() {
-            override fun updateMeasureState(p: android.text.TextPaint) { p.typeface = light }
-            override fun updateDrawState(p: android.text.TextPaint) { p.typeface = light }
-        }, 6, 8, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+    /** The name as the brand writes it, on a semibold text: "misala", then ".tv" in its green. */
+    fun name(): CharSequence = android.text.SpannableString("misala.tv").apply {
+        setSpan(android.text.style.ForegroundColorSpan(0xFF2DD4BF.toInt()), 6, 9, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
     }
 }

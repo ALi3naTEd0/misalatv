@@ -28,7 +28,7 @@
   $effect(() => {
     if (!sentToSetup && app.status) { sentToSetup = true; if (app.status.setup_needed && app.route === 'home') go('setup') }
   })
-  const titles = { home: 'MiSalaTV', history: 'History · MiSalaTV', list: 'Your list · MiSalaTV', where: 'Where to watch · MiSalaTV', insights: 'Insights · MiSalaTV', recap: 'Your year · MiSalaTV', services: 'What you pay · MiSalaTV', about: 'About · MiSalaTV', browser: 'Your browser · MiSalaTV', test: 'Test · MiSalaTV', setup: 'Settings · MiSalaTV' }
+  const titles = { home: 'misala.tv', history: 'History · misala.tv', list: 'Your list · misala.tv', where: 'Where to watch · misala.tv', insights: 'Insights · misala.tv', recap: 'Your year · misala.tv', services: 'What you pay · misala.tv', about: 'About · misala.tv', browser: 'Your browser · misala.tv', test: 'Test · misala.tv', setup: 'Settings · misala.tv' }
   $effect(() => { document.title = titles[app.route] })
   // the tab's icon says what goes on, like the mark in the header
   $effect(() => { document.querySelector<HTMLLinkElement>('link[rel="icon"]')!.href = tabIcon(markState()) })
@@ -38,7 +38,7 @@
 <Pair />
 {:else}
 <PairAsk />
-{#if app.offline}<div class="offline" role="status">Can't reach MiSalaTV. Retrying…</div>{/if}
+{#if app.offline}<div class="offline" role="status">Can't reach misala.tv. Retrying…</div>{/if}
 <Nav />
 <main>
   {#if app.route === 'history'}<History />

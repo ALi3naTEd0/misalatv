@@ -77,7 +77,7 @@ func (s *Source) checkApp(ctx context.Context, key *Key) {
 	go func() {
 		defer s.appBusy.Store(false)
 		if err := s.installApp(ctx, key); err != nil {
-			s.log().Info("Android TV: could not install MiSalaTV's app on the box", "err", err)
+			s.log().Info("Android TV: could not install misala.tv's app on the box", "err", err)
 		}
 	}()
 }
@@ -118,7 +118,7 @@ func (s *Source) installApp(ctx context.Context, key *Key) error {
 	if err != nil {
 		return err
 	}
-	s.log().Info("Android TV: installing MiSalaTV's app on the box", "version", s.Release.Version, "had", installed)
+	s.log().Info("Android TV: installing misala.tv's app on the box", "version", s.Release.Version, "had", installed)
 	said, err := c.Install(f, st.Size(), 5*time.Minute)
 	if err != nil || !strings.Contains(said, "Success") {
 		return errors.Join(err, fmt.Errorf("the box said %q", said))
@@ -133,7 +133,7 @@ func (s *Source) installApp(ctx context.Context, key *Key) error {
 		s.AppInstalled(host, func(ctx context.Context, id string) string { return s.appPairCode(ctx, key, id) })
 	}
 	s.letAppRead(c)
-	s.log().Info("Android TV: MiSalaTV's app is on the box", "version", s.Release.Version)
+	s.log().Info("Android TV: misala.tv's app is on the box", "version", s.Release.Version)
 	return nil
 }
 

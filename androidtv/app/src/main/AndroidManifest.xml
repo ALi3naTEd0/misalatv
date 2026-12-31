@@ -23,7 +23,7 @@
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
     <application
-        android:label="MiSalaTV"
+        android:label="misala.tv"
         android:banner="@drawable/banner"
         android:icon="@mipmap/ic_launcher"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
@@ -48,7 +48,7 @@
         <service
             android:name=".SessionListener"
             android:exported="true"
-            android:label="MiSalaTV"
+            android:label="misala.tv"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter>
                 <action android:name="android.service.notification.NotificationListenerService" />

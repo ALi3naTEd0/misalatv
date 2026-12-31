@@ -31,14 +31,14 @@
 
 <div class="pair">
   <img src="favicon.svg" alt="" width="56" height="56" />
-  <h1>MiSala<span class="tv">TV</span></h1>
+  <h1>misala<span class="tv">.tv</span></h1>
   {#if error}
     <p class="tip">{error}</p>
     <button class="primary" onclick={ask}>Try again</button>
   {:else if !pair}
     <p class="tip">Asking to come in…</p>
   {:else if pair.state === 'waiting'}
-    <p class="tip">Allow this device on the computer running MiSalaTV. It asks there, with this code:</p>
+    <p class="tip">Allow this device on the computer running misala.tv. It asks there, with this code:</p>
     <div class="code" aria-label="Code">{pair.code}</div>
     <p class="small">Waiting… This page opens by itself once it is allowed.</p>
     <p class="small">No screen there (a NAS, Docker)? Run <code>misalatv allow {pair.code}</code> on it; in Docker, <code>docker exec misalatv misalatv allow {pair.code}</code>.</p>
@@ -52,7 +52,7 @@
 </div>
 
 <style>
-  .tv { font-weight: 400; }
+  .tv { color: var(--live); }
   .pair { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 32px 24px; text-align: center; }
   h1 { margin: 0; font-size: 28px; font-family: var(--display); }
   .tip { margin: 0; max-width: 360px; color: var(--text-2); font-size: 15px; line-height: 1.5; }

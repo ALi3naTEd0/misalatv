@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=MiSalaTV
+Name=misala.tv
 GenericName=TV watch history
-Comment=Open the MiSalaTV dashboard
+Comment=Open the misala.tv dashboard
 Exec=misalatv-open
 Icon=misalatv
 Terminal=false

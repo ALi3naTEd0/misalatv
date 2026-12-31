@@ -36,7 +36,7 @@ func TestSignedInTurnsTheServiceOnAndSignOutOff(t *testing.T) {
 		t.Fatalf("simkl on and sending: %+v", saved)
 	}
 	sk := s.SetupState(ctx).Simkl
-	if !sk.On || !sk.Own || sk.Account != "Ed" || sk.Via != "MiSalaTV" {
+	if !sk.On || !sk.Own || sk.Account != "Ed" || sk.Via != "misala.tv" {
 		t.Fatalf("state %+v", sk)
 	}
 

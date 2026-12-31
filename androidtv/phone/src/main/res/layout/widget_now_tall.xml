@@ -60,7 +60,7 @@
                 android:ellipsize="end"
                 android:fontFamily="sans-serif-medium"
                 android:maxLines="1"
-                android:text="MiSalaTV"
+                android:text="misala.tv"
                 android:textColor="@color/widget_text_2"
                 android:textSize="12sp" />
         </LinearLayout>

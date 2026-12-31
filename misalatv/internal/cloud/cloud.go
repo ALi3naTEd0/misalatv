@@ -322,7 +322,7 @@ func (l *Link) Hello(ctx context.Context) error {
 		return err
 	}
 	if !r.Linked {
-		l.log().Info("misala.tv: this MiSalaTV was removed from the account")
+		l.log().Info("misala.tv: this computer was removed from the account")
 		return l.forget(ctx)
 	}
 	l.savePassKey(ctx, r.PassKey)

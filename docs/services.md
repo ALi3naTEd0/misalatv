@@ -1,6 +1,6 @@
 # Services
 
-What MiSalaTV records today, and what is left to try. Updated 2026-12-13.
+What misala.tv records today, and what is left to try. Updated 2026-12-13.
 
 - **Android TV / Google TV:** any app that plays video is recorded. The apps
   below are the ones it knows by name.
@@ -23,7 +23,7 @@ What MiSalaTV records today, and what is left to try. Updated 2026-12-13.
 | HBO Max | ✅ | ✅ | 🟡 | |
 | Disney+ | ✅ | 🟡 | 🟡 | |
 | YouTube | ✅ | ✅ | 🟡 | |
-| Tubi | ✅ | ✅ | 🟡 | the app on the TV names the episode and not its show: MiSalaTV looks the show up on the title's public page at tubitv.com |
+| Tubi | ✅ | ✅ | 🟡 | the app on the TV names the episode and not its show: misala.tv looks the show up on the title's public page at tubitv.com |
 | Pluto TV | 🟡 | ✅ | 🟡 | |
 | ViX | 🟡 | ✅ | 🟡 | |
 | USA Network | 🟡 | ✅ | – | |
@@ -44,11 +44,11 @@ What MiSalaTV records today, and what is left to try. Updated 2026-12-13.
 **Your own library:** Plex (✅, also the Plezy app), Jellyfin, Emby and Kodi
 (✅, few viewings so far), each through its own API: see
 [Devices](../README.md#devices). Files opened in VLC, mpv and other video players on
-the computer MiSalaTV runs on (✅, few viewings so far) are known by their name and length.
+the computer misala.tv runs on (✅, few viewings so far) are known by their name and length.
 
 **Free, with a paid plan:** Plex (Plex Pass), Emby (Emby Premiere), YouTube
 (YouTube Premium), ViX (ViX Premium), CBC Gem (CBC Gem Premium) and Channel 4
-(Channel 4+). MiSalaTV counts them as free and never asks; **What you pay** lets
+(Channel 4+). misala.tv counts them as free and never asks; **What you pay** lets
 you add the price, or say your Plex Pass or Emby Premiere is for life.
 
 ## To test
@@ -69,7 +69,7 @@ season and episode, and the right position.
 
 Nobody on the project has these. **If you do, you can help:**
 [open an issue](https://github.com/ALi3naTEd0/misalatv/issues) saying what
-MiSalaTV shows while you watch.
+misala.tv shows while you watch.
 
 | Service | Country | What stopped the test (from Mexico, 2026-12-13) |
 |---|---|---|

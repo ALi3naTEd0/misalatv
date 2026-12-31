@@ -27,7 +27,7 @@
     busy = p.id
     try {
       pending = (await api.answerPair(p.id, allow, p.typed && allow ? typed[p.id] : undefined)).pending
-      toast(allow ? (p.kind === 'browser' ? `${p.name} is linked: what it plays comes here now` : `${p.name} can open MiSalaTV now`) : `${p.name} was not let in`)
+      toast(allow ? (p.kind === 'browser' ? `${p.name} is linked: what it plays comes here now` : `${p.name} can open misala.tv now`) : `${p.name} was not let in`)
     } catch (e) { toast((e as Error).message) } finally { busy = '' }
   }
 </script>
@@ -35,13 +35,13 @@
 {#each pending as p (p.id)}
   <div class="ask" role="alert">
     {#if p.kind === 'tv'}
-      <span class="what"><b>{p.name}</b> ({p.ip}) wants to send what plays on it, with MiSalaTV's TV app. {p.typed ? 'Type the code it shows' : 'It shows the code'}</span>
+      <span class="what"><b>{p.name}</b> ({p.ip}) wants to send what plays on it, with misala.tv's TV app. {p.typed ? 'Type the code it shows' : 'It shows the code'}</span>
     {:else if p.kind === 'phone'}
-      <span class="what"><b>{p.name}</b> ({p.ip}) wants to link MiSalaTV's phone app: what plays on it, Netflix and Prime, sending titles to the TV. {p.typed ? 'Type the code it shows' : 'It shows the code'}</span>
+      <span class="what"><b>{p.name}</b> ({p.ip}) wants to link misala.tv's phone app: what plays on it, Netflix and Prime, sending titles to the TV. {p.typed ? 'Type the code it shows' : 'It shows the code'}</span>
     {:else if p.kind === 'browser'}
-      <span class="what"><b>{p.name}</b> ({p.ip}) wants to add what it plays to MiSalaTV, with the extension. Its screen shows the code</span>
+      <span class="what"><b>{p.name}</b> ({p.ip}) wants to add what it plays to misala.tv, with the extension. Its screen shows the code</span>
     {:else}
-      <span class="what"><b>{p.name}</b> ({p.ip}) wants to open MiSalaTV. Its screen shows the code</span>
+      <span class="what"><b>{p.name}</b> ({p.ip}) wants to open misala.tv. Its screen shows the code</span>
     {/if}
     {#if p.typed}
       <input class="typed" inputmode="numeric" maxlength="7" placeholder="000000" aria-label="The code it shows" bind:value={typed[p.id]} onkeydown={(e) => { if (e.key === 'Enter') answer(p, true) }} />

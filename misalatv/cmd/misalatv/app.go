@@ -84,7 +84,7 @@ func mineAnswers(ctx context.Context, addr, dir string) bool {
 				return err
 			}
 			if sha256.Sum256(key) != want {
-				return errors.New("another MiSalaTV")
+				return errors.New("another misala.tv")
 			}
 			return nil
 		},

@@ -22,7 +22,7 @@
   }
 </script>
 
-<p class="tip">The films and episodes you open in {st?.desktop ? 'VLC, mpv, Celluloid, Haruna, SMPlayer and other video players' : 'VLC and mpv'} on the computer MiSalaTV runs on, known by the file's name. Music and home videos are never recorded.</p>
+<p class="tip">The films and episodes you open in {st?.desktop ? 'VLC, mpv, Celluloid, Haruna, SMPlayer and other video players' : 'VLC and mpv'} on the computer misala.tv runs on, known by the file's name. Music and home videos are never recorded.</p>
 {#if st}
   {#if st.on}
     <div class="row"><span class="ok grow">✓ On</span><button class="ghost" disabled={busy} onclick={off}>Turn off</button></div>
@@ -30,7 +30,7 @@
     <div class="row"><button class="primary" disabled={busy} onclick={() => run(() => api.setPlayers(true), 'Players on')}>{busy ? 'Turning on…' : 'Turn on'}</button></div>
   {/if}
   {#if st.mpv}
-    <p class="tip">{st.on ? 'mpv: a small script of MiSalaTV’s is in its scripts folder. If mpv was open, open it again.' : 'For mpv, this adds a small script to its scripts folder; turning it off removes it.'}</p>
+    <p class="tip">{st.on ? 'mpv: a small script of misala.tv’s is in its scripts folder. If mpv was open, open it again.' : 'For mpv, this adds a small script to its scripts folder; turning it off removes it.'}</p>
   {/if}
   {#if st.on && !st.desktop}
     {#if st.vlc === 'linked'}

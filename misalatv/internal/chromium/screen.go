@@ -12,7 +12,7 @@ import (
 
 // ErrNoWindow means a window could not open: no desktop to open it on, or
 // the browser ended at once.
-var ErrNoWindow = errors.New("the window could not open: no desktop session found on the computer with MiSalaTV")
+var ErrNoWindow = errors.New("the window could not open: no desktop session found on the computer with misala.tv")
 
 // screenVars say which desktop a window opens on.
 var screenVars = []string{"WAYLAND_DISPLAY", "DISPLAY", "XAUTHORITY", "XDG_SESSION_TYPE", "XDG_CURRENT_DESKTOP", "HYPRLAND_INSTANCE_SIGNATURE"}

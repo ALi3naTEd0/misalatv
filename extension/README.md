@@ -1,7 +1,7 @@
-# MiSalaTV browser extension
+# misala.tv browser extension
 
 Adds what you watch on streaming sites in Chrome, Edge, Brave, Vivaldi,
-Opera, Firefox or its forks (Zen, LibreWolf, Floorp) to your MiSalaTV
+Opera, Firefox or its forks (Zen, LibreWolf, Floorp) to your misala.tv
 history, like what you watch on TV. One code base: `node build.mjs` writes
 `dist/chrome` and `dist/firefox` (Firefox runs the background as a script
 and needs an add-on id) and a zip of each for the stores.
@@ -10,9 +10,9 @@ and needs an add-on id) and a zip of each for the stores.
   length, size) and what the page publishes about it, every 5 s.
 - `page.js` runs inside those pages: it copies the page's media session
   (title, show or channel), which the extension's own scripts cannot see.
-- `link.js` runs on MiSalaTV's dashboard (127.0.0.1, localhost): it says the
+- `link.js` runs on misala.tv's dashboard (127.0.0.1, localhost): it says the
   extension is there and keeps the token from "Link" on `#/browser`.
-- `background.js` sends MiSalaTV the tab that plays
+- `background.js` sends misala.tv the tab that plays
   (`POST /api/v1/browser/events` with the token).
 
 It asks for nothing else: no history, cookies or other tabs.
@@ -23,7 +23,7 @@ It asks for nothing else: no history, cookies or other tabs.
    folder. Firefox or Zen: `node build.mjs`, then `about:debugging` → This
    Firefox → Load Temporary Add-on → `dist/firefox/manifest.json` (it stays
    until the browser closes; the one from Firefox Add-ons stays for good).
-2. The extension's button → Link to MiSalaTV → Link.
+2. The extension's button → Link to misala.tv → Link.
 3. Play something on a streaming site: it shows in Now playing.
 
 Firefox lets you choose each site an extension reads, and does not allow a

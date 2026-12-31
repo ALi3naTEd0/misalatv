@@ -165,7 +165,7 @@ class SignIn : Activity() {
         if (!asked && (url.contains("/login") || url.contains("/signin") || System.currentTimeMillis() < tryAgainAt)) return
         if (service == "prime" && !renewCovered(url, asked)) return
         sending = true
-        if (asked) note.text = "Handing the session to MiSalaTV…"
+        if (asked) note.text = "Handing the session to misala.tv…"
         io.execute {
             val msg = try {
                 val body = JSONObject().put("cookies", JSONObject(jar as Map<*, *>))

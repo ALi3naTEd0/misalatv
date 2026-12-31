@@ -361,7 +361,7 @@ func (s *Source) grantDump(ctx context.Context, key *Key) {
 		s.log().Info("Android TV: the app could not be let read quality", "err", err, "out", strings.TrimSpace(out))
 		return
 	}
-	s.log().Info("Android TV: MiSalaTV's app on the box may now read the picture's quality")
+	s.log().Info("Android TV: misala.tv's app on the box may now read the picture's quality")
 }
 
 // AppPackage is MiSalaTV's app for TVs.

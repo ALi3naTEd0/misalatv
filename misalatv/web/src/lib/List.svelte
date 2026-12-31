@@ -7,7 +7,7 @@
 
   type Tab = 'all' | 'now' | 'new' | 'elsewhere'
   const FRESH = 14 * 24 * 3600 * 1000
-  const NAMES: Record<string, string> = { misalatv: 'MiSalaTV', trakt: 'Trakt', simkl: 'Simkl', plex: 'Plex' }
+  const NAMES: Record<string, string> = { misalatv: 'misala.tv', trakt: 'Trakt', simkl: 'Simkl', plex: 'Plex' }
 
   let items = $state<ListItem[]>()
   let error = $state('')

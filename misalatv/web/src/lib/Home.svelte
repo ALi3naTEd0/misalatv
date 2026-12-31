@@ -61,7 +61,7 @@
   {#if app.status && !app.status.devices.some(d => d.kind !== 'plex')}
     <section class="setup">
       <h2>Connect your first TV</h2>
-      <p>MiSalaTV finds the TVs and boxes on your network; you accept on the TV and it starts recording.</p>
+      <p>misala.tv finds the TVs and boxes on your network; you accept on the TV and it starts recording.</p>
       <a class="primary" href="#/setup">Look for my TV</a>
     </section>
   {/if}

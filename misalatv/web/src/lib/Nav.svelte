@@ -44,7 +44,7 @@
 {#snippet icon(d: string)}<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path {d} /></svg>{/snippet}
 
 <header class:solid={y > 30} class:over={app.route === 'home' || app.route === 'where'}>
-  {#if !oldApp}<a class="mark" href="#/" aria-label="MiSalaTV home" title={{ on: 'Home: something is playing', ask: 'Home: something waits for you', rest: 'Home: nothing is playing' }[mark]} aria-current={app.route === 'home' ? 'page' : undefined}><span class="name"><Mark state={mark} /><span>MiSala<span class="tv">TV</span></span></span></a>{/if}
+  {#if !oldApp}<a class="mark" href="#/" aria-label="misala.tv home" title={{ on: 'Home: something is playing', ask: 'Home: something waits for you', rest: 'Home: nothing is playing' }[mark]} aria-current={app.route === 'home' ? 'page' : undefined}><span class="name"><Mark state={mark} /><span>misala<span class="tv">.tv</span></span></span></a>{/if}
   <nav class="places" aria-label="Main">
     {#each places.filter(p => p.r !== 'home') as p (p.r)}<a href={href(p.r)} class:on={at === p.r} aria-current={app.route === p.r ? 'page' : undefined}>{p.label}</a>{/each}
   </nav>
@@ -81,7 +81,7 @@
   /* the name on the menu's own line of text, the sofa with it */
   .name { display: flex; align-items: baseline; gap: 9px; line-height: 1; position: relative; top: -6px; }
   .mark { display: flex; align-items: center; min-height: 44px; color: var(--text); font-size: 17px; font-weight: 600; letter-spacing: -0.02em; }
-  .tv { font-weight: 400; }
+  .tv { color: var(--live); }
   .places a { display: flex; align-items: center; min-height: 44px; }
   .tools { display: flex; align-items: center; gap: 24px; }
   .tools button, .gear { display: flex; align-items: center; gap: 9px; min-width: 24px; min-height: 44px; padding: 0; border: 0; background: none; }

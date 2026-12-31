@@ -177,7 +177,7 @@ func (t *tray) run(ready chan<- uintptr) {
 		setThreadDpi.Call(uintptr(aware))
 	}
 	name, _ := windows.UTF16PtrFromString(class)
-	title, _ := windows.UTF16PtrFromString("MiSalaTV")
+	title, _ := windows.UTF16PtrFromString("misala.tv")
 	created, _ := windows.UTF16PtrFromString("TaskbarCreated")
 	r, _, _ := registerWindowMsg.Call(uintptr(unsafe.Pointer(created)))
 	t.restart = uint32(r)
@@ -286,7 +286,7 @@ func (t *tray) showMenu(hwnd uintptr) {
 		s, _ := windows.UTF16PtrFromString(text)
 		appendMenu.Call(menu, flags, id, uintptr(unsafe.Pointer(s)))
 	}
-	add(mfString, cmdOpen, "Open MiSalaTV")
+	add(mfString, cmdOpen, "Open misala.tv")
 	add(mfSeparator, 0, "")
 	add(mfString, cmdQuit, "Quit")
 	setMenuDefaultItem.Call(menu, cmdOpen, 0)

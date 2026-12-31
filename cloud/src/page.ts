@@ -3,7 +3,7 @@
 export const page = `<!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MiSalaTV account</title>
+<title>misala.tv account</title>
 <style>
   /* the dashboard's look (misalatv/web/src/app.css); the font is the landing's */
   @font-face { font-family: 'Inter'; src: url(/fonts/inter.woff2) format('woff2'); font-weight: 100 900; font-display: swap; }
@@ -38,9 +38,9 @@ export const page = `<!doctype html>
   [hidden] { display: none !important; }
 </style></head>
 <body><main>
-  <h1><a href="/" style="color:inherit;text-decoration:none">MiSalaTV</a></h1>
+  <h1><a href="/" style="color:inherit;text-decoration:none">misala<span style="color:#2dd4bf">.tv</span></a></h1>
   <section id="out">
-    <p>Your account on MiSalaTV: so this page knows which home's MiSalaTV is yours. What you watch stays at home.</p>
+    <p>Your account: so this page knows which computer at home is yours. What you watch stays at home.</p>
     <p style="margin-top:14px"></p>
     <div style="display:flex;flex-direction:column;gap:10px">
       <button class="primary" id="signin">Sign in with a passkey</button>
@@ -54,7 +54,7 @@ export const page = `<!doctype html>
     </div>
   </section>
   <section id="link" hidden style="display:flex;flex-direction:column;gap:12px">
-    <p>Sign in to MiSalaTV with the link from your email.</p>
+    <p>Sign in to misala.tv with the link from your email.</p>
     <button class="primary" id="uselink">Sign in</button>
   </section>
   <section id="in" hidden style="display:flex;flex-direction:column;gap:12px">
@@ -65,18 +65,18 @@ export const page = `<!doctype html>
     <p id="nokeys" hidden style="font-size:13px">No passkeys yet: you came in with an email link. On your phone, open this page, sign in with a link and add one there, to come in next time with your fingerprint or face.</p>
     <h2 style="font-size:18px;margin:10px 0 0">Your homes</h2>
     <ul id="homes"></ul>
-    <p id="nohomes" style="font-size:13px">No MiSalaTV linked yet. On the computer running it: Settings → misala.tv → Connect to misala.tv, and type here the code it shows.</p>
+    <p id="nohomes" style="font-size:13px">No computer linked yet. On the one running misala.tv: Settings → Your account (“misala.tv” in beta 9) → Connect your account, and type here the code it shows.</p>
     <div style="display:flex;gap:8px">
-      <input id="code" placeholder="Code from MiSalaTV" autocomplete="off" autocapitalize="characters" maxlength="8" style="flex:1;text-transform:uppercase;letter-spacing:0.15em">
+      <input id="code" placeholder="Code from misala.tv" autocomplete="off" autocapitalize="characters" maxlength="8" style="flex:1;text-transform:uppercase;letter-spacing:0.15em">
       <button class="primary" id="claim" style="padding:0 18px">Link</button>
     </div>
-    <p style="font-size:13px;color:#8f8e8a">Open shows your MiSalaTV from anywhere, mobile data too, while the computer running it is on.</p>
+    <p style="font-size:13px;color:#8f8e8a">Open shows your dashboard from anywhere, mobile data too, while the computer at home is on.</p>
     <button class="ghost" id="add">Add a passkey on this device</button>
     <button class="ghost" id="logout">Sign out</button>
     <button class="ghost" id="logoutall">Sign out everywhere</button>
     <button class="quiet" id="del" aria-expanded="false" aria-controls="delbox">Delete account</button>
     <div id="delbox" hidden style="display:flex;flex-direction:column;gap:10px">
-      <p style="font-size:13px">This deletes your email, passkeys and linked homes from misala.tv, and cannot be undone. Your history stays on your own computer. Write <b id="delwho"></b> to confirm.</p>
+      <p style="font-size:13px">This deletes your email, passkeys and linked homes, and cannot be undone. Your history stays on your own computer. Write <b id="delwho"></b> to confirm.</p>
       <input id="delmail" type="email" autocomplete="off" aria-label="Your account's email, to confirm">
       <button class="danger" id="delgo" disabled>Delete my account</button>
     </div>
@@ -157,7 +157,7 @@ async function run(fn) {
   $('err').textContent = ''; $('msg').textContent = ''
   try { await fn(); await show() } catch (e) {
     $('err').textContent = e.name === 'NotAllowedError' ? 'The passkey window was closed or this device could not use a passkey (' + e.message + '). You can ask for a link by email.'
-      : e.name === 'InvalidStateError' ? 'This device already has a passkey for MiSalaTV: use Sign in.'
+      : e.name === 'InvalidStateError' ? 'This device already has a passkey for misala.tv: use Sign in.'
       : e.message
   }
 }

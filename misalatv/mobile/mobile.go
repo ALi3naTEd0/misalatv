@@ -90,7 +90,7 @@ func Start(dataDir, zone, version string) error {
 	go func(d chan struct{}) {
 		defer close(d)
 		if err := sv.Run(ctx); err != nil && !errors.Is(err, context.Canceled) {
-			log.Error("MiSalaTV stopped", "err", err)
+			log.Error("misala.tv stopped", "err", err)
 		}
 	}(done)
 	return nil

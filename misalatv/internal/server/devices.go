@@ -181,7 +181,7 @@ func (s *Server) SetDeviceTest(ctx context.Context, id int64, test bool) error {
 		}
 	}
 	if name == "" {
-		return errors.New("that device is not one MiSalaTV listens to")
+		return errors.New("that device is not one misala.tv listens to")
 	}
 	s.mu.Lock()
 	for i := range s.Config.Devices {
@@ -228,7 +228,7 @@ func (s *Server) UnlinkApp(ctx context.Context, id int64) error {
 			return nil
 		}
 	}
-	return errors.New("that device is not one MiSalaTV listens to")
+	return errors.New("that device is not one misala.tv listens to")
 }
 
 // RemoveBrowser unlinks a browser: its token stops working and it leaves
@@ -249,7 +249,7 @@ func (s *Server) RemoveBrowser(ctx context.Context, id int64) error {
 		}
 	}
 	if name == "" {
-		return errors.New("that device is not one MiSalaTV listens to")
+		return errors.New("that device is not one misala.tv listens to")
 	}
 	s.mu.Lock()
 	s.Config.Devices = slices.DeleteFunc(s.Config.Devices, func(d config.Device) bool { return d.Kind == "browser" && d.Name == name })
@@ -555,9 +555,9 @@ func (s *Server) PrimeStatus(ctx context.Context) api.PrimeStatus {
 func friendlyPrime(err error) string {
 	switch {
 	case errors.Is(err, prime.ErrSignedOut):
-		return "Amazon signed this session out: connect Prime Video again. A window opens on the computer with MiSalaTV, and often closes by itself without asking for your password"
+		return "Amazon signed this session out: connect Prime Video again. A window opens on the computer with misala.tv, and often closes by itself without asking for your password"
 	case errors.Is(err, prime.ErrRefused):
-		return "Amazon is refusing requests for now; MiSalaTV waits 10–30 min before asking again (nothing is lost: what you watch meanwhile is matched then)"
+		return "Amazon is refusing requests for now; misala.tv waits 10–30 min before asking again (nothing is lost: what you watch meanwhile is matched then)"
 	}
 	return err.Error()
 }

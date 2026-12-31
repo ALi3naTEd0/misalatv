@@ -309,7 +309,7 @@ func (a *API) finishSession(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := a.Store.MarkFinished(r.Context(), sess.ID); err != nil {
 		if errors.Is(err, store.ErrNoRuntime) {
-			http.Error(w, "MiSalaTV does not know how long this is", http.StatusConflict)
+			http.Error(w, "misala.tv does not know how long this is", http.StatusConflict)
 			return
 		}
 		a.fail(w, err)

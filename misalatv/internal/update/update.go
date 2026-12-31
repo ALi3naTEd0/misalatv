@@ -192,7 +192,7 @@ func (u *Updater) Check(ctx context.Context) error {
 func (u *Updater) refresh(ctx context.Context) (bool, error) {
 	v, err := u.look(ctx)
 	if err != nil {
-		u.Log.Info("could not look for a newer MiSalaTV", "err", err)
+		u.Log.Info("could not look for a newer misala.tv", "err", err)
 		return false, errors.New("could not look for a new version")
 	}
 	u.mu.Lock()
@@ -202,7 +202,7 @@ func (u *Updater) refresh(ctx context.Context) (bool, error) {
 	if v != u.latest {
 		u.err = ""
 		if v != "" {
-			u.Log.Info("a newer MiSalaTV is out", "version", v, "has", u.Version, "how", u.how)
+			u.Log.Info("a newer misala.tv is out", "version", v, "has", u.Version, "how", u.how)
 		}
 	}
 	u.latest = v
@@ -262,7 +262,7 @@ func (u *Updater) step(ctx context.Context, asked bool) time.Duration {
 	if err != nil {
 		u.doing = false
 		u.err = "Could not update: " + err.Error()
-		u.Log.Warn("could not update MiSalaTV", "version", v, "err", err)
+		u.Log.Warn("could not update misala.tv", "version", v, "err", err)
 	}
 	return lookEvery
 }
@@ -350,7 +350,7 @@ func (u *Updater) put(ctx context.Context, v string) error {
 	if err := os.WriteFile(u.triedFile(), []byte(v), 0o600); err != nil {
 		return err
 	}
-	u.Log.Info("updating MiSalaTV", "from", u.Version, "to", v)
+	u.Log.Info("updating misala.tv", "from", u.Version, "to", v)
 	if u.install != nil {
 		return u.install(ctx, file, v)
 	}

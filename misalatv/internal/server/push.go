@@ -137,7 +137,7 @@ func (s *Server) pushOnce(ctx context.Context, p Pusher, rm *remote, upNext http
 		nowAsks[a.ID] = true
 		if !seen.Asks[a.ID] {
 			out = append(out, cloud.Notice{Kind: "ask", ID: a.ID, Title: a.Name + " wants to come in",
-				Text: "Code " + a.Code + ". Allow it in MiSalaTV, if it is yours."})
+				Text: "Code " + a.Code + ". Allow it in misala.tv, if it is yours."})
 		}
 	}
 	next := seen

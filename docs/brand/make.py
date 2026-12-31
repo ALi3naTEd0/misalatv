@@ -169,8 +169,8 @@ def banner(out):
 @font-face {{ font-family: Inter; src: url({font}); font-weight: 100 900; }}
 body {{ margin: 0; width: 640px; height: 360px; background: #0a0a0b; color: {SOFA}; display: flex; align-items: center; justify-content: center;
   font: 600 84px/1 Inter; letter-spacing: -.035em; }}
-div {{ display: flex; align-items: baseline; gap: 24px; }} b {{ font-weight: 400; }}
-</style><div>{lockup(100)}<span>MiSala<b>TV</b></span></div>"""
+div {{ display: flex; align-items: baseline; gap: 24px; }} b {{ font-weight: 600; color: {LIT}; }}
+</style><div>{lockup(100)}<span>misala<b>.tv</b></span></div>"""
     with tempfile.TemporaryDirectory() as d:
         page = pathlib.Path(d) / "banner.html"
         page.write_text(html)

@@ -1,5 +1,5 @@
 [Unit]
-Description=MiSalaTV (TV watch history)
+Description=misala.tv (TV watch history)
 Documentation=https://github.com/ALi3naTEd0/misalatv
 After=network-online.target
 Wants=network-online.target

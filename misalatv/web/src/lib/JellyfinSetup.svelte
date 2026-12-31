@@ -39,7 +39,7 @@
   <p class="tip">At {st.url}. This page notices by itself when you allow it.</p>
   <div class="row"><button class="ghost" disabled={busy} onclick={link}>New code</button></div>
 {:else}
-  <p class="tip">Follow what you play on a Jellyfin server, on any of its apps, with the exact title. You allow MiSalaTV with a Quick Connect code: no password or key to copy.</p>
+  <p class="tip">Follow what you play on a Jellyfin server, on any of its apps, with the exact title. You allow misala.tv with a Quick Connect code: no password or key to copy.</p>
   <form class="manual" onsubmit={(e) => { e.preventDefault(); link() }}>
     <input bind:value={addr} placeholder="127.0.0.1:8096 (this computer)" aria-label="Jellyfin address" />
     <button class="primary" type="submit" disabled={busy}>{busy ? 'Asking…' : 'Link Jellyfin'}</button>

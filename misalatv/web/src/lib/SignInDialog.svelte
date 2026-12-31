@@ -66,14 +66,14 @@
     {:else}
       <ol>
         <li>On your phone or computer, open <a href={run.url} target="_blank" rel="noopener noreferrer">{run.url?.replace(/^https?:\/\//, '').replace(/\/$/, '')}</a></li>
-        <li>Type this code and allow MiSalaTV:</li>
+        <li>Type this code and allow misala.tv:</li>
       </ol>
       <div class="codes">
         <button class="code" onclick={copy} title="Copy">{run.user_code}</button>
         {#if run.qr}<img class="qr" src={run.qr} alt="QR code that opens {run.url}" width="120" height="120" />{/if}
       </div>
       <p class="tip small">{copied ? 'Copied ✓' : `Tap the code to copy it · valid for ${mmss}`}</p>
-      <p class="wait"><span class="dot"></span> Waiting for you to enter it… Nothing else to do here: MiSalaTV notices by itself.</p>
+      <p class="wait"><span class="dot"></span> Waiting for you to enter it… Nothing else to do here: misala.tv notices by itself.</p>
       <div class="row">
         <a class="primary" href={run.direct || run.url} target="_blank" rel="noopener noreferrer">Open {name}{run.direct ? ' with the code' : ''}</a>
         <button class="ghost" onclick={cancel}>Cancel</button>

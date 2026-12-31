@@ -121,19 +121,19 @@ class Emitter(
                     }
                     if (n > 1) Log.i(TAG, "handed over $n snapshots kept while ${hostOf(server)} was away")
                     repeat(n) { queue.removeFirst() }
-                    status = "Sending to MiSalaTV on ${hostOf(server)}"
+                    status = "Sending to misala.tv on ${hostOf(server)}"
                 }
                 401 -> { // unlinked there: link again
                     prefs.edit().remove("token").apply()
                     Secure.forget()
-                    status = "MiSalaTV on ${hostOf(server)} forgot this $self: linking again"
+                    status = "misala.tv on ${hostOf(server)} forgot this $self: linking again"
                     onUnlinked()
                     save()
                     return
                 }
                 else -> {
                     retryAt = System.currentTimeMillis() + 60_000
-                    status = "MiSalaTV on ${hostOf(server)} is not answering: ${queue.size} waiting"
+                    status = "misala.tv on ${hostOf(server)} is not answering: ${queue.size} waiting"
                     save()
                     return
                 }
@@ -152,8 +152,8 @@ class Emitter(
         try {
             val server = prefs.getString("server", null)?.takeIf { isMiSalaTV(it) } ?: find()
             if (server == null) {
-                status = if (kind == "phone") "No MiSalaTV found on this network: link the phone at home, on its Wi-Fi"
-                else "No MiSalaTV found on the network: this TV keeps its own history"
+                status = if (kind == "phone") "No misala.tv found on this network: link the phone at home, on its Wi-Fi"
+                else "No misala.tv found on the network: this TV keeps its own history"
                 lookAgainAt = System.currentTimeMillis() + 10 * 60_000
                 return
             }
@@ -168,14 +168,14 @@ class Emitter(
             if (kind == "phone") ask0.put("kind", "phone").put("install", install)
             val (code, body) = post("$server/api/v1/tv/pair", ask0, null)
             if (code != 200) {
-                status = "MiSalaTV on ${hostOf(server)} said $code: it asks again in a minute"
+                status = "misala.tv on ${hostOf(server)} said $code: it asks again in a minute"
                 lookAgainAt = System.currentTimeMillis() + 60_000
                 return
             }
             val ask = JSONObject(body)
             val id = ask.getString("id")
             asking = id to secret
-            status = "Type ${secret.substring(0, 3)} ${secret.substring(3)} in MiSalaTV on ${hostOf(server)} to link this $self"
+            status = "Type ${secret.substring(0, 3)} ${secret.substring(3)} in misala.tv on ${hostOf(server)} to link this $self"
             val deadline = System.currentTimeMillis() + 10 * 60_000
             while (System.currentTimeMillis() < deadline) {
                 TimeUnit.SECONDS.sleep(3)
@@ -189,15 +189,15 @@ class Emitter(
                         if (!Secure.hmacOK(secret, "misalatv-pair:$id:$token:$cert", st.optString("proof"))) {
                             // not the code shown here: a mistyped code, an
                             // older MiSalaTV, or not your MiSalaTV at all
-                            status = if (st.optString("proof").isEmpty()) "MiSalaTV on ${hostOf(server)} is too old to link this $self: update it"
-                            else "The code typed in MiSalaTV on ${hostOf(server)} was not this $self's: it asks again in a few minutes"
+                            status = if (st.optString("proof").isEmpty()) "misala.tv on ${hostOf(server)} is too old to link this $self: update it"
+                            else "The code typed in misala.tv on ${hostOf(server)} was not this $self's: it asks again in a few minutes"
                             prefs.edit().remove("server").apply()
                             lookAgainAt = System.currentTimeMillis() + 5 * 60_000
                             return
                         }
                         prefs.edit().putString("token", token).apply()
                         if (cert.length == 64) prefs.edit().putString("cert", cert).apply()
-                        status = "Linked to MiSalaTV on ${hostOf(server)} as ${st.optString("device")}"
+                        status = "Linked to misala.tv on ${hostOf(server)} as ${st.optString("device")}"
                         onLinked()
                         return
                     }
@@ -230,7 +230,7 @@ class Emitter(
         if (me.prefixLength < 24) return null // a large network: not scanned
         val mine = me.address.hostAddress!!
         val base = mine.substringBeforeLast('.')
-        status = "Looking for MiSalaTV on $base.*"
+        status = "Looking for misala.tv on $base.*"
         val pool = Executors.newFixedThreadPool(32)
         val open = (1..254).map { i ->
             pool.submit<String?> {

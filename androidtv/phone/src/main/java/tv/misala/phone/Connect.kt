@@ -64,9 +64,9 @@ class Connect : Activity() {
             setPadding(dp(20), dp(24), dp(20), dp(32))
         }
         col.addView(text(34f, Ui.TEXT, bold = true).apply { text = "This phone"; letterSpacing = -0.035f })
-        col.addView(text(14f, GREY).apply { text = "Its link to MiSalaTV, what it records, and your accounts."; setPadding(0, dp(4), 0, 0) })
+        col.addView(text(14f, GREY).apply { text = "Its link to misala.tv, what it records, and your accounts."; setPadding(0, dp(4), 0, 0) })
 
-        val link = section("MiSalaTV").also { col.addView(it) }
+        val link = section("misala.tv").also { col.addView(it) }
         status = text(14f, Ui.TEXT_2).also { link.addView(it) }
         linkBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }.also { link.addView(it) }
 
@@ -75,7 +75,7 @@ class Connect : Activity() {
 
         val accounts = section("Netflix and Prime Video").also { col.addView(it) }
         accounts.addView(text(14f, GREY).apply {
-            text = "Netflix and Prime do not say what plays on a TV: MiSalaTV reads your account's viewing activity instead. Sign in here once."
+            text = "Netflix and Prime do not say what plays on a TV: misala.tv reads your account's viewing activity instead. Sign in here once."
         })
         netflixBtn = button("Connect Netflix") { signIn("netflix") }.also { accounts.addView(it) }
         primeBtn = button("Connect Prime Video") { signIn("prime") }.also { accounts.addView(it) }
@@ -142,8 +142,8 @@ class Connect : Activity() {
     private fun showLink() {
         val linked = home.linked
         status.text = if (linked && !Emitter.status.startsWith("Starting")) Emitter.status.let {
-            if (it.startsWith("Not linked") || it.startsWith("Linking")) "Linked to MiSalaTV on ${home.server}" else it
-        } else if (linked) "Linked to MiSalaTV on ${home.server}" else Emitter.status.let {
+            if (it.startsWith("Not linked") || it.startsWith("Linking")) "Linked to misala.tv on ${home.server}" else it
+        } else if (linked) "Linked to misala.tv on ${home.server}" else Emitter.status.let {
             if (it == "Starting") "Not linked yet" else it
         }
         if (wasLinked == linked) return
@@ -151,9 +151,9 @@ class Connect : Activity() {
         linkBox.removeAllViews()
         if (!linked) {
             linkBox.addView(text(14f, GREY).apply {
-                text = "At home, on the Wi-Fi of the computer running MiSalaTV: link this phone, then allow it there with the code it shows."
+                text = "At home, on the Wi-Fi of the computer running misala.tv: link this phone, then allow it there with the code it shows."
             })
-            linkBox.addView(button("Link to MiSalaTV") { emitter.link() })
+            linkBox.addView(button("Link to misala.tv") { emitter.link() })
         } else {
             linkBox.addView(button("Unlink", ghost = true) {
                 emitter.unlink()
@@ -176,8 +176,8 @@ class Connect : Activity() {
             })
         } else {
             listenBox.addView(text(14f, GREY).apply {
-                text = "Turn on notification access for MiSalaTV: it is what lets an app see what other apps play. No notification is read." +
-                    if (Build.VERSION.SDK_INT >= 33) " If Android says it is a restricted setting, open MiSalaTV's App info, ⋮ menu, Allow restricted settings, and try again." else ""
+                text = "Turn on notification access for misala.tv: it is what lets an app see what other apps play. No notification is read." +
+                    if (Build.VERSION.SDK_INT >= 33) " If Android says it is a restricted setting, open misala.tv's App info, ⋮ menu, Allow restricted settings, and try again." else ""
             })
             listenBox.addView(button("Open notification access") {
                 startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
@@ -199,7 +199,7 @@ class Connect : Activity() {
         if (!update.on) return
         if (!update.allowed) {
             updateBox.addView(text(14f, GREY).apply {
-                text = "Let MiSalaTV install its own updates: turn on \"Allow from this source\" once" +
+                text = "Let misala.tv install its own updates: turn on \"Allow from this source\" once" +
                     if (Build.VERSION.SDK_INT >= 31) ", and new versions install by themselves." else "."
             })
             updateBox.addView(button("Allow updates") { if (!update.allow(this)) toast("This phone has no setting for it") })
@@ -224,7 +224,7 @@ class Connect : Activity() {
 
     private fun signIn(service: String) {
         if (!home.linked) {
-            toast("Link this phone to MiSalaTV first")
+            toast("Link this phone to misala.tv first")
             return
         }
         startActivityForResult(Intent(this, SignIn::class.java).putExtra(SignIn.EXTRA, service), 2)
@@ -251,7 +251,7 @@ class Connect : Activity() {
             }
             main.post {
                 if (got == null) {
-                    tvLine.text = "MiSalaTV on ${home.server} is not answering (away from home?)"
+                    tvLine.text = "misala.tv on ${home.server} is not answering (away from home?)"
                     return@post
                 }
                 tvs = got
@@ -296,13 +296,13 @@ class Connect : Activity() {
             return
         }
         primeAsk.addView(text(14f, GREY).apply {
-            text = "Prime keeps a history per profile, and MiSalaTV reads $who's. Is that the one you watch as?"
+            text = "Prime keeps a history per profile, and misala.tv reads $who's. Is that the one you watch as?"
         })
         primeAsk.addView(button("Yes, $who is mine", small = true) {
             bg {
                 val ok = try { home.post("/api/v1/app/prime/confirm", JSONObject()); true } catch (e: Exception) { false }
                 main.post {
-                    if (ok) services() else toast("MiSalaTV did not answer: try again")
+                    if (ok) services() else toast("misala.tv did not answer: try again")
                 }
             }
         })
@@ -328,7 +328,7 @@ class Connect : Activity() {
 
     private fun showTV() {
         tvLine.text = when {
-            tvs.isEmpty() -> "No TV has MiSalaTV's app linked yet: Play on TV appears once one does."
+            tvs.isEmpty() -> "No TV has misala.tv's app linked yet: Play on TV appears once one does."
             tvs.size == 1 -> "Play on TV sends the title to ${tv}."
             else -> "Play on TV sends it to $tv (tap here to change)."
         }

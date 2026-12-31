@@ -23,8 +23,8 @@
 </script>
 
 <div class="page read">
-  <h1>About MiSalaTV</h1>
-  <p class="lead">Your own history of what you watch on TV, kept on this computer. MiSalaTV organizes what already exists;
+  <h1>About misala.tv</h1>
+  <p class="lead">Your own history of what you watch on TV, kept on this computer. misala.tv organizes what already exists;
     Trakt, Simkl and Discord are optional places it sends to.</p>
 
   <section class="card">
@@ -38,7 +38,7 @@
   <section class="card">
     <h2>Versions</h2>
     <dl class="versions">
-      <dt>MiSalaTV <small>computer</small></dt><dd title={app.status?.version}>{app.status ? versionText(app.status.version) : '…'}</dd>
+      <dt>misala.tv <small>computer</small></dt><dd title={app.status?.version}>{app.status ? versionText(app.status.version) : '…'}</dd>
       {#each linked as d (d.id)}
         <dt>{APP[d.kind]} <small>{d.name}</small></dt><dd title={d.state?.app_version}>{versionText(d.state?.app_version)}</dd>
       {/each}
@@ -46,7 +46,7 @@
     {#if up && up.how !== 'store'}
       <div class="up">
         <div>
-          {#if up.working}<b>Updating to {up.latest}…</b><span>MiSalaTV is back in a moment.</span>
+          {#if up.working}<b>Updating to {up.latest}…</b><span>misala.tv is back in a moment.</span>
           {:else if up.latest}<b>{up.latest} is out</b>
             {#if up.error}<span class="err">{up.error}</span>
             {:else if up.how === 'docker'}<span>Pull the new image and start the container again: <code>docker pull ghcr.io/ali3nated0/misalatv</code></span>
@@ -55,7 +55,7 @@
             {:else if up.auto}<span>It installs by itself when nothing is playing.</span>
             {:else}<span>Your history stays.</span>{/if}
           {:else if look === 'on'}<b>Looking for a new version…</b>
-          {:else if look === 'failed'}<b>Could not look for a new version</b><span>MiSalaTV tries again by itself.</span>
+          {:else if look === 'failed'}<b>Could not look for a new version</b><span>misala.tv tries again by itself.</span>
           {:else}<b>Up to date</b><span>{up.how === 'self' && up.auto ? 'New versions install by themselves when nothing is playing.' : up.how === 'system' ? "New versions come with your system's updates." : 'New versions show here.'}</span>{/if}
         </div>
         {#if up.how === 'self'}
@@ -65,7 +65,7 @@
         {/if}
       </div>
     {/if}
-    <p class="note">MiSalaTV and its TV and phone apps share one version. The browser extension has its own.
+    <p class="note">misala.tv and its TV and phone apps share one version. The browser extension has its own.
       <a href="https://github.com/ALi3naTEd0/misalatv/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer">What changed</a> · <a href="https://github.com/ALi3naTEd0/misalatv/blob/main/PRIVACY.md" target="_blank" rel="noopener noreferrer">Privacy</a></p>
   </section>
 
@@ -88,7 +88,7 @@
       <li>Service logos are from <a href="https://simpleicons.org/" target="_blank" rel="noopener noreferrer">Simple Icons</a> (CC0);
         Disney+'s wordmark from <a href="https://commons.wikimedia.org/wiki/File:Disney%2B_logo.svg" target="_blank" rel="noopener noreferrer">Wikimedia Commons</a>.
         Netflix, HBO Max, Disney+, Plex, YouTube, Tubi, Trakt, Simkl, Discord, IMDb, TheTVDB and TMDB are trademarks of their owners;
-        MiSalaTV is not affiliated with them.</li>
+        misala.tv is not affiliated with them.</li>
       <li>Font: Inter (SIL Open Font License).</li>
     </ul>
   </section>

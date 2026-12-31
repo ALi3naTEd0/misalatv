@@ -60,6 +60,6 @@ func signInCmd(ctx context.Context, service string, args []string, stdout, stder
 	if tok.Account != "" {
 		who = " as " + tok.Account
 	}
-	fmt.Fprintf(stdout, "Signed in to %s%s. Restart MiSalaTV to send there (systemctl --user restart misalatv).\n", service, who)
+	fmt.Fprintf(stdout, "Signed in to %s%s. Restart misala.tv to send there (systemctl --user restart misalatv).\n", service, who)
 	return nil
 }

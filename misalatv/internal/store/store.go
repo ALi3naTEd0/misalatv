@@ -98,7 +98,7 @@ func (s *Store) Close() error { return s.db.Close() }
 func (s *Store) DB() *sql.DB { return s.db }
 
 // ErrTooNew means the database was created by a newer MiSalaTV.
-var ErrTooNew = errors.New("store: this database is from a newer MiSalaTV; update MiSalaTV")
+var ErrTooNew = errors.New("store: this database is from a newer misala.tv; update misala.tv")
 
 // SchemaVersion returns the database's schema version (SQLite user_version).
 func (s *Store) SchemaVersion(ctx context.Context) (int, error) {

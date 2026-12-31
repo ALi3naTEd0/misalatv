@@ -18,7 +18,7 @@
     </queries>
 
     <application
-        android:label="MiSalaTV"
+        android:label="misala.tv"
         android:icon="@mipmap/ic_launcher"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
         android:usesCleartextTraffic="true">
@@ -43,7 +43,7 @@
         <service
             android:name=".PhoneListener"
             android:exported="true"
-            android:label="MiSalaTV"
+            android:label="misala.tv"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter>
                 <action android:name="android.service.notification.NotificationListenerService" />
@@ -51,7 +51,7 @@
         </service>
 
         <!-- The home screen widget: what plays at home, or what is next -->
-        <receiver android:name=".NowWidget" android:exported="false" android:label="MiSalaTV">
+        <receiver android:name=".NowWidget" android:exported="false" android:label="misala.tv">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>

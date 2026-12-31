@@ -108,7 +108,7 @@
   <header>
     <div>
       <h1>What you pay</h1>
-      <p class="lead">So MiSalaTV can tell you what each hour really costs. It stays on this computer.</p>
+      <p class="lead">So misala.tv can tell you what each hour really costs. It stays on this computer.</p>
     </div>
     {#if data}
       <label class="cur">New prices in
@@ -193,7 +193,7 @@
           <input bind:value={adding} placeholder="Another service you pay for" aria-label="Service name" />
           <button type="submit" disabled={!adding.trim()}>+ Add</button>
         </form>
-        <span>Services show up here by themselves when MiSalaTV sees them on your TV.</span>
+        <span>Services show up here by themselves when misala.tv sees them on your TV.</span>
       </div>
       {/if}
       {/each}

@@ -20,9 +20,9 @@ done
 case "${1:-}" in configure) [ -n "${2:-}" ] && exit 0 ;; [2-9]) exit 0 ;; esac
 cat <<'MSG'
 
-MiSalaTV is installed. It starts on its own each time you sign in.
+misala.tv is installed. It starts on its own each time you sign in.
 To start it now:   systemctl --user enable --now misalatv
-Then open:         http://127.0.0.1:7791   (or MiSalaTV in your app menu)
+Then open:         http://127.0.0.1:7791   (or misala.tv in your app menu)
 
 MSG
 exit 0

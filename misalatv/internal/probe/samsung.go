@@ -75,7 +75,7 @@ func (p *Samsung) Run(ctx context.Context) error {
 	}
 	ctx, cancel := context.WithTimeout(ctx, p.Duration)
 	defer cancel()
-	p.logf("info", "MiSalaTV: sonda de Samsung, %s", time.Now().Format("2006-01-02 15:04:05 MST"))
+	p.logf("info", "misala.tv: sonda de Samsung, %s", time.Now().Format("2006-01-02 15:04:05 MST"))
 
 	// 1. find the TV
 	if p.Host == "" {

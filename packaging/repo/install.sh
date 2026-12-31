@@ -9,7 +9,7 @@ set -eu
 
 site=https://ali3nated0.github.io/misalatv
 
-say() { echo "MiSalaTV: $*" >&2; }
+say() { echo "misala.tv: $*" >&2; }
 
 get() { # get <file on the site> <where to>
 	mkdir -p "$(dirname "$2")"

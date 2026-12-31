@@ -36,3 +36,13 @@ func TestBuildIsTheBundleTheIndexLoads(t *testing.T) {
 		t.Fatalf("the old service worker's replacement: %q", ct)
 	}
 }
+
+// The TV and phone apps already installed (beta 9 and before) look for a
+// computer on the network whose page says this name.
+func TestInstalledAppsStillFindIt(t *testing.T) {
+	rec := httptest.NewRecorder()
+	Handler().ServeHTTP(rec, httptest.NewRequest("GET", "/", nil))
+	if !strings.Contains(rec.Body.String(), "MiSalaTV") {
+		t.Error("the page no longer says MiSalaTV: apps already installed would not find it")
+	}
+}

@@ -248,7 +248,7 @@ func (rm *remote) gate(next http.Handler) http.Handler {
 			return
 		}
 		w.Header().Set("X-MiSalaTV-Pair", "1")
-		http.Error(w, "this device is not allowed in yet: approve it on the computer running MiSalaTV", http.StatusUnauthorized)
+		http.Error(w, "this device is not allowed in yet: approve it on the computer running misala.tv", http.StatusUnauthorized)
 	})
 }
 
@@ -565,7 +565,7 @@ func (rm *remote) setOn(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.On && !rm.owner(r) {
 		// as the switch in Settings says: another device can only turn it off
-		http.Error(w, "turn on Remote access from the computer running MiSalaTV", http.StatusForbidden)
+		http.Error(w, "turn on Remote access from the computer running misala.tv", http.StatusForbidden)
 		return
 	}
 	rm.mu.Lock()

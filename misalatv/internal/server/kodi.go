@@ -121,7 +121,7 @@ func (s *Server) RemoveKodi(ctx context.Context, id int64) error {
 		}
 	}
 	if name == "" {
-		return errors.New("that is not a Kodi MiSalaTV follows")
+		return errors.New("that is not a Kodi misala.tv follows")
 	}
 	s.mu.Lock()
 	s.Config.Devices = slices.DeleteFunc(s.Config.Devices, func(d config.Device) bool {

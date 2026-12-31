@@ -88,7 +88,7 @@ func (s *Server) setupState(ctx context.Context, cfg *config.Config) api.SetupSt
 		_, err := auth.New(x.name, cfg.Secret)
 		x.sk.CanSignIn = err == nil
 		if t, _ := auth.Load(cfg.TokenDir(), x.name); t != nil {
-			x.sk.Available, x.sk.Own, x.sk.Account, x.sk.Via, x.sk.Note = true, true, t.Account, "MiSalaTV", ""
+			x.sk.Available, x.sk.Own, x.sk.Account, x.sk.Via, x.sk.Note = true, true, t.Account, "misala.tv", ""
 			x.sk.Reconnect = !t.CanWrite()
 		}
 	}
@@ -173,7 +173,7 @@ func (s *Server) ApplySetup(ctx context.Context, ch api.SetupChange) (api.SetupS
 			if token == "" && p.Detect {
 				token = plexLocalToken()
 				if token == "" {
-					return api.SetupState{}, api.ErrSetup{Msg: "Found the server, but MiSalaTV cannot read its token on this computer. Paste it instead (Plex Web → any item → Get Info → View XML: the X-Plex-Token at the end of the address)."}
+					return api.SetupState{}, api.ErrSetup{Msg: "Found the server, but misala.tv cannot read its token on this computer. Paste it instead (Plex Web → any item → Get Info → View XML: the X-Plex-Token at the end of the address)."}
 				}
 			}
 			if token == "" && same {

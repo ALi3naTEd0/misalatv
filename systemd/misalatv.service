@@ -1,5 +1,5 @@
 [Unit]
-Description=MiSalaTV (TV watch history; Go version)
+Description=misala.tv (TV watch history; Go version)
 After=network-online.target
 Wants=network-online.target
 

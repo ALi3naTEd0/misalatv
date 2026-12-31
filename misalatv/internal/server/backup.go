@@ -32,7 +32,7 @@ func (s *Server) RestoreBackup(ctx context.Context, path string) error {
 		os.Remove(path)
 		return err
 	}
-	s.Log.Info("restoring a backup: MiSalaTV starts again")
+	s.Log.Info("restoring a backup: misala.tv starts again")
 	go func() {
 		time.Sleep(300 * time.Millisecond)
 		s.Restart()

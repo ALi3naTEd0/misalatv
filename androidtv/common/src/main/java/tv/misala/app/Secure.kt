@@ -50,7 +50,7 @@ object Secure {
                 override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) = throw java.security.cert.CertificateException("not a client")
                 override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) {
                     val leaf = chain?.firstOrNull() ?: throw java.security.cert.CertificateException("no certificate")
-                    if (!matches(leaf.encoded, pin)) throw java.security.cert.CertificateException("not this MiSalaTV's certificate")
+                    if (!matches(leaf.encoded, pin)) throw java.security.cert.CertificateException("not this misala.tv's certificate")
                 }
                 override fun getAcceptedIssuers(): Array<X509Certificate> = arrayOf()
             }

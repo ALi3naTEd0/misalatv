@@ -132,7 +132,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(16), dp(8), dp(12), dp(8))
             setBackgroundColor(BG)
-            addView(Brand.lockup(context, text(17f, Ui.TEXT, bold = true).apply { text = Inter.name(context); letterSpacing = -0.02f }, 24), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            addView(Brand.lockup(context, text(17f, Ui.TEXT, bold = true).apply { text = Inter.name(); letterSpacing = -0.02f }, 24), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
             addView(button("This phone", ghost = true, small = true) { connect() }.apply {
                 (layoutParams as LinearLayout.LayoutParams).topMargin = 0 // level with the name
             })
@@ -163,7 +163,7 @@ class MainActivity : Activity() {
         if (!home.linked) {
             shown = null
             web.loadUrl("about:blank")
-            say("Link this phone to MiSalaTV to see your history here.", connectFirst = true)
+            say("Link this phone to misala.tv to see your history here.", connectFirst = true)
         } else if (shown != home.base) {
             open()
         }
@@ -304,7 +304,7 @@ class MainActivity : Activity() {
                 c.readTimeout = 60_000
                 CookieManager.getInstance().getCookie(url)?.let { c.setRequestProperty("Cookie", it) }
                 try {
-                    if (c.responseCode != 200) throw IOException("MiSalaTV said ${c.responseCode}")
+                    if (c.responseCode != 200) throw IOException("misala.tv said ${c.responseCode}")
                     val out = contentResolver.openOutputStream(to) ?: throw IOException("cannot write there")
                     out.use { o -> c.inputStream.use { it.copyTo(o) } }
                 } finally {
@@ -340,7 +340,7 @@ class MainActivity : Activity() {
     /** Loads the dashboard, with its cookie (asked for if it has none that works). */
     private fun open() {
         val base = home.base
-        say("Opening MiSalaTV on ${home.server}…")
+        say("Opening misala.tv on ${home.server}…")
         io.execute {
             val ok = try {
                 cookie(base)
@@ -387,7 +387,7 @@ class MainActivity : Activity() {
             when (c.responseCode) {
                 200 -> true
                 401 -> false
-                else -> throw IOException("MiSalaTV said ${c.responseCode}")
+                else -> throw IOException("misala.tv said ${c.responseCode}")
             }
         } finally {
             c.disconnect()
@@ -403,7 +403,7 @@ class MainActivity : Activity() {
     /** The computer does not answer: away from home, or it is off. */
     private fun away() {
         shown = null
-        say("MiSalaTV on ${home.server} is not answering: away from home, or the computer is off.", retry = true)
+        say("misala.tv on ${home.server} is not answering: away from home, or the computer is off.", retry = true)
     }
 
     private fun say(msg: String, retry: Boolean = false, connectFirst: Boolean = false) {
@@ -414,7 +414,7 @@ class MainActivity : Activity() {
         panel.addView(ImageView(this).apply { setImageResource(R.mipmap.ic_launcher) }, LinearLayout.LayoutParams(dp(64), dp(64)).apply { bottomMargin = dp(18) })
         panel.addView(text(16f, Ui.TEXT_2).apply { text = msg; gravity = Gravity.CENTER })
         if (connectFirst) {
-            panel.addView(button("Link to MiSalaTV") { connect() })
+            panel.addView(button("Link to misala.tv") { connect() })
             return
         }
         if (!retry) return
@@ -422,11 +422,11 @@ class MainActivity : Activity() {
         val site = prefs.getString("away", null)
         if (site != null) {
             panel.addView(text(14f, GREY).apply {
-                text = "Away from home, misala.tv opens it (signed in, choose Open)."
+                text = "Away from home, your account opens it (signed in, choose Open)."
                 gravity = Gravity.CENTER
                 setPadding(0, dp(28), 0, 0)
             })
-            panel.addView(button("Open misala.tv", ghost = true) {
+            panel.addView(button("Open your account", ghost = true) {
                 startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(site)))
             })
         }

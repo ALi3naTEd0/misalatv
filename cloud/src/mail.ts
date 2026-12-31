@@ -2,7 +2,7 @@
 // test address until misala.tv is bought, then no-reply@misala.tv.
 import type { Env } from './index'
 
-const TEST_FROM = 'MiSalaTV <onboarding@resend.dev>'
+const TEST_FROM = 'misala.tv <onboarding@resend.dev>'
 
 export async function send(env: Env, to: string, subject: string, text: string, html: string): Promise<void> {
   if (!env.RESEND_API_KEY) throw new Error('email is not set up')
@@ -22,12 +22,12 @@ const esc = (s: string) => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
 
 /** The sign-in email: one button, and the link in plain text too. */
 export function signInMail(link: string, minutes: number, creating = false): { subject: string; text: string; html: string } {
-  const subject = creating ? 'Confirm your MiSalaTV account' : 'Sign in to MiSalaTV'
-  const what = creating ? 'create your MiSalaTV account' : 'sign in to MiSalaTV'
+  const subject = creating ? 'Confirm your misala.tv account' : 'Sign in to misala.tv'
+  const what = creating ? 'create your misala.tv account' : 'sign in to misala.tv'
   const button = creating ? 'Create my account' : 'Sign in'
   const text = `Open this link to ${what}:\n\n${link}\n\nIt works once, for ${minutes} minutes. If you did not ask for it, ignore this email.`
   const html = `<div style="font-family:system-ui,sans-serif;max-width:440px;margin:0 auto;padding:24px;color:#1c1d21">
-  <h1 style="font-size:22px;margin:0 0 12px">MiSalaTV</h1>
+  <h1 style="font-size:22px;margin:0 0 12px">misala.tv</h1>
   <p style="margin:0 0 20px;line-height:1.5">Tap the button to ${what}. It works once, for ${minutes} minutes.</p>
   <p style="margin:0 0 24px"><a href="${esc(link)}" style="display:inline-block;padding:12px 22px;border-radius:10px;background:#f5c518;color:#0e0f12;font-weight:700;text-decoration:none">${button}</a></p>
   <p style="margin:0;color:#6c6f78;font-size:13px;line-height:1.5">If you did not ask for it, ignore this email: nobody gets in without the link.</p>

@@ -1253,7 +1253,7 @@ func (s *Server) reopenPrime(ctx context.Context) {
 		c.mu.Unlock()
 		return
 	}
-	c.running, c.message, c.err, c.picking = true, "Getting your Prime Video session back: a window opens on the computer with MiSalaTV and closes by itself", "", false
+	c.running, c.message, c.err, c.picking = true, "Getting your Prime Video session back: a window opens on the computer with misala.tv and closes by itself", "", false
 	c.mu.Unlock()
 	rctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
 	defer cancel()

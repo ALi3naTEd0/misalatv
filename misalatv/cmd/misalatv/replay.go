@@ -21,7 +21,7 @@ func replayCmd(ctx context.Context, args []string, stdout, stderr io.Writer) err
 	fs := flag.NewFlagSet("replay", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	cfgPath := fs.String("config", defaultConfig(), "settings file")
-	dbPath := fs.String("db", "", "MiSalaTV database (default: the settings' one)")
+	dbPath := fs.String("db", "", "misala.tv database (default: the settings' one)")
 	legacy := fs.String("legacy", defaultLegacy(), "tvpresence history to add, if it exists (\"\" = none)")
 	accept := fs.Bool("accept", false, "accept the results as they are now (never a WRONG one)")
 	refresh := fs.Bool("refresh", false, "ask TMDB again instead of the saved answers")

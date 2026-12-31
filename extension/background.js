@@ -142,7 +142,7 @@ async function pair(server, name) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ name, again: device || '', token: device && token ? token : '' }),
     })
-    if (!r.ok) throw new Error((await r.text()).trim() || 'MiSalaTV answered ' + r.status)
+    if (!r.ok) throw new Error((await r.text()).trim() || 'misala.tv answered ' + r.status)
     const { id, code } = await r.json()
     await set({ state: 'waiting', code })
     const until = Date.now() + 10 * 60000
@@ -159,7 +159,7 @@ async function pair(server, name) {
     }
     if (run === pairingNow) await set({ state: 'expired' })
   } catch (e) {
-    await set({ state: 'failed', error: e instanceof TypeError ? 'MiSalaTV is not answering at ' + server + '. Is Remote access on there, and are both computers on the same network?' : String(e.message || e) })
+    await set({ state: 'failed', error: e instanceof TypeError ? 'misala.tv is not answering at ' + server + '. Is Remote access on there, and are both computers on the same network?' : String(e.message || e) })
   }
 }
 

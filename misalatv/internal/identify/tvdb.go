@@ -168,18 +168,18 @@ func (c *TVDB) viaRelay(ctx context.Context, series, season, episode int) (Episo
 	}
 	resp, err := c.client().Do(req)
 	if err != nil {
-		return EpisodeFacts{}, fmt.Errorf("identify: MiSalaTV cloud: %w", err)
+		return EpisodeFacts{}, fmt.Errorf("identify: misala.tv cloud: %w", err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return EpisodeFacts{}, fmt.Errorf("identify: MiSalaTV cloud: %s", resp.Status)
+		return EpisodeFacts{}, fmt.Errorf("identify: misala.tv cloud: %s", resp.Status)
 	}
 	var out struct {
 		Runtime *int   `json:"runtime"`
 		Name    string `json:"name"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
-		return EpisodeFacts{}, fmt.Errorf("identify: MiSalaTV cloud: %w", err)
+		return EpisodeFacts{}, fmt.Errorf("identify: misala.tv cloud: %w", err)
 	}
 	f := EpisodeFacts{Name: out.Name}
 	if out.Runtime != nil {

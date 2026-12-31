@@ -10,11 +10,11 @@
     const f = input.files?.[0]
     input.value = ''
     if (!f) return
-    if (!confirm(`Replace your history with the one in ${f.name}? What MiSalaTV recorded since that backup is lost. Your sign-ins and linked devices stay.`)) return
+    if (!confirm(`Replace your history with the one in ${f.name}? What misala.tv recorded since that backup is lost. Your sign-ins and linked devices stay.`)) return
     busy = true
     try {
       await api.restoreBackup(f)
-      toast('History restored. MiSalaTV is starting again…')
+      toast('History restored. misala.tv is starting again…')
       setTimeout(() => location.reload(), 4000)
     } catch (e) {
       busy = false

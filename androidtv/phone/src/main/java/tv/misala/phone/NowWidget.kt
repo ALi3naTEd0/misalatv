@@ -99,7 +99,7 @@ class NowWidget : AppWidgetProvider() {
             val prefs = context.getSharedPreferences("widget", Context.MODE_PRIVATE)
             val view = if (!home.linked) {
                 wait = AWAY
-                View0("MiSalaTV", "Link this phone", "Open the app to link it to MiSalaTV at home", null, "", null)
+                View0("misala.tv", "Link this phone", "Open the app to link it to misala.tv at home", null, "", null)
             } else try {
                 read(home, live).also {
                     missed = 0
@@ -115,7 +115,7 @@ class NowWidget : AppWidgetProvider() {
                 prefs.getString("last", null)?.let { View0.fromJson(JSONObject(it)) }?.copy(
                     ends = "As of " + DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(prefs.getLong("at", 0))),
                     progress = null,
-                ) ?: View0("MiSalaTV", "Not at home", "It shows what plays once the phone reaches MiSalaTV", null, "", null)
+                ) ?: View0("misala.tv", "Not at home", "It shows what plays once the phone reaches misala.tv", null, "", null)
             }
             val poster = view.poster?.let { Home.poster(it) }?.let { rounded(it) }
             val now = ids.toList() to view
@@ -184,7 +184,7 @@ class NowWidget : AppWidgetProvider() {
                 return View0(if (u.has("progress")) "Continue" else "Up next", u.optString("title"), episode(u), null,
                     if (on.isNotEmpty()) "On $on" else "", u.optString("poster").takeIf { it.isNotEmpty() })
             }
-            return View0("MiSalaTV", "Nothing playing", "What plays at home shows here", null, "", null)
+            return View0("misala.tv", "Nothing playing", "What plays at home shows here", null, "", null)
         }
 
         /** Picture and sound, short enough for one row: 4K, UHD, HDR, HEVC, DD+ 5.1. */

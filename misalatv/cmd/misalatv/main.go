@@ -44,7 +44,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	if moved, err := config.MigrateLegacy(); err != nil {
 		fmt.Fprintln(stderr, "misalatv: moving Couchlog's folder:", err)
 	} else if moved {
-		fmt.Fprintln(stderr, "misalatv: Couchlog's settings and history moved to MiSalaTV's folder")
+		fmt.Fprintln(stderr, "misalatv: Couchlog's settings and history moved to misala.tv's folder")
 	}
 	switch args[0] {
 	case "version":
@@ -104,7 +104,7 @@ func fileExists(p string) bool { _, err := os.Stat(p); return err == nil }
 func importCmd(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	fs := flag.NewFlagSet("import", flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	dbPath := fs.String("db", defaultDB(), "MiSalaTV database to import into")
+	dbPath := fs.String("db", defaultDB(), "misala.tv database to import into")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}

@@ -18,6 +18,9 @@ top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
 
 ## Next release
 
+- MiSalaTV is now **misala.tv**, all in lowercase: in the logo, the dashboard and
+  the apps. Nothing to do on your side: your history, your settings and the
+  `misalatv` command stay as they are.
 - **More info** under the synopsis, in Now playing and Where to watch, turns the
   title over to its details: who directed and created it, the cast with their photos, how long it is, where it
   comes from, its age rating and TMDB's rating.

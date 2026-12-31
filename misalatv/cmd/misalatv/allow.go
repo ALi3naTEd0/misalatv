@@ -61,7 +61,7 @@ func allowCmd(ctx context.Context, args []string, stdout, stderr io.Writer) erro
 	code := strings.TrimSpace(fs.Arg(0))
 	if code == "" {
 		if len(st.Pending) == 0 {
-			fmt.Fprintln(stdout, "No device is waiting. Open MiSalaTV on the phone or computer to let in: it shows a code.")
+			fmt.Fprintln(stdout, "No device is waiting. Open misala.tv on the phone or computer to let in: it shows a code.")
 			return nil
 		}
 		for _, p := range st.Pending {
@@ -142,12 +142,12 @@ func callLocal(ctx context.Context, hc *http.Client, method, url string, in, out
 	}
 	resp, err := hc.Do(req)
 	if err != nil {
-		return errors.New("MiSalaTV is not answering on this computer: is it running? (" + err.Error() + ")")
+		return errors.New("misala.tv is not answering on this computer: is it running? (" + err.Error() + ")")
 	}
 	defer resp.Body.Close()
 	b, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("MiSalaTV: %s %s", resp.Status, strings.TrimSpace(string(b)))
+		return fmt.Errorf("misala.tv: %s %s", resp.Status, strings.TrimSpace(string(b)))
 	}
 	if out != nil {
 		return json.Unmarshal(b, out)

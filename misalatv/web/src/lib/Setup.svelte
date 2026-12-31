@@ -54,7 +54,7 @@
     } catch (e) { toast((e as Error).message) } finally { cloudBusy = false }
   }
   async function unlinkCloud() {
-    if (!confirm(`Unlink this MiSalaTV from ${cloud?.account}? You can link it again any time.`)) return
+    if (!confirm(`Unlink this computer from ${cloud?.account}? You can link it again any time.`)) return
     cloudBusy = true
     try { cloud = await api.unlinkCloud(); loadStatus() } catch (e) { toast((e as Error).message) } finally { cloudBusy = false }
   }
@@ -64,12 +64,12 @@
     remoteBusy = true
     try {
       remote = await api.setRemote(on)
-      toast(remote.error || (on ? 'MiSalaTV is open to your home network' : 'MiSalaTV is only on this computer again'))
+      toast(remote.error || (on ? 'misala.tv is open to your home network' : 'misala.tv is only on this computer again'))
     } catch (e) { toast((e as Error).message) } finally { remoteBusy = false }
   }
   async function forgetRemote(id: string, name: string) {
-    if (!confirm(`Take ${name}'s access away? It has to be allowed again to open MiSalaTV.`)) return
-    try { remote = await api.forgetRemote(id); toast(`${name} can no longer open MiSalaTV`) } catch (e) { toast((e as Error).message) }
+    if (!confirm(`Take ${name}'s access away? It has to be allowed again to open misala.tv.`)) return
+    try { remote = await api.forgetRemote(id); toast(`${name} can no longer open misala.tv`) } catch (e) { toast((e as Error).message) }
   }
   onMount(() => { loadRemote(); loadCloud(); const t = setInterval(() => { loadRemote(); if (cloud?.state === 'waiting') loadCloud() }, 3000); return () => clearInterval(t) })
   const when = (iso?: string) => (iso ? dateText(new Date(iso), { day: 'numeric', month: 'short', year: 'numeric' }) : '')
@@ -83,7 +83,7 @@
     toast(name === 'Plex' ? 'Connected to Plex: what you watch there is imported from now on' : `Connected to ${name}: identified titles go there from now on`)
   }
   async function signOut(key: string, name: string) {
-    if (!confirm(`Sign MiSalaTV out of ${name}? It stops sending there until you connect again.`)) return
+    if (!confirm(`Sign misala.tv out of ${name}? It stops sending there until you connect again.`)) return
     saving = key
     try {
       await api.signOut(key)
@@ -103,7 +103,7 @@
     busyTest = d.id
     try {
       await api.setDeviceTest(d.id, test)
-      toast(test ? `${d.name} is in test mode: its sessions stay apart. MiSalaTV restarts…` : `${d.name} counts as yours from now on; what it played in test mode stays apart. MiSalaTV restarts…`)
+      toast(test ? `${d.name} is in test mode: its sessions stay apart. misala.tv restarts…` : `${d.name} counts as yours from now on; what it played in test mode stays apart. misala.tv restarts…`)
       setTimeout(() => { loadStatus(); loadHistory() }, 2500)
     } catch (e) { toast((e as Error).message) } finally { busyTest = undefined }
   }
@@ -127,12 +127,12 @@
     busyTest = d.id
     try {
       await (d.kind === 'kodi' ? api.removeKodi(d.id) : api.removeBrowser(d.id))
-      toast(`${d.name} was removed. MiSalaTV restarts…`)
+      toast(`${d.name} was removed. misala.tv restarts…`)
       setTimeout(() => { loadStatus() }, 2500)
     } catch (e) { toast((e as Error).message) } finally { busyTest = undefined }
   }
   async function unlinkApp(d: { id: number; name: string }) {
-    if (!confirm(`Unlink the MiSalaTV app on ${d.name}? It stops reporting here until you link it again with a code.`)) return
+    if (!confirm(`Unlink the misala.tv app on ${d.name}? It stops reporting here until you link it again with a code.`)) return
     busyTest = d.id
     try {
       await api.unlinkApp(d.id)
@@ -258,11 +258,11 @@
 <div class="page read" class:first>
   <header>
     {#if setup?.needed}
-      <h1>Welcome to MiSalaTV</h1>
-      <p class="lead">A few steps, each optional and each saved as you go. MiSalaTV starts recording as soon as one TV is connected.</p>
+      <h1>Welcome to misala.tv</h1>
+      <p class="lead">A few steps, each optional and each saved as you go. misala.tv starts recording as soon as one TV is connected.</p>
     {:else}
       <h1>Settings</h1>
-      <p class="lead">Change anything at any time: MiSalaTV restarts by itself to use it.</p>
+      <p class="lead">Change anything at any time: misala.tv restarts by itself to use it.</p>
     {/if}
   </header>
 
@@ -273,7 +273,7 @@
   <details class="step" id="s-lang" open={first}>
     <summary><h2>Language and country {#if langSaved}<span class="pill plain">{LANGS.find(([k]) => k === setup?.language)?.[1] ?? setup.language}</span>{/if}</h2></summary>
     <div class="body">
-      <p class="tip">Titles, episode names and posters come in this language. The country decides which catalog each app has, so MiSalaTV can recognize a title from the app it plays on.</p>
+      <p class="tip">Titles, episode names and posters come in this language. The country decides which catalog each app has, so misala.tv can recognize a title from the app it plays on.</p>
       <form class="manual" onsubmit={(e) => { e.preventDefault(); saveLang() }}>
         <select bind:value={lang} aria-label="Language">
           {#each LANGS as [k, name] (k)}<option value={k}>{name}</option>{/each}
@@ -294,7 +294,7 @@
           onchange={(e) => save('vpn', { vpn: e.currentTarget.checked }, e.currentTarget.checked ? 'Other countries count: with your VPN' : 'Only your country counts')} />
         <span>I use a VPN to watch</span>
       </label>
-      <p class="tip small">It only changes what MiSalaTV shows you: it has no VPN of its own and does not touch your connection.</p>
+      <p class="tip small">It only changes what misala.tv shows you: it has no VPN of its own and does not touch your connection.</p>
     </div>
   </details>
   {/if}
@@ -305,7 +305,7 @@
   <details class="step" open={first}>
     <summary><h2>TMDB key</h2></summary>
     <div class="body">
-        <p class="tip">MiSalaTV looks titles up on <a href="https://www.themoviedb.org" target="_blank" rel="noreferrer">TMDB</a>. Without a key it still records, but cannot recognize anything. A key is free:
+        <p class="tip">misala.tv looks titles up on <a href="https://www.themoviedb.org" target="_blank" rel="noreferrer">TMDB</a>. Without a key it still records, but cannot recognize anything. A key is free:
           sign in at TMDB, open <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noreferrer">Settings → API</a>, and copy the <b>API Key</b>.</p>
         <form class="manual" onsubmit={(e) => { e.preventDefault(); saveKey() }}>
           <input bind:value={tmdbKey} placeholder="Paste your TMDB API key" aria-label="TMDB API key" autocomplete="off" required />
@@ -320,7 +320,7 @@
   <details class="step" id="s-devices" bind:open={devicesOpen}>
     <summary><h2>Your devices {#if tvs.length}<span class="pill" class:plain={!waiting.length} class:warn={waiting.length}>{waiting.length ? 'Accept it on the TV' : `${tvs.length} device${tvs.length === 1 ? '' : 's'}`}</span>{/if}</h2></summary>
     <div class="body">
-      <p class="tip">MiSalaTV listens to Android TV / Google TV boxes and TVs on your network (Sony, TCL, Hisense, Philips and others run Google TV). Nothing to install on them.</p>
+      <p class="tip">misala.tv listens to Android TV / Google TV boxes and TVs on your network (Sony, TCL, Hisense, Philips and others run Google TV). Nothing to install on them.</p>
 
       {#if tvs.length}
         <ul class="devs">
@@ -359,7 +359,7 @@
               {#if d.kind === 'browser' || d.kind === 'kodi'}
                 <button class="ghost" disabled={busyTest === d.id} onclick={() => removeBrowser(d)}>Remove</button>
               {:else if d.kind !== 'player' && d.state?.app_linked}
-                <button class="ghost" disabled={busyTest === d.id} onclick={() => unlinkApp(d)} title="Its MiSalaTV app stops reporting here until you link it again with a code">Unlink app</button>
+                <button class="ghost" disabled={busyTest === d.id} onclick={() => unlinkApp(d)} title="Its misala.tv app stops reporting here until you link it again with a code">Unlink app</button>
               {/if}
               {/if}
             </li>
@@ -430,7 +430,7 @@
   <details class="step" id="s-netflix" open={first}>
     <summary><h2><Logo slug="netflix" size={22} /> Netflix {#if netflix?.profile}<span class="pill on">Connected</span>{:else if !setup.netflix}<span class="pill">Off</span>{/if}</h2></summary>
     <div class="body">
-      <p class="tip">Netflix on a TV does not say what is playing. MiSalaTV reads your account's viewing activity instead, with a window it opens to sign in. Your password never reaches MiSalaTV.</p>
+      <p class="tip">Netflix on a TV does not say what is playing. misala.tv reads your account's viewing activity instead, with a window it opens to sign in. Your password never reaches misala.tv.</p>
       {#if !setup.netflix}
         <div class="row"><button class="primary" disabled={saving === 'netflix'} onclick={async () => { if (await save('netflix', { netflix: true })) loadNetflix() }}>{saving === 'netflix' ? 'Turning on…' : 'Use Netflix'}</button></div>
       {:else if netflix}
@@ -452,18 +452,18 @@
   <details class="step" id="s-prime" open={first}>
     <summary><h2><Logo slug="prime" size={22} /> Prime Video {#if prime?.works || prime?.resting}<span class="pill on">Connected</span>{:else if prime?.error}<span class="pill warn">{prime.error.includes('refusing') ? 'Waiting for Amazon' : 'Needs you'}</span>{/if}</h2></summary>
     <div class="body">
-      <p class="tip">Prime Video on a TV does not say what is playing either. MiSalaTV reads your account's watch history instead, with a window it opens to sign in. Your password never reaches MiSalaTV.</p>
+      <p class="tip">Prime Video on a TV does not say what is playing either. misala.tv reads your account's watch history instead, with a window it opens to sign in. Your password never reaches misala.tv.</p>
       {#if prime}
         {#if prime.connecting}
           <p class="tip">{prime.message || 'Opening Prime Video…'}</p>
         {:else if prime.saved}
           {#if prime.works}<p class="ok">✓ Connected{#if pvProfile} · reads the history of <b>{pvProfile}</b>{/if}</p>
           {:else if prime.resting}<p class="ok">✓ Connected{#if pvProfile} · reads the history of <b>{pvProfile}</b>{/if}</p>
-            <p class="tip">Amazon closes the session after a while. MiSalaTV opens it again by itself when something you watch needs its title: a window shows on this computer for a few seconds.</p>
+            <p class="tip">Amazon closes the session after a while. misala.tv opens it again by itself when something you watch needs its title: a window shows on this computer for a few seconds.</p>
           {:else if prime.error}<p class="warn">{prime.error}</p>{/if}
           {#if pvMany && pvProfile && !prime.confirmed}
             <div class="ask">
-              <p><b>Which Prime profile is used on the TV?</b> Each profile has its own history, and MiSalaTV reads one: now <b>{pvProfile}</b>. If the TV uses another, what you watch there is never found.</p>
+              <p><b>Which Prime profile is used on the TV?</b> Each profile has its own history, and misala.tv reads one: now <b>{pvProfile}</b>. If the TV uses another, what you watch there is never found.</p>
               <div class="row">
                 <button class="primary" onclick={confirmPrime}>Yes, the TV uses {pvProfile}</button>
                 <button class="ghost" onclick={() => connectPrime(true)}>Choose another profile</button>
@@ -498,13 +498,13 @@
         <p class="ok">✓ Your Plex server is linked: exact titles, and what you watch on any device.</p>
         <p class="tip">Plex on your TV box is matched exactly too, on your server and on any server shared with you.</p>
         <details class="more"><summary>How it works</summary>
-          <p class="tip">No webhook and no Plex Pass: MiSalaTV asks Plex itself, with your Plex token. Every few seconds it reads what is playing
+          <p class="tip">No webhook and no Plex Pass: misala.tv asks Plex itself, with your Plex token. Every few seconds it reads what is playing
           (the <b>Now playing</b> card and your Discord status), and every 5 minutes it brings in what Plex recorded as watched, from Plex's own
           database on this computer. Those go to Trakt and Simkl as they are, because Plex already marked them as watched.</p></details>
         <div class="row"><button class="ghost" disabled={saving === 'plex'} onclick={() => save('plex', { plex: { off: true } }, 'Plex disconnected')}>Disconnect</button></div>
       {:else if setup.plex.account}
         <p class="ok">✓ Your Plex account is connected: what you play in Plex on your TV box gets its exact title, from the server it plays from (yours or one shared with you, even far away).</p>
-        <p class="tip">The Plex app on the box only says a name ("Hope"); Plex notes what your account played and when, so MiSalaTV picks the right one.
+        <p class="tip">The Plex app on the box only says a name ("Hope"); Plex notes what your account played and when, so misala.tv picks the right one.
           {setup.plex.found ? 'A Plex server also answers on this computer: if it is yours, Connect again links it too, for what you watch on other devices.' : ''}</p>
         <div class="row">
           {#if setup.plex.found}<button class="primary" onclick={() => (signingIn = { key: 'plex', name: 'Plex' })}>Connect again</button>{/if}
@@ -515,8 +515,8 @@
           You sign in with a code on plex.tv/link, like a Plex app on a TV: no password, no token to look for.</p>
         <details class="more"><summary>Why connect it</summary>
           <p class="tip">Plex on your TV box is already read like any other app, with nothing to set up. But the box only says a name: when two titles share it
-          ("Hope", 2013 and 2026), MiSalaTV guesses the newest and waits for you to confirm. If you have your own server on this computer it is linked too:
-          you also get what you watch on devices MiSalaTV cannot read (your phone, the web, other TVs). No webhook or Plex Pass.</p></details>
+          ("Hope", 2013 and 2026), misala.tv guesses the newest and waits for you to confirm. If you have your own server on this computer it is linked too:
+          you also get what you watch on devices misala.tv cannot read (your phone, the web, other TVs). No webhook or Plex Pass.</p></details>
         <div class="row">
           <button class="primary" onclick={() => (signingIn = { key: 'plex', name: 'Plex' })}>Connect Plex</button>
           {#if !plexAsk}<button class="ghost" onclick={() => (plexAsk = true)}>Use a token instead</button>{/if}
@@ -565,13 +565,13 @@
   <details class="step" id="s-sends" open={first}>
     <summary><h2>Trakt, Simkl and Discord {#if sending.length}<span class="pill on">{sending.join(', ')}</span>{:else}<span class="pill">Off</span>{/if}</h2></summary>
     <div class="body">
-      <p class="tip">Identified titles go to Trakt and Simkl by ID, once you watched most of them. MiSalaTV keeps your own history either way.</p>
+      <p class="tip">Identified titles go to Trakt and Simkl by ID, once you watched most of them. misala.tv keeps your own history either way.</p>
       {#each [['trakt', 'Trakt', setup.trakt], ['simkl', 'Simkl', setup.simkl]] as const as [key, name, sk] (key)}
         <div class="sink">
           <Logo slug={key} size={30} />
           <div class="dn"><b>{name}</b>
             <span class:warn={sk.reconnect}>{sk.reconnect ? `Signed in${sk.account ? ` as ${sk.account}` : ''}, but read only: connect again to send` : sk.own ? `${sk.on ? 'On' : 'Off'} · signed in${sk.account ? ` as ${sk.account}` : ''}`
-              : sk.on && sk.available ? `On${sk.via ? ` · signed in through ${sk.via}` : ''}` : sk.available ? `Ready · signed in through ${sk.via}` : sk.can_sign_in ? 'Not connected' : (sk.note || 'Sign-in from MiSalaTV is coming')}</span>
+              : sk.on && sk.available ? `On${sk.via ? ` · signed in through ${sk.via}` : ''}` : sk.available ? `Ready · signed in through ${sk.via}` : sk.can_sign_in ? 'Not connected' : (sk.note || 'Sign-in from misala.tv is coming')}</span>
           </div>
           {#if sk.can_sign_in && (!sk.own || sk.reconnect)}
             <button class="primary" onclick={() => (signingIn = { key, name })}>{sk.reconnect ? 'Connect again' : 'Connect'}</button>
@@ -619,9 +619,9 @@
 
   <h3 class="group">Access</h3>
   <details class="step" id="cloud" open={first}>
-    <summary><h2>misala.tv {#if cloud?.state === 'linked'}<span class="pill on">Linked</span>{:else if cloud?.state === 'waiting'}<span class="pill warn">Waiting for the code</span>{/if}</h2></summary>
+    <summary><h2>Your account {#if cloud?.state === 'linked'}<span class="pill on">Linked</span>{:else if cloud?.state === 'waiting'}<span class="pill warn">Waiting for the code</span>{/if}</h2></summary>
     <div class="body">
-      <p class="tip">Link this MiSalaTV to your account on misala.tv, to open it from there. What you watch stays on this computer: the account only knows this MiSalaTV is yours.</p>
+      <p class="tip">Link this computer to your free misala.tv account, to open your dashboard from anywhere. What you watch stays on this computer: the account only knows this one is yours.</p>
       {#if cloud}
         <form class="row" onsubmit={renameServer}>
           <input bind:value={serverName} oninput={() => (nameEdited = true)} maxlength="40" placeholder="Living room PC" aria-label="Name of this computer" />
@@ -631,10 +631,10 @@
       {/if}
       {#if cloud?.state === 'linked'}
         <div class="sink">
-          <div class="dn"><b>Linked to {cloud.account}</b><span>As “{cloud.name}” · {cloud.relay ? 'open from misala.tv, anywhere' : 'connecting to misala.tv…'}</span></div>
+          <div class="dn"><b>Linked to {cloud.account}</b><span>As “{cloud.name}” · {cloud.relay ? 'opens from anywhere' : 'connecting…'}</span></div>
           <button class="ghost" disabled={cloudBusy} onclick={unlinkCloud}>Unlink</button>
         </div>
-        <p class="small">On your phone, open <a href={cloud.site} target="_blank" rel="noopener">{cloud.site.replace(/^https:\/\//, '')}</a>, sign in and choose Open: it works on mobile data too. On Android, MiSalaTV's phone app is the app: it opens this dashboard inside it at home, and misala.tv away. On iPhone, Share → Add to Home Screen keeps it as an app.</p>
+        <p class="small">On your phone, open <a href={cloud.site} target="_blank" rel="noopener">{cloud.site.replace(/^https:\/\//, '')}</a>, sign in and choose Open: it works on mobile data too. On Android, use the misala.tv phone app: it opens this dashboard inside it at home, and your account away. On iPhone, Share → Add to Home Screen keeps it as an app.</p>
       {:else if cloud?.state === 'waiting'}
         <div class="note">
           <p>On <a href={cloud.site} target="_blank" rel="noopener">{cloud.site.replace(/^https:\/\//, '')}</a>, signed in, type this code:</p>
@@ -642,7 +642,7 @@
           <p class="small">Waiting… This changes by itself once it is typed there. The code works for 10 minutes.</p>
         </div>
       {:else if cloud}
-        <button class="primary" disabled={cloudBusy} onclick={linkCloud}>{cloudBusy ? 'Asking misala.tv…' : 'Connect to misala.tv'}</button>
+        <button class="primary" disabled={cloudBusy} onclick={linkCloud}>{cloudBusy ? 'Asking for a code…' : 'Connect your account'}</button>
       {/if}
     </div>
   </details>
@@ -650,11 +650,11 @@
   <details class="step" id="remote" open={first}>
     <summary><h2>Remote access {#if remote?.on}<span class="pill on">On</span>{:else if remote}<span class="pill">Off</span>{/if}</h2></summary>
     <div class="body">
-      <p class="tip">Open MiSalaTV from your phone, tablet or another computer on the same Wi-Fi, with nothing to install. Each new device is allowed once from here: it shows a code, and you allow it.</p>
+      <p class="tip">Open misala.tv from your phone, tablet or another computer on the same Wi-Fi, with nothing to install. Each new device is allowed once from here: it shows a code, and you allow it.</p>
       {#if remote}
         <div class="sink">
           <div class="dn"><b>Open to my home network</b>
-            <span>{remote.fixed ? 'On: config.toml serves MiSalaTV on the network (listen)' : remote.on ? 'On · devices you allow can open it' : remote.here ? 'Off · only this computer' : 'Off · turn it on from the computer MiSalaTV runs on'}</span>
+            <span>{remote.fixed ? 'On: config.toml serves misala.tv on the network (listen)' : remote.on ? 'On · devices you allow can open it' : remote.here ? 'Off · only this computer' : 'Off · turn it on from the computer misala.tv runs on'}</span>
           </div>
           <label class="live">
             <input type="checkbox" role="switch" checked={remote.on} disabled={remoteBusy || remote.fixed || (!remote.here && !remote.on)}
@@ -667,7 +667,7 @@
             <div class="note">
               <p>On your phone, connected to the same Wi-Fi, open:</p>
               {#each remote.urls as u (u)}<p class="url"><a href={u}>{u.replace(/^http:\/\//, '').replace(/\/$/, '')}</a></p>{/each}
-              <p class="small">It asks to come in with a code; allow it here. On Android, MiSalaTV's phone app opens this dashboard inside it, with no code of its own: you need nothing else. On iPhone, Share → Add to Home Screen keeps it as an app.</p>
+              <p class="small">It asks to come in with a code; allow it here. On Android, misala.tv's phone app opens this dashboard inside it, with no code of its own: you need nothing else. On iPhone, Share → Add to Home Screen keeps it as an app.</p>
             </div>
           {:else}
             <p class="warn">This computer is not on a home network right now (no local address found).</p>
@@ -676,7 +676,7 @@
             <div class="sink">
               <div class="dn"><b>{p.kind === 'browser' ? `${p.name} wants to add what it plays (extension)` : `${p.name} wants to come in`}</b><span>{p.ip} · {#if p.typed}type the code its screen shows{:else}its screen shows <b class="pcode">{p.code}</b>{/if}</span></div>
               {#if p.typed}<input class="pcode-in" inputmode="numeric" maxlength="7" placeholder="000000" aria-label="The code it shows" bind:value={pairCodes[p.id]} />{/if}
-              <button class="primary" disabled={p.typed && (pairCodes[p.id] ?? '').replace(/\s/g, '').length !== 6} onclick={async () => { try { remote = await api.answerPair(p.id, true, p.typed ? pairCodes[p.id] : undefined); toast(p.kind === 'browser' ? `${p.name} is linked` : `${p.name} can open MiSalaTV now`) } catch (e) { toast((e as Error).message) } }}>Allow</button>
+              <button class="primary" disabled={p.typed && (pairCodes[p.id] ?? '').replace(/\s/g, '').length !== 6} onclick={async () => { try { remote = await api.answerPair(p.id, true, p.typed ? pairCodes[p.id] : undefined); toast(p.kind === 'browser' ? `${p.name} is linked` : `${p.name} can open misala.tv now`) } catch (e) { toast((e as Error).message) } }}>Allow</button>
               <button class="ghost" onclick={async () => { remote = await api.answerPair(p.id, false) }}>Refuse</button>
             </div>
           {/each}
@@ -701,7 +701,7 @@
   <div id="s-import"><ImportPanel open={first} /></div>
   <div id="s-backup"><BackupPanel open={first} /></div>
 
-  {#if !first}<a class="step go" href="#/about"><h2>About MiSalaTV <span class="pill plain">{versionText(app.status?.version)}</span></h2></a>{/if}
+  {#if !first}<a class="step go" href="#/about"><h2>About misala.tv <span class="pill plain">{versionText(app.status?.version)}</span></h2></a>{/if}
 
   {#if signingIn}
     <SignInDialog service={signingIn.key} name={signingIn.name} onclose={(ok) => signedIn(signingIn?.name ?? '', ok)} />

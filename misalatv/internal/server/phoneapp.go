@@ -261,7 +261,7 @@ func (s *Server) phoneAppRoutes(mux *http.ServeMux) {
 			found = found || t == tv
 		}
 		if !found {
-			http.Error(w, "no TV with MiSalaTV's app by that name", http.StatusNotFound)
+			http.Error(w, "no TV with misala.tv's app by that name", http.StatusNotFound)
 			return
 		}
 		req.TVOpen.At = time.Now()

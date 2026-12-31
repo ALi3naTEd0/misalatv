@@ -39,7 +39,7 @@ type Parsed struct {
 }
 
 // ErrNotHistory is a file MiSalaTV cannot read as history.
-var ErrNotHistory = errors.New("this file has no titles MiSalaTV can read")
+var ErrNotHistory = errors.New("this file has no titles misala.tv can read")
 
 // Parse reads an export: a ZIP (Letterboxd, TV Time) or a CSV.
 func Parse(name string, data []byte) (Parsed, error) {
@@ -57,7 +57,7 @@ func Parse(name string, data []byte) (Parsed, error) {
 		p.Rows = letterboxd(map[string]table{base(name): t})
 	case "imdb":
 		if t.col("yourrating") < 0 {
-			return p, errors.New("this IMDb file is a list, not your ratings: MiSalaTV cannot tell if it is what you watched or what you want to watch. Export \"Your ratings\" instead")
+			return p, errors.New("this IMDb file is a list, not your ratings: misala.tv cannot tell if it is what you watched or what you want to watch. Export \"Your ratings\" instead")
 		}
 		p.Rows = generic(t, false)
 	default:
@@ -77,7 +77,7 @@ func parseZip(data []byte) (Parsed, error) {
 		return Parsed{}, fmt.Errorf("the ZIP cannot be read: %w", err)
 	}
 	if len(zr.File) > 2000 {
-		return Parsed{}, fmt.Errorf("the ZIP has %d files: not an export MiSalaTV reads", len(zr.File))
+		return Parsed{}, fmt.Errorf("the ZIP has %d files: not an export misala.tv reads", len(zr.File))
 	}
 	tables := map[string]table{}
 	left := int64(300 << 20) // all the CSVs together, unpacked
@@ -96,7 +96,7 @@ func parseZip(data []byte) (Parsed, error) {
 			continue
 		}
 		if left -= int64(len(b)); left < 0 {
-			return Parsed{}, fmt.Errorf("the ZIP unpacks to more than 300 MB: not an export MiSalaTV reads")
+			return Parsed{}, fmt.Errorf("the ZIP unpacks to more than 300 MB: not an export misala.tv reads")
 		}
 		if t, err := readTable(b); err == nil {
 			tables[n] = t

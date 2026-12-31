@@ -19,14 +19,14 @@ async function show() {
   const state = $('state')
   const where = isHere(server) ? '' : ' on ' + new URL(server).host
   if (!token || status === 'unlinked') {
-    say(state, 'bad', 'Not linked.', ' Link this browser to your MiSalaTV to add what you watch here.')
-    $('link').textContent = 'Link to MiSalaTV'
+    say(state, 'bad', 'Not linked.', ' Link this browser to your misala.tv to add what you watch here.')
+    $('link').textContent = 'Link to misala.tv'
   } else if (status === 'offline') {
-    say(state, 'bad', 'MiSalaTV is not answering', ' at ' + server + '. Is it running' + (isHere(server) ? '?' : ', with Remote access on?'))
-    $('link').textContent = 'Open MiSalaTV'
+    say(state, 'bad', 'misala.tv is not answering', ' at ' + server + '. Is it running' + (isHere(server) ? '?' : ', with Remote access on?'))
+    $('link').textContent = 'Open misala.tv'
   } else {
-    say(state, 'ok', 'Linked', ' to MiSalaTV' + where + (away ? ', away from home (through misala.tv).' : '.'))
-    $('link').textContent = 'Open MiSalaTV'
+    say(state, 'ok', 'Linked', ' to misala.tv' + where + (away ? ', away from home (through your account).' : '.'))
+    $('link').textContent = 'Open misala.tv'
   }
   // linked to another computer: its dashboard is not open from here
   $('link').hidden = !!token && status !== 'unlinked' && !isHere(server)
@@ -46,14 +46,14 @@ async function show() {
   $('pairing').hidden = !p
   if (p) {
     $('code').textContent = p.code
-    $('pairNote').textContent = 'A notice on MiSalaTV at ' + new URL(p.server).host + ' asks for it. You can close this menu meanwhile.'
+    $('pairNote').textContent = 'A notice on misala.tv at ' + new URL(p.server).host + ' asks for it. You can close this menu meanwhile.'
   }
   if (pairing && (pairing.state === 'asking' || pairing.state === 'starting') && Date.now() - pairing.at < 60000) {
     $('pairing').hidden = false
     $('code').textContent = '…'
-    $('pairNote').textContent = pairing.state === 'asking' ? 'Allow this browser to reach ' + new URL(pairing.server).host + ' when it asks.' : 'Asking MiSalaTV at ' + new URL(pairing.server).host + '…'
+    $('pairNote').textContent = pairing.state === 'asking' ? 'Allow this browser to reach ' + new URL(pairing.server).host + ' when it asks.' : 'Asking misala.tv at ' + new URL(pairing.server).host + '…'
   }
-  const err = pairing && ({ refused: 'MiSalaTV refused this browser.', expired: 'The code expired; ask again.', failed: pairing.error })[pairing.state]
+  const err = pairing && ({ refused: 'misala.tv refused this browser.', expired: 'The code expired; ask again.', failed: pairing.error })[pairing.state]
   $('pairErr').hidden = !err
   $('pairErr').textContent = err || ''
 }

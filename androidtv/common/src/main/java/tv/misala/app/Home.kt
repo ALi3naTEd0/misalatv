@@ -81,7 +81,7 @@ class Home(private val context: Context) {
             c.outputStream.use { it.write(body.toString().toByteArray()) }
             val code = c.responseCode
             val text = (if (code < 400) c.inputStream else c.errorStream)?.bufferedReader()?.readText() ?: ""
-            if (code != 200) throw RuntimeException(text.trim().ifEmpty { "MiSalaTV said $code" })
+            if (code != 200) throw RuntimeException(text.trim().ifEmpty { "misala.tv said $code" })
             JSONObject(text)
         } finally {
             c.disconnect()

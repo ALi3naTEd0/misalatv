@@ -141,19 +141,19 @@
     <div class="wait" role="status">
       <b>{working ? 'Identifying…' : primeStep === 'found' || (waitKind === 'unsure' && !/youtube/i.test(session.app.id)) ? 'Tracking' : 'Not identified'} <span>{clockTime(waitedSecs)}</span></b>
       <p>
-        {#if waitKind === 'netflix'}Netflix does not say on the TV what plays: MiSalaTV reads it from your Netflix activity, which Netflix fills in a few minutes after you start (usually 2–6 min).
-        {:else if waitKind === 'netflixlong'}Netflix still does not list this in your activity. That happens when it plays on another Netflix profile, or through a VPN: Netflix leaves out what it does not carry in the country MiSalaTV reads from. Pick it and it goes as usual.
-        {:else if primeStep === 'found'}“{session.hint?.title}”{session.hint?.subtitle ? ` · ${session.hint.subtitle}` : ''} doesn't have a proper match in the online catalogs yet, which happens with new or lesser-known titles. MiSalaTV keeps tracking it and checks again for the next three days. If you know it by another name, pick it.
-        {:else if primeStep === 'opening'}Getting your Prime Video session back: a window opens on the computer with MiSalaTV and closes by itself. Then it reads what plays.
-        {:else if primeStep === 'resting'}Amazon closed MiSalaTV's Prime Video session. In about a minute a window opens on the computer with MiSalaTV to get it back, and closes by itself.
-        {:else if primeStep === 'refused'}Amazon asked MiSalaTV to wait. It reads your Prime Video history again at {time(pv!.wait_until!)}; nothing is lost.
-        {:else if primeStep === 'signed'}Amazon closed MiSalaTV's Prime Video session, so it cannot read the title now. It keeps tracking. To get the title, connect again: a window opens on the computer with MiSalaTV.
-        {:else if primeStep === 'off'}Prime Video does not say on the TV what plays, and it is not connected to MiSalaTV. Connect it to read your watch history: a window opens on the computer with MiSalaTV.
+        {#if waitKind === 'netflix'}Netflix does not say on the TV what plays: misala.tv reads it from your Netflix activity, which Netflix fills in a few minutes after you start (usually 2–6 min).
+        {:else if waitKind === 'netflixlong'}Netflix still does not list this in your activity. That happens when it plays on another Netflix profile, or through a VPN: Netflix leaves out what it does not carry in the country misala.tv reads from. Pick it and it goes as usual.
+        {:else if primeStep === 'found'}“{session.hint?.title}”{session.hint?.subtitle ? ` · ${session.hint.subtitle}` : ''} doesn't have a proper match in the online catalogs yet, which happens with new or lesser-known titles. misala.tv keeps tracking it and checks again for the next three days. If you know it by another name, pick it.
+        {:else if primeStep === 'opening'}Getting your Prime Video session back: a window opens on the computer with misala.tv and closes by itself. Then it reads what plays.
+        {:else if primeStep === 'resting'}Amazon closed misala.tv's Prime Video session. In about a minute a window opens on the computer with misala.tv to get it back, and closes by itself.
+        {:else if primeStep === 'refused'}Amazon asked misala.tv to wait. It reads your Prime Video history again at {time(pv!.wait_until!)}; nothing is lost.
+        {:else if primeStep === 'signed'}Amazon closed misala.tv's Prime Video session, so it cannot read the title now. It keeps tracking. To get the title, connect again: a window opens on the computer with misala.tv.
+        {:else if primeStep === 'off'}Prime Video does not say on the TV what plays, and it is not connected to misala.tv. Connect it to read your watch history: a window opens on the computer with misala.tv.
         {:else if primeStep === 'error'}Reading your Prime Video history failed: {pv?.error}.
         {:else if primeStep === 'reading'}Reading your Prime Video history: Prime lists a title there a few minutes after you start.
-        {:else if primeStep === 'late'}Prime Video still does not list this in your history. MiSalaTV reads one profile{pv?.reading ? `, ${pv.reading}` : ''}: check in Settings that it is the one used on the TV, or pick the title.
+        {:else if primeStep === 'late'}Prime Video still does not list this in your history. misala.tv reads one profile{pv?.reading ? `, ${pv.reading}` : ''}: check in Settings that it is the one used on the TV, or pick the title.
         {:else if waitKind === 'lookup'}Looking up “{session.hint?.title}”{session.hint?.subtitle ? ` · ${session.hint.subtitle}` : ''}.
-        {:else if waitKind === 'unsure'}{#if /youtube/i.test(session.app.id)}MiSalaTV is not sure what “{session.hint?.title}” is: pick it and it goes as usual.{:else}“{session.hint?.title}” doesn't have a proper match in the online catalogs yet, which happens with new or lesser-known titles. MiSalaTV keeps tracking it and checks again for the next three days. If you know it by another name, pick it.{/if}
+        {:else if waitKind === 'unsure'}{#if /youtube/i.test(session.app.id)}misala.tv is not sure what “{session.hint?.title}” is: pick it and it goes as usual.{:else}“{session.hint?.title}” doesn't have a proper match in the online catalogs yet, which happens with new or lesser-known titles. misala.tv keeps tracking it and checks again for the next three days. If you know it by another name, pick it.{/if}
         {:else}{session.app.name} does not say what plays: pick it and it goes as usual.{/if}
         {#if (primeStep === 'reading' || primeStep === 'late') && (pv?.last_read || pv?.next_read)}{pv.last_read ? `Last read at ${time(pv.last_read)}` : ''}{pv.last_read && pv.next_read ? ', next' : pv.next_read ? 'Next read' : ''}{pv.next_read ? ` at about ${time(pv.next_read)}` : ''}.{/if}
         {#if pvFailed}{pvFailed}{/if}

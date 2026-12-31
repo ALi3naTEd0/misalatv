@@ -71,7 +71,7 @@ class Alerts : JobService() {
             val nm = context.getSystemService(NotificationManager::class.java)
             nm.createNotificationChannel(NotificationChannel(CHANNEL_ASKS, "Devices asking to come in", NotificationManager.IMPORTANCE_HIGH))
             nm.createNotificationChannel(NotificationChannel(CHANNEL_EPISODES, "New episodes", NotificationManager.IMPORTANCE_DEFAULT))
-            nm.createNotificationChannel(NotificationChannel(CHANNEL_UPDATES, "New versions of MiSalaTV", NotificationManager.IMPORTANCE_LOW))
+            nm.createNotificationChannel(NotificationChannel(CHANNEL_UPDATES, "New versions of misala.tv", NotificationManager.IMPORTANCE_LOW))
         }
 
         fun check(context: Context) {
@@ -94,8 +94,8 @@ class Alerts : JobService() {
                 nowAsks += id
                 if (first || id in seenAsks) continue
                 notify(context, nm, CHANNEL_ASKS, id.hashCode(), "${a.optString("name")} wants to come in",
-                    if (a.optString("code").isEmpty()) "If it is yours, type the code it shows in MiSalaTV on ${home.server}."
-                    else "Code ${a.optString("code")}. Allow it in MiSalaTV on ${home.server}, if it is yours.")
+                    if (a.optString("code").isEmpty()) "If it is yours, type the code it shows in misala.tv on ${home.server}."
+                    else "Code ${a.optString("code")}. Allow it in misala.tv on ${home.server}, if it is yours.")
             }
 
             // shows back in Up next with a new episode
@@ -157,7 +157,7 @@ class Alerts : JobService() {
             prefs.edit().putString("update", v).apply()
             channels(context)
             val open = PendingIntent.getActivity(context, 1, Intent(context, Connect::class.java).putExtra(Connect.UPDATE, true), PendingIntent.FLAG_IMMUTABLE)
-            notify(context, context.getSystemService(NotificationManager::class.java), CHANNEL_UPDATES, 1, "MiSalaTV $v is out", u.problem ?: "Tap to update the app.", open)
+            notify(context, context.getSystemService(NotificationManager::class.java), CHANNEL_UPDATES, 1, "misala.tv $v is out", u.problem ?: "Tap to update the app.", open)
         }
 
         private val lock = Any()

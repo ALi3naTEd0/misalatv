@@ -31,7 +31,7 @@ func (s storeSettings) Delete(ctx context.Context, k string) error {
 func (s *Server) cloudLink(ctx context.Context, wg *sync.WaitGroup) *cloud.Link {
 	name, _ := os.Hostname()
 	if name == "" {
-		name = "MiSalaTV"
+		name = "misala.tv"
 	}
 	dir := s.DataDir
 	if dir == "" {

@@ -104,7 +104,7 @@ export function deliveryWord(status: string, why = '') {
 export function reviewLine(r: import('./api').Review) {
   const pay = `you pay ${money(r.price.monthly, r.price.currency)} a month`
   if (r.verdict === 'unused') {
-    if (!r.last_used) return `Not watched since MiSalaTV started · ${pay}`
+    if (!r.last_used) return `Not watched since misala.tv started · ${pay}`
     const d = Math.floor((Date.now() - Date.parse(r.last_used)) / 86400000)
     return `Not watched in 30 days · last time ${d} days ago · ${pay}`
   }

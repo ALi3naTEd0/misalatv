@@ -46,7 +46,7 @@
 
 <div class="page read">
   <h1>Your browser</h1>
-  <p class="lead">With the MiSalaTV extension, what you watch on Netflix, Prime Video, YouTube, HBO Max, Disney+ and other sites
+  <p class="lead">With the misala.tv extension, what you watch on Netflix, Prime Video, YouTube, HBO Max, Disney+ and other sites
     in this browser goes to your history like what you watch on TV. It reads only what plays on those sites.</p>
 
   <section class="card">
@@ -56,13 +56,13 @@
         <p>Play something on a streaming site: it shows up in Now playing within seconds. {browser} is listed under Settings → Your devices, like a TV.</p>
       {:else}
         <h2>Link {browser}</h2>
-        <p>The extension is installed. Link it to this MiSalaTV to start.</p>
+        <p>The extension is installed. Link it to this computer to start.</p>
         <button class="primary" onclick={link} disabled={phase === 'linking'}>{phase === 'linking' ? 'Linking…' : `Link ${browser}`}</button>
         {#if phase === 'error'}<p class="err" role="alert">{error}</p>{/if}
       {/if}
     {:else if looked}
       <h2>Install the extension</h2>
-      <p>Open this page in Chrome, Edge or Brave with the MiSalaTV extension installed, then come back here.</p>
+      <p>Open this page in Chrome, Edge or Brave with the misala.tv extension installed, then come back here.</p>
     {:else}
       <p>Looking for the extension…</p>
     {/if}
@@ -73,14 +73,14 @@
     {#if remote?.on && remote.urls?.length}
       <p>Install the extension in that computer's browser, open its menu and, under <b>Another computer</b>, type this address:</p>
       {#each remote.urls as u (u)}<p class="url">{u.replace(/\/$/, '')}</p>{/each}
-      <p>Its menu shows a 4-digit code; allow it on the notice that comes up here.{#if remote.browser_relay}{' '}Once linked, it keeps sending what it plays when it leaves the house, through misala.tv.{:else}{' '}It works while both computers are on the same network.{/if}</p>
+      <p>Its menu shows a 4-digit code; allow it on the notice that comes up here.{#if remote.browser_relay}{' '}Once linked, it keeps sending what it plays when it leaves the house, through your account.{:else}{' '}It works while both computers are on the same network.{/if}</p>
     {:else if remote?.on}
       <p>This computer is not on a home network right now (no local address found).</p>
     {:else}
       <p>A laptop or work computer on the same Wi-Fi can send what it plays here too. First turn on <b>Remote access</b> in <a href="#/setup">Settings</a>, so the other computer can reach this one; then come back here for the address.</p>
     {/if}
     {#if remote?.browser_relay}
-      <p>Already away from home? Type this address instead; it reaches this computer through misala.tv:</p>
+      <p>Already away from home? Type this address instead; it reaches this computer through your account:</p>
       <p class="url small">{remote.browser_relay}</p>
     {/if}
   </section>

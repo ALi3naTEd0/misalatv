@@ -134,7 +134,7 @@
     try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); say('Picture copied: paste it in any chat or post') } catch { save() }
   }
   async function copyText() {
-    try { await navigator.clipboard.writeText(full); say('Text copied') } catch { say('This browser does not let MiSalaTV copy') }
+    try { await navigator.clipboard.writeText(full); say('Text copied') } catch { say('This browser does not let misala.tv copy') }
   }
   let saying: ReturnType<typeof setTimeout>
   function say(t: string) { note = t; clearTimeout(saying); saying = setTimeout(() => (note = ''), 3500) }

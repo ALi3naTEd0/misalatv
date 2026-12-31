@@ -4,7 +4,6 @@
 import { CLOTH, LIT, SCREEN, SOFA, TILE } from './mark.svelte'
 import { MARKS } from './logos'
 import { serviceColor } from './colors'
-import { BRAND } from './share'
 import type { Badge } from './quality'
 
 export type Shape = 'story' | 'post' | 'wide'
@@ -239,6 +238,9 @@ function ownMark(ctx: Ctx, x: number, y: number, size: number) {
   ctx.restore()
 }
 
+// the name as the logo writes it: misala, then .tv in green
+const NAME = 'misala', TLD = '.tv'
+
 type Align = 'center' | 'left'
 
 /** Who made it, and the line that says what it is for. x is the middle, or the left edge. */
@@ -247,11 +249,15 @@ function sign(ctx: Ctx, x: number, y: number, k: number, align: Align, line: str
   ctx.save()
   ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left'
   ctx.font = `700 ${40 * k}px ${display}`
-  const w = size + 16 * k + ctx.measureText(BRAND).width
+  const w = size + 16 * k + ctx.measureText(NAME + TLD).width
   const left = align === 'center' ? x - w / 2 : x
   ownMark(ctx, left, y, size)
   ctx.fillStyle = INK
-  ctx.fillText(BRAND, left + size + 16 * k, y + size * 0.77)
+  const at = left + size + 16 * k
+  ctx.fillText(NAME, at, y + size * 0.77)
+  const wide = ctx.measureText(NAME + TLD).width - ctx.measureText(TLD).width
+  ctx.fillStyle = LIT
+  ctx.fillText(TLD, at + wide, y + size * 0.77)
   ctx.textAlign = align
   ctx.font = `500 ${31 * k}px ${body}`
   ctx.fillStyle = SOFT

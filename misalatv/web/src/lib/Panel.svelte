@@ -75,7 +75,7 @@
     {#if later.length}
       <details class="later">
         <summary>{later.length} {later.length === 1 ? 'waits' : 'wait'} for {[...new Set(later.map(missing))].join(', ')} to list {later.length === 1 ? 'it' : 'them'}</summary>
-        <p>MiSalaTV asks again every day and sends {later.length === 1 ? 'it' : 'them'} by itself.</p>
+        <p>misala.tv asks again every day and sends {later.length === 1 ? 'it' : 'them'} by itself.</p>
         {#each later as s (s.id)}
           <div class="wait"><span>{titleOf(s)}<small>{which(s)}</small></span><button onclick={() => pick(s)}>Change title</button></div>
         {/each}
@@ -114,9 +114,9 @@
         <div class="li"><i class="dot" class:on={st.discord_live}></i><span>Discord</span><em>{st.discord === 'dry-run' ? 'Preview only' : st.discord_live ? 'Live' : 'Discord is closed'}</em></div>
       {/if}
       <a class="li" href="#/setup" onclick={() => dialog.close()}><i class="dot" class:on={st.cloud?.state === 'linked' && st.cloud.relay}></i>
-        <span>misala.tv{#if st.cloud?.state === 'linked'}<small>{st.cloud.account}</small>{/if}</span>
+        <span>Your account{#if st.cloud?.state === 'linked'}<small>{st.cloud.account}</small>{/if}</span>
         <em>{st.cloud?.state === 'linked' ? (st.cloud.relay ? 'Connected' : 'Connecting…') : st.cloud?.state === 'waiting' ? 'Waiting for the code' : 'Connect'}</em></a>
-      <a class="ver" href="#/about" onclick={() => dialog.close()}>MiSalaTV {versionText(st.version)}</a>
+      <a class="ver" href="#/about" onclick={() => dialog.close()}>misala.tv {versionText(st.version)}</a>
     {/if}
   </div>
 </dialog>

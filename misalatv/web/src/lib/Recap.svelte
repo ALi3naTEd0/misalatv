@@ -28,7 +28,7 @@
       <h1>Your {year}</h1>
       <p class="lead">
         Everything you watched on TV this year, in a few numbers.
-        {#if partial && data?.from}Counted since {dateText(new Date(data.from), { month: 'long', day: 'numeric' })}, when MiSalaTV started recording.{/if}
+        {#if partial && data?.from}Counted since {dateText(new Date(data.from), { month: 'long', day: 'numeric' })}, when misala.tv started recording.{/if}
       </p>
     </div>
     <div class="tools">

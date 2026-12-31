@@ -35,9 +35,9 @@
   </div>
 {/each}
 {#if kodis.length}
-  <p class="tip">What Kodi plays on a TV or box MiSalaTV reads shows on that device, with Kodi's exact title. Add another Kodi below.</p>
+  <p class="tip">What Kodi plays on a TV or box misala.tv reads shows on that device, with Kodi's exact title. Add another Kodi below.</p>
 {:else}
-<p class="tip">Kodi tells MiSalaTV exactly what it plays: on a TV or box MiSalaTV reads, it shows there with Kodi's title; anywhere else, as Kodi.</p>
+<p class="tip">Kodi tells misala.tv exactly what it plays: on a TV or box misala.tv reads, it shows there with Kodi's title; anywhere else, as Kodi.</p>
 {/if}
 <p class="tip">On that Kodi, turn on <b>Settings → Services → Control → Allow remote control via HTTP</b>, and give it a password there. Then type its address and that user and password.</p>
 <form class="manual" onsubmit={(e) => { e.preventDefault(); add() }}>
