@@ -19,7 +19,7 @@ How it works
 • It sends that only to misala.tv on your own computer (127.0.0.1). Nothing goes to the developer or anyone else.
 • misala.tv identifies it and adds it to your history like anything you watch on TV.
 
-You need misala.tv (free and open source, for Windows, macOS and Linux): https://misalatv-api.edfortuny-66a.workers.dev/download
+You need misala.tv (free and open source, for Windows, macOS and Linux): https://misala.tv/download
 Install it, open its dashboard, then the extension's button → Link to misala.tv.
 ```
 
@@ -28,7 +28,7 @@ Install it, open its dashboard, then the extension's button → Link to misala.t
 - **Store icon (128×128):** `extension/store/icon-128.png`
 - **Screenshots (1280×800), in this order:** `extension/store/screenshot.png`, `screenshot-history.png`, `screenshot-quality.png`, `screenshot-link.png`, `screenshot-private.png` (each from its .html with `shot.css`; the titles are the Blender open movies)
 - **Small promo tile (440×280):** `extension/store/promo.png`
-- **Homepage URL:** https://misalatv-api.edfortuny-66a.workers.dev
+- **Homepage URL:** https://misala.tv
 - **Support URL:** https://github.com/ALi3naTEd0/misalatv/issues
 
 ## Privacy practices

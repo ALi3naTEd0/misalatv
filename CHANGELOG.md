@@ -18,6 +18,11 @@ top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
 
 ## Next release
 
+- **misala.tv has its own address:** https://misala.tv is the site, your account
+  and your dashboard away from home. The earlier address keeps working for what
+  is installed and linked already, and nothing needs linking again. A passkey
+  belongs to the address it was made on, so sign in once with a link by email
+  and add a new one.
 - MiSalaTV is now **misala.tv**, all in lowercase: in the logo, the dashboard and
   the apps. Nothing to do on your side: your history, your settings and the
   `misalatv` command stay as they are.

@@ -126,7 +126,7 @@ showScene('1')
 
 // the account: one email link signs you in, or makes the account if it's new.
 // It works where misala.tv answers; elsewhere (a local preview) it goes there.
-const ACCOUNT = 'https://misalatv-api.edfortuny-66a.workers.dev/account'
+const ACCOUNT = 'https://misala.tv/account'
 const form = document.getElementById('acc-form')
 const msg = document.getElementById('acc-msg')
 const send = document.getElementById('acc-send')

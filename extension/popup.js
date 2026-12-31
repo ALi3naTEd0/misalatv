@@ -1,6 +1,7 @@
 const DEFAULT_SERVER = 'http://127.0.0.1:7791'
 // misala.tv: where a linked browser reaches its MiSalaTV away from home
-const CLOUD = 'https://misalatv-api.edfortuny-66a.workers.dev'
+// (and its address before that, for an app not updated yet)
+const CLOUDS = ['https://misala.tv/*', 'https://misalatv-api.edfortuny-66a.workers.dev/*']
 const $ = id => document.getElementById(id)
 
 // say puts a colored word and plain text in el (no HTML: the server address is text)
@@ -82,7 +83,7 @@ $('pair').onclick = async () => {
   const origin = url.protocol + '//' + url.hostname + '/*'
   // misala.tv too, in the same question: away from home this browser
   // reports there, with nothing more to do
-  const origins = [...new Set([origin, CLOUD + '/*'])]
+  const origins = [...new Set([origin, ...CLOUDS])]
   // The browser's question about the address can close this menu (Firefox
   // always does), so the extension's background is told too: it asks for
   // the code as soon as the address is allowed, with this menu open or not.

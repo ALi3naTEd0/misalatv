@@ -8,7 +8,7 @@
 What's playing, what's next, where to find it and what it costs you. It fills itself in and stays at home.<br>
 Already on Trakt or Simkl? It's their companion too: a scrobbler for your TV, your browser and Plex, and what you watch gets there by itself.
 
-<sub>Until now called misala.tv. The stores and the installed apps still say so until the next release.</sub>
+<sub>Until now called MiSalaTV. The stores and the installed apps still say so until the next release.</sub>
 
 [![Release](https://img.shields.io/github/v/release/ALi3naTEd0/misalatv?include_prereleases&filter=v*&label=beta&color=2dd4bf)](https://github.com/ALi3naTEd0/misalatv/releases)
 [![Downloads](https://img.shields.io/github/downloads/ALi3naTEd0/misalatv/total?color=2dd4bf)](https://github.com/ALi3naTEd0/misalatv/releases)
@@ -18,11 +18,11 @@ Already on Trakt or Simkl? It's their companion too: a scrobbler for your TV, yo
 [![Stars](https://img.shields.io/github/stars/ALi3naTEd0/misalatv?style=flat)](https://github.com/ALi3naTEd0/misalatv/stargazers)
 [![Discord](https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white)](https://discord.gg/242PSpcWTe)
 
-[**Website**](https://misalatv-api.edfortuny-66a.workers.dev) · [**Download**](#install) · [**Create an account**](https://misalatv-api.edfortuny-66a.workers.dev/#account) · [**How it works**](docs/architecture.md) · [**Discord**](https://discord.gg/242PSpcWTe) · [**Sponsor**](https://github.com/sponsors/ALi3naTEd0) · [**Ko-fi**](https://ko-fi.com/edfortuny)
+[**Website**](https://misala.tv) · [**Download**](#install) · [**Create an account**](https://misala.tv/#account) · [**How it works**](docs/architecture.md) · [**Discord**](https://discord.gg/242PSpcWTe) · [**Sponsor**](https://github.com/sponsors/ALi3naTEd0) · [**Ko-fi**](https://ko-fi.com/edfortuny)
 
 <br>
 
-<a href="https://misalatv-api.edfortuny-66a.workers.dev/#demo"><img src="docs/img/demo.webp" width="900" alt="Demo: a film plays on the TV, misala.tv shows its title, quality and time left, and sends it to Trakt and Simkl when it ends"></a>
+<a href="https://misala.tv/#demo"><img src="docs/img/demo.webp" width="900" alt="Demo: a film plays on the TV, misala.tv shows its title, quality and time left, and sends it to Trakt and Simkl when it ends"></a>
 
 <sub>Demo data. Film: Sintel © Blender Foundation, durian.blender.org (CC BY 3.0)</sub>
 

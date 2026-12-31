@@ -21,7 +21,7 @@ import (
 type TVDB struct {
 	Key     string
 	PIN     string
-	Relay   string       // MiSalaTV's cloud, e.g. https://misalatv-api.….workers.dev
+	Relay   string       // MiSalaTV's cloud, e.g. https://misala.tv
 	BaseURL string       // "" = https://api4.thetvdb.com/v4; tests point it at httptest
 	HTTP    *http.Client // nil = a client with a 20 s timeout
 

@@ -14,6 +14,8 @@
     { "pattern": "misala.tv", "custom_domain": true },
     { "pattern": "www.misala.tv", "custom_domain": true }
   ],
+  // on this computer it stays plain http, without the jump to https
+  "dev": { "host": "localhost" },
   // 1 in 10 requests logged: the dashboard through the relay asks every
   // 5 s, and full logging used 75% of the free daily allowance (2026-12-10)
   "observability": { "enabled": true, "head_sampling_rate": 0.1 },

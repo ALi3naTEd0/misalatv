@@ -1,12 +1,12 @@
 import type { Item, Session } from './api'
 import { titleOf } from './format'
 
-/** The name shared posts carry: without ".tv", that apps turn into a link to
- *  an address that is not ours yet. */
+/** The name shared posts carry: without ".tv", that apps turn into a second
+ *  link next to the one the post ends with. */
 export const BRAND = 'Misala'
 
-/** Where a post sends who wonders what this is (the landing; misala.tv once it exists). */
-export const SITE = 'https://misalatv-api.edfortuny-66a.workers.dev'
+/** Where a post sends who wonders what this is (the landing). */
+export const SITE = 'https://misala.tv'
 
 const pad = (n: number) => String(n).padStart(2, '0')
 

@@ -11,7 +11,7 @@ import pathlib
 import re
 
 SITE = pathlib.Path(__file__).resolve().parents[2] / 'site'
-BASE = 'https://misalatv-api.edfortuny-66a.workers.dev/'
+BASE = 'https://misala.tv/'
 GITHUB = 'https://github.com/ALi3naTEd0/misalatv'
 index = (SITE / 'index.html').read_text()
 
@@ -66,8 +66,8 @@ def final(title, lead, *buttons):
 PAGES = {}
 
 PAGES['download'] = dict(
-    title='Download MiSalaTV for Windows, macOS, Linux and Docker',
-    description='Get MiSalaTV free: from the Microsoft Store on Windows, an installer on macOS, apt, dnf or yay on Linux, and Docker for a NAS. Install it once at home and it keeps the history of what you watch.',
+    title='Download misala.tv for Windows, macOS, Linux and Docker',
+    description='Get misala.tv free: from the Microsoft Store on Windows, an installer on macOS, apt, dnf or yay on Linux, and Docker for a NAS. Install it once at home and it keeps the history of what you watch.',
     h1='Download misala.tv',
     lead='Free and open source. Install it once, on a computer that stays on at home, and open it from any browser.',
     body=f'''<section class="install top">
@@ -112,8 +112,8 @@ PAGES['download'] = dict(
     final=final('Something not working?', 'Most answers are one page away, and there are people on Discord.', ('faq', 'Read the FAQ'), ('https://discord.gg/242PSpcWTe', 'Ask on Discord')))
 
 PAGES['apps'] = dict(
-    title='MiSalaTV apps: Android phone, Android TV, Chrome and Firefox',
-    description='The MiSalaTV app for Android phones and Android TV, and its extension for Chrome, Edge, Brave and Firefox: what you watch on the TV, the phone and the browser, in one history.',
+    title='misala.tv apps: Android phone, Android TV, Chrome and Firefox',
+    description='The misala.tv app for Android phones and Android TV, and its extension for Chrome, Edge, Brave and Firefox: what you watch on the TV, the phone and the browser, in one history.',
     h1='Apps and browser extension',
     lead='The TV, the phone and the browser, in the same history. They link to the computer at home.',
     body=f'''<section class="install top">
@@ -147,8 +147,8 @@ PAGES['apps'] = dict(
     final=final('First, the server.', 'The apps and the extension need misala.tv running on a computer at home.', ('download', 'Download misala.tv'), ('how-it-works', 'How it works')))
 
 PAGES['how-it-works'] = dict(
-    title='How MiSalaTV works: from your TV to Trakt and Simkl',
-    description='How MiSalaTV knows what plays on your Android TV, Plex or browser, finds the exact Netflix or Prime Video episode, and sends it to Trakt and Simkl by ID. Your history stays on your computer.',
+    title='How misala.tv works: from your TV to Trakt and Simkl',
+    description='How misala.tv knows what plays on your Android TV, Plex or browser, finds the exact Netflix or Prime Video episode, and sends it to Trakt and Simkl by ID. Your history stays on your computer.',
     h1='How it works',
     lead='One small program on a computer at home hears what your TV plays, works out the exact title, and keeps it. This is the whole path.',
     body=f'''<section class="doc top" aria-label="From play to history">
@@ -214,8 +214,8 @@ more = [
 ]
 groups = '\n'.join(f'  <h2 class="group">{name}</h2>\n  ' + '\n  '.join(inner(item) for item in items) for name, items in more)
 PAGES['faq'] = dict(
-    title='MiSalaTV FAQ: TVs, streaming services, Trakt and privacy',
-    description='Answers about MiSalaTV: which TVs and streaming services work, sending Netflix and Prime Video to Trakt or Simkl, Plex without Plex Pass, what it costs and where your history is kept.',
+    title='misala.tv FAQ: TVs, streaming services, Trakt and privacy',
+    description='Answers about misala.tv: which TVs and streaming services work, sending Netflix and Prime Video to Trakt or Simkl, Plex without Plex Pass, what it costs and where your history is kept.',
     h1='Frequently asked questions',
     lead='What people ask before installing it, and after.',
     body=f'''<section class="faq top">
@@ -250,7 +250,7 @@ def page(name, p):
 <meta property="og:title" content="{title}">
 <meta property="og:description" content="{desc}">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="MiSalaTV">
+<meta property="og:site_name" content="misala.tv">
 <meta property="og:url" content="{BASE}{name}">
 <meta property="og:image" content="{BASE}img/og.png">
 <meta property="og:image:width" content="1200">

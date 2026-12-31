@@ -67,7 +67,7 @@ release (0.1.0-beta.6 → 1.1.6.0, 0.1.0 → 1.1.99.0).
 
 - **Price:** free. **Category:** Entertainment.
 - **Privacy policy:** https://github.com/ALi3naTEd0/misalatv/blob/main/PRIVACY.md
-- **Website:** https://misalatv-api.edfortuny-66a.workers.dev
+- **Website:** https://misala.tv
 - **Support:** https://github.com/ALi3naTEd0/misalatv/issues
 - **Age ratings:** answer the questionnaire. MiSalaTV shows titles and posters
   of films and shows, plays no video, and users cannot talk to each other.

@@ -42,11 +42,18 @@ const headers = {
   'X-Frame-Options': 'DENY',
 }
 
+// Its address until 2026-12-31. The landing moved for good; everything else
+// still answers there: apps, extensions and passkeys from before use it.
+const OLD_HOST = 'misalatv-api.edfortuny-66a.workers.dev'
+const landing = new Set(['/', '/download', '/apps', '/how-it-works', '/faq'])
+
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url)
-    if (url.hostname === 'www.misala.tv') {
-      // one address only: a passkey or a session made on www would not work without it
+    // one address only: a passkey or a session made on www would not work without it
+    const moved = url.hostname === OLD_HOST && landing.has(url.pathname) && (req.method === 'GET' || req.method === 'HEAD')
+    if (moved || url.hostname === 'www.misala.tv' || (url.hostname === 'misala.tv' && url.protocol === 'http:')) {
+      url.protocol = 'https:'
       url.hostname = 'misala.tv'
       return Response.redirect(url.href, 301)
     }

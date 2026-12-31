@@ -26,8 +26,9 @@ import (
 	"time"
 )
 
-// DefaultURL is the cloud's address until misala.tv is bought.
-const DefaultURL = "https://misalatv-api.edfortuny-66a.workers.dev"
+// DefaultURL is the cloud's address. The one before it, on workers.dev, still
+// answers for what was installed earlier.
+const DefaultURL = "https://misala.tv"
 
 // Settings is where the link is kept (the store's settings, your user).
 type Settings interface {
