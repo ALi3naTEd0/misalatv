@@ -3,7 +3,7 @@ html,body{margin:0;width:1280px;height:800px;background:#0b0c0f;color:#e8e9ec;fo
 .wrap{display:flex;align-items:center;justify-content:space-between;gap:56px;height:100%;padding:0 88px;box-sizing:border-box;
   background:radial-gradient(900px 600px at 85% 30%,rgba(45,212,191,.10),transparent 60%)}
 .copy{max-width:470px}
-.brand{display:flex;align-items:center;gap:14px;margin-bottom:28px}.brand img{width:48px;height:48px}.brand span{font-size:24px;font-weight:600}.brand i,h2 i{font-style:normal;font-weight:300}
+.brand{display:flex;align-items:center;gap:14px;margin-bottom:28px}.brand img{width:48px;height:48px}.brand span{font-size:24px;font-weight:600}.brand i,h2 i{font-style:normal;color:#2dd4bf}
 h1{font-size:46px;line-height:1.12;margin:0 0 20px;letter-spacing:-.5px}
 h1 em{font-style:normal;color:#2dd4bf}
 .copy p{font-size:19px;color:#a6a9b3;margin:0}

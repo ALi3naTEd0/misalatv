@@ -74,16 +74,16 @@ jobs:
         run: |
           ver=${{ steps.v.outputs.ver }}
           cat > notes.md <<EOF
-          The MiSalaTV browser extension $ver: what you watch on streaming sites goes to your MiSalaTV history, like what you watch on TV.
+          The misala.tv browser extension $ver: what you watch on streaming sites goes to your misala.tv history, like what you watch on TV.
 
           **Chrome, Edge, Brave, Vivaldi, Opera:** download \`misalatv-chrome-$ver.zip\` and unzip it. Open \`chrome://extensions\`, turn on Developer mode, then Load unpacked → the unzipped folder.
 
           **Firefox, Zen, LibreWolf, Floorp (142+):** install it from [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/misalatv/); it updates itself once Mozilla approves each version. To try this one before that: \`about:debugging\` → This Firefox → Load Temporary Add-on → \`misalatv-firefox-$ver.zip\`; it lasts until the browser closes.
 
-          Then the extension's button → Link to MiSalaTV → Link.
+          Then the extension's button → Link to misala.tv → Link.
           EOF
           gh release create "extension-v$ver" extension/dist/*.zip \
-            --repo "$GITHUB_REPOSITORY" --title "MiSalaTV browser extension $ver" \
+            --repo "$GITHUB_REPOSITORY" --title "misala.tv browser extension $ver" \
             --notes-file notes.md --prerelease
       - name: The changelog says the new version
         if: steps.v.outputs.done != '1'

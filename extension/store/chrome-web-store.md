@@ -1,7 +1,7 @@
 # Chrome Web Store: what to fill in
 
 Dashboard: https://chrome.google.com/webstore/devconsole → **New item** →
-upload `extension/dist/misalatv-chrome-0.1.12.zip` (run `node build.mjs` in
+upload `extension/dist/misalatv-chrome-<version>.zip` (run `node build.mjs` in
 `extension/` first if it is not there).
 
 ## Store listing
@@ -12,15 +12,15 @@ Don't list the supported sites in the description: the first submission
 **Description**
 
 ```
-MiSalaTV notices what you watch on Android TV, Plex and your browser, keeps it in one history on your own computer, and can send it to Trakt and Simkl. This extension is the browser part: it adds what you watch here to the same history as your TV.
+misala.tv notices what you watch on Android TV, Plex and your browser, keeps it in one history on your own computer, and can send it to Trakt and Simkl. This extension is the browser part: it adds what you watch here to the same history as your TV.
 
 How it works
 • On the streaming sites it supports, it reads what is playing: the title, and the video's position and length.
-• It sends that only to MiSalaTV on your own computer (127.0.0.1). Nothing goes to the developer or anyone else.
-• MiSalaTV identifies it and adds it to your history like anything you watch on TV.
+• It sends that only to misala.tv on your own computer (127.0.0.1). Nothing goes to the developer or anyone else.
+• misala.tv identifies it and adds it to your history like anything you watch on TV.
 
-You need MiSalaTV (free and open source, for Windows, macOS and Linux): https://misalatv-api.edfortuny-66a.workers.dev/download
-Install it, open its dashboard, then the extension's button → Link to MiSalaTV.
+You need misala.tv (free and open source, for Windows, macOS and Linux): https://misalatv-api.edfortuny-66a.workers.dev/download
+Install it, open its dashboard, then the extension's button → Link to misala.tv.
 ```
 
 - **Category:** Entertainment (or Productivity → Tools if Entertainment is missing)
@@ -36,22 +36,22 @@ Install it, open its dashboard, then the extension's button → Link to MiSalaTV
 **Single purpose**
 
 ```
-Adds what the user watches on streaming sites to their own MiSalaTV watch history, a program running on their own computer.
+Adds what the user watches on streaming sites to their own misala.tv watch history, a program running on their own computer.
 ```
 
 **Permission justifications**
 
 - `storage`:
   ```
-  Keeps the address of the user's MiSalaTV (127.0.0.1 by default), the token created when the user links the extension, and the last thing sent, to show in the extension's menu.
+  Keeps the address of the user's misala.tv (127.0.0.1 by default), the token created when the user links the extension, and the last thing sent, to show in the extension's menu.
   ```
 - Host permissions (`http://127.0.0.1/*`, `http://localhost/*`):
   ```
-  The only place the extension sends data: MiSalaTV, running on the user's own computer. It also lets the MiSalaTV dashboard page see that the extension is installed and hand it the link token.
+  The only place the extension sends data: misala.tv, running on the user's own computer. It also lets the misala.tv dashboard page see that the extension is installed and hand it the link token.
   ```
 - Optional host permissions (`http://*/*`, `https://*/*`, since 0.1.18; if asked):
   ```
-  Optional, never asked at install. Requested only when the user links the extension to MiSalaTV running on another computer of their home (for example from a laptop): the browser asks the user to allow that one address, and misala.tv, MiSalaTV's own service that passes the reports on while the laptop is away from home. No other site is requested or read.
+  Optional, never asked at install. Requested only when the user links the extension to misala.tv running on another computer of their home (for example from a laptop): the browser asks the user to allow that one address, and misala.tv's own online service, which passes the reports on while the laptop is away from home. No other site is requested or read.
   ```
 - Content scripts on the streaming sites (if asked):
   ```
@@ -81,7 +81,7 @@ https://github.com/ALi3naTEd0/misalatv/blob/main/extension/PRIVACY.md
 ## Test instructions (if the form asks)
 
 ```
-The extension talks only to MiSalaTV, a free, open source program the user runs on their own computer (https://github.com/ALi3naTEd0/misalatv). To test: install MiSalaTV from the releases page, which serves a dashboard at http://127.0.0.1:7791 (no account needed); click the extension's button → Link to MiSalaTV → Link; play a video on youtube.com: it shows in the dashboard's "Now playing".
+The extension talks only to misala.tv, a free, open source program the user runs on their own computer (https://github.com/ALi3naTEd0/misalatv). To test: install misala.tv from the releases page, which serves a dashboard at http://127.0.0.1:7791 (no account needed); click the extension's button → Link to misala.tv → Link; play a video on youtube.com: it shows in the dashboard's "Now playing".
 ```
 
 Then **Submit for review**. Google usually reviews within a few days.

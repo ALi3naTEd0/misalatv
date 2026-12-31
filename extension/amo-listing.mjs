@@ -49,6 +49,8 @@ const block = (name) => {
 }
 const link = (name) => md.match(new RegExp(`\\*\\*${name}:\\*\\* (\\S+)`))[1]
 const texts = {
+  // the listing keeps its own name: a new version's manifest does not change it
+  name: { 'en-US': JSON.parse(readFileSync(new URL('manifest.json', import.meta.url), 'utf8')).name },
   summary: { 'en-US': block('Summary') },
   description: { 'en-US': block('Description') },
   homepage: { 'en-US': link('Homepage') },
