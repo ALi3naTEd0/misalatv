@@ -109,6 +109,8 @@ def main():
     if "public" in sys.argv[1:]:
         (ROOT / "docs/img/logo.svg").write_text(tile())
         (ROOT / "site/favicon.svg").write_text(tile(room=0.78))
+        ico("site/favicon.ico", (16, 32, 48))
+        png("site/apple-touch-icon.png", 180, tile(room=0.66, **full))
 
 
 def rounded(x, y, w, h, r):
