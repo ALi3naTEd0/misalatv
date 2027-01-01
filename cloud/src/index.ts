@@ -35,6 +35,8 @@ const limits: Record<string, [Limit, string][]> = {
   'POST /auth/email/open': [['LIMIT_CODE', 'open']],
   'POST /auth/login/options': [['LIMIT_AUTH', '']],
   'POST /auth/register/options': [['LIMIT_AUTH', '']],
+  'POST /auth/login': [['LIMIT_AUTH', '']],
+  'POST /auth/register': [['LIMIT_AUTH', '']],
   'POST /link/start': [['LIMIT_LINK', '']],
   'POST /link/claim': [['LIMIT_CODE', 'claim']],
 }

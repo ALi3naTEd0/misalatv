@@ -3,7 +3,8 @@
 // authenticator data can be cut out as it came.
 export type CBOR = number | bigint | boolean | null | undefined | string | Uint8Array | CBOR[] | Map<CBOR, CBOR>
 
-export function decode(b: Uint8Array, at = 0): [CBOR, number] {
+export function decode(b: Uint8Array, at = 0, deep = 0): [CBOR, number] {
+  if (deep > 8) throw new Error('cbor: nested deeper than WebAuthn does')
   if (at >= b.length) throw new Error('cbor: short')
   const first = b[at++]
   const major = first >> 5
@@ -26,20 +27,20 @@ export function decode(b: Uint8Array, at = 0): [CBOR, number] {
     case 3: if (at + n > b.length) throw new Error('cbor: short'); return [new TextDecoder().decode(b.slice(at, at + n)), at + n]
     case 4: {
       const out: CBOR[] = []
-      for (let i = 0; i < n; i++) { const [v, next] = decode(b, at); out.push(v); at = next }
+      for (let i = 0; i < n; i++) { const [v, next] = decode(b, at, deep + 1); out.push(v); at = next }
       return [out, at]
     }
     case 5: {
       const out = new Map<CBOR, CBOR>()
       for (let i = 0; i < n; i++) {
-        const [k, a] = decode(b, at)
-        const [v, c] = decode(b, a)
+        const [k, a] = decode(b, at, deep + 1)
+        const [v, c] = decode(b, a, deep + 1)
         out.set(k, v)
         at = c
       }
       return [out, at]
     }
-    case 6: return decode(b, at) // a tag: its value
+    case 6: return decode(b, at, deep + 1) // a tag: its value
     case 7:
       if (info === 20) return [false, at]
       if (info === 21) return [true, at]
