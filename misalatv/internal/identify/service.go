@@ -26,14 +26,15 @@ var providerIDs = []struct {
 	{"disney", []int{337}},
 	{"wbd", []int{1899, 384}}, // HBO Max (com.wbd.stream), Max
 	{"hbo", []int{1899, 384}},
+	{"appletv", []int{350, 2}}, // before Amazon: on a Fire TV it is com.apple.atve.amazon.appletv
 	{"amazon", []int{119, 9}},
 	{"primevideo", []int{119, 9}},
 	{"prime", []int{119, 9}}, // the dashboard's service key
-	{"appletv", []int{350, 2}},
 	{"paramount", []int{531, 582}},
 	{"crunchyroll", []int{283}},
 	{"mubi", []int{11}},
 	{"vix", []int{457}},
+	{"prendetv", []int{457}}, // ViX's app on a TV, com.univision.prendetv
 	{"pluto", []int{300}},
 	{"tubi", []int{73}},
 	{"peacock", []int{386, 387}},

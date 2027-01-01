@@ -53,7 +53,7 @@ const (
 func role(s string) string {
 	s = strings.TrimSpace(s)
 	for _, p := range []string{"Self", "Himself", "Herself", "Themselves", "Themself"} {
-		if r, ok := strings.CutPrefix(s, p); ok && (r == "" || strings.ContainsRune(" -–(,", rune(r[0]))) {
+		if r, ok := strings.CutPrefix(s, p); ok && (r == "" || strings.IndexAny(r, " -–(,") == 0) {
 			return strings.Trim(r, " -–(),")
 		}
 	}

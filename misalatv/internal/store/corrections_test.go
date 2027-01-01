@@ -293,4 +293,35 @@ func TestAddPlay(t *testing.T) {
 	if its := items(t, s, sid); len(its) != 0 {
 		t.Errorf("unidentified play got items %+v", its)
 	}
+	// Its IDs arrive on a later read: it takes them, once, and is not a new play.
+	p2.Identity.TMDB = 77
+	for range 2 {
+		if again, err := s.AddPlay(ctx, p2, "plex", "Plex", sinks, now); again || err != nil {
+			t.Fatalf("counted as new: %v %v", again, err)
+		}
+	}
+	if its := items(t, s, sid); len(its) != 1 || its[0].TMDB != 77 {
+		t.Errorf("IDs that arrived later: %+v", its)
+	}
+}
+
+// A show marked as not yours is not "the show you were watching".
+func TestRecentShowSkipsWhatIsNotYours(t *testing.T) {
+	s, ctx := openTemp(t), context.Background()
+	sid := newSession(t, s)
+	it := model.Item{Identity: model.Identity{Kind: model.KindEpisode, Title: "The Curse", TMDB: 114655, Season: 1, Episode: 2}}
+	if err := s.Identify(ctx, sid, []model.Item{it}, sinks, now); err != nil {
+		t.Fatal(err)
+	}
+	sess, _ := s.Session(ctx, sid)
+	since := sess.StartedAt.Add(-time.Hour)
+	if id, err := s.RecentShow(ctx, LocalUserID, sess.App.ID, since); err != nil || id == nil || id.TMDB != 114655 {
+		t.Fatalf("%+v %v", id, err)
+	}
+	if err := s.SetHidden(ctx, sid, "ignored", now); err != nil {
+		t.Fatal(err)
+	}
+	if id, _ := s.RecentShow(ctx, LocalUserID, sess.App.ID, since); id != nil {
+		t.Fatalf("still %+v", id)
+	}
 }

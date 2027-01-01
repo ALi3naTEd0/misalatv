@@ -74,3 +74,24 @@ func TestLinksWikidataDown(t *testing.T) {
 		t.Fatal("a failed ask was kept: it would not be asked again for a month")
 	}
 }
+
+// Down, it is not asked again at once: every page would wait for it.
+func TestLinksRestAfterAFailure(t *testing.T) {
+	var asked atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asked.Add(1)
+		http.Error(w, "busy", 503)
+	}))
+	defer srv.Close()
+	f := &Finder{Store: mem{}, Endpoint: srv.URL}
+	f.Links(context.Background(), []Ref{{"movie", 1}})
+	f.Links(context.Background(), []Ref{{"movie", 2}})
+	if n := asked.Load(); n != 1 {
+		t.Fatalf("asked %d times", n)
+	}
+	f.restTo = f.restTo.Add(-rest)
+	f.Links(context.Background(), []Ref{{"movie", 2}})
+	if n := asked.Load(); n != 2 {
+		t.Fatalf("after the rest: asked %d times", n)
+	}
+}

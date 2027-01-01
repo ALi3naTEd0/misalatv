@@ -52,6 +52,7 @@ type Server struct {
 	Version string
 
 	mu        sync.Mutex
+	cfgMu     sync.Mutex        // one change to the settings at a time (settings.go)
 	models    map[string]string // a TV's model by its host, as the network says it
 	versions  map[int64]string  // the app's version on a device, as it says it
 	plex      *plex.Client      // set by Run when Plex is configured
@@ -199,6 +200,28 @@ func (s *Server) Run(ctx context.Context) error {
 		go s.learnModels(ctx)
 	}
 	s.startUpdater(ctx, &wg)
+	// what the devices' loops read is ready before they start
+	var sinks []sink.Sink
+	if len(s.Config.Sinks) > 0 {
+		var errs []error
+		sinks, errs = deliver.Sinks(s.Config)
+		for _, e := range errs {
+			s.Log.Warn("destination not set up", "err", e)
+		}
+		for _, sk := range sinks {
+			if tr, ok := sk.(*trakt.Trakt); ok && s.Ident != nil {
+				s.Ident.EpisodeRuntimes = append(s.Ident.EpisodeRuntimes, identify.RuntimeSource{Name: "Trakt",
+					Get: func(ctx context.Context, it model.Item) (identify.EpisodeFacts, error) {
+						m, name, err := tr.Episode(ctx, it.TMDB, it.Season, it.Episode)
+						return identify.EpisodeFacts{Runtime: m, Name: name}, err
+					}})
+			}
+		}
+	}
+	if s.Config.Netflix && s.Ident != nil {
+		path := netflix.SessionPath(s.DataDir)
+		s.nf = &netflix.Client{Cookies: netflix.SessionCookies(path), SessionPath: path}
+	}
 	for _, d := range devices {
 		if err := s.startDevice(ctx, &wg, d); err != nil {
 			return err
@@ -221,22 +244,9 @@ func (s *Server) Run(ctx context.Context) error {
 		}()
 	}
 	if len(s.Config.Sinks) > 0 {
-		sinks, errs := deliver.Sinks(s.Config)
-		for _, e := range errs {
-			s.Log.Warn("destination not set up", "err", e)
-		}
 		if len(sinks) > 0 {
 			d := &deliver.Deliverer{Store: s.Store, Sinks: sinks, ReadOnly: s.Config.ReadOnly, Log: s.Log,
 				MinRatio: s.Config.WatchedRatio()}
-			for _, sk := range sinks {
-				if tr, ok := sk.(*trakt.Trakt); ok && s.Ident != nil {
-					s.Ident.EpisodeRuntimes = append(s.Ident.EpisodeRuntimes, identify.RuntimeSource{Name: "Trakt",
-						Get: func(ctx context.Context, it model.Item) (identify.EpisodeFacts, error) {
-							m, name, err := tr.Episode(ctx, it.TMDB, it.Season, it.Episode)
-							return identify.EpisodeFacts{Runtime: m, Name: name}, err
-						}})
-				}
-			}
 			// Live destinations follow playback as it happens; the send at the
 			// end then only checks (and sends what the live stop missed).
 			var live []sink.Live
@@ -275,9 +285,7 @@ func (s *Server) Run(ctx context.Context) error {
 			}()
 		}
 	}
-	if s.Config.Netflix && s.Ident != nil {
-		path := netflix.SessionPath(s.DataDir)
-		s.nf = &netflix.Client{Cookies: netflix.SessionCookies(path), SessionPath: path}
+	if s.nf != nil {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()

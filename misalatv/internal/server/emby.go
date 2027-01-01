@@ -5,9 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
-	"slices"
 	"strings"
-	"time"
 
 	"github.com/ALi3naTEd0/misalatv/internal/auth"
 	"github.com/ALi3naTEd0/misalatv/internal/config"
@@ -63,14 +61,8 @@ func (s *Server) LinkEmby(ctx context.Context, addr, user, password string) (Jel
 		return JellyfinState{}, err
 	}
 	d := config.Device{Kind: "emby", Name: "Emby", Host: base, ID: signed.UserID}
-	s.mu.Lock()
-	s.Config.Devices = append(s.Config.Devices, d)
-	cfg := *s.Config
-	s.mu.Unlock()
-	if s.ConfigPath != "" {
-		if err := cfg.Save(s.ConfigPath); err != nil {
-			return JellyfinState{}, err
-		}
+	if err := s.addToConfig(d); err != nil {
+		return JellyfinState{}, err
 	}
 	if err := s.startDevice(runCtx, wg, d); err != nil {
 		return JellyfinState{}, err
@@ -96,25 +88,14 @@ func (s *Server) UnlinkEmby(ctx context.Context) error {
 	if _, ok := s.embyDevice(); !ok {
 		return nil
 	}
-	s.mu.Lock()
-	s.Config.Devices = slices.DeleteFunc(s.Config.Devices, func(d config.Device) bool { return d.Kind == "emby" })
-	cfg := *s.Config
-	s.mu.Unlock()
-	if s.ConfigPath != "" {
-		if err := cfg.Save(s.ConfigPath); err != nil {
-			return err
-		}
+	if err := s.dropFromConfig(func(d config.Device) bool { return d.Kind == "emby" }); err != nil {
+		return err
 	}
 	if err := auth.Remove(s.Config.TokenDir(), "emby"); err != nil {
 		return err
 	}
 	s.Log.Info("Emby removed")
-	if s.Restart != nil {
-		go func() {
-			time.Sleep(300 * time.Millisecond)
-			s.Restart()
-		}()
-	}
+	s.restartSoon()
 	return nil
 }
 

@@ -4,9 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net/http"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -91,40 +91,26 @@ func (s *Server) LinkPhoneApp(ctx context.Context, model, install string) (strin
 		return "", "", errors.New("the phone did not say which install it is: update the app")
 	}
 	host := "app:" + install
-	s.mu.Lock()
-	runCtx, wg := s.runCtx, s.wg
-	if runCtx == nil {
-		s.mu.Unlock()
-		return "", "", errors.New("the server is not running")
+	runCtx, wg, err := s.runsUnder()
+	if err != nil {
+		return "", "", err
 	}
-	var dev *config.Device
-	for i := range s.Config.Devices {
-		if d := &s.Config.Devices[i]; d.Kind == "phoneapp" && d.Host == host {
-			dev = d
-			break
+	var d config.Device
+	added := false
+	err = s.changeDevices(func(devs []config.Device) ([]config.Device, error) {
+		if i := slices.IndexFunc(devs, func(d config.Device) bool {
+			return d.Kind == "phoneapp" && d.Host == host
+		}); i >= 0 {
+			d = devs[i]
+			return devs, nil
 		}
+		d, added = config.Device{Kind: "phoneapp", Name: freeName(devs, model), Host: host}, true
+		return append(devs, d), nil
+	})
+	if err != nil {
+		return "", "", err
 	}
-	added := dev == nil
 	if added {
-		taken := map[string]bool{}
-		for _, d := range s.Config.Devices {
-			taken[strings.ToLower(d.Name)] = true
-		}
-		name := model
-		for n := 2; taken[strings.ToLower(name)]; n++ {
-			name = fmt.Sprintf("%s %d", model, n)
-		}
-		s.Config.Devices = append(s.Config.Devices, config.Device{Kind: "phoneapp", Name: name, Host: host})
-		dev = &s.Config.Devices[len(s.Config.Devices)-1]
-	}
-	d, cfg := *dev, *s.Config
-	s.mu.Unlock()
-	if added {
-		if s.ConfigPath != "" {
-			if err := cfg.Save(s.ConfigPath); err != nil {
-				return "", "", fmt.Errorf("could not save the settings: %w", err)
-			}
-		}
 		if err := s.startDevice(runCtx, wg, d); err != nil {
 			return "", "", err
 		}

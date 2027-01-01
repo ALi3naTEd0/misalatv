@@ -105,7 +105,12 @@ type Now struct {
 	Device   string          // where (Plex players), "" for the TV
 }
 
+// clip fits s in one of Discord's fields: 2 to 128 characters. One outside
+// that is refused with the whole status, and a show may be called "V".
 func clip(s string) string {
+	if len([]rune(s)) == 1 {
+		return s + "\u200b" // a space that is not seen; Discord trims plain ones
+	}
 	if len([]rune(s)) <= maxDiscordField {
 		return s
 	}

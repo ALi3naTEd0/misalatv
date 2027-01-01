@@ -428,7 +428,7 @@ func (s *Store) RecentShow(ctx context.Context, userID int64, appID string, sinc
 	var year, tvdb sql.NullInt64
 	err := s.db.QueryRowContext(ctx, `SELECT i.title, i.year, i.tmdb, i.tvdb, i.imdb FROM items i JOIN sessions s ON s.id = i.session_id
 		WHERE s.user_id = ? AND s.app_id = ? AND i.kind = 'episode' AND i.replaced_at IS NULL AND i.tmdb IS NOT NULL
-		AND s.started_at > ? ORDER BY s.started_at DESC, i.id DESC LIMIT 1`, userID, appID, ms(since)).
+		AND s.hidden <> 'ignored' AND s.started_at > ? ORDER BY s.started_at DESC, i.id DESC LIMIT 1`, userID, appID, ms(since)).
 		Scan(&id.Title, &year, &id.TMDB, &tvdb, &id.IMDb)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil

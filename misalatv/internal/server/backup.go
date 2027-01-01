@@ -6,7 +6,6 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
-	"time"
 
 	"github.com/ALi3naTEd0/misalatv/internal/store"
 )
@@ -33,10 +32,7 @@ func (s *Server) RestoreBackup(ctx context.Context, path string) error {
 		return err
 	}
 	s.Log.Info("restoring a backup: misala.tv starts again")
-	go func() {
-		time.Sleep(300 * time.Millisecond)
-		s.Restart()
-	}()
+	s.restartSoon()
 	return nil
 }
 

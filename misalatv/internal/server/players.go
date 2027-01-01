@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net/http"
 	"path/filepath"
 	"runtime"
@@ -118,24 +117,18 @@ func (s *Server) SetPlayers(ctx context.Context, on bool) error {
 	if on == s.playersOn() {
 		return nil
 	}
-	s.mu.Lock()
-	runCtx, wg := s.runCtx, s.wg
-	if runCtx == nil {
-		s.mu.Unlock()
-		return errors.New("the server is not running")
+	runCtx, wg, err := s.runsUnder()
+	if err != nil {
+		return err
 	}
 	d := config.Device{Kind: "player", Name: playersName, Host: playersHost}
 	if on {
-		s.Config.Devices = append(s.Config.Devices, d)
+		err = s.addToConfig(d)
 	} else {
-		s.Config.Devices = slices.DeleteFunc(s.Config.Devices, func(d config.Device) bool { return d.Kind == "player" })
+		err = s.dropFromConfig(func(d config.Device) bool { return d.Kind == "player" })
 	}
-	cfg := *s.Config
-	s.mu.Unlock()
-	if s.ConfigPath != "" {
-		if err := cfg.Save(s.ConfigPath); err != nil {
-			return fmt.Errorf("could not save the settings: %w", err)
-		}
+	if err != nil {
+		return err
 	}
 	s.Log.Info("players on this computer", "on", on)
 	if on {
@@ -173,16 +166,6 @@ func (s *Server) LinkVLC(ctx context.Context, password string) error {
 	}
 	s.restartSoon()
 	return nil
-}
-
-// restartSoon restarts MiSalaTV once the answer has gone out.
-func (s *Server) restartSoon() {
-	if s.Restart != nil {
-		go func() {
-			time.Sleep(300 * time.Millisecond)
-			s.Restart()
-		}()
-	}
 }
 
 func (s *Server) playersRoutes(mux *http.ServeMux) {

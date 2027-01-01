@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/url"
 	"slices"
@@ -51,6 +52,7 @@ type TMDB struct {
 
 	mu    sync.Mutex
 	cache map[string]cached
+	swept time.Time // when expired answers were last dropped
 }
 
 type cached struct {
@@ -141,6 +143,10 @@ func (c *TMDB) getIn(ctx context.Context, lang, path string, params url.Values, 
 	c.mu.Lock()
 	if c.cache == nil {
 		c.cache = map[string]cached{}
+	}
+	if now := time.Now(); now.Sub(c.swept) > ttl { // what expired goes, or the memory only grows
+		maps.DeleteFunc(c.cache, func(_ string, e cached) bool { return now.Sub(e.at) >= ttl })
+		c.swept = now
 	}
 	c.cache[u] = cached{body: body, at: time.Now()}
 	c.mu.Unlock()

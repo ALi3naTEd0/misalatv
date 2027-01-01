@@ -44,11 +44,13 @@ type Finder struct {
 	// Endpoint is Wikidata's SPARQL endpoint (a test server in tests).
 	Endpoint string
 	mu       sync.Mutex
+	restTo   time.Time // it did not answer: not asked again until then
 }
 
 const (
 	endpoint = "https://query.wikidata.org/sparql"
 	keep     = 30 * 24 * time.Hour
+	rest     = 5 * time.Minute // after a failure, so no page waits for it again and again
 	prefix   = "links:"
 )
 
@@ -109,11 +111,17 @@ func (f *Finder) Links(ctx context.Context, refs []Ref) map[Ref]map[string]strin
 	}
 	f.mu.Lock() // one query at a time: Wikidata asks tools to be gentle
 	defer f.mu.Unlock()
-	got, err := f.query(ctx, ask)
-	if err != nil {
+	now := time.Now()
+	if now.Before(f.restTo) {
 		return out
 	}
-	now := time.Now()
+	got, err := f.query(ctx, ask)
+	if err != nil {
+		if ctx.Err() == nil { // not just a page that was closed
+			f.restTo = time.Now().Add(rest)
+		}
+		return out
+	}
 	for _, r := range ask {
 		c := cached{At: now, Links: got[r]}
 		b, _ := json.Marshal(c)

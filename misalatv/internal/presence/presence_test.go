@@ -209,3 +209,12 @@ func TestRunnerIgnoresStartWobble(t *testing.T) {
 		t.Fatalf("a seek is sent: %d", got)
 	}
 }
+
+// Discord refuses the whole status when a field has one character.
+func TestBuildOneLetterTitle(t *testing.T) {
+	a := Build(&Now{App: model.App{ID: "web.hbomax", Name: "HBO Max"}, State: model.StatePlaying,
+		Item: &model.Item{Identity: model.Identity{Kind: model.KindEpisode, Title: "V", Season: 1, Episode: 2}}}, now)
+	if len([]rune(a.Details)) < 2 || len([]rune(a.Assets.LargeText)) < 2 || a.Details[0] != 'V' {
+		t.Fatalf("%q %q", a.Details, a.Assets.LargeText)
+	}
+}

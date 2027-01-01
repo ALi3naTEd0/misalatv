@@ -149,7 +149,7 @@ var reViXEpisode = regexp.MustCompile(`(?i)^(.+?),\s*(?:capítulo|capitulo|episo
 func clean(s string) string {
 	s = strings.TrimSpace(s)
 	if len(s) > 300 {
-		s = s[:300]
+		s = strings.ToValidUTF8(s[:300], "") // not half a letter
 	}
 	return s
 }

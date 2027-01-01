@@ -6,11 +6,10 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
-	"fmt"
 	"net"
 	"net/http"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -89,41 +88,26 @@ func (s *Server) tvFeed(name string, id int64, offWhenSilent bool) *androidtv.Lo
 // history: the app takes over from ADB. Any other TV becomes a device of
 // its own, named after its model.
 func (s *Server) LinkTVApp(ctx context.Context, model, ip string) (string, string, error) {
-	s.mu.Lock()
-	runCtx, wg := s.runCtx, s.wg
-	if runCtx == nil {
-		s.mu.Unlock()
-		return "", "", errors.New("the server is not running")
+	runCtx, wg, err := s.runsUnder()
+	if err != nil {
+		return "", "", err
 	}
-	var dev *config.Device
-	for i := range s.Config.Devices {
-		d := &s.Config.Devices[i]
-		if (d.Kind == "androidtv" && hostOnly(d.Host) == ip) || (d.Kind == "tvapp" && d.Host == ip) {
-			dev = d
-			break
+	var d config.Device
+	added := false
+	err = s.changeDevices(func(devs []config.Device) ([]config.Device, error) {
+		if i := slices.IndexFunc(devs, func(d config.Device) bool {
+			return (d.Kind == "androidtv" && hostOnly(d.Host) == ip) || (d.Kind == "tvapp" && d.Host == ip)
+		}); i >= 0 {
+			d = devs[i]
+			return devs, nil
 		}
+		d, added = config.Device{Kind: "tvapp", Name: freeName(devs, model), Host: ip}, true
+		return append(devs, d), nil
+	})
+	if err != nil {
+		return "", "", err
 	}
-	added := dev == nil
 	if added {
-		taken := map[string]bool{}
-		for _, d := range s.Config.Devices {
-			taken[strings.ToLower(d.Name)] = true
-		}
-		name := model
-		for n := 2; taken[strings.ToLower(name)]; n++ {
-			name = fmt.Sprintf("%s %d", model, n)
-		}
-		s.Config.Devices = append(s.Config.Devices, config.Device{Kind: "tvapp", Name: name, Host: ip})
-		dev = &s.Config.Devices[len(s.Config.Devices)-1]
-	}
-	d, cfg := *dev, *s.Config
-	s.mu.Unlock()
-	if added {
-		if s.ConfigPath != "" {
-			if err := cfg.Save(s.ConfigPath); err != nil {
-				return "", "", fmt.Errorf("could not save the settings: %w", err)
-			}
-		}
 		if err := s.startDevice(runCtx, wg, d); err != nil {
 			return "", "", err
 		}

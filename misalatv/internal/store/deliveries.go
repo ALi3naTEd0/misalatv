@@ -43,6 +43,9 @@ func (s *Store) Watches(ctx context.Context, since, endedBefore time.Time) ([]Wa
 		out = append(out, Watch{Session: sess, DeviceKind: kind})
 	}
 	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("store: %w", err)
+	}
 	for i := range out {
 		its, err := s.Items(ctx, out[i].Session.ID)
 		if err != nil {
@@ -72,10 +75,16 @@ func (s *Store) Replaced(ctx context.Context, sink string) ([]Watch, error) {
 	var ps []pair
 	for rows.Next() {
 		var p pair
-		rows.Scan(&p.sid, &p.iid)
+		if err := rows.Scan(&p.sid, &p.iid); err != nil {
+			rows.Close()
+			return nil, fmt.Errorf("store: %w", err)
+		}
 		ps = append(ps, p)
 	}
 	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("store: %w", err)
+	}
 	var out []Watch
 	for _, p := range ps {
 		sess, err := s.Session(ctx, p.sid)

@@ -165,6 +165,13 @@ func jsUnescape(s string) string {
 // ErrExpired means Netflix did not recognize the session.
 var ErrExpired = fmt.Errorf("netflix: session expired or no profile chosen (open netflix.com in the browser)")
 
+// Forget drops the cached profile: the session changed.
+func (c *Client) Forget() {
+	c.mu.Lock()
+	c.profile = nil
+	c.mu.Unlock()
+}
+
 // Profile reads the signed-in profile (cached for an hour).
 func (c *Client) Profile(ctx context.Context) (*Profile, error) {
 	c.mu.Lock()

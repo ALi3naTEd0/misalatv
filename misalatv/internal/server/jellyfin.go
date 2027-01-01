@@ -8,7 +8,6 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -179,14 +178,8 @@ func (s *Server) jellyfinLinked(ctx context.Context, wg *sync.WaitGroup, base st
 		return err
 	}
 	d := config.Device{Kind: "jellyfin", Name: jellyfinName, Host: base, ID: signed.UserID}
-	s.mu.Lock()
-	s.Config.Devices = append(s.Config.Devices, d)
-	cfg := *s.Config
-	s.mu.Unlock()
-	if s.ConfigPath != "" {
-		if err := cfg.Save(s.ConfigPath); err != nil {
-			return err
-		}
+	if err := s.addToConfig(d); err != nil {
+		return err
 	}
 	s.setModel(hostOnly(base), "Jellyfin · "+signed.User)
 	s.Log.Info("Jellyfin linked", "url", base, "user", signed.User)
@@ -204,25 +197,14 @@ func (s *Server) UnlinkJellyfin(ctx context.Context) error {
 	if _, ok := s.jellyfinDevice(); !ok {
 		return nil
 	}
-	s.mu.Lock()
-	s.Config.Devices = slices.DeleteFunc(s.Config.Devices, func(d config.Device) bool { return d.Kind == "jellyfin" })
-	cfg := *s.Config
-	s.mu.Unlock()
-	if s.ConfigPath != "" {
-		if err := cfg.Save(s.ConfigPath); err != nil {
-			return err
-		}
+	if err := s.dropFromConfig(func(d config.Device) bool { return d.Kind == "jellyfin" }); err != nil {
+		return err
 	}
 	if err := auth.Remove(s.Config.TokenDir(), "jellyfin"); err != nil {
 		return err
 	}
 	s.Log.Info("Jellyfin removed")
-	if s.Restart != nil {
-		go func() {
-			time.Sleep(300 * time.Millisecond)
-			s.Restart()
-		}()
-	}
+	s.restartSoon()
 	return nil
 }
 

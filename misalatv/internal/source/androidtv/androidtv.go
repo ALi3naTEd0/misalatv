@@ -16,6 +16,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -115,6 +116,7 @@ type Source struct {
 	AppInstalled func(host string, code func(ctx context.Context, id string) string)
 
 	appBusy atomic.Bool
+	addrMu  sync.Mutex // Addr changes when the box is found elsewhere
 	// appLater: how soon to look at the box's app again (a time.Duration) when
 	// the last look got nowhere; 0 = after appEvery
 	appLater atomic.Int64
@@ -143,6 +145,8 @@ func (s *Source) log() *slog.Logger {
 }
 
 func (s *Source) addr() string {
+	s.addrMu.Lock()
+	defer s.addrMu.Unlock()
 	if _, _, err := net.SplitHostPort(s.Addr); err == nil {
 		return s.Addr
 	}
@@ -235,7 +239,10 @@ func (s *Source) Run(ctx context.Context, emit func(model.Observation)) error {
 				if fails >= lookAfter && s.Find != nil && !now.Before(lookAt) {
 					if c, addr := s.look(ctx, key); c != nil {
 						s.log().Info("Android TV found at a new address", "from", s.addr(), "to", addr)
-						s.Addr, conn = addr, c
+						conn = c
+						s.addrMu.Lock()
+						s.Addr = addr
+						s.addrMu.Unlock()
 					} else {
 						lookAt, lookEvery = now.Add(lookEvery), min(2*lookEvery, lookMax)
 						if !warned {

@@ -35,6 +35,7 @@ type Simkl struct {
 // asks apps to check that first, and the full read is heavy.
 type cache struct {
 	mu        sync.Mutex
+	account   string // whose lists: the sign-in they were read with
 	lists     *lists
 	activity  map[string]string // /sync/activities when lists was read, by list
 	checkedAt time.Time         // last /sync/activities call
@@ -190,12 +191,15 @@ func (s *Simkl) all(ctx context.Context) (*lists, error) {
 	c := s.cache()
 	c.mu.Lock()
 	defer c.mu.Unlock() // one read at a time: the others wait and reuse it
-	if c.lists != nil && !c.stale && time.Since(c.checkedAt) < checkEvery {
-		return c.lists, nil
-	}
 	h, err := s.auth(ctx)
 	if err != nil {
 		return nil, err
+	}
+	if c.account != h["Authorization"] { // signed in to another account: nothing kept is theirs
+		c.account, c.lists, c.activity, c.checkedAt, c.stale = h["Authorization"], nil, nil, time.Time{}, false
+	}
+	if c.lists != nil && !c.stale && time.Since(c.checkedAt) < checkEvery {
+		return c.lists, nil
 	}
 	type changed struct {
 		All string `json:"all"`

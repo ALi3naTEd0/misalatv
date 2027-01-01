@@ -86,6 +86,7 @@ func (r *Runner) Show(n *Now, now time.Time) {
 		r.Log.Warn("Discord status", "err", err)
 		r.conn.Close()
 		r.conn, r.lastKey = nil, ""
+		r.retryAt = now.Add(30 * time.Second) // what it refused once it refuses again
 		r.connected.Store(false)
 		return
 	}

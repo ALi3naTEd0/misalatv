@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"time"
 
@@ -33,18 +34,31 @@ func (s *Store) AddPlay(ctx context.Context, p source.Play, appID, appName strin
 	if err != nil {
 		return false, fmt.Errorf("store: %w", err)
 	}
-	if n, _ := res.RowsAffected(); n == 0 {
-		return false, nil
-	}
-	sid, _ := res.LastInsertId()
 	id := p.Identity
-	if id.Title != "" && (id.TMDB != 0 || id.IMDb != "" || id.TVDB != 0) {
-		it := modelItem(p)
-		if err := identifyTx(ctx, tx, sid, it, sinks, now); err != nil {
+	known := id.Title != "" && (id.TMDB != 0 || id.IMDb != "" || id.TVDB != 0)
+	n, _ := res.RowsAffected()
+	sid, _ := res.LastInsertId()
+	if n == 0 {
+		// Here already. If its IDs could not be read that time (plex.tv did
+		// not answer) and nobody touched it since, it takes them now.
+		if !known {
+			return false, nil
+		}
+		err := tx.QueryRowContext(ctx, `SELECT id FROM sessions WHERE user_id = ? AND source_key = ? AND hidden = ''
+			AND NOT EXISTS (SELECT 1 FROM items WHERE session_id = sessions.id)`, userID, p.SourceKey).Scan(&sid)
+		if errors.Is(err, sql.ErrNoRows) {
+			return false, nil
+		}
+		if err != nil {
+			return false, fmt.Errorf("store: %w", err)
+		}
+	}
+	if known {
+		if err := identifyTx(ctx, tx, sid, modelItem(p), sinks, now); err != nil {
 			return false, err
 		}
 	}
-	return true, tx.Commit()
+	return n > 0, tx.Commit()
 }
 
 func modelItem(p source.Play) []model.Item {

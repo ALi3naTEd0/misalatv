@@ -78,3 +78,25 @@ func TestRenameBrowser(t *testing.T) {
 		t.Errorf("a TV was renamed: %v", err)
 	}
 }
+
+// The open session of a moved device is closed for good: resumed, a test
+// play would end in your history.
+func TestMoveDeviceClosesTheOpenSession(t *testing.T) {
+	s := openTemp(t)
+	ctx := context.Background()
+	id, _ := s.EnsureDevice(ctx, LocalUserID, "androidtv", "Box", "10.0.0.5")
+	if _, err := s.StartSession(ctx, id, model.App{ID: "netflix", Name: "Netflix"}, "", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.MoveDevice(ctx, "androidtv", "Box", TestUserID); err != nil {
+		t.Fatal(err)
+	}
+	if open, err := s.OpenSession(ctx, id); err != nil || open != nil {
+		t.Fatalf("still open: %+v %v", open, err)
+	}
+	dead, cancel := context.WithCancel(ctx)
+	cancel()
+	if s.MoveDevice(dead, "androidtv", "Box", LocalUserID) == nil {
+		t.Fatal("a failure was not told")
+	}
+}

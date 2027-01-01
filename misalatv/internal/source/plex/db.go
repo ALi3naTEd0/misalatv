@@ -223,13 +223,28 @@ func firstNonEmpty(a, b string) string {
 	return b
 }
 
+// errNoItem is the provider saying it has no such item, not a failure.
+var errNoItem = errors.New("plex provider: no such item")
+
+// keep is how long an answer counts: a failure only for a few minutes, or
+// one bad moment would leave a title without its ids for a week.
+func (p provided) keep() time.Duration {
+	switch {
+	case p.err == nil:
+		return 7 * 24 * time.Hour
+	case errors.Is(p.err, errNoItem): // a brand-new title may be there tomorrow
+		return 24 * time.Hour
+	}
+	return 5 * time.Minute
+}
+
 func (c *Client) provider(ctx context.Context, guid string) (*metadata, error) {
 	rk := guid[strings.LastIndex(guid, "/")+1:]
 	c.provMu.Lock()
 	if c.prov == nil {
 		c.prov = map[string]provided{}
 	}
-	if p, ok := c.prov[rk]; ok && time.Since(p.when) < 7*24*time.Hour {
+	if p, ok := c.prov[rk]; ok && time.Since(p.when) < p.keep() {
 		c.provMu.Unlock()
 		if p.err != nil {
 			return nil, p.err
@@ -257,7 +272,9 @@ func (c *Client) provider(ctx context.Context, guid string) (*metadata, error) {
 	resp, err := hc.Do(req)
 	if err == nil {
 		defer resp.Body.Close()
-		if resp.StatusCode != http.StatusOK {
+		if resp.StatusCode == http.StatusNotFound {
+			err = errNoItem
+		} else if resp.StatusCode != http.StatusOK {
 			err = fmt.Errorf("plex provider: HTTP %d", resp.StatusCode)
 		} else {
 			var w struct {

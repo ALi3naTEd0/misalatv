@@ -4,13 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"maps"
 	"net"
 	"os"
 	"path/filepath"
 	"regexp"
-	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -82,29 +80,27 @@ func (s *Server) otherDevice(name, host string) bool {
 // deviceMoved saves where a device is now and its hardware identity, so the
 // next start goes straight there (the router changes addresses on its own).
 func (s *Server) deviceMoved(kind, name, host, hwid string) {
-	s.mu.Lock()
 	changed, user := false, store.LocalUserID
-	for i := range s.Config.Devices {
-		d := &s.Config.Devices[i]
-		if d.Kind != kind || d.Name != name {
-			continue
+	err := s.changeDevices(func(devs []config.Device) ([]config.Device, error) {
+		for i := range devs {
+			d := &devs[i]
+			if d.Kind != kind || d.Name != name {
+				continue
+			}
+			if d.Test {
+				user = store.TestUserID
+			}
+			if d.Host != host || d.ID != hwid {
+				d.Host, d.ID, changed = host, hwid, true
+			}
 		}
-		if d.Test {
-			user = store.TestUserID
-		}
-		if d.Host != host || d.ID != hwid {
-			d.Host, d.ID, changed = host, hwid, true
-		}
-	}
-	cfg := *s.Config
-	s.mu.Unlock()
+		return devs, nil
+	})
 	if !changed {
 		return
 	}
-	if s.ConfigPath != "" {
-		if err := cfg.Save(s.ConfigPath); err != nil {
-			s.Log.Warn("could not save the device's new address", "device", name, "err", err)
-		}
+	if err != nil {
+		s.Log.Warn("could not save the device's new address", "device", name, "err", err)
 	}
 	if err := s.Store.SetDeviceAddress(context.Background(), user, kind, name, host); err != nil {
 		s.Log.Warn("could not record the device's new address", "device", name, "err", err)
@@ -141,26 +137,19 @@ func (s *Server) AddDevice(ctx context.Context, kind, host, name string) (int64,
 	if len([]rune(name)) > 60 {
 		return 0, errors.New("names are up to 60 characters")
 	}
-	s.mu.Lock()
-	runCtx, wg := s.runCtx, s.wg
-	if runCtx == nil {
-		s.mu.Unlock()
-		return 0, errors.New("the server is not running")
-	}
-	for _, d := range s.Config.Devices {
-		if d.Host == host || strings.EqualFold(d.Name, name) {
-			s.mu.Unlock()
-			return 0, fmt.Errorf("%s (%s) is already added", d.Name, d.Host)
-		}
+	runCtx, wg, err := s.runsUnder()
+	if err != nil {
+		return 0, err
 	}
 	d := config.Device{Kind: kind, Name: name, Host: host, KeyFile: s.keyFile(kind, h)}
-	s.Config.Devices = append(s.Config.Devices, d)
-	cfg := *s.Config
-	s.mu.Unlock()
-	if s.ConfigPath != "" {
-		if err := cfg.Save(s.ConfigPath); err != nil {
-			return 0, fmt.Errorf("could not save the settings: %w", err)
+	err = s.changeDevices(func(devs []config.Device) ([]config.Device, error) {
+		if err := notAdded(devs, d); err != nil {
+			return nil, err
 		}
+		return append(devs, d), nil
+	})
+	if err != nil {
+		return 0, err
 	}
 	if err := s.startDevice(runCtx, wg, d); err != nil {
 		return 0, err
@@ -183,18 +172,16 @@ func (s *Server) SetDeviceTest(ctx context.Context, id int64, test bool) error {
 	if name == "" {
 		return errors.New("that device is not one misala.tv listens to")
 	}
-	s.mu.Lock()
-	for i := range s.Config.Devices {
-		if d := &s.Config.Devices[i]; d.Kind == kind && d.Name == name {
-			d.Test = test
+	err := s.changeDevices(func(devs []config.Device) ([]config.Device, error) {
+		for i := range devs {
+			if d := &devs[i]; d.Kind == kind && d.Name == name {
+				d.Test = test
+			}
 		}
-	}
-	cfg := *s.Config
-	s.mu.Unlock()
-	if s.ConfigPath != "" {
-		if err := cfg.Save(s.ConfigPath); err != nil {
-			return fmt.Errorf("could not save the settings: %w", err)
-		}
+		return devs, nil
+	})
+	if err != nil {
+		return err
 	}
 	to := store.LocalUserID
 	if test {
@@ -204,12 +191,7 @@ func (s *Server) SetDeviceTest(ctx context.Context, id int64, test bool) error {
 		return err
 	}
 	s.Log.Info("device test mode changed", "device", name, "test", test)
-	if s.Restart != nil {
-		go func() {
-			time.Sleep(300 * time.Millisecond) // let the answer reach the dashboard
-			s.Restart()
-		}()
-	}
+	s.restartSoon()
 	return nil
 }
 
@@ -251,14 +233,8 @@ func (s *Server) RemoveBrowser(ctx context.Context, id int64) error {
 	if name == "" {
 		return errors.New("that device is not one misala.tv listens to")
 	}
-	s.mu.Lock()
-	s.Config.Devices = slices.DeleteFunc(s.Config.Devices, func(d config.Device) bool { return d.Kind == "browser" && d.Name == name })
-	cfg := *s.Config
-	s.mu.Unlock()
-	if s.ConfigPath != "" {
-		if err := cfg.Save(s.ConfigPath); err != nil {
-			return fmt.Errorf("could not save the settings: %w", err)
-		}
+	if err := s.dropFromConfig(func(d config.Device) bool { return d.Kind == "browser" && d.Name == name }); err != nil {
+		return err
 	}
 	s.browserMu.Lock()
 	toks := s.browserTokens(ctx)
@@ -284,12 +260,7 @@ func (s *Server) RemoveBrowser(ctx context.Context, id int64) error {
 		_ = os.WriteFile(filepath.Join(s.DataDir, "models.json"), b, 0o600)
 	}
 	s.Log.Info("browser removed", "name", name)
-	if s.Restart != nil {
-		go func() {
-			time.Sleep(300 * time.Millisecond) // let the answer reach the dashboard
-			s.Restart()
-		}()
-	}
+	s.restartSoon()
 	return nil
 }
 
@@ -420,6 +391,9 @@ func (s *Server) ConnectNetflix() error {
 			return
 		}
 		c.message = "Connected as " + p.Name
+		if s.nf != nil {
+			s.nf.Forget() // the profile may be another one now
+		}
 	}()
 	return nil
 }
@@ -439,7 +413,7 @@ func (s *Server) NetflixStatus(ctx context.Context) api.NetflixStatus {
 		defer cancel()
 		if p, err := s.nf.Profile(pctx); err == nil {
 			st.Profile = p.Name
-		} else if !st.Connecting && st.Error == "" {
+		} else if errors.Is(err, netflix.ErrExpired) && st.Error == "" { // not when Netflix only failed to answer
 			st.Error = "The saved Netflix session no longer works: connect again"
 		}
 	}

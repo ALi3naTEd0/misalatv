@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"net"
 	"net/http"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -77,31 +76,22 @@ func (s *Server) AddKodi(ctx context.Context, host, user, password, name string)
 	if err != nil {
 		return 0, fmt.Errorf("Kodi is not answering at %s: turn on Settings → Services → Control → Allow remote control via HTTP", host)
 	}
-	s.mu.Lock()
-	runCtx, wg := s.runCtx, s.wg
-	if runCtx == nil {
-		s.mu.Unlock()
-		return 0, errors.New("the server is not running")
-	}
-	for _, d := range s.Config.Devices {
-		if d.Host == host || strings.EqualFold(d.Name, name) {
-			s.mu.Unlock()
-			return 0, fmt.Errorf("%s (%s) is already added", d.Name, d.Host)
-		}
-	}
-	s.mu.Unlock()
-	if err := auth.Save(s.Config.TokenDir(), &auth.Token{Service: kodiService(host), AccessToken: password, Account: user}); err != nil {
+	runCtx, wg, err := s.runsUnder()
+	if err != nil {
 		return 0, err
 	}
 	d := config.Device{Kind: "kodi", Name: name, Host: host}
-	s.mu.Lock()
-	s.Config.Devices = append(s.Config.Devices, d)
-	cfg := *s.Config
-	s.mu.Unlock()
-	if s.ConfigPath != "" {
-		if err := cfg.Save(s.ConfigPath); err != nil {
-			return 0, fmt.Errorf("could not save the settings: %w", err)
+	err = s.changeDevices(func(devs []config.Device) ([]config.Device, error) {
+		if err := notAdded(devs, d); err != nil {
+			return nil, err
 		}
+		if err := auth.Save(s.Config.TokenDir(), &auth.Token{Service: kodiService(host), AccessToken: password, Account: user}); err != nil {
+			return nil, err
+		}
+		return append(devs, d), nil
+	})
+	if err != nil {
+		return 0, err
 	}
 	s.setModel(hostOnly(host), version)
 	if err := s.startDevice(runCtx, wg, d); err != nil {
@@ -123,29 +113,19 @@ func (s *Server) RemoveKodi(ctx context.Context, id int64) error {
 	if name == "" {
 		return errors.New("that is not a Kodi misala.tv follows")
 	}
-	s.mu.Lock()
-	s.Config.Devices = slices.DeleteFunc(s.Config.Devices, func(d config.Device) bool {
+	err := s.dropFromConfig(func(d config.Device) bool {
 		if d.Kind == "kodi" && d.Name == name {
 			host = d.Host
 			return true
 		}
 		return false
 	})
-	cfg := *s.Config
-	s.mu.Unlock()
-	if s.ConfigPath != "" {
-		if err := cfg.Save(s.ConfigPath); err != nil {
-			return err
-		}
+	if err != nil {
+		return err
 	}
 	_ = auth.Remove(s.Config.TokenDir(), kodiService(host))
 	s.Log.Info("Kodi removed", "name", name)
-	if s.Restart != nil {
-		go func() {
-			time.Sleep(300 * time.Millisecond)
-			s.Restart()
-		}()
-	}
+	s.restartSoon()
 	return nil
 }
 

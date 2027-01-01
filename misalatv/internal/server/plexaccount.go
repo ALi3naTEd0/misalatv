@@ -83,7 +83,7 @@ func (s *Server) plexAccountServers(ctx context.Context) []*plex.Client {
 		if !strings.Contains(r.Provides, "server") || r.AccessToken == "" {
 			continue
 		}
-		if u := plexReachable(ctx, r.Connections); u != "" {
+		if u := plexReachable(ctx, r.ID, r.Connections); u != "" {
 			c := &plex.Client{URL: u, Token: r.AccessToken}
 			out = append(out, c)
 			if r.Owned {
@@ -137,16 +137,21 @@ func plexResources(ctx context.Context, token, clientID string) ([]plexResource,
 	return rs, nil
 }
 
-// plexReachable is the first address of a server that answers: on this
-// network, then direct over the internet, then through Plex's relay.
-func plexReachable(ctx context.Context, cs []plexConnection) string {
+// plexReachable is the first address where the server with this id answers:
+// on this network, then direct over the internet, then through Plex's
+// relay. Another server at a home address (a friend's 192.168.1.10 may be
+// yours here) is not it, and must not get its token.
+func plexReachable(ctx context.Context, id string, cs []plexConnection) string {
 	for _, pass := range []func(plexConnection) bool{
 		func(c plexConnection) bool { return c.Local && !c.Relay },
 		func(c plexConnection) bool { return !c.Local && !c.Relay },
 		func(c plexConnection) bool { return c.Relay },
 	} {
 		for _, c := range cs {
-			if pass(c) && plexAnswers(ctx, c.URI) == nil {
+			if !pass(c) {
+				continue
+			}
+			if got, err := plexIdentity(ctx, c.URI); err == nil && got == id {
 				return c.URI
 			}
 		}

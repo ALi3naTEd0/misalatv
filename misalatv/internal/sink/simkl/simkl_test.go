@@ -197,3 +197,28 @@ func TestWatchedShows(t *testing.T) {
 		t.Fatalf("%+v %v", got, err)
 	}
 }
+
+// Signed in to another account, the lists kept are not theirs.
+func TestListsOfAnotherAccount(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		id := "11"
+		if r.Header.Get("Authorization") == "Bearer two" {
+			id = "99"
+		}
+		if r.URL.Path == "/sync/all-items/movies" {
+			w.Write([]byte(`{"movies":[{"status":"completed","movie":{"ids":{"tmdb":"` + id + `"}}}]}`))
+			return
+		}
+		w.Write([]byte(`{}`))
+	}))
+	defer srv.Close()
+	tok := "one"
+	s := &Simkl{ClientID: "cid", BaseURL: srv.URL, Token: func(context.Context) (string, error) { return tok, nil }}
+	if seen, err := s.Seen(context.Background()); err != nil || !seen["movie:11"] {
+		t.Fatalf("%v %v", seen, err)
+	}
+	tok = "two"
+	if seen, err := s.Seen(context.Background()); err != nil || seen["movie:11"] || !seen["movie:99"] {
+		t.Fatalf("the other account: %v %v", seen, err)
+	}
+}

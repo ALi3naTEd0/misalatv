@@ -57,36 +57,29 @@ func (s *Server) LinkBrowser(ctx context.Context, name string) (string, error) {
 	if len([]rune(name)) > 60 {
 		return "", errors.New("names are up to 60 characters")
 	}
-	s.mu.Lock()
-	runCtx, wg := s.runCtx, s.wg
-	if runCtx == nil {
-		s.mu.Unlock()
-		return "", errors.New("the server is not running")
+	runCtx, wg, err := s.runsUnder()
+	if err != nil {
+		return "", err
 	}
-	var dev *config.Device
-	for i := range s.Config.Devices {
-		d := &s.Config.Devices[i]
-		if strings.EqualFold(d.Name, name) {
-			if d.Kind != "browser" {
-				s.mu.Unlock()
-				return "", fmt.Errorf("%s is already the name of another device", d.Name)
-			}
-			dev = d
-		}
-	}
-	added := dev == nil
-	if added {
-		s.Config.Devices = append(s.Config.Devices, config.Device{Kind: "browser", Name: name, Host: "browser-" + randomID(6)})
-		dev = &s.Config.Devices[len(s.Config.Devices)-1]
-	}
-	d, cfg := *dev, *s.Config
-	s.mu.Unlock()
-	if added {
-		if s.ConfigPath != "" {
-			if err := cfg.Save(s.ConfigPath); err != nil {
-				return "", fmt.Errorf("could not save the settings: %w", err)
+	var d config.Device
+	added := false
+	err = s.changeDevices(func(devs []config.Device) ([]config.Device, error) {
+		for _, have := range devs {
+			if strings.EqualFold(have.Name, name) {
+				if have.Kind != "browser" {
+					return nil, fmt.Errorf("%s is already the name of another device", have.Name)
+				}
+				d = have
+				return devs, nil
 			}
 		}
+		d, added = config.Device{Kind: "browser", Name: name, Host: "browser-" + randomID(6)}, true
+		return append(devs, d), nil
+	})
+	if err != nil {
+		return "", err
+	}
+	if added {
 		if err := s.startDevice(runCtx, wg, d); err != nil {
 			return "", err
 		}

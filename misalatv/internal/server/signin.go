@@ -52,6 +52,7 @@ func (s *Server) StartSignIn(ctx context.Context, service string) (api.SignIn, e
 		si.runs = map[string]*api.SignIn{}
 	}
 	si.runs[service] = run
+	now := *run // before anything below changes it
 	si.mu.Unlock()
 	if base == nil {
 		base = context.Background()
@@ -78,7 +79,7 @@ func (s *Server) StartSignIn(ctx context.Context, service string) (api.SignIn, e
 		}
 		run.State, run.Account = "connected", tok.Account
 	}()
-	return *run, nil
+	return now, nil
 }
 
 // signedIn saves a new sign-in and turns its service on.

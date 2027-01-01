@@ -83,47 +83,44 @@ func HomeSite(country string) string {
 
 // SetRenewSite records the Amazon site a renewal went to (Saved.RenewSite).
 func SetRenewSite(path, site string) {
-	s, err := LoadSaved(path)
-	if err != nil || s.RenewSite == site {
-		return
-	}
-	s.RenewSite = site
-	s.Save(path)
+	update(path, func(s *Saved) { s.RenewSite = site })
 }
 
 // SetSignedOut records that Amazon signed the saved session out.
 func SetSignedOut(path string, at time.Time) {
-	s, err := LoadSaved(path)
-	if err != nil {
-		return
-	}
-	s.SignedOutAt = at
-	s.Save(path)
+	update(path, func(s *Saved) { s.SignedOutAt = at })
 }
 
 // SetReopenAfter records until when no window opens by itself.
 func SetReopenAfter(path string, at time.Time) {
-	s, err := LoadSaved(path)
-	if err != nil {
-		return
-	}
-	s.ReopenAfter = at
-	s.Save(path)
+	update(path, func(s *Saved) { s.ReopenAfter = at })
 }
 
 // SetWait records the wait after Amazon refused (or clears it), for the
 // next run too.
 func SetWait(path string, until time.Time, refusals int) {
-	s, err := LoadSaved(path)
-	if err != nil {
-		return
-	}
-	s.WaitUntil, s.Refusals = until, refusals
-	s.Save(path)
+	update(path, func(s *Saved) { s.WaitUntil, s.Refusals = until, refusals })
 }
 
 // SessionPath is where the saved session lives, in MiSalaTV's folder.
 func SessionPath(dir string) string { return filepath.Join(dir, "prime-session.json") }
+
+// savedMu guards the session file: the reader, the window and the
+// dashboard change different parts of it, each by reading it, changing
+// its part and writing it back.
+var savedMu sync.Mutex
+
+// update changes the saved session at path; an error when there is none.
+func update(path string, change func(*Saved)) error {
+	savedMu.Lock()
+	defer savedMu.Unlock()
+	s, err := LoadSaved(path)
+	if err != nil {
+		return err
+	}
+	change(s)
+	return s.Save(path)
+}
 
 // LoadSaved reads the saved session; os.ErrNotExist when there is none.
 func LoadSaved(path string) (*Saved, error) {
@@ -461,12 +458,17 @@ func takeSession(ctx context.Context, bin, profileDir, sessionPath string, picke
 	if err != nil && !keepSigned(err, trusted) {
 		return err
 	}
-	saved := newSaved(c.current(cookies), c, old, picked, time.Now())
-	saved.Sites = c.siteCookies()
+	now, sites := c.current(cookies), c.siteCookies()
+	savedMu.Lock()
+	old, _ = LoadSaved(sessionPath) // again: the reader may have written since
+	saved := newSaved(now, c, old, picked, time.Now())
+	saved.Sites = sites
 	if refused { // the loop waits too, as after a refusal of its own
 		saved.WaitUntil, saved.Refusals = time.Now().Add(RefusedWait), 1
 	}
-	if err := saved.Save(sessionPath); err != nil {
+	err = saved.Save(sessionPath)
+	savedMu.Unlock()
+	if err != nil {
 		return err
 	}
 	if !refused {
@@ -843,12 +845,7 @@ func (c *Client) History(ctx context.Context) ([]Viewed, error) {
 // Confirm records that the profile the session reads is the one used on
 // the TV. No request to Amazon.
 func Confirm(path string) error {
-	s, err := LoadSaved(path)
-	if err != nil {
-		return err
-	}
-	s.Confirmed = true
-	return s.Save(path)
+	return update(path, func(s *Saved) { s.Confirmed = true })
 }
 
 // Active is the profile the session reads now.
@@ -1157,6 +1154,8 @@ func (c *Client) keepSession() {
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	savedMu.Lock()
+	defer savedMu.Unlock()
 	s, err := LoadSaved(c.SessionPath)
 	if err != nil {
 		return

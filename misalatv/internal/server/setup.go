@@ -102,11 +102,13 @@ func (s *Server) ApplySetup(ctx context.Context, ch api.SetupChange) (api.SetupS
 		return api.SetupState{}, api.ErrSetup{Msg: "this copy runs without a settings file"}
 	}
 	envFile := filepath.Join(filepath.Dir(s.ConfigPath), ".env")
+	s.cfgMu.Lock() // the checks below take a while: a device linked meanwhile waits
+	defer s.cfgMu.Unlock()
 	s.mu.Lock()
 	cfg := *s.Config
+	s.mu.Unlock()
 	cfg.Sinks = slices.Clone(cfg.Sinks)
 	cfg.EnvFiles = slices.Clone(cfg.EnvFiles)
-	s.mu.Unlock()
 	restart := false
 
 	if ch.Language != nil {
@@ -186,10 +188,12 @@ func (s *Server) ApplySetup(ctx context.Context, ch api.SetupChange) (api.SetupS
 				return api.SetupState{}, err
 			}
 			cfg.UseEnvFile(envFile)
-			if cfg.Plex == nil {
-				cfg.Plex = &config.Plex{Account: 1, ImportDays: 7}
+			px := config.Plex{Account: 1, ImportDays: 7}
+			if cfg.Plex != nil {
+				px = *cfg.Plex
 			}
-			cfg.Plex.URL = u
+			px.URL = u
+			cfg.Plex = &px
 		}
 		restart = true
 	}
@@ -271,10 +275,7 @@ func (s *Server) ApplySetup(ctx context.Context, ch api.SetupChange) (api.SetupS
 	st := s.setupState(ctx, &cfg)
 	if restart && s.Restart != nil {
 		s.Log.Info("settings changed from the setup assistant: restarting")
-		go func() {
-			time.Sleep(300 * time.Millisecond) // let the answer reach the dashboard
-			s.Restart()
-		}()
+		s.restartSoon()
 	}
 	return st, nil
 }

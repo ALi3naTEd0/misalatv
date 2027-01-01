@@ -3,6 +3,8 @@ package identify
 import (
 	"context"
 	"encoding/json"
+	"fmt"
+	"maps"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -84,7 +86,10 @@ func (m *IMDb) suggest(ctx context.Context, q string) ([]imdbSuggestion, error) 
 	var r struct {
 		D []imdbSuggestion `json:"d"`
 	}
-	if resp.StatusCode == http.StatusOK {
+	switch {
+	case resp.StatusCode >= 500 || resp.StatusCode == http.StatusTooManyRequests:
+		return nil, fmt.Errorf("identify: IMDb: %s", resp.Status) // asked again next time
+	case resp.StatusCode == http.StatusOK:
 		if err := json.NewDecoder(resp.Body).Decode(&r); err != nil {
 			return nil, err
 		}
@@ -93,7 +98,9 @@ func (m *IMDb) suggest(ctx context.Context, q string) ([]imdbSuggestion, error) 
 	if m.cache == nil {
 		m.cache = map[string]imdbCached{}
 	}
-	m.cache[q] = imdbCached{results: r.D, at: time.Now()}
+	now := time.Now()
+	maps.DeleteFunc(m.cache, func(_ string, c imdbCached) bool { return now.Sub(c.at) >= 6*time.Hour })
+	m.cache[q] = imdbCached{results: r.D, at: now}
 	m.mu.Unlock()
 	return r.D, nil
 }
