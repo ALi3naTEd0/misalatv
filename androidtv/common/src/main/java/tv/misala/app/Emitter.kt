@@ -51,7 +51,7 @@ class Emitter(
 
     fun start() {
         worker.execute {
-            if (queueFile.exists()) queueFile.readLines().filter { it.isNotBlank() }.forEach { queue.addLast(it) }
+            if (queueFile.exists()) queueFile.readLines().filter(::whole).forEach { queue.addLast(it) }
             if (!linked) findAndPair()
         }
     }
@@ -142,8 +142,23 @@ class Emitter(
         save()
     }
 
+    /** Written beside and then swapped: a TV unplugged meanwhile keeps the old one. */
     private fun save() {
-        queueFile.writeText(queue.joinToString("\n"))
+        val next = File(queueFile.path + ".new")
+        try {
+            next.writeText(queue.joinToString("\n"))
+            if (!next.renameTo(queueFile)) Log.w(TAG, "the queue could not be saved")
+        } catch (e: java.io.IOException) { // no room: what waits stays in memory
+            Log.w(TAG, "the queue could not be saved", e)
+        }
+    }
+
+    /** A line cut short by a power loss would stop every later send. */
+    private fun whole(line: String) = try {
+        JSONObject(line)
+        true
+    } catch (e: org.json.JSONException) {
+        false
     }
 
     /** Looks for MiSalaTV on the home network and asks to be linked. */
