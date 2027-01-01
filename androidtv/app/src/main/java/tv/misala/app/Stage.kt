@@ -154,7 +154,7 @@ abstract class Stage : Activity() {
     /** Back goes to the start of the rows first, then out. */
     protected fun backToStart(): Boolean {
         val row = rowInFocus() ?: return false
-        val first = rows.first { it.count > 0 }
+        val first = rows.firstOrNull { it.count > 0 } ?: return false
         if (row === first && row.index == 0) return false
         first.index = 0
         return first.focus()

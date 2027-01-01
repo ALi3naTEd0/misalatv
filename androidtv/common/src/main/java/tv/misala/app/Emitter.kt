@@ -99,8 +99,9 @@ class Emitter(
         val token = prefs.getString("token", null) ?: return
         Secure.ensure() // linked before HTTPS: its certificate, once
         val server = Secure.base(plain)
+        var most = BATCH
         while (queue.isNotEmpty()) {
-            val n = minOf(queue.size, BATCH)
+            val n = minOf(queue.size, most)
             val batch = JSONArray()
             for (i in 0 until n) batch.put(JSONObject(queue.elementAt(i)))
             val (code, body) = try {
@@ -121,7 +122,13 @@ class Emitter(
                     }
                     if (n > 1) Log.i(TAG, "handed over $n snapshots kept while ${hostOf(server)} was away")
                     repeat(n) { queue.removeFirst() }
+                    most = minOf(BATCH, most * 2)
                     status = "Sending to misala.tv on ${hostOf(server)}"
+                }
+                // one it cannot take would hold back all the rest: found by halves, and dropped
+                400 -> if (n > 1) most = n / 2 else {
+                    queue.removeFirst()
+                    Log.w(TAG, "a snapshot was refused: dropped")
                 }
                 401 -> { // unlinked there: link again
                     prefs.edit().remove("token").apply()
@@ -247,7 +254,7 @@ class Emitter(
         val base = mine.substringBeforeLast('.')
         status = "Looking for misala.tv on $base.*"
         val pool = Executors.newFixedThreadPool(32)
-        val open = (1..254).map { i ->
+        val open = try { (1..254).map { i ->
             pool.submit<String?> {
                 val host = "$base.$i"
                 if (host == mine) return@submit null // this device's own MiSalaTV
@@ -258,8 +265,7 @@ class Emitter(
                     null
                 }
             }
-        }.mapNotNull { it.get() }
-        pool.shutdown()
+        }.mapNotNull { it.get() } } finally { pool.shutdown() }
         return open.map { "http://$it:$PORT" }.firstOrNull { isMiSalaTV(it) }
     }
 
