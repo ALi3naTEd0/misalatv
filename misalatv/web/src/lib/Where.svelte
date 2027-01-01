@@ -37,6 +37,7 @@
   const flag = (c: string) => /^[A-Z]{2}$/.test(c) ? String.fromCodePoint(...[...c].map(ch => 0x1f1a5 + ch.charCodeAt(0))) : ''
   const kindOf = (r: Result) => (r.kind === 'tv' ? 'show' : 'movie')
   const SHOWN = 14
+  const NAMED = 6 // up to these, countries go by name: few know GG is Guernsey
 
   async function search(text: string) {
     const my = ++seq
@@ -71,6 +72,8 @@
 
   const watchable = $derived((where?.rows ?? []).filter(r => r.stream?.length || r.free?.length))
   const buyOnly = $derived((where?.rows ?? []).filter(r => !r.stream?.length && !r.free?.length))
+  // a country no VPN has servers in (Guernsey) is not yours to watch
+  const reached = (r: WhereRow) => !!where?.vpn && [...(r.stream ?? []), ...(r.free ?? [])].some(c => !where?.no_vpn?.includes(c))
   const here = (r: WhereRow) => !!where?.region && [...(r.stream ?? []), ...(r.free ?? [])].includes(where.region)
 </script>
 
@@ -83,7 +86,7 @@
       <span class="lbl">{label} <small>{list.length}</small></span>
       <span class="chips">
         {#each open[key] ? sorted : sorted.slice(0, SHOWN) as c (c)}
-          <button class="chip" class:mine={c === where?.region} class:on={chosen(row, how, c)} aria-pressed={chosen(row, how, c)} onclick={() => choose(row, how, c)} title={country(c)}>{flag(c)} {c}</button>
+          <button class="chip" class:mine={c === where?.region} class:on={chosen(row, how, c)} aria-pressed={chosen(row, how, c)} onclick={() => choose(row, how, c)} title={country(c)}>{flag(c)} {list.length <= NAMED ? country(c) : c}</button>
         {/each}
         {#if list.length > SHOWN && !open[key]}
           <button class="chip more" onclick={() => (open[key] = true)}>+{list.length - SHOWN} more</button>
@@ -99,7 +102,7 @@
       {#if r.logo}<img src={r.logo} alt="" />{:else}<span class="ph"></span>{/if}
       <div>
         <div class="name">{r.name}</div>
-        {#if r.yours}<span class="tag" class:far={!here(r) && !where?.vpn}>{here(r) ? 'You have it' : where?.vpn ? 'You have it · with a VPN' : `Yours, but not in ${where?.region ?? 'your country'}`}</span>{/if}
+        {#if r.yours}<span class="tag" class:far={!here(r) && !reached(r)}>{here(r) ? 'You have it' : reached(r) ? 'You have it · with a VPN' : where?.vpn ? 'Yours, but no VPN goes there' : `Yours, but not in ${where?.region ?? 'your country'}`}</span>{/if}
       </div>
     </div>
     <div class="hows">

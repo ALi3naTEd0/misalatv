@@ -41,3 +41,33 @@ func TestWhereTo(t *testing.T) {
 		t.Errorf("%+v", w)
 	}
 }
+
+// A country VPNs have no servers in (Guernsey) is listed, but is never
+// where you would watch: not in the queue, nor in the list "with a VPN".
+func TestNoVPNCountries(t *testing.T) {
+	prime := func(cs ...string) map[string]identify.Where {
+		got := map[string]identify.Where{}
+		for _, c := range cs {
+			got[c] = identify.Where{Offers: []identify.Offer{{Provider: 9, Name: "Amazon Prime Video", How: "stream"}}}
+		}
+		return got
+	}
+	mine := map[int]bool{9: true}
+	w := whereTo(prime("GG"), "MX", mine)
+	if len(w.NoVPN) != 1 || w.NoVPN[0] != "GG" || len(w.Rows) != 1 || w.Rows[0].Stream[0] != "GG" {
+		t.Errorf("%+v", w)
+	}
+	if p := bestPlace(w, false, true); p != nil {
+		t.Errorf("queued for Guernsey: %+v", p)
+	}
+	if p := bestPlace(whereTo(prime("GG", "JP"), "MX", mine), false, true); p == nil || p.Country != "JP" {
+		t.Errorf("not the one a VPN reaches: %+v", p)
+	}
+	home := whereTo(prime("GG"), "GG", mine)
+	if p := bestPlace(home, false, true); p == nil || p.VPN || len(home.NoVPN) != 0 {
+		t.Errorf("at home in Guernsey: %+v %v", p, home.NoVPN)
+	}
+	if cs := elsewhere(map[string][]int{"GG": {9}, "JP": {9}}, "MX", []int{9}); len(cs) != 1 || cs[0] != "JP" {
+		t.Errorf("list %v", cs)
+	}
+}

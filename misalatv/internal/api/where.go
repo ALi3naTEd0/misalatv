@@ -20,11 +20,21 @@ type WhereRow struct {
 	Buy      []string `json:"buy,omitempty"` // rent or buy
 }
 
+// noVPN are countries some service has a catalog for and VPNs do not reach:
+// those missing from the widest one's list (api.nordvpn.com, 150 countries,
+// January 2027). They never count as yours "with a VPN".
+var noVPN = map[string]bool{
+	"BY": true, "CI": true, "CM": true, "CU": true, "GF": true, "GG": true, "GI": true, "GQ": true,
+	"ML": true, "NE": true, "NI": true, "OM": true, "PF": true, "PS": true, "RU": true, "SA": true,
+	"SM": true, "TC": true, "UG": true, "VA": true, "XK": true, "ZW": true,
+}
+
 // WhereTo is where a title is, every country at once: with a VPN, a
 // service's catalog anywhere is yours to watch.
 type WhereTo struct {
 	Region string            `json:"region,omitempty"` // your country
 	VPN    bool              `json:"vpn,omitempty"`    // you use one (Settings)
+	NoVPN  []string          `json:"no_vpn,omitempty"` // countries below that VPNs do not reach
 	Rows   []WhereRow        `json:"rows"`
 	Links  map[string]string `json:"links,omitempty"` // TMDB's page per country
 }
@@ -80,6 +90,9 @@ func whereTo(got map[string]identify.Where, region string, mine map[int]bool) Wh
 		if wh.Link != "" {
 			out.Links[country] = wh.Link
 		}
+		if noVPN[country] && country != region && len(wh.Offers) > 0 {
+			out.NoVPN = append(out.NoVPN, country)
+		}
 		for _, o := range wh.Offers {
 			row := rows[o.Name]
 			if row == nil {
@@ -108,6 +121,7 @@ func whereTo(got map[string]identify.Where, region string, mine map[int]bool) Wh
 			}
 		}
 	}
+	sort.Strings(out.NoVPN)
 	for _, row := range rows {
 		sort.Strings(row.Stream)
 		sort.Strings(row.Free)

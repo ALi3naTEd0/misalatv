@@ -206,8 +206,10 @@ func bestPlace(w WhereTo, inPlex, vpn bool) *Place {
 				if us && slices.Contains(x.in, "US") {
 					return at(r, "US", x.how)
 				}
-				if !us && len(x.in) > 0 {
-					return at(r, x.in[0], x.how)
+				if !us {
+					if i := slices.IndexFunc(x.in, func(c string) bool { return !noVPN[c] }); i >= 0 {
+						return at(r, x.in[i], x.how)
+					}
 				}
 			}
 		}

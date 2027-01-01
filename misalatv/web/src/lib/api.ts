@@ -294,7 +294,7 @@ export interface QueueItem {
   unknown?: boolean
 }
 export interface WhereRow { provider: number; name: string; logo?: string; yours?: boolean; stream?: string[]; free?: string[]; buy?: string[] }
-export interface WhereTo { region?: string; vpn?: boolean; rows: WhereRow[]; links?: Record<string, string> }
+export interface WhereTo { region?: string; vpn?: boolean; no_vpn?: string[]; rows: WhereRow[]; links?: Record<string, string> }
 export interface Result { kind: 'movie' | 'tv'; tmdb: number; title: string; original_title?: string; year?: number; poster?: string; overview?: string }
 export interface Show { tmdb: number; title: string; year?: number; poster?: string; seasons: { number: number; episodes: number }[] }
 export interface Episode { number: number; name?: string; runtime_min?: number; air_date?: string; watched?: boolean }

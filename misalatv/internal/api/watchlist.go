@@ -329,11 +329,11 @@ func (a *API) sortList(out []ListItem) {
 }
 
 // elsewhere are the countries other than yours where a service has a
-// title, the US first (the usual VPN), then by code.
+// title and a VPN reaches, the US first (the usual VPN), then by code.
 func elsewhere(where map[string][]int, region string, ids []int) []string {
 	var out []string
 	for c, have := range where {
-		if c != region && hasProvider(have, ids) {
+		if c != region && !noVPN[c] && hasProvider(have, ids) {
 			out = append(out, c)
 		}
 	}
