@@ -18,14 +18,44 @@ top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
 
 ## Next release
 
-- **A daily copy in your account, if you want it.** Settings → Backup can keep
-  an encrypted copy of your history in your misala.tv account. It is locked on
-  your computer with a recovery code only you have, so nobody else can open
-  it, and any computer you link to the account can bring it back. Off until
-  you turn it on.
-- **A section you open in Settings stays open** when you press something in it.
-- **"Download a backup" can be read again**: its text had the color of the
-  button.
+**In short**
+
+- **A daily copy in your account, if you want it**, encrypted on your computer.
+- **Linking the TV and phone apps is encrypted** from the first message.
+- **The Microsoft Store says misala.tv too.** Nothing to do: it is the same app,
+  and it updates by itself.
+- A full review of the code: sends, settings and Plex are steadier.
+
+### Your history
+
+- A daily copy: Settings → Backup can keep an encrypted copy of your history in
+  your misala.tv account. It is locked on your computer with a recovery code
+  only you have, so nobody else can open it, and any computer you link to the
+  account can bring it back. Off until you turn it on.
+- Continue watching no longer suggests an episode that was planned and never
+  came out.
+- A show you marked as "Not mine" is no longer taken for the one you were
+  watching.
+
+### TV and phone apps
+
+- What you watched while the computer was off is sent even if the power went out
+  in the middle, and one entry the computer refuses no longer holds back the
+  rest.
+
+### Settings and dashboard
+
+- A section you open in Settings stays open when you press something in it, and
+  a switch goes back when its change could not be saved.
+- Two devices linked at the same time are both kept.
+- Specials have their name, and "Download a backup" can be read again: its text
+  had the color of the button.
+
+### Services
+
+- Plex: a title whose IDs could not be read gets them later.
+- Simkl: the lists are those of the account you have connected now.
+- Wikidata, IMDb or Discord not answering no longer holds up the rest.
 
 ## 0.1.0-beta.10 (2026-12-31)
 
