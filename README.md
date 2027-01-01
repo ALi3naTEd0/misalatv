@@ -8,7 +8,7 @@
 What's playing, what's next, where to find it and what it costs you. It fills itself in and stays at home.<br>
 Already on Trakt or Simkl? It's their companion too: a scrobbler for your TV, your browser and Plex, and what you watch gets there by itself.
 
-<sub>Called MiSalaTV until beta 10. The Microsoft Store still says so.</sub>
+<sub>Called MiSalaTV until beta 10.</sub>
 
 [![Release](https://img.shields.io/github/v/release/ALi3naTEd0/misalatv?include_prereleases&filter=v*&label=beta&color=2dd4bf)](https://github.com/ALi3naTEd0/misalatv/releases)
 [![Downloads](https://img.shields.io/github/downloads/ALi3naTEd0/misalatv/total?color=2dd4bf)](https://github.com/ALi3naTEd0/misalatv/releases)
@@ -231,7 +231,7 @@ Step by step, from the TV to Trakt or Simkl: [Android TV](https://misala.tv/andr
 
 The extension adds what you watch on streaming sites in the browser to the same history: Netflix, Prime Video, YouTube, HBO Max, Disney+, Tubi, Pluto TV, ViX, USA Network and more ([the full list](docs/services.md)), with the stream's quality (codec, HDR when the stream says it, audio). The browser shows up in Devices like a TV, with its own test mode. It reads only those sites: no history, cookies or other tabs. Titles that a page gives in another language are found by their other names on TMDB, and by the director and cast the page publishes.
 
-- **Chrome, Edge, Brave, Vivaldi, Opera:** [MiSalaTV in the Chrome Web Store](https://chromewebstore.google.com/detail/misalatv/npeodimajnbbafihhmaddnoeoofninfj), and it updates itself. (Each version is also an `extension-v…` [release](https://github.com/ALi3naTEd0/misalatv/releases): unzip `misalatv-chrome-….zip` and **Load unpacked** it in `chrome://extensions` with Developer mode on.)
+- **Chrome, Edge, Brave, Vivaldi, Opera:** [misala.tv in the Chrome Web Store](https://chromewebstore.google.com/detail/misalatv/npeodimajnbbafihhmaddnoeoofninfj), and it updates itself. (Each version is also an `extension-v…` [release](https://github.com/ALi3naTEd0/misalatv/releases): unzip `misalatv-chrome-….zip` and **Load unpacked** it in `chrome://extensions` with Developer mode on.)
 - **Firefox, Zen, LibreWolf, Floorp (140+):** [misala.tv in Firefox Add-ons](https://addons.mozilla.org/firefox/addon/misalatv/), and it updates itself. Firefox asks for each site: when the button shows a **!**, its menu has **Allow all streaming sites**.
 - Then the extension's button → **Link to misala.tv** → **Link**.
 
