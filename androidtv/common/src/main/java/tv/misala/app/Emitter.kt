@@ -166,7 +166,8 @@ class Emitter(
             val secret = "%06d".format(java.security.SecureRandom().nextInt(1_000_000))
             val ask0 = JSONObject().put("name", Build.MODEL).put("proof", true)
             if (kind == "phone") ask0.put("kind", "phone").put("install", install)
-            val (code, body) = post("$server/api/v1/tv/pair", ask0, null)
+            val meet = Secure.Meeting(server)
+            val (code, body) = send(meet.open("/api/v1/tv/pair"), ask0, null)
             if (code != 200) {
                 status = "misala.tv on ${hostOf(server)} said $code: it asks again in a minute"
                 lookAgainAt = System.currentTimeMillis() + 60_000
@@ -179,14 +180,14 @@ class Emitter(
             val deadline = System.currentTimeMillis() + 10 * 60_000
             while (System.currentTimeMillis() < deadline) {
                 TimeUnit.SECONDS.sleep(3)
-                val st = JSONObject(get("$server/api/v1/tv/pair/$id"))
+                val st = JSONObject(read(meet.open("/api/v1/tv/pair/$id")))
                 when (st.optString("state")) {
                     "allowed" -> {
                         val token = st.getString("token")
                         val cert = st.optString("cert")
                         // the proof covers the certificate too: only the
                         // MiSalaTV you typed the code in could send it
-                        if (!Secure.hmacOK(secret, "misalatv-pair:$id:$token:$cert", st.optString("proof"))) {
+                        if (cert != meet.cert || !Secure.hmacOK(secret, "misalatv-pair:$id:$token:$cert", st.optString("proof"))) {
                             // not the code shown here: a mistyped code, an
                             // older MiSalaTV, or not your MiSalaTV at all
                             status = if (st.optString("proof").isEmpty()) "misala.tv on ${hostOf(server)} is too old to link this $self: update it"
@@ -195,8 +196,7 @@ class Emitter(
                             lookAgainAt = System.currentTimeMillis() + 5 * 60_000
                             return
                         }
-                        prefs.edit().putString("token", token).apply()
-                        if (cert.length == 64) prefs.edit().putString("cert", cert).apply()
+                        prefs.edit().putString("token", token).putString("cert", cert).apply()
                         status = "Linked to misala.tv on ${hostOf(server)} as ${st.optString("device")}"
                         onLinked()
                         return
@@ -254,8 +254,9 @@ class Emitter(
         false
     }
 
-    private fun get(url: String): String {
-        val c = Secure.open(url)
+    private fun get(url: String) = read(Secure.open(url))
+
+    private fun read(c: HttpURLConnection): String {
         c.connectTimeout = 3000
         c.readTimeout = 5000
         return try {
@@ -265,8 +266,9 @@ class Emitter(
         }
     }
 
-    private fun post(url: String, body: JSONObject, token: String?): Pair<Int, String> {
-        val c = Secure.open(url)
+    private fun post(url: String, body: JSONObject, token: String?) = send(Secure.open(url), body, token)
+
+    private fun send(c: HttpURLConnection, body: JSONObject, token: String?): Pair<Int, String> {
         c.connectTimeout = 3000
         c.readTimeout = 60_000 // a long queue is taken in order
         c.requestMethod = "POST"

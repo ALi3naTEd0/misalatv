@@ -46,29 +46,53 @@ object Secure {
         if (!url.startsWith(base(prefs?.getString("server", null) ?: return c) + "/")) return c
         version?.let { c.setRequestProperty("X-MiSalaTV-App", it) }
         if (c is HttpsURLConnection && pin != null) {
-            val tm = object : X509TrustManager {
-                override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) = throw java.security.cert.CertificateException("not a client")
-                override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) {
-                    val leaf = chain?.firstOrNull() ?: throw java.security.cert.CertificateException("no certificate")
-                    if (!matches(leaf.encoded, pin)) throw java.security.cert.CertificateException("not this misala.tv's certificate")
-                }
-                override fun getAcceptedIssuers(): Array<X509Certificate> = arrayOf()
-            }
-            val ctx = SSLContext.getInstance("TLS")
-            ctx.init(null, arrayOf(tm), null)
-            c.sslSocketFactory = ctx.socketFactory
-            // the certificate is pinned exactly: it names no host (the
-            // computer's address can change)
-            c.hostnameVerifier = javax.net.ssl.HostnameVerifier { _, _ -> true }
+            trust(c) { matches(it, pin) }
         }
         return c
     }
 
-    /** der is the certificate pinned as fp (hex SHA-256). */
-    fun matches(der: ByteArray, fp: String): Boolean {
-        val sum = MessageDigest.getInstance("SHA-256").digest(der).joinToString("") { "%02x".format(it) }
-        return MessageDigest.isEqual(sum.toByteArray(), fp.lowercase().toByteArray())
+    /** c accepts the certificate ok says yes to, and only that. */
+    private fun trust(c: HttpsURLConnection, ok: (ByteArray) -> Boolean) {
+        val tm = object : X509TrustManager {
+            override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) = throw java.security.cert.CertificateException("not a client")
+            override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) {
+                val leaf = chain?.firstOrNull() ?: throw java.security.cert.CertificateException("no certificate")
+                if (!ok(leaf.encoded)) throw java.security.cert.CertificateException("not this misala.tv's certificate")
+            }
+            override fun getAcceptedIssuers(): Array<X509Certificate> = arrayOf()
+        }
+        val ctx = SSLContext.getInstance("TLS")
+        ctx.init(null, arrayOf(tm), null)
+        c.sslSocketFactory = ctx.socketFactory
+        // the certificate is known exactly: it names no host (the
+        // computer's address can change)
+        c.hostnameVerifier = javax.net.ssl.HostnameVerifier { _, _ -> true }
     }
+
+    /** A computer met for the first time, before its certificate is known:
+     * what travels is encrypted from the start, and every connection must
+     * show the same certificate. Whether it is the right one is for the
+     * proof to say, which covers it (pairing, and ensure). */
+    class Meeting(server: String) {
+        val base = server.replaceFirst("http://", "https://")
+        var cert: String? = null // hex SHA-256 of the one it shows
+            private set
+
+        fun open(path: String): HttpURLConnection {
+            val c = URL(base + path).openConnection() as HttpsURLConnection
+            version?.let { c.setRequestProperty("X-MiSalaTV-App", it) }
+            trust(c) { der ->
+                val seen = cert ?: sum(der).also { cert = it }
+                matches(der, seen)
+            }
+            return c
+        }
+    }
+
+    private fun sum(der: ByteArray) = MessageDigest.getInstance("SHA-256").digest(der).joinToString("") { "%02x".format(it) }
+
+    /** der is the certificate pinned as fp (hex SHA-256). */
+    fun matches(der: ByteArray, fp: String) = MessageDigest.isEqual(sum(der).toByteArray(), fp.lowercase().toByteArray())
 
     /** proof is HMAC-SHA256(key, msg) in hex. */
     fun hmacOK(key: String, msg: String, proof: String): Boolean {
@@ -91,7 +115,8 @@ object Secure {
         val token = p.getString("token", null) ?: return
         if (System.currentTimeMillis() < p.getLong("certAskAt", 0)) return
         try {
-            val c = URL("$server/api/v1/tv/cert").openConnection() as HttpURLConnection
+            val meet = Meeting(server)
+            val c = meet.open("/api/v1/tv/cert")
             c.connectTimeout = 3000
             c.readTimeout = 10_000
             c.setRequestProperty("Authorization", "Bearer $token")
@@ -100,7 +125,7 @@ object Secure {
                     200 -> {
                         val o = JSONObject(c.inputStream.bufferedReader().readText())
                         val cert = o.optString("cert")
-                        if (cert.length == 64 && hmacOK(token, "misalatv-cert:$cert", o.optString("proof"))) {
+                        if (cert == meet.cert && hmacOK(token, "misalatv-cert:$cert", o.optString("proof"))) {
                             p.edit().putString("cert", cert).apply()
                             Log.i(Emitter.TAG, "MiSalaTV on the computer is reached over HTTPS from now on")
                         }
@@ -111,7 +136,8 @@ object Secure {
                 c.disconnect()
             }
         } catch (e: Exception) {
-            // away: next time
+            // away, or a misala.tv from before certificates
+            p.edit().putLong("certAskAt", System.currentTimeMillis() + 10 * 60_000).apply()
         }
     }
 
