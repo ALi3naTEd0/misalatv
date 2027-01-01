@@ -180,7 +180,15 @@ func (a *API) primeStatus(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, a.Devices.PrimeStatus(r.Context()))
 }
 
+// crossSite says whether another site's page sent this request: a read that
+// does real work is not for it, even though it cannot see the answer.
+func crossSite(r *http.Request) bool { return r.Header.Get("Sec-Fetch-Site") == "cross-site" }
+
 func (a *API) scan(w http.ResponseWriter, r *http.Request) {
+	if crossSite(r) {
+		http.Error(w, "not from another site", http.StatusForbidden)
+		return
+	}
 	if a.Devices.Scan == nil {
 		http.Error(w, "not available", http.StatusServiceUnavailable)
 		return

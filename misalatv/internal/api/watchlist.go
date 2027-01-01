@@ -66,7 +66,7 @@ func (a *API) usesVPN(ctx context.Context) bool {
 }
 
 func (a *API) watchlist(w http.ResponseWriter, r *http.Request) {
-	out, err := a.computeList(r.Context(), r.URL.Query().Get("fresh") == "1")
+	out, err := a.computeList(r.Context(), r.URL.Query().Get("fresh") == "1" && !crossSite(r))
 	if err != nil {
 		a.fail(w, err)
 		return

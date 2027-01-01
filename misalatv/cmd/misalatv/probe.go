@@ -40,7 +40,7 @@ func probeCmd(ctx context.Context, args []string, stdin io.Reader, stdout, stder
 		*st = ask("Opcional: si tienes un token de SmartThings (account.smartthings.com/tokens), pégalo aquí. Si no, solo Enter: ")
 	}
 	path := reportPath()
-	f, err := os.Create(path)
+	f, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE|os.O_TRUNC, 0o600)
 	if err != nil {
 		return err
 	}
