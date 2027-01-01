@@ -582,9 +582,11 @@ func AmazonSite(host string) string {
 	return h
 }
 
-func amazonSite(d string) bool {
-	return strings.HasPrefix(d, "amazon.") && !strings.ContainsAny(d, "/:@ ") && len(d) <= 20
-}
+// amazonSiteRe is an Amazon shop's domain: amazon.com, amazon.de,
+// amazon.co.uk, amazon.com.mx; not amazon.anything.else.
+var amazonSiteRe = regexp.MustCompile(`^amazon\.(com|[a-z]{2}|(com|co)\.[a-z]{2})$`)
+
+func amazonSite(d string) bool { return amazonSiteRe.MatchString(d) }
 
 // signInCookie is a cookie Amazon sets when signing in: at-*-av, or
 // x-main*-av. Chrome keeps a cookie's creation time when it is overwritten,

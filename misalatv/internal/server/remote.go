@@ -272,17 +272,20 @@ func (rm *remote) routes(mux *http.ServeMux) {
 
 // queueFullLocked: the waiting list is full, or this address already has
 // its share of it (one device on the network cannot fill it for others).
+// A request you answered no longer takes a place, even if its device never
+// comes back to ask how it went.
 func (rm *remote) queueFullLocked(r *http.Request) bool {
-	if len(rm.pending) >= maxPending {
-		return true
-	}
-	from, n := hostPart(r.RemoteAddr), 0
+	from, all, here := hostPart(r.RemoteAddr), 0, 0
 	for _, p := range rm.pending {
+		if p.state != "waiting" {
+			continue
+		}
+		all++
 		if p.from == from {
-			n++
+			here++
 		}
 	}
-	return n >= maxPendingFrom
+	return all >= maxPending || here >= maxPendingFrom
 }
 
 func (rm *remote) expireLocked() {

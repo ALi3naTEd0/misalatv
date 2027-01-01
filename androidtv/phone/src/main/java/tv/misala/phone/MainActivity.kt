@@ -91,8 +91,9 @@ class MainActivity : Activity() {
                 override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest): Boolean {
                     val base = shown ?: return false
                     if (req.url.host == Uri.parse(base).host) return false
-                    // Trakt, IMDb, misala.tv…: in the browser
-                    try {
+                    // Trakt, IMDb, misala.tv…: in the browser (a link of
+                    // another kind could make an app do something else)
+                    if (req.url.scheme == "https" || req.url.scheme == "http") try {
                         startActivity(Intent(Intent.ACTION_VIEW, req.url))
                     } catch (e: Exception) {
                         // nothing opens it
@@ -251,6 +252,7 @@ class MainActivity : Activity() {
         }
 
         private fun picture(png: String): ByteArray? {
+            if (png.length > 12 shl 20) return null // over 8 MB once decoded
             val b = try { android.util.Base64.decode(png, android.util.Base64.DEFAULT) } catch (e: Exception) { return null }
             return b.takeIf { it.size <= 8 shl 20 }
         }
@@ -273,8 +275,15 @@ class MainActivity : Activity() {
         private fun ours(): Boolean {
             val base = shown ?: return false
             val at = web.url ?: return false
-            return Uri.parse(at).host == Uri.parse(base).host
+            return sameSite(at, base)
         }
+    }
+
+    /** Two addresses of one server: same scheme, host and port. */
+    private fun sameSite(a: String, b: String): Boolean {
+        val x = Uri.parse(a)
+        val y = Uri.parse(b)
+        return x.scheme == y.scheme && x.authority == y.authority
     }
 
     private var picking: android.webkit.ValueCallback<Array<Uri>>? = null
@@ -283,7 +292,7 @@ class MainActivity : Activity() {
     /** A download from the dashboard: asks where, then saveTo fetches it. */
     private fun save(url: String, disposition: String?, mime: String?) {
         val base = shown ?: return
-        if (Uri.parse(url).host != Uri.parse(base).host) return
+        if (!sameSite(url, base)) return
         saving = url
         val name = android.webkit.URLUtil.guessFileName(url, disposition, mime)
         val where = Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
@@ -396,7 +405,7 @@ class MainActivity : Activity() {
 
     private fun set(base: String, value: String) {
         val cm = CookieManager.getInstance()
-        cm.setCookie(base, "$COOKIE=$value; Path=/; Max-Age=315360000")
+        cm.setCookie(base, "$COOKIE=$value; Path=/; Max-Age=315360000; HttpOnly; SameSite=Lax" + if (base.startsWith("https://")) "; Secure" else "")
         cm.flush()
     }
 

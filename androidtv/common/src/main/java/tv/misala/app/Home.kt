@@ -91,7 +91,7 @@ class Home(private val context: Context) {
     /** A call to the MiSalaTV inside this app carries its key: other apps
      * on the TV reach 127.0.0.1 too, and are not its owner. */
     private fun own(c: HttpURLConnection) {
-        if (!c.url.toString().startsWith(LOCAL)) return
+        if (!inside(c.url.toString())) return
         val k = runCatching { java.io.File(context.filesDir, "misalatv/local.key").readText() }.getOrNull() ?: return
         localKey = k
         c.setRequestProperty("X-MiSalaTV-Local", k)
@@ -119,6 +119,10 @@ class Home(private val context: Context) {
 
     companion object {
         const val LOCAL = "http://127.0.0.1:7791"
+
+        /** An address of the MiSalaTV inside this app, and not one that only
+         * begins like it (http://127.0.0.1:7791@elsewhere). */
+        private fun inside(url: String) = url == LOCAL || url.startsWith("$LOCAL/")
 
         /** The key of the MiSalaTV inside this app, once read (posters). */
         @Volatile
@@ -149,7 +153,7 @@ class Home(private val context: Context) {
                 val c = Secure.open(url)
                 c.connectTimeout = 3000
                 c.readTimeout = 8000
-                if (url.startsWith(LOCAL)) localKey?.let { c.setRequestProperty("X-MiSalaTV-Local", it) }
+                if (inside(url)) localKey?.let { c.setRequestProperty("X-MiSalaTV-Local", it) }
                 val b = c.inputStream.use { BitmapFactory.decodeStream(it) }
                 c.disconnect()
                 b?.also { posters.put(url, it) }

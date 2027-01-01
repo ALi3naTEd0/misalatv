@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/ALi3naTEd0/misalatv/internal/store"
 )
@@ -172,4 +173,23 @@ func TestDashListenerOpens(t *testing.T) {
 	}
 	hs.Close()
 	wg.Wait()
+}
+
+// A request answered "no" leaves its place to the next device, even if the
+// refused one never asks again.
+func TestRefusedLeavesTheQueue(t *testing.T) {
+	rm := &remote{pending: map[string]*PairRequest{}}
+	r := httptest.NewRequest("POST", "/api/v1/pair", nil)
+	r.RemoteAddr = "192.168.1.9:5000"
+	for i := range maxPendingFrom {
+		id := string(rune('a' + i))
+		rm.pending[id] = &PairRequest{ID: id, At: time.Now(), state: "waiting", from: "192.168.1.9"}
+	}
+	if !rm.queueFullLocked(r) {
+		t.Fatal("one address filled its share and may still ask")
+	}
+	rm.pending["a"].state = "refused"
+	if rm.queueFullLocked(r) {
+		t.Fatal("a refused request still takes a place")
+	}
 }
