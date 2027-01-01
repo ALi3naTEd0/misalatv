@@ -18,7 +18,7 @@ Already on Trakt or Simkl? It's their companion too: a scrobbler for your TV, yo
 [![Stars](https://img.shields.io/github/stars/ALi3naTEd0/misalatv?style=flat)](https://github.com/ALi3naTEd0/misalatv/stargazers)
 [![Discord](https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white)](https://discord.gg/242PSpcWTe)
 
-[**Website**](https://misala.tv) · [**Download**](#install) · [**Create an account**](https://misala.tv/#account) · [**How it works**](docs/architecture.md) · [**Discord**](https://discord.gg/242PSpcWTe) · [**Sponsor**](https://github.com/sponsors/ALi3naTEd0) · [**Ko-fi**](https://ko-fi.com/edfortuny)
+[**misala.tv**](https://misala.tv) · [**Download**](#install) · [**Create an account**](https://misala.tv/#account) · [**How it works**](docs/architecture.md) · [**Discord**](https://discord.gg/242PSpcWTe) · [**Sponsor**](https://github.com/sponsors/ALi3naTEd0) · [**Ko-fi**](https://ko-fi.com/edfortuny)
 
 <br>
 
@@ -218,6 +218,8 @@ Settings land in `~/.config/misalatv/config.toml` (secrets in the `.env` next to
 Secrets never go in `config.toml`, so it can be shared.
 
 ## Devices
+
+Step by step, from the TV to Trakt or Simkl: [Android TV](https://misala.tv/android-tv-to-trakt), [Netflix](https://misala.tv/netflix-to-trakt) and [Prime Video](https://misala.tv/prime-video-to-trakt).
 
 **Android TV / Google TV:** on the box, enable Developer options (press *Build* 7 times) and **USB debugging**, which also opens ADB on port 5555. Add it as an `androidtv` device and tick **"Always allow from this computer"** on the first prompt.
 

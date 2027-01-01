@@ -1,0 +1,122 @@
+<!doctype html>
+<!-- Written by docs/site/make.py: change it there. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to send Prime Video on Android TV to Trakt automatically</title>
+<meta name="description" content="Prime Video on a TV never says what is playing. How to get the movies and episodes you watch on Prime Video on Android TV or Google TV into Trakt or Simkl by itself, for free.">
+<link rel="canonical" href="https://misala.tv/prime-video-to-trakt">
+<meta property="og:title" content="How to send Prime Video on Android TV to Trakt automatically">
+<meta property="og:description" content="Prime Video on a TV never says what is playing. How to get the movies and episodes you watch on Prime Video on Android TV or Google TV into Trakt or Simkl by itself, for free.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="misala.tv">
+<meta property="og:url" content="https://misala.tv/prime-video-to-trakt">
+<meta property="og:image" content="https://misala.tv/img/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0a0a0b">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="scrollbar" aria-hidden="true"><i></i></div>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="nav">
+  <a class="brand" href="./" aria-label="misala.tv home"><svg viewBox="2 7 60 50" width="29" height="24" aria-hidden="true"><rect x="14" y="7" width="36" height="21" rx="3" fill="#2dd4bf"/><g fill="#f5f4f1"><path d="M2 41a4.5 4.5 0 0 1 9 0v7h42v-7a4.5 4.5 0 0 1 9 0v11a5 5 0 0 1-5 5H7a5 5 0 0 1-5-5z"/><rect x="13" y="38" width="18" height="8" rx="2.5"/><rect x="33" y="38" width="18" height="8" rx="2.5"/></g></svg><span>misala<b>.tv</b></span></a>
+  <nav aria-label="Sections">
+    <a href="./#features">Features</a>
+    <a href="how-it-works">How it works</a>
+    <a href="apps">Apps</a>
+    <a href="./#privacy">Privacy</a>
+    <a href="faq">FAQ</a>
+    <a href="./#account">Sign in</a>
+  </nav>
+  <a class="btn small" href="download">Download</a>
+</header>
+
+<main id="main">
+
+<section class="phead">
+  <h1>Prime Video on your TV, to Trakt</h1>
+  <p class="lead center">How to get what you watch on Prime Video on Android TV or Google TV into Trakt by itself. It is free, and you set it up once.</p>
+</section>
+
+<section class="doc top" aria-label="Prime Video on Android TV to Trakt">
+  <article id="why"><h2>Why it usually fails</h2><div>
+    <p>On Android TV, the Prime Video app gives its own name where the title should be. Anything listening to the TV knows that Prime Video is playing, and nothing else.</p>
+    <p>Amazon does keep a watch history for each profile. misala.tv reads yours, compares it with when your TV was playing, and finds the exact movie or episode. Then it sends it to Trakt by its ID.</p>
+  </div></article>
+  <article id="need"><h2>What you need</h2><div>
+    <ul class="list">
+      <li>An Android TV or Google TV: a box, or a TV that runs it. LG webOS, Samsung and Roku don't work.</li>
+      <li>A computer that stays on at home, on the same network, with Windows, macOS or Linux.</li>
+      <li>Chrome, Edge, Brave or Chromium on that computer, for signing in to Prime Video.</li>
+      <li>Your Prime Video and Trakt accounts. Trakt's free one is enough.</li>
+    </ul>
+  </div></article>
+  <article id="install"><h2>1. Install misala.tv</h2><div>
+    <p><a href="download">Download it</a> and open it. Its setup opens in your browser, and every step below is also in Settings.</p>
+  </div></article>
+  <article id="tv"><h2>2. Let it see your TV</h2><div>
+    <p>On the TV, open Settings → System → About and select <b>Android TV OS build</b> seven times. Then, in Settings → System → Developer options, turn on <b>USB debugging</b>, and <b>Network debugging</b> if it is there. The names change a little from one brand to another.</p>
+    <p>In misala.tv, look for your TV and add it. The TV asks whether to allow it: tick <b>Always allow from this computer</b> and choose <b>Allow</b>. Only the computers you accept there can connect.</p>
+  </div></article>
+  <article id="prime"><h2>3. Connect Prime Video</h2><div>
+    <p>In Settings → Prime Video, press <b>Connect Prime Video</b> and sign in on Amazon's own page. Your password never reaches misala.tv.</p>
+    <p>Each Prime profile has its own history, and misala.tv reads only one. If you have several, it asks <b>which one the TV uses</b>: with the wrong one, nothing you watch there is found.</p>
+  </div></article>
+  <article id="trakt"><h2>4. Connect Trakt</h2><div>
+    <p>In Settings → Trakt, Simkl and Discord, press <b>Connect</b> and type the code it shows at trakt.tv/activate. Simkl connects the same way, and you can use both.</p>
+  </div></article>
+  <article id="play"><h2>5. Watch something</h2><div>
+    <p>Play Prime Video on the TV as always. Amazon may add the title to your history while you watch or only when you stop, so it can show up late. When you have watched 80 % of it, or 85 or 90 if you prefer, it goes to Trakt, even if the title came afterwards.</p>
+  </div></article>
+  <article id="limits"><h2>Good to know</h2><div>
+    <ul class="list">
+      <li><b>A window may open for a few seconds.</b> Amazon closes the session every so often. misala.tv opens it again by itself on the computer, and only needs you if Amazon asks for the password.</li>
+      <li><b>Using a VPN?</b> Keep one country for Prime Video. Jumping between countries often makes Amazon sign you out.</li>
+      <li><b>It is not an official connection.</b> If Amazon changes its page, this can stop until misala.tv is updated.</li>
+      <li><b>If it wasn't you</b>, “Not mine” takes it back out of Trakt.</li>
+      <li><b>It is a beta</b>, used with a Xiaomi Mi Box. Other TVs with Google TV should work the same, but have not been tried yet.</li>
+    </ul>
+  </div></article>
+</section>
+
+<section class="faq">
+  <h2 class="group">Other ways you watch</h2>
+  <details><summary>And Prime Video in the browser?</summary><p>Add <a href="apps#extension">the extension for Chrome or Firefox</a>. What you watch there goes into the same history, and to Trakt too.</p></details>
+  <details><summary>And Netflix?</summary><p>It works in a similar way. <a href="netflix-to-trakt">Netflix to Trakt, step by step</a></p></details>
+  <details><summary>And HBO Max, Disney+ or Tubi on the TV?</summary><p>There is nothing to connect: misala.tv reads the title from the TV. <a href="android-tv-to-trakt">Android TV to Trakt, step by step</a></p></details>
+</section>
+
+<section class="final reveal" aria-labelledby="final-h">
+  <h2 id="final-h">Watch tonight, find it in Trakt.</h2>
+  <p class="lead center">Free and open source. Your history stays on your computer.</p>
+  <div class="ctas center"><a class="btn big" href="download">Download misala.tv</a><a class="btn ghost big" href="how-it-works">How it works</a></div>
+</section>
+
+</main>
+
+<footer>
+  <div class="ask give">
+    <p><b>Free, and made by one person.</b> If you like my open source work, you can buy me a coffee.</p>
+    <div class="ask-b"><a class="flink" href="https://ko-fi.com/edfortuny" target="_blank" rel="noopener"><img src="img/kofi.webp" alt="" width="25" height="20" loading="lazy">Support me on Ko-fi</a><a class="flink" href="https://github.com/sponsors/ALi3naTEd0"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>Sponsor on GitHub</a></div>
+  </div>
+  <div class="foot">
+    <a class="brand" href="./"><svg viewBox="2 7 60 50" width="24" height="20" aria-hidden="true"><rect x="14" y="7" width="36" height="21" rx="3" fill="#2dd4bf"/><g fill="#f5f4f1"><path d="M2 41a4.5 4.5 0 0 1 9 0v7h42v-7a4.5 4.5 0 0 1 9 0v11a5 5 0 0 1-5 5H7a5 5 0 0 1-5-5z"/><rect x="13" y="38" width="18" height="8" rx="2.5"/><rect x="33" y="38" width="18" height="8" rx="2.5"/></g></svg><span>misala<b>.tv</b></span></a>
+    <div class="foot-links">
+      <a class="flink" href="https://discord.gg/242PSpcWTe" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z"/></svg>Discord</a>
+      <a class="flink" href="https://github.com/ALi3naTEd0/misalatv"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>GitHub</a>
+    </div>
+  </div>
+  <nav class="foot-pages" aria-label="Pages"><a href="download">Download</a><a href="apps">Apps and extension</a><a href="how-it-works">How it works</a><a href="android-tv-to-trakt">Android TV to Trakt</a><a href="faq">FAQ</a><a href="./#privacy">Privacy</a><a href="./#account">Account</a></nav>
+  <p class="muted small">Open source under the MIT license. Titles, posters and where-to-watch data come from TMDB and JustWatch. This product uses the TMDB API but is not endorsed or certified by TMDB. misala.tv uses Trakt but is not endorsed or certified by Trakt. misala.tv is not affiliated with Netflix, Amazon, Warner Bros. Discovery, Disney, Apple, Google (YouTube, Chrome), Crunchyroll, Paramount, Tubi, Plex, Jellyfin, Emby, the XBMC Foundation (Kodi), Trakt, Simkl, Discord, Sony, TCL, Hisense, Philips, Xiaomi, NVIDIA, Microsoft, Mozilla, Brave, Opera, Vivaldi, Zen or LibreWolf; their names and logos are trademarks of their owners, shown only to say what misala.tv works with. Logo artwork from Simple Icons (CC0).</p>
+</footer>
+
+<script src="common.js" defer></script>
+</body>
+</html>
