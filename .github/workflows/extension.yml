@@ -93,6 +93,10 @@ jobs:
         if: steps.v.outputs.done != '1'
         continue-on-error: true # the release is out already
         run: packaging/changelog-push.sh extension "${{ steps.v.outputs.ver }}"
+      # One known version, installed with no key near it
+      - name: web-ext
+        if: steps.v.outputs.done != '1' || github.event_name == 'workflow_dispatch'
+        run: npm install --silent --ignore-scripts --prefix "$RUNNER_TEMP/web-ext" web-ext@8.10.0
       # Last, so a refusal shows as a failed run with everything else published.
       - name: Firefox Add-ons (upload and submit for review)
         if: steps.v.outputs.done != '1' || github.event_name == 'workflow_dispatch'
@@ -106,5 +110,5 @@ jobs:
             exit 0
           fi
           # a person may review it: the run does not wait for the approval
-          npx --yes web-ext@8 sign --channel=listed --approval-timeout=0 \
+          "$RUNNER_TEMP/web-ext/node_modules/.bin/web-ext" sign --channel=listed --approval-timeout=0 \
             --source-dir dist/firefox --artifacts-dir dist/signed --amo-metadata store/firefox-version.json

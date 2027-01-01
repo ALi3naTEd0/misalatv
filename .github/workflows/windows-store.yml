@@ -108,15 +108,16 @@ jobs:
       group: microsoft-store
     env:
       PRODUCT: 9N2NGKQZN9P2
-      TENANT: ${{ secrets.AZURE_AD_TENANT_ID }}
-      CLIENT: ${{ secrets.AZURE_AD_APPLICATION_CLIENT_ID }}
-      SECRET: ${{ secrets.AZURE_AD_APPLICATION_SECRET }}
-      SELLER: ${{ secrets.SELLER_ID }}
     steps:
       # Not set up yet: a release goes on without the Store, asking by hand fails
       - name: Are the Store's secrets here?
         id: have
         shell: bash
+        env:
+          TENANT: ${{ secrets.AZURE_AD_TENANT_ID }}
+          CLIENT: ${{ secrets.AZURE_AD_APPLICATION_CLIENT_ID }}
+          SECRET: ${{ secrets.AZURE_AD_APPLICATION_SECRET }}
+          SELLER: ${{ secrets.SELLER_ID }}
         run: |
           if [ -n "$TENANT" ] && [ -n "$CLIENT" ] && [ -n "$SECRET" ] && [ -n "$SELLER" ]; then
             echo "ok=true" >> "$GITHUB_OUTPUT"
@@ -139,6 +140,10 @@ jobs:
         if: steps.have.outputs.ok
         shell: pwsh
         env:
+          TENANT: ${{ secrets.AZURE_AD_TENANT_ID }}
+          CLIENT: ${{ secrets.AZURE_AD_APPLICATION_CLIENT_ID }}
+          SECRET: ${{ secrets.AZURE_AD_APPLICATION_SECRET }}
+          SELLER: ${{ secrets.SELLER_ID }}
           MODE: ${{ inputs.publish }}
         run: |
           $msix = @(Get-ChildItem store\*.msix)

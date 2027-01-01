@@ -13,7 +13,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read # only the job that publishes the release writes
 
 jobs:
   # The Microsoft Store's package, sent to the Store by a tag (unsigned, the
@@ -496,6 +496,7 @@ jobs:
           echo "ANDROID_NDK_HOME=$ANDROID_NDK_LATEST_HOME" >> "$GITHUB_ENV"
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0" >/dev/null
           curl -fsSL -o /tmp/gradle.zip https://services.gradle.org/distributions/gradle-9.9.3-bin.zip
+          echo '4f2135b741f272acc88c168a52202a0a63fceee0cd61ee753da79694cd2b1e4b  /tmp/gradle.zip' | sha256sum -c -
           unzip -q /tmp/gradle.zip -d /tmp && echo "/tmp/gradle-9.9.3/bin" >> "$GITHUB_PATH"
       - name: The engine, with MiSalaTV's TMDB key
         working-directory: misalatv
@@ -550,6 +551,8 @@ jobs:
     needs: [build, pkg, winsetup, linuxtest, docker, android]
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
