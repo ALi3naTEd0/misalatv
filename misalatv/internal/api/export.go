@@ -178,7 +178,8 @@ type safeCSV struct{ *csv.Writer }
 func (c safeCSV) Write(rec []string) error {
 	out := make([]string, len(rec))
 	for i, v := range rec {
-		if v != "" && strings.ContainsRune("=+-@\t\r", rune(v[0])) {
+		// some spreadsheets skip the spaces before a formula
+		if s := strings.TrimLeft(v, " "); s != "" && strings.ContainsRune("=+-@\t\r", rune(s[0])) {
 			v = "'" + v
 		}
 		out[i] = v
