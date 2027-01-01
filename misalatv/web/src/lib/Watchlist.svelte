@@ -3,18 +3,15 @@
   import Fold from './Fold.svelte'
   import { folded } from './fold.svelte'
   import PosterCard from './PosterCard.svelte'
-  import { asResult, toast } from './store.svelte'
+  import { asResult } from './store.svelte'
+  import { offList } from './actions.svelte'
   let { items = $bindable() }: { items: ListItem[] } = $props()
 
   const FRESH = 14 * 24 * 3600 * 1000
   const isNew = (it: ListItem) => !!it.arrived && Date.now() - Date.parse(it.arrived) <= FRESH
   // what just arrived on a service of yours goes first
   const watchable = $derived(items.filter(it => it.services.length > 0).sort((a, b) => Number(isNew(b)) - Number(isNew(a))))
-  async function remove(it: ListItem) {
-    items = items.flatMap(x => x.kind === it.kind && x.tmdb === it.tmdb
-      ? (x.from.length > 1 ? [{ ...x, from: x.from.filter(f => f !== 'misalatv') }] : []) : [x])
-    try { await api.removeFromList(it.kind, it.tmdb) } catch (e) { toast(`Not removed: ${(e as Error).message}`) }
-  }
+  const remove = (it: ListItem) => offList(items, it, l => (items = l))
 </script>
 
 {#if watchable.length}

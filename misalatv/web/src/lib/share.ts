@@ -13,7 +13,7 @@ const pad = (n: number) => String(n).padStart(2, '0')
 /** "Evil Lives Here S01E01" */
 function nameOf(s: Session, it?: Item) {
   const what = it ? it.title : titleOf(s)
-  return it?.kind === 'episode' && it.season && it.episode ? `${what} S${pad(it.season)}E${pad(it.episode)}` : what
+  return it?.kind === 'episode' && it.episode ? `${what} S${pad(it.season ?? 0)}E${pad(it.episode)}` : what
 }
 
 /** What plays on a TV or a box, not on a phone or in a browser. */

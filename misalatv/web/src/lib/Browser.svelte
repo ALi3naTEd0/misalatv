@@ -32,12 +32,14 @@
     return () => { removeEventListener('message', hello); removeEventListener('message', linked); clearTimeout(t) }
   })
 
+  let waiting: ReturnType<typeof setTimeout>
   async function link() {
+    clearTimeout(waiting) // of the try before
     phase = 'linking'; error = ''
     try {
       const { token } = await api.linkBrowser(browser)
       postMessage({ type: 'misalatv:token', token }, location.origin)
-      setTimeout(() => { if (phase === 'linking') { phase = 'error'; error = 'The extension did not answer. Reload this page and try again.' } }, 3000)
+      waiting = setTimeout(() => { if (phase === 'linking') { phase = 'error'; error = 'The extension did not answer. Reload this page and try again.' } }, 3000)
     } catch (e) {
       phase = 'error'; error = e instanceof Error ? e.message : String(e)
     }
@@ -96,5 +98,4 @@
   .url { font-family: var(--display); font-size: 18px; font-weight: 700; user-select: all; }
   .url.small { font-size: 14px; word-break: break-all; }
   
-  @media (max-width: 640px) { }
 </style>

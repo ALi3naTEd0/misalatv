@@ -58,5 +58,4 @@
   .row:first-of-type { border-top: 0; }
   .t { font-weight: 600; }
   .m { color: var(--text-2); font-size: 13px; margin: 0; }
-  @media (max-width: 640px) { }
 </style>

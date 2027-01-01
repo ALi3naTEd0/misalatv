@@ -26,7 +26,7 @@
   let searchError = $state('')
   let picked = $state<Result>()
   let show = $state<Show>()
-  let season = $state(cur?.season ?? hint?.season ?? (ref ? Number(ref[1]) : 1))
+  let season = $state((cur?.episode ? cur.season ?? 0 : undefined) ?? hint?.season ?? (ref ? Number(ref[1]) : 1))
   let episodes = $state<Episode[]>([])
   let chosen = $state<number[]>(cur?.kind === 'episode' && cur.episode ? [cur.episode]
     : hint?.episode ? [hint.episode] : ref ? [Number(ref[2])] : [])
@@ -38,7 +38,7 @@
   let seq = 0
   async function search(text: string) {
     const my = ++seq
-    if (text.trim().length < 2) { results = []; return }
+    if (text.trim().length < 2) { results = []; searching = false; return }
     searching = true; searchError = ''
     try {
       const r = await api.search(text.trim())
@@ -59,18 +59,25 @@
     if (same) pick(same)
   })
 
+  let asked = 0 // an answer for the show or season picked before is not used
   async function pick(r: Result) {
+    const my = ++asked
     picked = r; show = undefined; episodes = []
     if (r.kind !== 'tv') return
     try {
-      show = await api.show(r.tmdb)
+      const s = await api.show(r.tmdb)
+      if (my !== asked) return
+      show = s
       if (!show.seasons.some(s => s.number === season)) season = show.seasons.find(s => s.number > 0)?.number ?? show.seasons[0]?.number ?? 1
       await loadSeason()
     } catch (e) { toast((e as Error).message) }
   }
   async function loadSeason() {
     if (!picked) return
-    try { episodes = await api.season(picked.tmdb, season) } catch { episodes = [] }
+    const my = ++asked
+    const list = await api.season(picked.tmdb, season).catch(() => [])
+    if (my !== asked) return
+    episodes = list
     byName = ''
     if (refName && !cur) {
       const hits = episodes.filter(e => norm(e.name) === norm(refName))

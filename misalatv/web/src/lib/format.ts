@@ -50,7 +50,7 @@ export const current = (s: Session): Item | undefined => s.items[s.items.length 
 
 export function episodeLine(it: Item) {
   if (it.kind !== 'episode') return it.year ? String(it.year) : ''
-  const se = it.season && it.episode ? `S${it.season} · E${it.episode}` : ''
+  const se = it.episode ? (it.season ? `S${it.season} · E${it.episode}` : `Special ${it.episode}`) : ''
   return [se, it.episode_title].filter(Boolean).join(' · ')
 }
 

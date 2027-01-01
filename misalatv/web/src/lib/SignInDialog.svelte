@@ -17,6 +17,7 @@
   const mmss = $derived(`${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`)
 
   async function start() {
+    clearTimeout(timer)
     problem = ''
     try {
       run = await api.startSignIn(service)

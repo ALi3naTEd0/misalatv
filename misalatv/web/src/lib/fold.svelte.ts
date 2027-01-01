@@ -2,7 +2,10 @@
 const KEY = 'folded'
 
 function load(): string[] {
-  try { return JSON.parse(localStorage.getItem(KEY) ?? '[]') } catch { return [] }
+  try {
+    const v = JSON.parse(localStorage.getItem(KEY) ?? '[]')
+    return Array.isArray(v) ? v : []
+  } catch { return [] }
 }
 
 let keys = $state<string[]>(load())

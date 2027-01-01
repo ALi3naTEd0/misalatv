@@ -12,7 +12,7 @@
   $effect(() => {
     const y = year
     error = ''
-    api.recap(y).then(r => { if (y === year) data = r }).catch(e => (error = (e as Error).message))
+    api.recap(y).then(r => { if (y === year) data = r }).catch(e => { if (y === year) error = (e as Error).message })
   })
 
   const top = $derived(data ? Math.max(...data.services.map(s => s.hours), 0.1) : 1)
@@ -73,7 +73,7 @@
         <div class="posters">
           {#each data.top_shows as s, i (s.tmdb)}
             <article>
-              <div class="poster">{#if s.poster}<img src={s.poster} alt="" loading="lazy" />{/if}<span class="rank">{i + 1}</span></div>
+              <div class="poster">{#if s.poster}<img src={s.poster} alt="" loading="lazy" />{/if}</div>
               <div class="t">{s.title}</div>
               <div class="m">{s.episodes} episode{s.episodes === 1 ? '' : 's'} · {hrs(s.hours)}</div>
             </article>
@@ -88,7 +88,7 @@
         <div class="posters">
           {#each data.top_movies as m, i (m.tmdb + m.title)}
             <article>
-              <div class="poster">{#if m.poster}<img src={m.poster} alt="" loading="lazy" />{/if}<span class="rank">{i + 1}</span></div>
+              <div class="poster">{#if m.poster}<img src={m.poster} alt="" loading="lazy" />{/if}</div>
               <div class="t">{m.title}</div>
               <div class="m">{m.year ?? ''}{m.year ? ' · ' : ''}{hrs(m.hours)}</div>
             </article>
@@ -132,7 +132,6 @@
   .posters { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 20px; }
   .poster { aspect-ratio: 2 / 3; border-radius: 8px; overflow: hidden; background: #1a1a1c; }
   .poster img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  .rank { display: none; }
   .t { margin-top: 12px; font-weight: 500; line-height: 1.35; }
   .m { font-size: 13px; color: var(--muted); }
   .svc { display: grid; grid-template-columns: 170px minmax(0, 1fr) 60px; align-items: center; gap: 18px; padding: 13px 0; border-top: 1px solid var(--line); }

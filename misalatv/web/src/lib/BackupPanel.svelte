@@ -18,6 +18,7 @@
   let bringing = $state('') // the copy being restored
   let typed = $state('')
   let err = $state('')
+  let failed = $state(0) // draws the choice again as it is, when changing it failed
 
   const say = (e: unknown) => { const t = (e as Error).message; return t.charAt(0).toUpperCase() + t.slice(1) }
   const when = (iso: string) => {
@@ -47,7 +48,7 @@
   async function act(f: () => Promise<unknown>) {
     busy = true
     err = ''
-    try { await f(); await load() } catch (e) { err = say(e) } finally { busy = false }
+    try { await f(); await load() } catch (e) { err = say(e); failed++ } finally { busy = false }
   }
   const choose = () => act(async () => { code = (await api.copyCode()).code; choosing = true })
   const turnOn = () => act(async () => { await api.setCopy(true); choosing = false; code = '' })
@@ -91,7 +92,7 @@
   function start(c: CloudCopy) {
     err = ''
     typed = ''
-    if (c.here && st?.has_code) bring(c)
+    if (c.here && st?.has_code) { bringing = ''; bring(c) }
     else bringing = bringing === c.id ? '' : c.id
   }
 
@@ -112,6 +113,7 @@
       It has your history, lists, ratings and settings, and <b>no passwords or sign-ins</b>.</p>
 
     {#if st}
+      {#key failed}
       <fieldset disabled={busy}>
         <legend>Where the copy goes</legend>
         <label><input type="radio" name="copy" checked={!st.on && !choosing} onchange={turnOff} />
@@ -119,6 +121,7 @@
         <label class:no={!st.linked || (st.away && !st.on)}><input type="radio" name="copy" checked={st.on || choosing} disabled={!st.linked || (st.away && !st.on)} onchange={choose} />
           <span><b>My account too, encrypted, every day</b><small>{#if !st.linked}Connect <a href="#/setup" onclick={toAccount}>your account</a> first.{:else if st.away && !st.on}You are in through misala.tv, and your recovery code never goes through the internet. On the computer it runs on, turn it on at <a href="{st.home}/#/setup" target="_blank" rel="noopener">{st.home?.replace('http://', '')}</a>.{:else}Locked on this computer before it leaves: misala.tv cannot read it.{/if}</small></span></label>
       </fieldset>
+      {/key}
     {/if}
 
     {#if choosing}

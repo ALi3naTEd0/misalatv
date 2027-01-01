@@ -63,7 +63,7 @@ export function whatOf(t: Title) {
   }
   if (t.kind === 'movie') return `Film${t.year ? ` · ${t.year}` : ''}`
   const eps = t.sessions.flatMap(s => s.items).filter(i => i.kind === 'episode' && i.episode)
-  const seasons = [...new Set(eps.map(i => i.season))]
+  const seasons = [...new Set(eps.map(i => i.season ?? 0))]
   const nums = [...new Set(eps.map(i => i.episode!))].sort((a, b) => a - b)
   if (!nums.length) return 'Series'
   if (seasons.length > 1) return `${new Set(eps.map(i => `${i.season}.${i.episode}`)).size} episodes`

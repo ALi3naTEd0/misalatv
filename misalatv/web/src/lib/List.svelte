@@ -4,6 +4,7 @@
   import Queue from './Queue.svelte'
   import { loadQueue, queue } from './queue.svelte'
   import { asResult, toast } from './store.svelte'
+  import { offList } from './actions.svelte'
 
   type Tab = 'all' | 'now' | 'new' | 'elsewhere'
   const FRESH = 14 * 24 * 3600 * 1000
@@ -77,11 +78,7 @@
       await load()
     } catch (e) { toast(`Not added: ${(e as Error).message}`) }
   }
-  async function remove(it: ListItem) {
-    items = (items ?? []).flatMap(x => x.kind === it.kind && x.tmdb === it.tmdb
-      ? (x.from.length > 1 ? [{ ...x, from: x.from.filter(f => f !== 'misalatv') }] : []) : [x])
-    try { await api.removeFromList(it.kind, it.tmdb) } catch (e) { toast(`Not removed: ${(e as Error).message}`) }
-  }
+  const remove = (it: ListItem) => offList(items ?? [], it, l => (items = l))
 </script>
 
 <div class="page">

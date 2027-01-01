@@ -25,6 +25,7 @@
   async function unlink() {
     if (!confirm('Stop following Jellyfin? What it recorded stays in your history.')) return
     busy = true
+    err = ''
     try { st = await api.unlinkJellyfin(); toast('Jellyfin removed') } catch (e) { err = e instanceof Error ? e.message : String(e) }
     busy = false
   }

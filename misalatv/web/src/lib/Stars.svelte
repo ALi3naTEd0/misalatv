@@ -5,6 +5,7 @@
   import { sinkName } from './format'
 
   let { kind, tmdb, title, year, size = 18 }: { kind: 'movie' | 'show'; tmdb: number; title: string; year?: number; size?: number } = $props()
+  const uid = $props.id() // the same title may be twice on a page
   const r = $derived(app.ratings[`${kind}:${tmdb}`])
   let hover = $state(0)
   const shown = $derived(hover || r?.rating || 0)
@@ -38,8 +39,8 @@
     <button tabindex="-1" aria-hidden="true" style:width="{size}px" style:height="{size}px"
       onmousemove={(e) => (hover = pick(e, i))} onclick={(e) => click(e, i)}>
       <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true">
-        <defs><linearGradient id="h{tmdb}{kind}{i}"><stop offset={fill * 100 + '%'} stop-color="currentColor" /><stop offset={fill * 100 + '%'} stop-color="transparent" /></linearGradient></defs>
-        <path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2 6.4 20.2l1.1-6.3L2.9 9.5l6.3-.9z" fill="url(#h{tmdb}{kind}{i})" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" />
+        <defs><linearGradient id="{uid}-{i}"><stop offset={fill * 100 + '%'} stop-color="currentColor" /><stop offset={fill * 100 + '%'} stop-color="transparent" /></linearGradient></defs>
+        <path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2 6.4 20.2l1.1-6.3L2.9 9.5l6.3-.9z" fill="url(#{uid}-{i})" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" />
       </svg>
     </button>
   {/each}

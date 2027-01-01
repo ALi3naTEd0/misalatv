@@ -23,7 +23,7 @@ export interface Item {
   kind: 'movie' | 'episode'
   title: string
   year?: number
-  season?: number
+  season?: number // not there for a special: season 0
   episode?: number
   episode_title?: string
   poster?: string
@@ -65,10 +65,10 @@ export interface Session {
 
 export interface Sessions { server_time: string; sessions: Session[]; rev?: string }
 
-/** Settings → misala.tv: the account this MiSalaTV is linked to, or the code to type there. */
 /** Settings → Backup: the daily encrypted copy in your account. */
 export interface CopyState { on: boolean; linked: boolean; has_code: boolean; working?: boolean; last?: string; error?: string; away?: boolean; home?: string }
 export interface CloudCopy { id: string; name: string; size: number; at: string; here: boolean }
+/** Settings → Your account: the one this MiSalaTV is linked to, or the code to type there. */
 export interface CloudState { state: 'off' | 'waiting' | 'linked'; relay?: boolean; code?: string; expires?: string; account?: string; name?: string; site: string; error?: string }
 export interface Status {
   version: string
@@ -81,7 +81,6 @@ export interface Status {
   identify: boolean
   discord: 'on' | 'dry-run' | 'off'
   setup_needed?: boolean
-  /** The dashboard build the server has: another one than this page's means an update. */
   /** Destinations that follow playback live (scrobble). */
   live?: string[]
   /** The Discord app is open and showing your status. */
@@ -92,6 +91,7 @@ export interface Status {
   cloud?: { state: 'off' | 'waiting' | 'linked'; account?: string; relay?: boolean; name?: string }
   /** How this copy gets new versions; absent on a hand build. */
   update?: { how: 'self' | 'package' | 'system' | 'docker' | 'store'; latest?: string; auto: boolean; working?: boolean; error?: string }
+  /** The dashboard build the server has: another one than this page's means an update. */
   ui?: string
 }
 

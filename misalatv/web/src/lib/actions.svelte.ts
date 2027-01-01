@@ -1,4 +1,4 @@
-import { api, type Session } from './api'
+import { api, type ListItem, type Session } from './api'
 import { app, replaceSession, toast } from './store.svelte'
 import { titleOf } from './format'
 
@@ -75,5 +75,16 @@ export async function confirmGuess(s: Session) {
     toast(`Confirmed: ${it.title}${it.season ? ` S${it.season} E${it.episode}` : ''}`)
   } catch (e) {
     toast(`Not confirmed: ${(e as Error).message}`)
+  }
+}
+
+/** Takes a title off your own list (it stays while it is on another of
+ *  yours); set gets the list without it, and the one before if it failed. */
+export async function offList(list: ListItem[], it: ListItem, set: (l: ListItem[]) => void) {
+  set(list.flatMap(x => x.kind === it.kind && x.tmdb === it.tmdb
+    ? (x.from.length > 1 ? [{ ...x, from: x.from.filter(f => f !== 'misalatv') }] : []) : [x]))
+  try { await api.removeFromList(it.kind, it.tmdb) } catch (e) {
+    set(list)
+    toast(`Not removed: ${(e as Error).message}`)
   }
 }

@@ -14,7 +14,7 @@
   $effect(() => {
     const d = days
     error = ''
-    api.insights(d).then(r => { if (d === days) data = r }).catch(e => (error = (e as Error).message))
+    api.insights(d).then(r => { if (d === days) data = r }).catch(e => { if (d === days) error = (e as Error).message })
   })
 
   const periods: [number, string][] = [[7, 'Week'], [30, '30 days'], [365, 'Year']]

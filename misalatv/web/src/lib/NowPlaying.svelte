@@ -49,7 +49,7 @@
     let t: ReturnType<typeof setTimeout>
     let gone = false
     const check = () => api.prime().then(p => { if (!gone) pv = p }).catch(() => {})
-      .finally(() => { if (!gone) t = setTimeout(check, 5000) })
+      .finally(() => { if (!gone) { clearTimeout(t); t = setTimeout(check, 5000) } })
     pvCheck = () => { clearTimeout(t); check() }
     check()
     return () => { gone = true; clearTimeout(t) }
@@ -95,7 +95,7 @@
   })
   const title = $derived(session ? titleOf(session) : last ? titleOf(last) : '')
   const place = $derived(!it ? (session?.hint?.subtitle ?? '') : it.kind === 'movie' ? (it.year ? String(it.year) : '')
-    : it.season !== undefined && it.episode ? (it.season === 0 ? `Special ${it.episode}` : `Season ${it.season}, episode ${it.episode}`) : '')
+    : it.episode ? (it.season ? `Season ${it.season}, episode ${it.episode}` : `Special ${it.episode}`) : '')
 </script>
 
 {#snippet picture()}

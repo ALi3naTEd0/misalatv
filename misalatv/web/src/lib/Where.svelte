@@ -50,9 +50,14 @@
   }
   $effect(() => { const text = q; clearTimeout(timer); timer = setTimeout(() => search(text), 300) })
 
+  let picks = 0
   async function pick(r: Result) {
+    const my = ++picks // an answer for the one picked before is not shown
     picked = r; where = undefined; error = ''; open = {}; choice = undefined
-    try { where = await api.where(kindOf(r), r.tmdb) } catch (e) { error = (e as Error).message }
+    try {
+      const w = await api.where(kindOf(r), r.tmdb)
+      if (my === picks) where = w
+    } catch (e) { if (my === picks) error = (e as Error).message }
   }
   // a title picked in the search, a shelf or your list
   $effect(() => {

@@ -65,7 +65,8 @@
     try {
       remote = await api.setRemote(on)
       toast(remote.error || (on ? 'misala.tv is open to your home network' : 'misala.tv is only on this computer again'))
-    } catch (e) { toast((e as Error).message) } finally { remoteBusy = false }
+      return remote.on === on
+    } catch (e) { toast((e as Error).message); return false } finally { remoteBusy = false }
   }
   async function forgetRemote(id: string, name: string) {
     if (!confirm(`Take ${name}'s access away? It has to be allowed again to open misala.tv.`)) return
@@ -105,7 +106,8 @@
       await api.setDeviceTest(d.id, test)
       toast(test ? `${d.name} is in test mode: its sessions stay apart. misala.tv restarts…` : `${d.name} counts as yours from now on; what it played in test mode stays apart. misala.tv restarts…`)
       setTimeout(() => { loadStatus(); loadHistory() }, 2500)
-    } catch (e) { toast((e as Error).message) } finally { busyTest = undefined }
+      return true
+    } catch (e) { toast((e as Error).message); return false } finally { busyTest = undefined }
   }
   // the name being typed for a browser, by its id
   let renaming = $state<{ id: number; name: string }>()
@@ -225,6 +227,11 @@
       plexUrl ||= setup.plex.url
     } catch { /* offline banner */ }
   }
+  /** A switch: f gets its new side, and it goes back when f says false. */
+  const flip = (f: (on: boolean) => Promise<boolean | undefined>) => async (e: Event) => {
+    const box = e.currentTarget as HTMLInputElement, on = box.checked
+    if (await f(on) === false) box.checked = !on
+  }
   // Saving restarts MiSalaTV to use the change; wait until it answers again.
   async function save(step: string, ch: SetupChange, done?: string) {
     saving = step
@@ -294,7 +301,7 @@
       <p class="tip">Netflix, Prime Video and the rest have a different catalog in each country. If you use a VPN to watch what other countries have, turn this on: your List and Where to watch will also show what your services have there, and in which country.</p>
       <label class="live">
         <input type="checkbox" role="switch" checked={setup.vpn} disabled={saving === 'vpn'}
-          onchange={(e) => save('vpn', { vpn: e.currentTarget.checked }, e.currentTarget.checked ? 'Other countries count: with your VPN' : 'Only your country counts')} />
+          onchange={flip((on) => save('vpn', { vpn: on }, on ? 'Other countries count: with your VPN' : 'Only your country counts'))} />
         <span>I use a VPN to watch</span>
       </label>
       <p class="tip small">It only changes what misala.tv shows you: it has no VPN of its own and does not touch your connection.</p>
@@ -352,7 +359,7 @@
               </span>
               {#if app.status?.test_mode}<!-- test_mode = true in config.toml, or a device in test mode -->
               <label class="testsw" title="Keep what it plays apart from your history: nothing goes to Trakt, Simkl or Discord. You see it in History → Test devices">
-                <input type="checkbox" checked={!!d.test} disabled={busyTest === d.id} onchange={e => setTest(d, (e.currentTarget as HTMLInputElement).checked)} />
+                <input type="checkbox" checked={!!d.test} disabled={busyTest === d.id} onchange={flip((on) => setTest(d, on))} />
                 Test mode
               </label>
               {/if}
@@ -590,7 +597,7 @@
           {#if sk.on}
             <label class="live" title={sk.live ? `${name} shows what you watch while it plays` : `Each title goes to ${name} when you finish it`}>
               <input type="checkbox" role="switch" checked={sk.live} disabled={saving === `live-${key}`}
-                onchange={(e) => save(`live-${key}`, { [`live_${key}`]: e.currentTarget.checked }, e.currentTarget.checked ? `${name}: live, shows "watching now"` : `${name}: sent when you finish`)} />
+                onchange={flip((on) => save(`live-${key}`, { [`live_${key}`]: on }, on ? `${name}: live, shows "watching now"` : `${name}: sent when you finish`))} />
               <span>Live</span>
             </label>
           {/if}
@@ -603,7 +610,7 @@
         </div>
         <label class="live" title="What you watch as your Discord status, with the poster and time">
           <input type="checkbox" role="switch" checked={setup.discord.on} disabled={saving === 'discord'}
-            onchange={(e) => save('discord', { discord: e.currentTarget.checked }, e.currentTarget.checked ? 'Discord status on' : 'Discord status off')} />
+            onchange={flip((on) => save('discord', { discord: on }, on ? 'Discord status on' : 'Discord status off'))} />
           <span>Status</span>
         </label>
       </div>
@@ -661,7 +668,7 @@
           </div>
           <label class="live">
             <input type="checkbox" role="switch" checked={remote.on} disabled={remoteBusy || remote.fixed || (!remote.here && !remote.on)}
-              onchange={(e) => setRemote(e.currentTarget.checked)} />
+              onchange={flip(setRemote)} />
             <span>{remote.on ? 'On' : 'Off'}</span>
           </label>
         </div>
@@ -680,7 +687,7 @@
               <div class="dn"><b>{p.kind === 'browser' ? `${p.name} wants to add what it plays (extension)` : `${p.name} wants to come in`}</b><span>{p.ip} · {#if p.typed}type the code its screen shows{:else}its screen shows <b class="pcode">{p.code}</b>{/if}</span></div>
               {#if p.typed}<input class="pcode-in" inputmode="numeric" maxlength="7" placeholder="000000" aria-label="The code it shows" bind:value={pairCodes[p.id]} />{/if}
               <button class="primary" disabled={p.typed && (pairCodes[p.id] ?? '').replace(/\s/g, '').length !== 6} onclick={async () => { try { remote = await api.answerPair(p.id, true, p.typed ? pairCodes[p.id] : undefined); toast(p.kind === 'browser' ? `${p.name} is linked` : `${p.name} can open misala.tv now`) } catch (e) { toast((e as Error).message) } }}>Allow</button>
-              <button class="ghost" onclick={async () => { remote = await api.answerPair(p.id, false) }}>Refuse</button>
+              <button class="ghost" onclick={async () => { try { remote = await api.answerPair(p.id, false) } catch (e) { toast((e as Error).message) } }}>Refuse</button>
             </div>
           {/each}
         {/if}
