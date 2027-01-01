@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/ALi3naTEd0/misalatv/internal/identify"
 	"github.com/ALi3naTEd0/misalatv/internal/links"
 	"math"
 	"net/http"
@@ -687,27 +688,35 @@ func (a *API) upNextOf(ctx context.Context, p played, it model.Item, devices map
 // S2E4, 2026-12-30). No date only says so when it knows the date of the one
 // you watched: some shows have none at all.
 func (a *API) isOut(ctx context.Context, watched, next model.Item) bool {
-	date := func(it model.Item) (day string, listed bool) {
+	find := func(it model.Item) (ep identify.Episode, listed bool) {
 		eps, err := a.Ident.Catalog.Season(ctx, it.TMDB, it.Season)
 		if err != nil {
-			return "", false
+			return ep, false
 		}
 		for _, e := range eps {
 			if e.Number == it.Episode {
-				return e.AirDate, true
+				return e, true
 			}
 		}
-		return "", false
+		return ep, false
 	}
-	day, listed := date(next)
+	ep, listed := find(next)
 	if !listed { // another source knows it
 		return true
 	}
-	if day == "" {
-		was, _ := date(watched)
-		return was == ""
+	if ep.AirDate == "" {
+		was, _ := find(watched)
+		return was.AirDate == ""
 	}
-	return day <= a.now().Format("2006-01-02")
+	if ep.AirDate > a.now().Format("2006-01-02") {
+		return false
+	}
+	// A planned episode can be dropped and stay on TMDB with its old date
+	// (Everybody Hates S1E6, 2026-12-01). A week later, with no picture there
+	// and unknown to a source that has the one you watched, it did not come
+	// out. It is back as soon as either learns of it.
+	old := ep.AirDate < a.now().AddDate(0, 0, -7).Format("2006-01-02")
+	return !old || ep.Still != "" || !a.Ident.OnlyOnTMDB(ctx, watched, next)
 }
 
 const upNextHidden = "upnext:hidden:"

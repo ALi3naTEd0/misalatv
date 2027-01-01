@@ -213,6 +213,8 @@ type EpisodeFacts struct {
 // RuntimeSource is one place to ask an episode's length and name (TheTVDB,
 // Trakt), for episodes TMDB has no length or name for yet.
 type RuntimeSource struct {
+	// Own: it keeps its own list of episodes. Trakt's is TMDB's.
+	Own  bool
 	Name string
 	Get  func(ctx context.Context, it model.Item) (EpisodeFacts, error)
 }

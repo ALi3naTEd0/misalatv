@@ -1508,3 +1508,34 @@ func (id *Identifier) EpisodeByNumberOrName(ctx context.Context, show, season, e
 	}
 	return id.numberOrName(ctx, show, season, episode, epName, false)
 }
+
+// OnlyOnTMDB: a source with its own list has the episode you watched, by the
+// same numbers, and not the next one of that season. No answer is no doubt.
+func (id *Identifier) OnlyOnTMDB(ctx context.Context, watched, next model.Item) bool {
+	if watched.Season != next.Season {
+		return false
+	}
+	ask := watched
+	ask.Season, ask.Episode, ask.EpisodeTitle = next.Season, next.Episode, next.EpisodeTitle
+	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
+	defer cancel()
+	missing := false
+	for _, src := range id.EpisodeRuntimes {
+		if !src.Own {
+			continue
+		}
+		had, err := src.Get(ctx, watched)
+		if err != nil || had == (EpisodeFacts{}) {
+			continue
+		}
+		has, err := src.Get(ctx, ask)
+		if err != nil {
+			continue
+		}
+		if has != (EpisodeFacts{}) {
+			return false
+		}
+		missing = true
+	}
+	return missing
+}
