@@ -50,7 +50,7 @@ const OLD_HOST = 'misalatv-api.edfortuny-66a.workers.dev'
 // Google Search Console's proof that both addresses are ours, answered here
 // because the static files drop ".html" with a redirect. Keep it for good
 const GOOGLE_PROOF = 'googlecdcc0ceb90809d5d.html'
-const landing = new Set(['/', '/download', '/apps', '/how-it-works', '/faq'])
+const landing = new Set(['/', '/download', '/apps', '/how-it-works', '/netflix-to-trakt', '/faq'])
 
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {

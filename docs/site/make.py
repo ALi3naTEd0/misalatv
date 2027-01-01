@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Writes the landing's inner pages (site/download.html, apps.html,
-how-it-works.html, faq.html) and its sitemap. The menu, the footer, the
+how-it-works.html, netflix-to-trakt.html, faq.html) and its sitemap. The menu, the footer, the
 download cards and the icons are taken from site/index.html, so they are
 written once: change them there and run this again.
 
@@ -182,6 +182,59 @@ PAGES['how-it-works'] = dict(
 </section>''',
     final=final('See it with your own TV.', 'The setup finds your devices, and every step is optional.', ('download', 'Download misala.tv'), ('faq', 'Read the FAQ')))
 
+PAGES['netflix-to-trakt'] = dict(
+    title='How to send Netflix on Android TV to Trakt automatically',
+    description='Netflix on a TV never says which episode is playing, so most scrobblers miss it. How to get what you watch on Netflix on Android TV or Google TV into Trakt or Simkl by itself, for free.',
+    h1='Netflix on your TV, to Trakt',
+    lead='How to get what you watch on Netflix on Android TV or Google TV into Trakt by itself. It is free, and you set it up once.',
+    body=f'''<section class="doc top" aria-label="Netflix on Android TV to Trakt">
+  <article id="why"><h2>Why it usually fails</h2><div>
+    <p>A browser extension can read the title on Netflix's page, but it can't see your TV. And on Android TV, the Netflix app says only that something is playing: not the show, not the episode.</p>
+    <p>misala.tv fills that gap. It hears when your TV plays, reads your own profile's viewing activity on Netflix, and lines the two up until it has the exact episode. Then it sends it to Trakt by its ID.</p>
+  </div></article>
+  <article id="need"><h2>What you need</h2><div>
+    <ul class="list">
+      <li>An Android TV or Google TV: a box, or a TV that runs it. LG webOS, Samsung and Roku don't work.</li>
+      <li>A computer that stays on at home, on the same network, with Windows, macOS or Linux.</li>
+      <li>Chrome, Edge, Brave or Chromium on that computer, for signing in to Netflix.</li>
+      <li>Your Netflix and Trakt accounts. Trakt's free one is enough.</li>
+    </ul>
+  </div></article>
+  <article id="install"><h2>1. Install misala.tv</h2><div>
+    <p><a href="download">Download it</a> and open it. Its setup opens in your browser, and every step below is also in Settings.</p>
+  </div></article>
+  <article id="tv"><h2>2. Let it see your TV</h2><div>
+    <p>On the TV, open Settings → System → About and select <b>Android TV OS build</b> seven times. Then, in Settings → System → Developer options, turn on <b>USB debugging</b>, and <b>Network debugging</b> if it is there. The names change a little from one brand to another.</p>
+    <p>In misala.tv, look for your TV and add it. The TV asks whether to allow it: tick <b>Always allow from this computer</b> and choose <b>Allow</b>. Only the computers you accept there can connect.</p>
+  </div></article>
+  <article id="netflix"><h2>3. Connect Netflix</h2><div>
+    <p>In Settings → Netflix, press <b>Connect Netflix</b> and sign in on Netflix's own page. Your password never reaches misala.tv. Choose the profile you watch with: it is the only one it reads.</p>
+  </div></article>
+  <article id="trakt"><h2>4. Connect Trakt</h2><div>
+    <p>In Settings → Trakt, Simkl and Discord, press <b>Connect</b> and type the code it shows at trakt.tv/activate. Simkl connects the same way, and you can use both.</p>
+  </div></article>
+  <article id="play"><h2>5. Watch something</h2><div>
+    <p>Play Netflix on the TV as always. The title appears in Now playing once Netflix adds it to your activity, usually a few minutes in. When you have watched 80 % of it, it goes to Trakt. You can change that to 85 or 90 %.</p>
+  </div></article>
+  <article id="limits"><h2>Good to know</h2><div>
+    <ul class="list">
+      <li><b>It is not an official connection.</b> Netflix has no public way to read your activity. If it changes its page, this can stop until misala.tv is updated.</li>
+      <li><b>It asks when it isn't sure</b>, instead of sending a guess. If it wasn't you, “Not mine” takes it back out of Trakt.</li>
+      <li><b>One tool at a time.</b> If something else already sends your Netflix to Trakt, turn one of them off so nothing goes twice.</li>
+      <li><b>It is a beta</b>, used every day with a Xiaomi Mi Box. Other TVs with Google TV should work the same, but have not been tried yet.</li>
+    </ul>
+  </div></article>
+</section>
+
+<section class="faq">
+  <h2 class="group">Other ways you watch</h2>
+  {q('And Netflix in the browser?', 'Add <a href="apps#extension">the extension for Chrome or Firefox</a>. What you watch there goes into the same history, and to Trakt too.')}
+  {q('And Prime Video?', 'The same way: on a TV it doesn’t say the title either, so you connect it in Settings and misala.tv reads your own watch history.')}
+  {q('And HBO Max, Disney+ or Tubi on the TV?', 'There is nothing to connect. Those apps usually say what is playing, and misala.tv reads it from the TV.')}
+  {q('Will it send what I watched before?', 'No. It sends what you watch from the day you set it up.')}
+</section>''',
+    final=final('Watch tonight, find it in Trakt.', 'Free and open source. Your history stays on your computer.', ('download', 'Download misala.tv'), ('how-it-works', 'How it works')))
+
 more = [
     ('Getting started', [
         questions[0],
@@ -195,7 +248,7 @@ more = [
         q('Is misala.tv an alternative to Trakt or Simkl?', 'No, it works with them. Trakt and Simkl remember what you watch. misala.tv notices it: on your TV, in your browser, on Plex and in the players on your computer, and sends the same to both. If you use neither, it keeps your history on its own.'),
         questions[1],
         q('How do I connect Trakt, Simkl or Discord?', 'In Settings, each one on its own. For Trakt and Simkl, press Connect: misala.tv shows a code, and you type it at trakt.tv/activate or simkl.com/pin. For Discord, turn on the status there, with Discord open on the same computer.'),
-        q('Can it send Netflix or Prime Video to Trakt from a TV?', 'Yes. Connect Netflix or Prime Video and Trakt in Settings, and watch on your Android TV as always. misala.tv finds the exact episode and sends it to Trakt once you have watched enough of it.'),
+        q('Can it send Netflix or Prime Video to Trakt from a TV?', 'Yes. Connect Netflix or Prime Video and Trakt in Settings, and watch on your Android TV as always. misala.tv finds the exact episode and sends it to Trakt once you have watched enough of it. <a href="netflix-to-trakt">Step by step</a>'),
         q('Do I need Plex Pass?', 'No. misala.tv asks your Plex server itself, without webhooks. Jellyfin, Emby and Kodi link in Settings too.'),
         q('Does it work with VLC or mpv?', 'Yes, on the computer misala.tv runs on: Settings → Players on this computer. It knows a film or an episode by the file’s name and length, and leaves out music and home videos. On Windows and macOS, VLC also needs its web interface on; Settings says where.'),
         q('Will it send things twice?', 'Not by itself: each viewing goes once, by its ID. If another tool already sends the same thing to Trakt or Simkl, let only one of them do it.'),
