@@ -2,9 +2,9 @@
 
 | Part | Latest release | Where it comes from |
 | --- | --- | --- |
-| misala.tv (Windows, macOS, Linux, Docker) | 0.1.0-beta.10 | a `v…` tag |
-| Android TV app | 0.1.0-beta.10 | the same `v…` tag |
-| Phone app | 0.1.0-beta.10 | the same `v…` tag |
+| misala.tv (Windows, macOS, Linux, Docker) | 0.1.0-beta.11 | a `v…` tag |
+| Android TV app | 0.1.0-beta.11 | the same `v…` tag |
+| Phone app | 0.1.0-beta.11 | the same `v…` tag |
 | Browser extension | 0.1.22 | [`extension/manifest.json`](extension/manifest.json), released as `extension-v…` |
 
 misala.tv and its TV and phone apps are released together and share one
@@ -16,7 +16,7 @@ A build made from the code shows the release it comes from and what it has on
 top: `0.1.0-beta.4-dev.12.gaaf5761` is beta 4 plus 12 changes
 ([`packaging/version.sh`](packaging/version.sh)).
 
-## Next release
+## 0.1.0-beta.11 (2027-01-01)
 
 **In short**
 
