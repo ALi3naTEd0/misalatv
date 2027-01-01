@@ -234,9 +234,6 @@ func TestAliases(t *testing.T) {
 	if a, _ := s.FindAlias(ctx, LocalUserID, "netflix", "Something else", 0); a != nil {
 		t.Errorf("unrelated title matched %+v", a)
 	}
-	if err := s.DeleteAlias(ctx, LocalUserID, a.ID); err != nil {
-		t.Fatal(err)
-	}
 }
 
 func TestAliasNeedsAnID(t *testing.T) {

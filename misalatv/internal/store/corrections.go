@@ -341,11 +341,6 @@ func (s *Store) FindAlias(ctx context.Context, userID int64, appID, title string
 	return &a, nil
 }
 
-// DeleteAlias forgets an alias.
-func (s *Store) DeleteAlias(ctx context.Context, userID, id int64) error {
-	return s.exec(ctx, "DELETE FROM aliases WHERE user_id = ? AND id = ?", userID, id)
-}
-
 // ItemsWithoutPoster lists current items of sessions started after since
 // that have no poster yet (TMDB adds posters days after a new listing).
 func (s *Store) ItemsWithoutPoster(ctx context.Context, since time.Time) ([]model.Item, error) {

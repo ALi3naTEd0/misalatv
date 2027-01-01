@@ -40,7 +40,6 @@ h1, h2, h3 { font-family: var(--font); font-weight: 600; letter-spacing: -0.015e
 h1 { letter-spacing: -0.035em; line-height: 1.05; }
 button { font: inherit; cursor: pointer; }
 :focus-visible { outline: 2px solid var(--text); outline-offset: 3px; border-radius: 6px; }
-.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 
 /* a screen: its margins and its title */
 .page { width: 100%; padding: 56px var(--side) 110px; }

@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/ALi3naTEd0/misalatv/internal/model"
-	"github.com/ALi3naTEd0/misalatv/internal/store"
 )
 
 func episode(n, runtime int, estimated bool) model.Item {
@@ -69,19 +68,6 @@ func TestAutoplaySplitsOntoNextEpisode(t *testing.T) {
 	}
 	if r.events[len(r.events)-1].Kind != AutoNext {
 		t.Errorf("last event %+v, want next", r.events[len(r.events)-1])
-	}
-
-	// Undo: it was the same episode from the start; the time goes back.
-	prev, err := r.st.UndoNext(r.ctx, second.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !prev.Open || prev.Played < first.Played+90*time.Second {
-		t.Errorf("after undo: open=%v played %v", prev.Open, prev.Played)
-	}
-	r.wantSessions(1)
-	if _, err := r.st.UndoNext(r.ctx, prev.ID); !errors.Is(err, store.ErrNotAutoSplit) {
-		t.Errorf("undo of a session that was not split: %v", err)
 	}
 }
 
