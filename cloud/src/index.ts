@@ -3,6 +3,7 @@
 // history stays in each home's connector; whoever turns it on keeps a daily
 // copy here, sealed at home (src/copies.ts).
 import { routes, sameSite } from './auth'
+import { b64url, random } from './b64'
 import { connectorRoutes, pageRoutes, relayBrowser, relayConnector, relayDashboard, relayPhone } from './link'
 import { page } from './page'
 import { Relay } from './relay'
@@ -42,6 +43,19 @@ const headers = {
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'same-origin',
   'X-Frame-Options': 'DENY',
+  'Strict-Transport-Security': 'max-age=31536000',
+}
+
+/** The account page runs its own script and nothing else, so a text that got
+ * into it could not become code. */
+function accountPage(): Response {
+  const nonce = b64url(random(16))
+  return new Response(page.replace('<script>', `<script nonce="${nonce}">`), {
+    headers: {
+      ...headers, 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store',
+      'Content-Security-Policy': `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'; font-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
+    },
+  })
 }
 
 // Its address until 2026-12-31. The landing moved for good; everything else
@@ -67,9 +81,7 @@ export default {
       const db = await env.DB.prepare('SELECT count(*) AS n FROM sqlite_master WHERE type = ?').bind('table').first<{ n: number }>()
       return Response.json({ ok: true, service: 'misalatv-api', tables: db?.n ?? 0 })
     }
-    if (url.pathname === '/account' && req.method === 'GET') {
-      return new Response(page, { headers: { ...headers, 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } })
-    }
+    if (url.pathname === '/account' && req.method === 'GET') return accountPage()
     if (url.pathname === '/tvdb/runtime' && req.method === 'GET') {
       const res = await tvdbRuntime(req, env, url)
       for (const [k, v] of Object.entries(headers)) res.headers.set(k, v)

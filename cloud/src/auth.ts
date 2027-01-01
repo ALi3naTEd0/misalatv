@@ -53,19 +53,19 @@ function validEmail(e: string) {
   return e.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)
 }
 
-async function newChallenge(env: Env, kind: 'register' | 'login', user: string | null, email: string | null) {
+async function newChallenge(env: Env, kind: 'register' | 'login', user: string | null) {
   await env.DB.prepare('DELETE FROM challenges WHERE expires_at < ?').bind(now()).run()
   const id = b64url(random(16))
   const challenge = b64url(random(32))
-  await env.DB.prepare('INSERT INTO challenges(id, challenge, kind, user_id, email, expires_at) VALUES (?,?,?,?,?,?)')
-    .bind(id, challenge, kind, user, email, now() + CHALLENGE_MS).run()
+  await env.DB.prepare('INSERT INTO challenges(id, challenge, kind, user_id, expires_at) VALUES (?,?,?,?,?)')
+    .bind(id, challenge, kind, user, now() + CHALLENGE_MS).run()
   return { id, challenge }
 }
 
 /** Takes a challenge once: a second try with it fails. */
 async function takeChallenge(env: Env, id: string, kind: string) {
-  const row = await env.DB.prepare('DELETE FROM challenges WHERE id = ? AND kind = ? AND expires_at >= ? RETURNING challenge, user_id, email')
-    .bind(id, kind, now()).first<{ challenge: string; user_id: string | null; email: string | null }>()
+  const row = await env.DB.prepare('DELETE FROM challenges WHERE id = ? AND kind = ? AND expires_at >= ? RETURNING challenge, user_id')
+    .bind(id, kind, now()).first<{ challenge: string; user_id: string | null }>()
   return row ?? undefined
 }
 
@@ -82,6 +82,7 @@ export async function currentUser(req: Request, env: Env): Promise<{ id: string;
 async function signIn(env: Env, user: string, payload: unknown): Promise<Response> {
   const token = b64url(random(32))
   const expires = now() + SESSION_DAYS * 86_400_000
+  await env.DB.prepare('DELETE FROM sessions WHERE expires_at < ?').bind(now()).run()
   await env.DB.prepare('INSERT INTO sessions(hash, user_id, created_at, expires_at) VALUES (?,?,?,?)')
     .bind(b64url(await sha256(token)), user, now(), expires).run()
   const res = Response.json(payload)
@@ -93,34 +94,25 @@ function rp(url: URL) {
   return { rpId: url.hostname, origin: url.origin }
 }
 
-/** Creating an account (with an email), or adding a passkey to yours. */
+/** Adding a passkey to your account. A new account starts from the link sent
+ * to its email (emailLink): a passkey made first would let anyone take an
+ * address. */
 async function registerOptions(req: Request, env: Env, url: URL) {
   const signed = await currentUser(req, env)
-  let email: string, userId: string
-  let exclude: string[] = []
-  if (signed) {
-    email = signed.email
-    userId = signed.id
-    const { results } = await env.DB.prepare('SELECT id FROM passkeys WHERE user_id = ?').bind(userId).all<{ id: string }>()
-    exclude = results.map(r => r.id)
-  } else {
-    // a new account starts from the link sent to its email (emailLink):
-    // a passkey made here first would let anyone take an address
-    return bad('Sign in first: new accounts start with the link sent to your email', 401)
-  }
-  // a new account's id is chosen now, so its passkey carries it from the start
-  const ch = await newChallenge(env, 'register', userId, null)
+  if (!signed) return bad('Sign in first: new accounts start with the link sent to your email', 401)
+  const { results } = await env.DB.prepare('SELECT id FROM passkeys WHERE user_id = ?').bind(signed.id).all<{ id: string }>()
+  const ch = await newChallenge(env, 'register', signed.id)
   return Response.json({
     flow: ch.id,
     publicKey: {
       challenge: ch.challenge,
       rp: { id: url.hostname, name: 'misala.tv' },
-      user: { id: b64url(new TextEncoder().encode(userId)), name: email, displayName: email },
+      user: { id: b64url(new TextEncoder().encode(signed.id)), name: signed.email, displayName: signed.email },
       pubKeyCredParams: ALGS.map(alg => ({ type: 'public-key', alg })),
       authenticatorSelection: { residentKey: 'required', requireResidentKey: true, userVerification: 'preferred' },
       attestation: 'none',
       timeout: CHALLENGE_MS,
-      excludeCredentials: exclude.map(id => ({ type: 'public-key', id })),
+      excludeCredentials: results.map(r => ({ type: 'public-key', id: r.id })),
     },
   })
 }
@@ -155,7 +147,7 @@ async function register(req: Request, env: Env, url: URL) {
 }
 
 async function loginOptions(_req: Request, env: Env, url: URL) {
-  const ch = await newChallenge(env, 'login', null, null)
+  const ch = await newChallenge(env, 'login', null)
   return Response.json({
     flow: ch.id,
     publicKey: { challenge: ch.challenge, rpId: url.hostname, userVerification: 'preferred', timeout: CHALLENGE_MS, allowCredentials: [] },

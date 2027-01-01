@@ -11,11 +11,14 @@ const MAX_COMPUTERS = 5 // others with copies in one account, besides the one as
 // D1's free database stops at 500 MB, and the accounts live in it too: the
 // copies stop well before
 const MAX_ALL = 300_000_000 // base64 characters
+// and one account's stop long before those of everyone: two free accounts
+// full of big copies would leave no room for the rest
+const MAX_MINE = 40_000_000
 const WEEK = 7 * 86_400_000
 
 const bad = (msg: string, status = 400) => Response.json({ error: msg }, { status })
 
-interface Row { id: string; connector_id: string; created_at: number }
+interface Row { id: string; connector_id: string; size: number; created_at: number }
 
 /** Which of a computer's copies stay (newest first): the last two, and one
  * about a week old, for what is noticed late. The oldest of this week stays
@@ -40,7 +43,7 @@ export async function read(req: Request): Promise<string | undefined> {
 export async function put(env: Env, user: string, connector: string, name: string, data: string): Promise<Response> {
   const now = Date.now()
   const [mine, all] = await env.DB.batch<Row & { n: number }>([
-    env.DB.prepare('SELECT id, connector_id, created_at FROM copies WHERE user_id = ? ORDER BY created_at DESC, id').bind(user),
+    env.DB.prepare('SELECT id, connector_id, size, created_at FROM copies WHERE user_id = ? ORDER BY created_at DESC, id').bind(user),
     env.DB.prepare('SELECT COALESCE(SUM(size), 0) AS n FROM copies'),
   ])
   const others = new Set(mine.results.map(r => r.connector_id).filter(c => c !== connector))
@@ -49,6 +52,9 @@ export async function put(env: Env, user: string, connector: string, name: strin
   const id = crypto.randomUUID()
   const here = [{ id, created_at: now }, ...mine.results.filter(r => r.connector_id === connector)]
   const stay = keep(here, now)
+  const gone = new Set(here.filter(r => !stay.has(r.id)).map(r => r.id))
+  const left = mine.results.reduce((n, r) => gone.has(r.id) ? n : n + r.size, 0)
+  if (left * 4 / 3 + data.length > MAX_MINE) return bad('The copies in your account take all its room: delete those of a computer you no longer use', 409)
   const size = data.length / 4 * 3 - (data.endsWith('==') ? 2 : data.endsWith('=') ? 1 : 0)
   const parts: D1PreparedStatement[] = []
   for (let n = 0; n * PIECE < data.length; n++) {
@@ -58,7 +64,7 @@ export async function put(env: Env, user: string, connector: string, name: strin
   await env.DB.batch([
     env.DB.prepare('INSERT INTO copies(id, user_id, connector_id, name, size, created_at) VALUES (?,?,?,?,?,?)').bind(id, user, connector, name, size, now),
     ...parts,
-    ...here.filter(r => !stay.has(r.id)).map(r => env.DB.prepare('DELETE FROM copies WHERE id = ?').bind(r.id)),
+    ...[...gone].map(old => env.DB.prepare('DELETE FROM copies WHERE id = ?').bind(old)),
   ])
   return Response.json({ ok: true, id })
 }
