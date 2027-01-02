@@ -16,6 +16,12 @@ type ProviderCatalog interface {
 	Providers(ctx context.Context, k Kind, id int) (map[string][]int, error)
 }
 
+// AlsoNamedCatalog is a catalog that finds films by the name they have in
+// another country (*TMDB).
+type AlsoNamedCatalog interface {
+	FilmsAlsoNamed(ctx context.Context, q string) ([]Title, error)
+}
+
 // providerIDs are TMDB's watch-provider ids for the apps' services; one
 // app may count as several (HBO Max was Max for a while).
 var providerIDs = []struct {
@@ -112,6 +118,10 @@ func ServiceOfProvider(name string) string {
 // titles named exactly that, the ones known to stream only elsewhere, and
 // films shorter than what you already watched, are not it; one left is, or
 // the only new one of them (see onlyNew).
+//
+// A name that only shares a word is taken only when no title is called
+// exactly that: Prime's "Bulletproof" is not Bulletproof Monk, whatever your
+// country's Prime has.
 func (id *Identifier) onService(ctx context.Context, s *model.Session, title string) (*Title, error) {
 	pc, ok := id.Catalog.(ProviderCatalog)
 	ids := ProvidersOf(s.App.ID)
@@ -143,12 +153,14 @@ func (id *Identifier) onService(ctx context.Context, s *model.Session, title str
 	}
 	want := store.NormalizeTitle(foldText(title))
 	var here, exactHere, elsewhere, unknown, loose []Title
+	namesakes := false
 	for _, t := range cands {
 		prov, err := pc.Providers(ctx, t.Kind, t.TMDB)
 		if err != nil {
 			continue
 		}
 		exact := want != "" && t.Named(want)
+		namesakes = namesakes || exact
 		switch {
 		case hasAny(prov[id.Region], ids):
 			here = append(here, t)
@@ -175,17 +187,38 @@ func (id *Identifier) onService(ctx context.Context, s *model.Session, title str
 	if len(exactHere) == 1 {
 		return &exactHere[0], nil
 	}
-	if len(exactHere) == 0 && len(here) == 1 {
+	if !namesakes && len(here) == 1 {
 		return &here[0], nil
 	}
 	if len(exactHere) > 1 {
 		return nil, nil
 	}
 	if len(elsewhere) > 0 {
-		if len(elsewhere) == 1 {
-			return &elsewhere[0], nil
+		if len(elsewhere) != 1 {
+			return nil, nil
 		}
-		return nil, nil
+		// Another film may have that name only in the country the app shows:
+		// 2nd Chance is "Bulletproof" on the British Prime, and the Canadian
+		// one has a real Bulletproof. Then there is no telling.
+		if ac, ok := id.Catalog.(AlsoNamedCatalog); ok {
+			also, err := ac.FilmsAlsoNamed(ctx, title)
+			if err != nil {
+				return nil, err
+			}
+			for _, t := range also {
+				if t.TMDB == elsewhere[0].TMDB {
+					continue
+				}
+				prov, err := pc.Providers(ctx, Movie, t.TMDB)
+				if err != nil {
+					return nil, err
+				}
+				if onAny(prov, ids) {
+					return nil, nil
+				}
+			}
+		}
+		return &elsewhere[0], nil
 	}
 	// No provider data: drop the films shorter than what was watched.
 	var left []Title

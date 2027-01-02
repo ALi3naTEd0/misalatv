@@ -155,6 +155,15 @@ func (c *Cache) SearchYear(ctx context.Context, k identify.Kind, q string, year 
 	return through(c, ctx, fmt.Sprintf("year:%s:%s:%d:%s", langs(ctx), k, year, q), func() ([]identify.Title, error) { return yc.SearchYear(ctx, k, q, year) })
 }
 
+// FilmsAlsoNamed passes through when the catalog has it (TMDB does).
+func (c *Cache) FilmsAlsoNamed(ctx context.Context, q string) ([]identify.Title, error) {
+	ac, ok := c.Inner.(identify.AlsoNamedCatalog)
+	if !ok {
+		return nil, nil
+	}
+	return through(c, ctx, "also:"+q, func() ([]identify.Title, error) { return ac.FilmsAlsoNamed(ctx, q) })
+}
+
 // AltTitles passes through when the catalog has them (TMDB does).
 func (c *Cache) AltTitles(ctx context.Context, k identify.Kind, id int) ([]string, error) {
 	ac, ok := c.Inner.(identify.AltTitleCatalog)

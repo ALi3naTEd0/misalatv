@@ -376,6 +376,44 @@ func (c *TMDB) Search(ctx context.Context, q string) ([]Title, error) {
 	return out, nil
 }
 
+// FilmsAlsoNamed are the films that go by q in some country while their own
+// name is another: 2nd Chance (2022) is "Bulletproof" in the United Kingdom.
+// The search for films looks in those names, which Search does not, and lists
+// them after the films really called so: three pages are read.
+func (c *TMDB) FilmsAlsoNamed(ctx context.Context, q string) ([]Title, error) {
+	want := store.NormalizeTitle(q)
+	var out []Title
+	checked := 0
+	for page := 1; page <= 3; page++ {
+		var r struct {
+			Results    []listing
+			TotalPages int `json:"total_pages"`
+		}
+		params := url.Values{"query": {q}, "include_adult": {"false"}, "page": {strconv.Itoa(page)}}
+		if err := c.getIn(ctx, c.Language, "/search/movie", params, &r); err != nil {
+			return nil, err
+		}
+		for _, l := range r.Results {
+			t := l.title(Movie)
+			if sharesAnyWord(t, distinctiveWords(q)) || checked == 8 {
+				continue // found by its own name
+			}
+			checked++
+			alt, err := c.AltTitles(ctx, Movie, t.TMDB)
+			if err != nil {
+				return nil, err
+			}
+			if t.AltNames = addNames(t.AltNames, alt...); t.Named(want) {
+				out = append(out, t)
+			}
+		}
+		if page >= r.TotalPages {
+			break
+		}
+	}
+	return out, nil
+}
+
 // SearchYear are the titles of a kind that came out in a year in some
 // country, by name.
 func (c *TMDB) SearchYear(ctx context.Context, k Kind, q string, year int) ([]Title, error) {

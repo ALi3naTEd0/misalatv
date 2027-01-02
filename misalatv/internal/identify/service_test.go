@@ -217,3 +217,55 @@ func TestAutoServiceNewNamesake(t *testing.T) {
 		}
 	}
 }
+
+// alsoCatalog knows films by their name in other countries.
+type alsoCatalog struct {
+	*providerCatalog
+	also []Title
+}
+
+func (c alsoCatalog) FilmsAlsoNamed(context.Context, string) ([]Title, error) { return c.also, nil }
+
+// The British Prime calls 2nd Chance (2022) "Bulletproof", and the search
+// does not say so. Mexico's Prime has Bulletproof Monk, and Canada's another
+// Bulletproof: neither can be taken for it.
+func TestAutoServiceNameOfAnotherCountry(t *testing.T) {
+	monk := Title{Kind: Movie, TMDB: 11817, Title: "Bulletproof Monk", Year: 2003}
+	old := Title{Kind: Movie, TMDB: 87533, Title: "Bulletproof", Year: 1988}
+	other := Title{Kind: Movie, TMDB: 10723, Title: "Bulletproof", Year: 1996}
+	doc := Title{Kind: Movie, TMDB: 901511, Title: "2nd Chance", Year: 2022}
+	pc := &providerCatalog{
+		fakeCatalog: &fakeCatalog{
+			titles:   map[string]Title{"movie:11817": monk, "movie:87533": old, "movie:10723": other, "movie:901511": doc},
+			searches: map[string][]Title{"Bulletproof": {other, monk, old}},
+		},
+		where: map[string]map[string][]int{
+			"movie:11817": {"MX": {119}}, "movie:87533": {"CA": {119}},
+			"movie:10723": {"DE": {28}}, "movie:901511": {"GB": {9}},
+		},
+	}
+	sess := hboAt("Bulletproof", time.Minute)
+	sess.App.ID = "com.amazon.amazonvideo.livingroom"
+	auto := func(also ...Title) int {
+		t.Helper()
+		id := &Identifier{Catalog: alsoCatalog{pc, also}, Region: "MX"}
+		it, _, err := id.Auto(context.Background(), store.LocalUserID, sess)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if it == nil {
+			return 0
+		}
+		return it.TMDB
+	}
+	if got := auto(doc); got != 0 {
+		t.Errorf("two films go by that name on Prime: got %d, want to be asked", got)
+	}
+	if got := auto(); got != old.TMDB {
+		t.Errorf("the only one on Prime anywhere: got %d", got)
+	}
+	pc.where["movie:87533"] = map[string][]int{"DE": {28}}
+	if got := auto(); got != 0 {
+		t.Errorf("a name that only shares a word: got %d", got)
+	}
+}
